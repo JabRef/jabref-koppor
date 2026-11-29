@@ -6,6 +6,7 @@ import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.scene.Node;
 import javafx.scene.Scene;
+import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
@@ -328,6 +329,19 @@ class PreferencesFormBuilderTest {
         assertEquals(1, tile.details().getChildren().size());
     }
 
+    /// The dialog can be 600 px narrow, which leaves a tab less than the caption column and a field
+    /// at their preferred widths: a tile has to shrink rather than make the tab scroll sideways.
+    @Test
+    void labelledTileShrinksBelowItsPreferredWidth() {
+        VBox root = form()
+                .section("Section", section -> section
+                        .stringField("Name", new SimpleStringProperty(""), name -> name.attach(new Button("Reset"))))
+                .build();
+
+        SettingTile tile = onlyTileIn(sectionGroup(root));
+        assertTrue(tile.minWidth(-1) < FormMetrics.TILE_CAPTION_COLUMN_WIDTH + FormMetrics.TILE_CONTROL_WIDTH);
+    }
+
     @Test
     void revealOpensTheClosedExpanderOfAMatch() {
         Label gallery = new Label("Custom theme");
@@ -354,6 +368,27 @@ class PreferencesFormBuilderTest {
         SettingTile tile = onlyTileIn(sectionGroup(root));
         assertFalse(PreferencesFormBuilder.reveal(path));
         assertFalse(tile.details().isVisible());
+    }
+
+    @Test
+    void disableWithReasonShowsTheReasonOnlyWhileDisabled() {
+        SimpleBooleanProperty unavailable = new SimpleBooleanProperty(true);
+        VBox root = form()
+                .section("Section", section -> section
+                        .checkbox("Persist password", new SimpleBooleanProperty(),
+                                persist -> persist.disableWhen(unavailable, "Credential store not available.")))
+                .build();
+
+        SettingTile tile = onlyTileIn(sectionGroup(root));
+        Label reason = (Label) childrenOf(tile.title().getParent()).get(1);
+        assertEquals("Credential store not available.", reason.getText());
+        assertTrue(tile.control().isDisabled());
+        assertTrue(reason.isVisible());
+        assertFalse(reason.isDisabled(), "the reason stays readable");
+
+        unavailable.set(false);
+        assertFalse(tile.control().isDisabled());
+        assertFalse(reason.isVisible());
     }
 
     @Test
