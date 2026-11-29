@@ -108,16 +108,11 @@ The page then sends BibTeX to `POST /libraries/{id}/entries`; JabRef opens the i
 
 ## Request headers of clients
 
-These measurements are the basis of [ADR-0084](../decisions/0084-accept-jabsrv-requests-from-browsers-only-from-trusted-callers.md).
+We checked which headers jabsrv receives from Firefox, Chrome, and JabMap.
+[ADR-0084](../decisions/0084-accept-jabsrv-requests-from-browsers-only-from-trusted-callers.md) is based on these results.
 
-### Setup
-
-A small server on port 23119 took the place of JabRef and printed the headers of each request.
-It sent the same CORS headers as `CORSFilter`.
-
-- Firefox 156 on Linux, by hand
-- Chrome for Testing 153, headless, with a script. `--ip-address-space-overrides` marked the test website as public.
-- JabMap desktop built from [jabmap@0bd0064](https://github.com/JabRef/jabmap/commit/0bd00647f0933abb3aff14b6b8cd3cb5e81c5832), Electron 45
+Instead of JabRef, a small test server listened on port 23119 and printed every request.
+It sent the same CORS headers as `CORSFilter`, so the browsers reacted as they would to JabRef.
 
 ### Clients
 
@@ -189,6 +184,12 @@ session.defaultSession.webRequest.onBeforeSendHeaders({ urls: ['http://localhost
     callback({ requestHeaders: details.requestHeaders });
 });
 ```
+
+### Test setup
+
+- Firefox 156 on Linux, tested by hand.
+- Chrome 153, controlled by a script. Our test website ran on `localhost`, so we started Chrome with `--ip-address-space-overrides` to make it handle the site like any website on the internet.
+- JabMap desktop, built from [jabmap@0bd0064](https://github.com/JabRef/jabmap/commit/0bd00647f0933abb3aff14b6b8cd3cb5e81c5832) (Electron 45).
 
 ## Developing with IntelliJ
 
