@@ -10,8 +10,14 @@ import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.collections.ListChangeListener;
 import javafx.geometry.Pos;
+import javafx.scene.AccessibleAction;
+import javafx.scene.AccessibleAttribute;
+import javafx.scene.AccessibleRole;
 import javafx.scene.Node;
 import javafx.scene.control.Label;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -22,6 +28,7 @@ import org.jabref.gui.icon.IconTheme;
 
 import org.controlsfx.control.ToggleSwitch;
 import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 /// One setting as a row of its own: the caption (with optional description lines beneath) on the
 /// left, then the controls. Below that row, a tile can hold details: settings that only apply while
@@ -44,7 +51,7 @@ final class SettingTile extends VBox {
     private final Label title;
     private final VBox captions;
     private final HBox controls = new HBox(FormMetrics.GAP);
-    private final HBox header;
+    private final Header header;
     /// No spacing: its rows touch, so that each row's hover covers the band edge to edge.
     private final VBox details = new VBox();
     private final BooleanProperty expanded = new SimpleBooleanProperty(false);
@@ -66,7 +73,7 @@ final class SettingTile extends VBox {
         controls.setMinWidth(Region.USE_PREF_SIZE);
         HBox.setHgrow(controls, Priority.ALWAYS);
 
-        header = new HBox(FormMetrics.TILE_HEADER_GAP, captions, controls);
+        header = new Header(captions, controls);
         header.getStyleClass().add("setting-tile-header");
         header.setAlignment(Pos.CENTER_LEFT);
 
@@ -81,7 +88,7 @@ final class SettingTile extends VBox {
         if (control instanceof ToggleSwitch toggle) {
             header.getChildren().add(toggle);
             header.addEventHandler(MouseEvent.MOUSE_CLICKED, event -> {
-                if (!toggle.isDisabled() && !hitsControls(event)) {
+                if (isPlainClick(event) && !toggle.isDisabled() && !hitsControls(event)) {
                     toggle.setSelected(!toggle.isSelected());
                 }
             });
@@ -132,8 +139,58 @@ final class SettingTile extends VBox {
         chevron.rotateProperty().bind(Bindings.when(expanded).then(180).otherwise(0));
         header.getChildren().add(chevron);
         header.getStyleClass().add("setting-tile-expander");
-        header.addEventHandler(MouseEvent.MOUSE_CLICKED, _ -> expanded.set(!expanded.get()));
+        header.addEventHandler(MouseEvent.MOUSE_CLICKED, event -> {
+            if (isPlainClick(event)) {
+                expanded.set(!expanded.get());
+            }
+        });
+        // The row is the only way to open the details, so it has to work without a mouse, too.
+        header.setFocusTraversable(true);
+        // A collapsible panel's role, as only that exposes the open or closed state to screen readers.
+        header.setAccessibleRole(AccessibleRole.TITLED_PANE);
+        header.setAccessibleText(title.getText());
+        expanded.addListener((_, _, _) -> header.notifyAccessibleAttributeChanged(AccessibleAttribute.EXPANDED));
+        header.addEventHandler(KeyEvent.KEY_PRESSED, event -> {
+            if (event.getCode() == KeyCode.SPACE || event.getCode() == KeyCode.ENTER) {
+                expanded.set(!expanded.get());
+                event.consume();
+            }
+        });
         details.visibleProperty().bind(expanded);
+    }
+
+    /// The row of the tile. For a tile that expands, it tells assistive technology whether the
+    /// details are open, however they were opened, and opens or closes them on its request.
+    private final class Header extends HBox {
+
+        Header(Node... children) {
+            super(FormMetrics.TILE_HEADER_GAP, children);
+        }
+
+        @Override
+        public @Nullable Object queryAccessibleAttribute(AccessibleAttribute attribute, Object... parameters) {
+            if (expandable && attribute == AccessibleAttribute.EXPANDED) {
+                return expanded.get();
+            }
+            return super.queryAccessibleAttribute(attribute, parameters);
+        }
+
+        @Override
+        public void executeAccessibleAction(AccessibleAction action, Object... parameters) {
+            if (expandable && action == AccessibleAction.EXPAND) {
+                expanded.set(true);
+            } else if (expandable && action == AccessibleAction.COLLAPSE) {
+                expanded.set(false);
+            } else {
+                super.executeAccessibleAction(action, parameters);
+            }
+        }
+    }
+
+    /// A click of the primary button that was no drag. A double click toggles twice, as two clicks
+    /// on the switch itself would.
+    private static boolean isPlainClick(MouseEvent event) {
+        return event.getButton() == MouseButton.PRIMARY && event.isStillSincePress();
     }
 
     /// Whether `child` is the details of this tile and only hidden because the tile is closed.
