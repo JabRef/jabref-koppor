@@ -20,6 +20,7 @@ Note that this project **does not** adhere to [Semantic Versioning](https://semv
 - We changed the preferences dialog to show each setting as a tile, with switches instead of checkboxes. [#17952](https://github.com/JabRef/jabref/pull/17952)
 - We changed the main table to keep the entry shown in the entry editor visible when enlarging the entry editor. [#17167](https://github.com/JabRef/jabref/pull/17167)
 - We changed citation parsing to import the DOI's metadata when a pasted or pushed citation contains a DOI. [#17900](https://github.com/JabRef/jabref/pull/17900)
+- We changed the theme selection in the preferences to a gallery of screenshots. [#16029](https://github.com/JabRef/jabref/issues/16029)
 
 ### Fixed
 
