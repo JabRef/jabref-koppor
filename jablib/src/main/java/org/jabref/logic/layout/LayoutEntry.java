@@ -527,6 +527,8 @@ class LayoutEntry {
                     new RisKeywords();
             case "RisMonth" ->
                     new RisMonth();
+            case "RisPdfLinks" ->
+                    new FileLink(fileDirForDatabase, preferences.getMainFileDirectory())::formatRisPdfLinks;
             case "RTFChars" ->
                     new RTFChars();
             case "ToLowerCase" ->
