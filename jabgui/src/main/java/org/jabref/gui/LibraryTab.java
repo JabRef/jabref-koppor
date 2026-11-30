@@ -567,12 +567,6 @@ public class LibraryTab extends Tab implements CommandSelectionTab {
         dialogService.showErrorDialogAndWait(Localization.lang("Open library error"), exception);
     }
 
-    private void onMigrationFailed(Exception exception) {
-        LOGGER.error("Library migration failed", exception);
-        closeWhileLoading();
-        dialogService.showErrorDialogAndWait(Localization.lang("Open library error"), exception);
-    }
-
     public void createSearchContext() {
         Supplier<SearchBackend> sqlFactory = () ->
                 new SqlSearchBackend(new IndexManager(bibDatabaseContext, taskExecutor, preferences, Injector.instantiateModelOrService(PostgresServer.class)));
