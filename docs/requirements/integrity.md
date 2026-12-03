@@ -11,3 +11,5 @@ and the `urldate` field when the entry has no other URL.
 Bibliography styles otherwise print "URL: ... (visited on ...)" next to the persistent DOI link.
 
 Needs: impl
+
+<!-- markdownlint-disable-file MD022 -->
