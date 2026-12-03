@@ -112,4 +112,14 @@ public class ExternalFilesEntryLinker {
         }
         entry.addFiles(linkedFiles);
     }
+
+    boolean copyOrMoveFile(BibEntry entry, LinkedFile linkedFile, boolean shouldMove) {
+        LinkedFileHandler linkedFileHandler = new LinkedFileHandler(linkedFile, entry, bibDatabaseContextSupplier.get(), filePreferences);
+        try {
+            return linkedFileHandler.copyOrMoveToDefaultDirectory(shouldMove, true);
+        } catch (IOException exception) {
+            LOGGER.error("Error while copying/moving file {}", linkedFile.getLink(), exception);
+            return false;
+        }
+    }
 }
