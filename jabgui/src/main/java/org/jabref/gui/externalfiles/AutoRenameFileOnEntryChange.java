@@ -19,6 +19,7 @@ import org.slf4j.LoggerFactory;
 
 public class AutoRenameFileOnEntryChange {
     private static final Logger LOGGER = LoggerFactory.getLogger(AutoRenameFileOnEntryChange.class);
+    // Import/transfer processing and entry-change events may access this shared state from different threads.
     private static final Map<String, Boolean> PENDING_TRANSFER_EDITS = new ConcurrentHashMap<>();
 
     private final FilePreferences filePreferences;
@@ -55,9 +56,11 @@ public class AutoRenameFileOnEntryChange {
     }
 
     private static boolean isAutoRenameEnabled(FilePreferences preferences) {
-        return preferences.shouldAutoRenameFilesOnChange()
-                && preferences.getFileNamePattern() instanceof String pattern
-                && !pattern.isEmpty();
+        if (!preferences.shouldAutoRenameFilesOnChange()) {
+            return false;
+        }
+        String pattern = preferences.getFileNamePattern();
+        return !pattern.isEmpty();
     }
 
     @Subscribe
@@ -71,7 +74,7 @@ public class AutoRenameFileOnEntryChange {
         }
 
         BibEntry entry = event.getBibEntry();
-        if (PENDING_TRANSFER_EDITS.replace(entry.getId(), true) instanceof Boolean) {
+        if (PENDING_TRANSFER_EDITS.replace(entry.getId(), true) != null) {
             return;
         }
 
