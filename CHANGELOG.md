@@ -11,7 +11,7 @@ Note that this project **does not** adhere to [Semantic Versioning](https://semv
 
 ### Added
 
-- We added an integrity check that reports a URL and visit date made redundant by the entry's DOI. [koppor#802](https://github.com/JabRef/jabref-koppor/pull/802)
+- We added an integrity check that reports a URL and visit date made redundant by the entry's DOI. [#802](https://github.com/JabRef/jabref-koppor/pull/802)
 
 ### Changed
 
