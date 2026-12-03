@@ -9,11 +9,15 @@ import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.field.StandardField;
 import org.jabref.model.entry.identifier.DOI;
 
+import org.jspecify.annotations.NullMarked;
+
 /// A DOI is a persistent link to the published work.
 /// A URL pointing to the same DOI and a visit date (`urldate`) are noise then: they show up as "URL: ... (visited on ...)" in the bibliography.
+@NullMarked
 public class UrlRedundantToDoiChecker implements EntryChecker {
 
     @Override
+    // [impl->req~integrity.url-redundant-to-doi~1]
     public List<IntegrityMessage> check(BibEntry entry) {
         Optional<DOI> doi = entry.getField(StandardField.DOI).flatMap(DOI::parse);
         if (doi.isEmpty()) {
