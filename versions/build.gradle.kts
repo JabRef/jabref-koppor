@@ -85,7 +85,7 @@ dependencies.constraints {
     api("com.h2database:h2-mvstore:2.5.252")
     api("com.ibm.icu:icu4j:72.0.1!!")
     api("com.knuddels:jtokkit:1.1.0")
-    api("com.nimbusds:oauth2-oidc-sdk:11.39")
+    api("com.nimbusds:oauth2-oidc-sdk:11.39.1")
     api("com.nimbusds:nimbus-jose-jwt:10.11")
     api("com.squareup.okio:okio-jvm:3.18.2")
     api("com.squareup.retrofit2:retrofit:3.0.0")
