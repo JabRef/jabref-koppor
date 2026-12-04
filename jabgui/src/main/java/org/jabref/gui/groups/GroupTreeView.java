@@ -410,16 +410,14 @@ public class GroupTreeView extends BorderPane {
             }
         }
 
-        if (!groupsToMove.isEmpty()) {
-            localDragboard.clearAll();
-        }
+        localDragboard.putGroupPaths(groupsToMove);
 
         // Put the group nodes as content
         Dragboard dragboard = row.startDragAndDrop(TransferMode.MOVE);
         // Display the group when dragging
         dragboard.setDragView(row.snapshot(null, null));
         ClipboardContent content = new ClipboardContent();
-        content.put(DragAndDropDataFormats.GROUP, groupsToMove);
+        content.put(DragAndDropDataFormats.GROUP, "group");
         dragboard.setContent(content);
         event.consume();
     }
@@ -428,8 +426,8 @@ public class GroupTreeView extends BorderPane {
         Dragboard dragboard = event.getDragboard();
         boolean success = false;
 
-        if (dragboard.hasContent(DragAndDropDataFormats.GROUP) && row.getItem().canAddGroupsIn()) {
-            List<String> pathToSources = (List<String>) dragboard.getContent(DragAndDropDataFormats.GROUP);
+        if (dragboard.hasContent(DragAndDropDataFormats.GROUP) && !localDragboard.getGroupPaths().isEmpty() && row.getItem().canAddGroupsIn()) {
+            List<String> pathToSources = localDragboard.getGroupPaths();
             List<GroupNodeViewModel> changedGroups = new LinkedList<>();
             // One drag is one undo step, however many groups it moved.
             viewModel.recordTreeChange(Localization.lang("Move group"), () -> {
