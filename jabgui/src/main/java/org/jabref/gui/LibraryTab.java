@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Random;
 import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutionException;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -45,6 +46,7 @@ import org.jabref.gui.clipboard.ClipBoardManager;
 import org.jabref.gui.collab.DatabaseChange;
 import org.jabref.gui.collab.DatabaseChangeList;
 import org.jabref.gui.collab.DatabaseChangeMonitor;
+import org.jabref.gui.desktop.os.NativeDesktop;
 import org.jabref.gui.dialogs.AutosaveUiManager;
 import org.jabref.gui.exporter.SaveDatabaseAction;
 import org.jabref.gui.externalfiles.AutoRenameFileOnEntryChange;
@@ -53,6 +55,7 @@ import org.jabref.gui.fieldeditors.LinkedFileViewModel;
 import org.jabref.gui.git.GitDiffDialogView;
 import org.jabref.gui.git.GitPullScheduler;
 import org.jabref.gui.icon.IconTheme;
+import org.jabref.gui.importer.actions.LibraryMigrationAction;
 import org.jabref.gui.importer.actions.OpenDatabaseAction;
 import org.jabref.gui.linkedfile.DeleteFileAction;
 import org.jabref.gui.maintable.BibEntryTableViewModel;
@@ -141,6 +144,7 @@ public class LibraryTab extends Tab implements CommandSelectionTab {
     private final StateManager stateManager;
     private final BibEntryTypesManager entryTypesManager;
     private final JournalAbbreviationRepository journalAbbreviationRepository;
+    private final NativeDesktop nativeDesktop;
 
     private final BooleanProperty changedProperty = new SimpleBooleanProperty(false);
     private final NavigationHistory navigationHistory = new NavigationHistory();
@@ -331,6 +335,7 @@ public class LibraryTab extends Tab implements CommandSelectionTab {
         this.aiService = aiService;
 
         this.journalAbbreviationRepository = Injector.instantiateModelOrService(JournalAbbreviationRepository.class);
+        this.nativeDesktop = Injector.instantiateModelOrService(NativeDesktop.class);
         initializeComponentsAndListeners(isDummyContext);
 
         // set LibraryTab ID for drag'n'drop
@@ -345,6 +350,10 @@ public class LibraryTab extends Tab implements CommandSelectionTab {
                 mainTable.getTableModel().refreshSearchMatches();
             }
         });
+    }
+
+    public void importCitedEntriesWithDuplicateCheck(List<BibEntry> entries) {
+        importHandler.importEntriesWithDuplicateCheckPreservingCitationKeys(entries);
     }
 
     private void initializeComponentsAndListeners(boolean isDummyContext) {
@@ -370,7 +379,8 @@ public class LibraryTab extends Tab implements CommandSelectionTab {
                 getUndoManager(),
                 stateManager,
                 dialogService,
-                taskExecutor);
+                taskExecutor,
+                nativeDesktop);
 
         setupMainPanel();
         setupAutoCompletion();
@@ -474,7 +484,42 @@ public class LibraryTab extends Tab implements CommandSelectionTab {
             return;
         }
 
+        LibraryMigrationAction migration = new LibraryMigrationAction();
+        if (result.getDatabaseContext().getLocation() == DatabaseLocation.SHARED) {
+            // A connected shared library already has synchronization listeners.
+            try {
+                migration.performAction(result, dialogService, preferences);
+            } catch (ExecutionException | InterruptedException e) {
+                BackgroundTask.wrap(() -> closeSharedDatabase(result.getDatabaseContext())).executeWith(taskExecutor);
+                onMigrationFailed(e);
+                return;
+            }
+            if (closed) {
+                BackgroundTask.wrap(() -> closeSharedDatabase(result.getDatabaseContext())).executeWith(taskExecutor);
+                return;
+            }
+            finishDatabaseLoading(result);
+            return;
+        }
+
+        BackgroundTask<ParserResult> migrationTask = BackgroundTask.wrap(() -> {
+            migration.performAction(result, dialogService, preferences);
+            return result;
+        });
+        setDataLoadingTask(migrationTask);
+        migrationTask.onSuccess(this::finishDatabaseLoading)
+                     .onFailure(this::onMigrationFailed)
+                     .executeWith(taskExecutor);
+    }
+
+    private void finishDatabaseLoading(ParserResult result) {
+        if (closed) {
+            return;
+        }
         OpenDatabaseAction.performPostOpenActions(result, dialogService, preferences);
+        if (closed) {
+            return;
+        }
         setDatabaseContext(result.getDatabaseContext());
         if (result.getChangedOnMigration()) {
             // Rewritten while loading, so there is no step to undo it with. After the context is
@@ -489,6 +534,12 @@ public class LibraryTab extends Tab implements CommandSelectionTab {
         LOGGER.trace("loading.set(false);");
         loading.set(false);
         dataLoadingTask = null;
+    }
+
+    private void onMigrationFailed(Exception exception) {
+        LOGGER.error("Library migration failed", exception);
+        closeWhileLoading();
+        dialogService.showErrorDialogAndWait(Localization.lang("Open library error"), exception);
     }
 
     public void createSearchContext() {
@@ -577,7 +628,8 @@ public class LibraryTab extends Tab implements CommandSelectionTab {
                 stateManager,
                 taskExecutor,
                 gitHandlerRegistry,
-                this::isModified);
+                this::isModified,
+                nativeDesktop);
     }
 
     private boolean isDatabaseReadyForAutoSave(BibDatabaseContext context) {
@@ -729,7 +781,8 @@ public class LibraryTab extends Tab implements CommandSelectionTab {
                 clipBoardManager,
                 entryTypesManager,
                 taskExecutor,
-                importHandler);
+                importHandler,
+                nativeDesktop);
 
         // Add the listener that binds selection to state manager (TODO: should be replaced by proper JavaFX binding as soon as table is implemented in JavaFX)
         // content binding between StateManager#getselectedEntries and mainTable#getSelectedEntries does not work here as it does not trigger the ActionHelper#needsEntriesSelected checker for the menubar
@@ -1160,7 +1213,8 @@ public class LibraryTab extends Tab implements CommandSelectionTab {
                 preferences,
                 getUndoManager(),
                 stateManager,
-                this));
+                this,
+                nativeDesktop));
     }
 
     public void suspendChangeMonitor() {
@@ -1352,10 +1406,10 @@ public class LibraryTab extends Tab implements CommandSelectionTab {
 
             if (!linkedFileList.isEmpty()) {
                 List<LinkedFileViewModel> viewModels = linkedFileList.stream()
-                                                                     .map(linkedFile -> LinkedFileViewModel.fromLinkedFile(linkedFile, null, bibDatabaseContext, null, null, preferences))
+                                                                     .map(linkedFile -> LinkedFileViewModel.fromLinkedFile(linkedFile, null, bibDatabaseContext, null, null, preferences, nativeDesktop))
                                                                      .collect(Collectors.toList());
 
-                new DeleteFileAction(dialogService, preferences.getFilePreferences(), bibDatabaseContext, viewModels).execute();
+                new DeleteFileAction(dialogService, preferences.getFilePreferences(), bibDatabaseContext, viewModels, nativeDesktop).execute();
             }
         }
 
