@@ -16,6 +16,10 @@ Note that this project **does not** adhere to [Semantic Versioning](https://semv
 - We added an MCP server, with which AI agents can search the opened libraries and the PDFs linked to their entries. [#931](https://github.com/JabRef/jabref-issue-melting-pot/issues/931)
 - We added an integrity check that reports a URL and visit date made redundant by the entry's DOI. [#802](https://github.com/JabRef/jabref-koppor/pull/802)
 - We added an integrity check for URLs and visit dates on published papers and URLs repeating the DOI. [#802](https://github.com/JabRef/jabref-koppor/pull/802)
+- We added support for fetching fulltext PDFs through a locally-running browser-extension provider. [#16124](https://github.com/JabRef/jabref/pull/16124)
+- We added restoring of the library tab and entry that were selected when JabRef was closed. [#16911](https://github.com/JabRef/jabref/pull/16911)
+- We now focus the citation key field when a newly added entry opens in the entry editor. [#16929](https://github.com/JabRef/jabref/pull/16929)
+- We added creating a new entry by double-clicking the empty space below the last row of the entry table. [#16929](https://github.com/JabRef/jabref/pull/16929)
 
 ### Changed
 
