@@ -9,7 +9,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
-import javafx.application.Platform;
 import javafx.collections.ListChangeListener;
 import javafx.css.PseudoClass;
 import javafx.geometry.Pos;
@@ -78,10 +77,12 @@ import org.jabref.logic.util.io.FileUtil;
 import org.jabref.model.database.BibDatabaseContext;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.BibEntryTypesManager;
+import org.jabref.model.entry.event.FieldChangedEvent;
 import org.jabref.model.entry.field.StandardField;
 import org.jabref.model.entry.identifier.DOI;
 import org.jabref.model.entry.types.StandardEntryType;
 
+import com.google.common.eventbus.Subscribe;
 import com.tobiasdiez.easybind.Subscription;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -99,6 +100,7 @@ public class MainTable extends TableView<BibEntryTableViewModel> {
 
     private final LibraryTab libraryTab;
     private final StateManager stateManager;
+    private final EditedEntryVisibility editedEntryVisibility;
     private final BibDatabaseContext database;
     private final GuiPreferences preferences;
     private final DialogService dialogService;
@@ -250,12 +252,7 @@ public class MainTable extends TableView<BibEntryTableViewModel> {
 
         model.searchResultsVersionProperty().addListener(_ -> showSearchMatchesIfNoneVisible());
 
-        // Enlarging the entry editor shrinks the table; keep the edited entry visible as the lowest row instead of hiding it
-        heightProperty().addListener((_, oldHeight, newHeight) -> {
-            if (newHeight.doubleValue() < oldHeight.doubleValue()) {
-                Platform.runLater(this::scrollFirstSelectedIntoView);
-            }
-        });
+        editedEntryVisibility = new EditedEntryVisibility(this, stateManager.getEditorShowing());
 
         // Enable sorting
         // Workaround for a JavaFX bug: https://bugs.openjdk.org/browse/JDK-8301761 (The sorting of the SortedList can become invalid)
@@ -444,6 +441,11 @@ public class MainTable extends TableView<BibEntryTableViewModel> {
                                        .map(cell -> Math.max(1, cell.getIndex() - firstVisible))
                                        .orElse(1);
         flow.scrollToTop(Math.max(0, lastMatch - fullyVisibleRows + 1));
+    }
+
+    @Subscribe
+    public void listen(FieldChangedEvent event) {
+        editedEntryVisibility.markEdited(event.getBibEntry());
     }
 
     private void scrollToNextMatchCategory() {
@@ -657,6 +659,7 @@ public class MainTable extends TableView<BibEntryTableViewModel> {
         wrapTextSubscription.unsubscribe();
         columnPreferencesApplier.unbind();
         columnPreferencesRecorder.unbind();
+        editedEntryVisibility.dispose();
         database.getDatabase().unregisterListener(this);
     }
 
