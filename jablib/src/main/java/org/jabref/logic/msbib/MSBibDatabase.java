@@ -11,9 +11,12 @@ import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.parsers.ParserConfigurationException;
 
+import org.jabref.logic.util.io.XmlParserFactory;
+import org.jabref.logic.util.io.XmlParserFactory.DoctypePolicy;
 import org.jabref.model.database.BibDatabase;
 import org.jabref.model.entry.BibEntry;
 
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.w3c.dom.Document;
@@ -33,15 +36,17 @@ public class MSBibDatabase {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(MSBibDatabase.class);
 
-    private final DocumentBuilderFactory factory;
+    private final @Nullable DocumentBuilderFactory factory;
 
     private Set<MSBibEntry> entriesForExport;
 
     /// Creates a [MSBibDatabase] for **import**
     public MSBibDatabase() {
         entriesForExport = new HashSet<>();
-        factory = DocumentBuilderFactory.newInstance();
-        factory.setNamespaceAware(true);
+        factory = XmlParserFactory.createDocumentBuilderFactory(DoctypePolicy.REJECT);
+        if (factory != null) {
+            factory.setNamespaceAware(true);
+        }
     }
 
     /// Creates a new [MSBibDatabase] for **export**.
@@ -67,7 +72,7 @@ public class MSBibDatabase {
         entriesForExport = new HashSet<>();
         Document inputDocument;
         try {
-            DocumentBuilder documentBuilder = factory.newDocumentBuilder();
+            DocumentBuilder documentBuilder = XmlParserFactory.createDocumentBuilder(factory);
             inputDocument = documentBuilder.parse(new InputSource(reader));
         } catch (ParserConfigurationException | SAXException | IOException e) {
             LOGGER.debug("Could not parse document", e);
@@ -103,7 +108,7 @@ public class MSBibDatabase {
     public Document getDomForExport() {
         Document document = null;
         try {
-            DocumentBuilder documentBuilder = factory.newDocumentBuilder();
+            DocumentBuilder documentBuilder = XmlParserFactory.createDocumentBuilder(factory);
             document = documentBuilder.newDocument();
 
             Element rootNode = document.createElementNS(NAMESPACE, PREFIX + "Sources");

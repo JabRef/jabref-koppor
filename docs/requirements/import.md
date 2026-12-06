@@ -336,6 +336,27 @@ Needs: impl, utest
 
 When the "New sublibrary based on AUX file" dialog opens, it fills in the AUX file that belongs to a `.tex` file in the library's LaTeX file directory (the library's directory if none is set).
 If several such AUX files exist, the most recently modified one is taken.
+## BibDesk and MSBib imports must disable external XML resources
+`req~import.xml-external-entities~1`
+
+BibDesk group imports must preserve standard plist DOCTYPE declarations without loading external DTDs or expanding entities.
+This compatibility requirement supersedes the issue's suggestion to reject every BibDesk DOCTYPE declaration.
+MSBib imports must reject DOCTYPE declarations, including when format recognition is bypassed.
+Parser configuration failures must prevent parsing with an unhardened factory.
+
+Origin: <https://github.com/JabRef/jabref/issues/17967>
+
+Needs: impl, utest
+
+## XML input parsers must disable external resource resolution
+`req~import.xml-input-resources~1`
+
+This applies to CSL metadata, Citavi, EndNote, Medline and MODS imports, PubMed search responses, and Zotero document preferences.
+DTD processing and external entity resolution must be disabled before parsing input.
+Resolvers must reject unapproved external resources.
+MathML transformations may resolve only their bundled stylesheet includes.
+Shared XML configuration must keep the declaration-allowing BibDesk policy separate from the DOCTYPE-rejecting MSBib policy.
+Unsupported security settings must disable transformation without preventing class initialization.
 
 Needs: impl, utest
 
