@@ -74,7 +74,7 @@ public class ChangeScanner {
         if (result.isInvalid()) {
             throw new IOException("Could not parse " + file + ": " + result.getErrorMessage());
         }
-        return DatabaseChangeList.compareAndGetChanges(database, result.getDatabaseContext(), databaseChangeResolverFactory);
+        return DatabaseChangeList.compareAndGetChanges(database, result.getDatabaseContext(), entryTypesManager, databaseChangeResolverFactory);
     }
 
     /// @return the given external changes sorted by the side they happened on, see [ChangeTriage#triage]

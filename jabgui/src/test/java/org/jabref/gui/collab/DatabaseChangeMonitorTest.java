@@ -460,21 +460,21 @@ class DatabaseChangeMonitorTest {
         // the same field changed differently in memory and in the copy
         entry.setField(StandardField.TITLE, "Memory");
         BibDatabaseContext copy = new BibDatabaseContext(new BibDatabase(List.of(new BibEntry().withCitationKey("a").withField(StandardField.TITLE, "Copy"))));
-        ChangeTriage.Triage triage = ChangeTriage.triage(baseline, DatabaseChangeList.compareAndGetChanges(databaseContext, copy, null), databaseContext, null);
+        ChangeTriage.Triage triage = ChangeTriage.triage(baseline, DatabaseChangeList.compareAndGetChanges(databaseContext, copy, new BibEntryTypesManager(), null), databaseContext, null);
         assertEquals(1, triage.bothSides().size());
         List<Boolean> outcomes = new ArrayList<>();
 
         // rejected: memory wins and the conflict is reported again next time
         monitor.completeReview(triage.bothSides(), triage.bothSides(), false, false, outcomes::add);
         assertEquals(Optional.of("Memory"), entry.getField(StandardField.TITLE));
-        ChangeTriage.Triage again = ChangeTriage.triage(monitor.getBaseline(), DatabaseChangeList.compareAndGetChanges(databaseContext, copy, null), databaseContext, null);
+        ChangeTriage.Triage again = ChangeTriage.triage(monitor.getBaseline(), DatabaseChangeList.compareAndGetChanges(databaseContext, copy, new BibEntryTypesManager(), null), databaseContext, null);
         assertEquals(1, again.bothSides().size());
 
         // accepted: the copy's value is applied and no longer a divergence
         again.bothSides().getFirst().accept();
         monitor.completeReview(again.bothSides(), again.bothSides(), false, false, outcomes::add);
         assertEquals(Optional.of("Copy"), entry.getField(StandardField.TITLE));
-        ChangeTriage.Triage settled = ChangeTriage.triage(monitor.getBaseline(), DatabaseChangeList.compareAndGetChanges(databaseContext, copy, null), databaseContext, null);
+        ChangeTriage.Triage settled = ChangeTriage.triage(monitor.getBaseline(), DatabaseChangeList.compareAndGetChanges(databaseContext, copy, new BibEntryTypesManager(), null), databaseContext, null);
         assertEquals(List.of(), settled.bothSides());
         assertEquals(List.of(false, true), outcomes);
     }
