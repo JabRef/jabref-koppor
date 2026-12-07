@@ -8,19 +8,19 @@ import org.jspecify.annotations.NullMarked;
 /// The text is held with real line breaks; encoding them for storage is up to the preferences.
 @NullMarked
 public record CustomizedPreviewStyle(String id, String name, String text) {
+    /// Legacy layout cycles reference the built-in style by [TextBasedPreviewLayout#NAME], so that doubles as its id.
+    private static final String DEFAULT_ID = TextBasedPreviewLayout.NAME;
+    private static final String DEFAULT_TEXT = TextBasedPreviewLayout.decodeNewlines(TextBasedPreviewLayout.DEFAULT);
+
     private static final int ID_LENGTH = 12;
 
     public CustomizedPreviewStyle(String name, String text) {
         this(newId(), name, text);
     }
 
-    /// The built-in style. Legacy layout cycles reference it by [TextBasedPreviewLayout#NAME], so that doubles as
-    /// its id. Created on demand rather than held in a constant, because its name is localized.
+    /// The built-in style. Created on demand rather than held in a constant, because its name is localized.
     public static CustomizedPreviewStyle createDefault() {
-        return new CustomizedPreviewStyle(
-                TextBasedPreviewLayout.NAME,
-                TextBasedPreviewLayout.defaultName(),
-                TextBasedPreviewLayout.decodeNewlines(TextBasedPreviewLayout.DEFAULT));
+        return new CustomizedPreviewStyle(DEFAULT_ID, TextBasedPreviewLayout.defaultName(), DEFAULT_TEXT);
     }
 
     public static String newId() {

@@ -112,7 +112,7 @@ public class PreviewPreferences {
             CustomizedPreviewStyle fallback = customizedPreviewStyles.isEmpty()
                                               ? CustomizedPreviewStyle.createDefault()
                                               : customizedPreviewStyles.getFirst();
-            return TextBasedPreviewLayout.of(fallback, LayoutFormatterPreferences.getDefault(), new JournalAbbreviationRepository());
+            return TextBasedPreviewLayout.fromStyle(fallback, LayoutFormatterPreferences.getDefault(), new JournalAbbreviationRepository());
         }
         return layoutCycle.get(layoutCyclePosition.getValue());
     }
