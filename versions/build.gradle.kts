@@ -37,8 +37,8 @@ val jbang = "0.144.0"
 extra["jbangVersion"] = jbang
 
 dependencies {
-    api(platform("ai.djl:bom:0.40.0"))
-    api(platform("com.konghq:unirest-java-bom:4.12.10"))
+    api(platform("ai.djl:bom:0.41.0"))
+    api(platform("com.konghq:unirest-java-bom:4.12.11"))
     api(platform("com.squareup.okhttp3:okhttp-bom:5.5.1"))
     api(platform("dev.langchain4j:langchain4j-bom:1.24.1"))
     api(enforcedPlatform("io.zonky.test.postgres:embedded-postgres-binaries-bom:19.0.0"))
@@ -64,7 +64,7 @@ dependencies.constraints {
 
     api("cc.jilt:jilt:1.9.2")
 
-    api("com.dlsc.gemsfx:gemsfx:4.18.0")
+    api("com.dlsc.gemsfx:gemsfx:4.18.1")
     api("com.dlsc.unitfx:unitfx:1.0.10")
     api("com.dlsc.pdfviewfx:pdfviewfx:3.6.2")
     api("com.fasterxml:aalto-xml:1.4.0")
@@ -107,7 +107,7 @@ dependencies.constraints {
     api("info.picocli:picocli-codegen:4.7.7")
     api("info.picocli:picocli:4.7.7")
     api("io.github.darvil82:terminal-text-formatter:2.3.0c")
-    api("io.github.classgraph:classgraph:6.0.2")
+    api("io.github.classgraph:classgraph:6.0.3")
     api("io.github.java-diff-utils:java-diff-utils:4.18")
     api("io.github.kusoroadeolu:veneer:1.3.3")
     api("io.github.stefanbratanov:jvm-openai:0.11.0")
@@ -182,7 +182,7 @@ dependencies.constraints {
     api("tech.units:indriya:2.2.4")
     api("tools.maran:svg:1.0.0")
     api("tools.maran:svg-materialdesign:1.0.1")
-    api("tools.maran:svgnode:2.0.1")
+    api("tools.maran:svgnode:2.1.0")
     api("us.hebi.graalvm:jfx-static-feature:1.2")
     api("us.hebi.graalvm:jfx-static-libs:$javafxDefault")
 }
