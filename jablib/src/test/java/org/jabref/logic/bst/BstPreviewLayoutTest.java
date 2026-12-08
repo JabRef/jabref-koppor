@@ -1,5 +1,7 @@
 package org.jabref.logic.bst;
 
+import java.io.IOException;
+import java.net.URISyntaxException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -136,6 +138,113 @@ class BstPreviewLayoutTest {
                                        .withField(StandardField.TITLE, "{{$\\notacommand$}} Modulator");
         String preview = bstPreviewLayout.generatePreview(entry, bibDatabaseContext);
         assertEquals("O.&nbsp;Kopp. notacommand modulator.", preview);
+    }
+
+    @Test
+    void multiLineStylePreambleIsNotShownInPreview(@TempDir Path tempDir) throws IOException {
+        Path bst = tempDir.resolve("multiline-preamble.bst");
+        Files.writeString(bst, """
+                ENTRY { title } {} {}
+                FUNCTION { begin.bib } {
+                  "\\providecommand{\\MRhref}[2]{%" write$ newline$
+                  "  \\href{http://www.ams.org/mathscinet-getitem?mr=#1}{#2}" write$ newline$
+                  "}" write$ newline$
+                }
+                FUNCTION { output.entry } {
+                  "\\bibitem{" cite$ * "}" * write$ newline$
+                  title write$ newline$
+                }
+                READ
+                EXECUTE { begin.bib }
+                ITERATE { output.entry }
+                """);
+        BstPreviewLayout bstPreviewLayout = new BstPreviewLayout(bst);
+        BibEntry entry = new BibEntry().withCitationKey("key")
+                                       .withField(StandardField.TITLE, "Thoughts on Development");
+
+        assertEquals("Thoughts on Development", bstPreviewLayout.generatePreview(entry, bibDatabaseContext));
+    }
+
+    @Test
+    void bibitemInFieldContentKeepsAuthorInPreview() throws URISyntaxException {
+        BstPreviewLayout bstPreviewLayout = new BstPreviewLayout(Path.of(BstPreviewLayoutTest.class.getResource("abbrv.bst").toURI()));
+        BibEntry entry = new BibEntry().withField(StandardField.AUTHOR, "Oliver Kopp")
+                                       .withField(StandardField.TITLE, "Using \\bibitem{key} in LaTeX");
+        String preview = bstPreviewLayout.generatePreview(entry, bibDatabaseContext);
+        assertEquals("O.&nbsp;Kopp. Using in latex.", preview);
+    }
+
+    @Test
+    void indentedBibitemAfterMultiLinePreambleShowsOnlyEntry(@TempDir Path tempDir) throws IOException {
+        Path bst = tempDir.resolve("indented-bibitem.bst");
+        Files.writeString(bst, """
+                ENTRY { title } {} {}
+                FUNCTION { begin.bib } {
+                  "\\providecommand{\\MRhref}[2]{%" write$ newline$
+                  "  \\href{http://www.ams.org/mathscinet-getitem?mr=#1}{#2}" write$ newline$
+                  "}" write$ newline$
+                }
+                FUNCTION { output.entry } {
+                  "  \\bibitem{" cite$ * "}" * write$ newline$
+                  title write$ newline$
+                }
+                READ
+                EXECUTE { begin.bib }
+                ITERATE { output.entry }
+                """);
+        BstPreviewLayout bstPreviewLayout = new BstPreviewLayout(bst);
+        BibEntry entry = new BibEntry().withCitationKey("key")
+                                       .withField(StandardField.TITLE, "Thoughts on Development");
+
+        assertEquals("Thoughts on Development", bstPreviewLayout.generatePreview(entry, bibDatabaseContext));
+    }
+
+    @Test
+    void bibitemOnSameLineAsBibliographyOpenerKeepsEntryText(@TempDir Path tempDir) throws IOException {
+        Path bst = tempDir.resolve("inline-opener.bst");
+        Files.writeString(bst, """
+                ENTRY { title } {} {}
+                FUNCTION { output.entry } {
+                  "\\begin{thebibliography}{1} \\bibitem{" cite$ * "} " * title * write$ newline$
+                }
+                READ
+                ITERATE { output.entry }
+                """);
+        BstPreviewLayout bstPreviewLayout = new BstPreviewLayout(bst);
+        BibEntry entry = new BibEntry().withCitationKey("key")
+                                       .withField(StandardField.TITLE, "Thoughts on Development");
+
+        assertEquals("Thoughts on Development", bstPreviewLayout.generatePreview(entry, bibDatabaseContext));
+    }
+
+    @Test
+    void setupCommandsOnSameLineAsBibitemKeepItalicEntryText(@TempDir Path tempDir) throws IOException {
+        Path bst = tempDir.resolve("inline-setup.bst");
+        Files.writeString(bst, """
+                ENTRY { title } {} {}
+                FUNCTION { output.entry } {
+                  "\\begin{thebibliography}{1}\\providecommand{\\foo}[1]{#1}\\bibitem{" cite$ * "} " *
+                  "{\\em " * title * "}" * write$ newline$
+                  "\\end{thebibliography}" write$ newline$
+                }
+                READ
+                ITERATE { output.entry }
+                """);
+        BstPreviewLayout bstPreviewLayout = new BstPreviewLayout(bst);
+        BibEntry entry = new BibEntry().withCitationKey("key")
+                                       .withField(StandardField.TITLE, "Thoughts on Development");
+
+        assertEquals("<em>Thoughts on Development</em>", bstPreviewLayout.generatePreview(entry, bibDatabaseContext));
+    }
+
+    @Test
+    void entryTypeUnknownToStyleShowsEmptyPreview() throws URISyntaxException {
+        BstPreviewLayout bstPreviewLayout = new BstPreviewLayout(Path.of(BstPreviewLayoutTest.class.getResource("IEEEtran.bst").toURI()));
+        BibEntry entry = new BibEntry(new UnknownEntryType("weirdtype"))
+                .withCitationKey("key")
+                .withField(StandardField.TITLE, "Thoughts on Development");
+
+        assertEquals("", bstPreviewLayout.generatePreview(entry, bibDatabaseContext));
     }
 
     @Test
