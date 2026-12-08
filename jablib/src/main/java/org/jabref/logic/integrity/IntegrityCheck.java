@@ -40,6 +40,7 @@ public class IntegrityCheck {
                 new CitationKeyDuplicationChecker(bibDatabaseContext.getDatabase()),
                 new LatexSpecialCharacterChecker(bibDatabaseContext),
                 new LatexIntegrityChecker(bibDatabaseContext.getDatabase()::resolveForStrings),
+                new RedundantUrlChecker(),
                 new JournalInAbbreviationListChecker(StandardField.JOURNAL, journalAbbreviationRepository)));
 
         if (bibDatabaseContext.isBiblatexMode()) {
