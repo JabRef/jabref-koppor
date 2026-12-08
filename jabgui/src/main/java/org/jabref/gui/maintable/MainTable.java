@@ -58,6 +58,7 @@ import org.jabref.gui.preferences.GuiPreferences;
 import org.jabref.gui.preview.ClipboardContentGenerator;
 import org.jabref.gui.search.MatchCategory;
 import org.jabref.gui.theme.StyleClasses;
+import org.jabref.gui.util.BindingsHelper;
 import org.jabref.gui.util.ControlHelper;
 import org.jabref.gui.util.CustomLocalDragboard;
 import org.jabref.gui.util.DragDrop;
@@ -74,10 +75,13 @@ import org.jabref.logic.util.io.FileUtil;
 import org.jabref.model.database.BibDatabaseContext;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.BibEntryTypesManager;
+import org.jabref.model.entry.event.FieldChangedEvent;
 import org.jabref.model.entry.field.StandardField;
 import org.jabref.model.entry.identifier.DOI;
 import org.jabref.model.entry.types.StandardEntryType;
 
+import com.google.common.eventbus.Subscribe;
+import com.tobiasdiez.easybind.Subscription;
 import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -89,9 +93,11 @@ public class MainTable extends TableView<BibEntryTableViewModel> {
     private static final PseudoClass MATCHING_SEARCH_NOT_GROUPS = PseudoClass.getPseudoClass("matching-search-not-groups");
     private static final PseudoClass MATCHING_GROUPS_NOT_SEARCH = PseudoClass.getPseudoClass("matching-groups-not-search");
     private static final PseudoClass NOT_MATCHING_SEARCH_AND_GROUPS = PseudoClass.getPseudoClass("not-matching-search-and-groups");
+    private static final PseudoClass WRAP_TEXT = PseudoClass.getPseudoClass("wrap-text");
 
     private final LibraryTab libraryTab;
     private final StateManager stateManager;
+    private final EditedEntryVisibility editedEntryVisibility;
     private final BibDatabaseContext database;
     private final GuiPreferences preferences;
     private final DialogService dialogService;
@@ -104,6 +110,7 @@ public class MainTable extends TableView<BibEntryTableViewModel> {
     private final ClipboardContentGenerator clipboardContentGenerator;
     private final ColumnPreferencesApplier columnPreferencesApplier;
     private final ColumnPreferencesRecorder columnPreferencesRecorder;
+    private final Subscription wrapTextSubscription;
 
     private long lastKeyPressTime;
     private String columnSearchTerm;
@@ -135,7 +142,8 @@ public class MainTable extends TableView<BibEntryTableViewModel> {
         this.filePreferences = preferences.getFilePreferences();
         this.importHandler = importHandler;
         this.nativeDesktop = nativeDesktop;
-        this.clipboardContentGenerator = new ClipboardContentGenerator(preferences.getPreviewPreferences(), preferences.getLayoutFormatterPreferences(), journalAbbreviationRepository);
+        this.clipboardContentGenerator = new ClipboardContentGenerator(preferences.getPreviewPreferences());
+        wrapTextSubscription = BindingsHelper.includePseudoClassWhen(this, WRAP_TEXT, preferences.getWorkspacePreferences().wrapMainTableTextProperty());
 
         MainTablePreferences mainTablePreferences = preferences.getMainTablePreferences();
 
@@ -153,7 +161,8 @@ public class MainTable extends TableView<BibEntryTableViewModel> {
                 preferences.getMainTableColumnPreferences(),
                 dialogService,
                 stateManager,
-                taskExecutor);
+                taskExecutor,
+                nativeDesktop);
 
         this.columnPreferencesApplier = new ColumnPreferencesApplier(this, mainTableColumnFactory, mainTablePreferences);
         columnPreferencesApplier.bind();
@@ -232,6 +241,8 @@ public class MainTable extends TableView<BibEntryTableViewModel> {
         libraryTab.getLoading().addListener((_, _, _) -> updatePlaceholder(placeholderBox, loadingPlaceholder));
 
         model.searchResultsVersionProperty().addListener(_ -> showSearchMatchesIfNoneVisible());
+
+        editedEntryVisibility = new EditedEntryVisibility(this, stateManager.getEditorShowing());
 
         // Enable sorting
         // Workaround for a JavaFX bug: https://bugs.openjdk.org/browse/JDK-8301761 (The sorting of the SortedList can become invalid)
@@ -383,6 +394,11 @@ public class MainTable extends TableView<BibEntryTableViewModel> {
         flow.scrollToTop(Math.max(0, lastMatch - fullyVisibleRows + 1));
     }
 
+    @Subscribe
+    public void listen(FieldChangedEvent event) {
+        editedEntryVisibility.markEdited(event.getBibEntry());
+    }
+
     private void scrollToNextMatchCategory() {
         BibEntryTableViewModel selectedEntry = getSelectionModel().getSelectedItem();
         if (selectedEntry == null) {
@@ -427,9 +443,9 @@ public class MainTable extends TableView<BibEntryTableViewModel> {
         EditAction copyAction = new EditAction(StandardActions.COPY, () -> libraryTab, stateManager);
         EditAction cutAction = new EditAction(StandardActions.CUT, () -> libraryTab, stateManager);
         EditAction deleteAction = new EditAction(StandardActions.DELETE_ENTRY, () -> libraryTab, stateManager);
-        OpenUrlAction openUrlAction = new OpenUrlAction(dialogService, stateManager, preferences);
-        OpenSelectedEntriesFilesAction openSelectedEntriesFilesActionFileAction = new OpenSelectedEntriesFilesAction(dialogService, stateManager, preferences, taskExecutor);
-        MergeWithFetchedEntryAction mergeWithFetchedEntryAction = new MergeWithFetchedEntryAction(dialogService, stateManager, taskExecutor, preferences);
+        OpenUrlAction openUrlAction = new OpenUrlAction(dialogService, stateManager, preferences, nativeDesktop);
+        OpenSelectedEntriesFilesAction openSelectedEntriesFilesActionFileAction = new OpenSelectedEntriesFilesAction(dialogService, stateManager, preferences, taskExecutor, nativeDesktop);
+        MergeWithFetchedEntryAction mergeWithFetchedEntryAction = new MergeWithFetchedEntryAction(dialogService, stateManager, taskExecutor, preferences, nativeDesktop);
         LookupIdentifierAction<DOI> lookupIdentifierAction = new LookupIdentifierAction<>(new CrossRef(preferences.getImporterPreferences()), stateManager, dialogService, taskExecutor);
 
         KeyBindingDispatcher keyBindingDispatcher = new KeyBindingDispatcher(keyBindings)
@@ -591,8 +607,10 @@ public class MainTable extends TableView<BibEntryTableViewModel> {
     }
 
     public void dispose() {
+        wrapTextSubscription.unsubscribe();
         columnPreferencesApplier.unbind();
         columnPreferencesRecorder.unbind();
+        editedEntryVisibility.dispose();
         database.getDatabase().unregisterListener(this);
     }
 
