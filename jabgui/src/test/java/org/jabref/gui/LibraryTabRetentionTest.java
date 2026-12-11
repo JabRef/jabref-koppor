@@ -8,7 +8,6 @@ import java.util.TreeSet;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
-import java.util.prefs.BackingStoreException;
 import java.util.prefs.Preferences;
 
 import javafx.beans.property.SimpleBooleanProperty;
@@ -376,7 +375,7 @@ class LibraryTabRetentionTest {
     }
 
     @Test
-    void closedTabWithRealWorkspacePreferencesIsReleased() throws BackingStoreException {
+    void closedTabWithRealWorkspacePreferencesIsReleased() throws Exception {
         Preferences preferencesNode = Preferences.userRoot().node("/org/jabref-retention-test-" + UUID.randomUUID());
         try {
             JabRefGuiPreferences realPreferences = new JabRefGuiPreferences(preferencesNode);

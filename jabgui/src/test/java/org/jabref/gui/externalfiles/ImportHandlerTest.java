@@ -615,7 +615,7 @@ class ImportHandlerTest {
 
     @Test
     @ExtendWith(JavaFxExtension.class)
-    void droppedInvalidBibFileShowsWarning(@TempDir Path directory) throws IOException {
+    void droppedInvalidBibFileShowsWarning(@TempDir Path directory) throws Exception {
         when(bibDatabaseContext.getDatabasePath()).thenReturn(Optional.empty());
         Path file = directory.resolve("invalid.bib");
         Files.writeString(file, "@article{broken, title={unclosed}");

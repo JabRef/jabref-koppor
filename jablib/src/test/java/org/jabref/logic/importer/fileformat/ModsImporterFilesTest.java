@@ -7,7 +7,6 @@ import java.util.Optional;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 
-import org.jabref.logic.importer.ImportException;
 import org.jabref.logic.importer.ImportFormatPreferences;
 import org.jabref.model.entry.Author;
 import org.jabref.model.entry.AuthorList;
@@ -44,18 +43,18 @@ class ModsImporterFilesTest {
 
     @ParameterizedTest
     @MethodSource("fileNames")
-    void isRecognizedFormat(String fileName) throws IOException {
+    void isRecognizedFormat(String fileName) throws Exception {
         ImporterTestEngine.testIsRecognizedFormat(new ModsImporter(importFormatPreferences), fileName);
     }
 
     @ParameterizedTest
     @MethodSource("fileNames")
-    void importEntries(String fileName) throws ImportException, IOException {
+    void importEntries(String fileName) throws Exception {
         ImporterTestEngine.testImportEntries(new ModsImporter(importFormatPreferences), fileName, FILE_ENDING);
     }
 
     @Test
-    void importsLegacyNamesAndDeduplicatesEquivalentRoleTerms() throws IOException {
+    void importsLegacyNamesAndDeduplicatesEquivalentRoleTerms() throws Exception {
         String xml = """
                 <mods xmlns="http://www.loc.gov/mods/v3">
                     <name>
@@ -104,7 +103,7 @@ class ModsImporterFilesTest {
     }
 
     @Test
-    void importsCorporateNameWithoutTypedDatePart() throws IOException {
+    void importsCorporateNameWithoutTypedDatePart() throws Exception {
         String xml = """
                 <mods xmlns="http://www.loc.gov/mods/v3">
                     <name type="corporate">
@@ -122,7 +121,7 @@ class ModsImporterFilesTest {
     }
 
     @Test
-    void importsFamilyNameWhenOnlySuffixIsPresent() throws IOException {
+    void importsFamilyNameWhenOnlySuffixIsPresent() throws Exception {
         String xml = """
                 <mods xmlns="http://www.loc.gov/mods/v3">
                     <name type="personal">
@@ -144,7 +143,7 @@ class ModsImporterFilesTest {
     }
 
     @Test
-    void rejectsExternalEntities() throws IOException {
+    void rejectsExternalEntities() throws Exception {
         String xmlWithExternalEntity = """
                 <!DOCTYPE modsCollection [<!ENTITY entity SYSTEM "file:///not-accessed">]>
                 <modsCollection><mods><titleInfo><title>&entity;</title></titleInfo></mods></modsCollection>
