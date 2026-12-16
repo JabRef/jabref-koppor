@@ -1,9 +1,7 @@
 package org.jabref.logic.importer.fileformat;
 
 import java.io.BufferedReader;
-import java.io.IOException;
 import java.io.Reader;
-import java.net.URISyntaxException;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
@@ -19,6 +17,7 @@ import org.jabref.model.entry.types.StandardEntryType;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -28,13 +27,13 @@ class RISImporterTest {
     private RisImporter importer = new RisImporter();
 
     @Test
-    void ifNotRecognizedFormat() throws IOException, URISyntaxException {
+    void ifNotRecognizedFormat() throws Exception {
         Path file = Path.of(RISImporterTest.class.getResource("RisImporterCorrupted.ris").toURI());
         assertFalse(importer.isRecognizedFormat(file));
     }
 
     @Test
-    void serialNumberOfABookIsImportedAsIsbn() throws IOException {
+    void serialNumberOfABookIsImportedAsIsbn() throws Exception {
         BibEntry entry = importOne("""
                 TY  - BOOK
                 ED  - Kempf, Ute
@@ -50,7 +49,7 @@ class RISImporterTest {
     }
 
     @Test
-    void serialNumberOfABookChapterIsImportedAsIsbn() throws IOException {
+    void serialNumberOfABookChapterIsImportedAsIsbn() throws Exception {
         BibEntry entry = importOne("""
                 TY  - CHAP
                 SN  - 978-1-4822-5326-9
@@ -65,7 +64,7 @@ class RISImporterTest {
 
     @ParameterizedTest
     @CsvSource({"BOOK, isbn: 978-3-932869-19-8", "CHAP, IsSn : 978-3-932869-19-8"})
-    void serialNumberLabelsAreRemovedFromBooksAndChapters(String risType, String serialNumber) throws IOException {
+    void serialNumberLabelsAreRemovedFromBooksAndChapters(String risType, String serialNumber) throws Exception {
         BibEntry entry = importOne("""
                 TY  - %s
                 SN  - %s
@@ -77,7 +76,7 @@ class RISImporterTest {
 
     @ParameterizedTest
     @CsvSource({"EBOOK, Book", "ECHAP, InCollection"})
-    void electronicBooksAndChaptersImportSerialNumberAsIsbn(String risType, StandardEntryType expectedType) throws IOException {
+    void electronicBooksAndChaptersImportSerialNumberAsIsbn(String risType, StandardEntryType expectedType) throws Exception {
         BibEntry entry = importOne("""
                 TY  - %s
                 SN  - ISBN: 978-3-932869-19-8
@@ -90,7 +89,7 @@ class RISImporterTest {
     }
 
     @Test
-    void serialNumberIsImportedAsIsbnWhenItComesBeforeTheType() throws IOException {
+    void serialNumberIsImportedAsIsbnWhenItComesBeforeTheType() throws Exception {
         BibEntry entry = importOne("""
                 SN  - 978-3-932869-19-8
                 TY  - BOOK
@@ -103,8 +102,8 @@ class RISImporterTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"JOUR", "MGZN", "CONF", "THES", "RPRT", "GEN"})
-    void serialNumberOfOtherEntryTypesStaysIssn(String risType) throws IOException {
+    @ValueSource(strings = {"JOUR", "MGZN", "CONF", "THES", "RPRT", "GEN"})
+    void serialNumberOfOtherEntryTypesStaysIssn(String risType) throws Exception {
         BibEntry entry = importOne("""
                 TY  - %s
                 SN  - 1537-744X
@@ -117,7 +116,7 @@ class RISImporterTest {
     }
 
     @Test
-    void accessionNumberDoesNotOverwriteIssueNumber() throws IOException {
+    void accessionNumberDoesNotOverwriteIssueNumber() throws Exception {
         String ris = """
                 TY  - JOUR
                 VL  - 28
@@ -135,7 +134,7 @@ class RISImporterTest {
 
     // [utest->req~ris.secondary-author~1]
     @Test
-    void secondaryAuthorsImportAsEditors() throws IOException {
+    void secondaryAuthorsImportAsEditors() throws Exception {
         BibEntry entry = importOne("""
                 TY  - BOOK
                 AU  - Smith, Jane
@@ -150,7 +149,7 @@ class RISImporterTest {
 
     // [utest->req~ris.pdf-links~1]
     @Test
-    void importsRepeatedAndSemicolonSeparatedPdfLinks() throws IOException {
+    void importsRepeatedAndSemicolonSeparatedPdfLinks() throws Exception {
         BibEntry entry = importOne("""
                 TY  - JOUR
                 UR  - https://example.org/article
@@ -168,7 +167,7 @@ class RISImporterTest {
 
     // [utest->req~ris.record-terminator~1]
     @Test
-    void terminatorInFieldValueDoesNotSplitRecord() throws IOException {
+    void terminatorInFieldValueDoesNotSplitRecord() throws Exception {
         List<BibEntry> entries = importer.importDatabase("""
                 TY  - JOUR
                 TI  - LASER  - calibration
@@ -191,7 +190,7 @@ class RISImporterTest {
             "PY  - 2020, Y1  - /05//, MAY",
             "Y1  - /05//, PY  - 2020/11//, NOVEMBER"
     })
-    void monthOnlyDateDoesNotReplaceYear(String firstTag, String secondTag, Month expected) throws IOException {
+    void monthOnlyDateDoesNotReplaceYear(String firstTag, String secondTag, Month expected) throws Exception {
         BibEntry entry = importOne("""
                 TY  - JOUR
                 %s
@@ -206,7 +205,7 @@ class RISImporterTest {
     // [utest->req~ris.month-only-date~1]
     @ParameterizedTest
     @CsvSource({"Y1  - 2020///, Y2", "Y1  - 2020///, DA", "'', Y2"})
-    void ignoresMonthOnlySecondaryDatesAndLowerPriorityDates(String yearTag, String monthTag) throws IOException {
+    void ignoresMonthOnlySecondaryDatesAndLowerPriorityDates(String yearTag, String monthTag) throws Exception {
         BibEntry entry = importOne("""
                 TY  - JOUR
                 TI  - An article
@@ -219,7 +218,7 @@ class RISImporterTest {
         assertEquals(Optional.empty(), entry.getMonth());
     }
 
-    private BibEntry importOne(String ris) throws IOException {
+    private BibEntry importOne(String ris) throws Exception {
         var entries = importer.importDatabase(ris).getDatabase().getEntries();
         assertEquals(1, entries.size());
         return entries.getFirst();
