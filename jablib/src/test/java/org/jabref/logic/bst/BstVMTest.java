@@ -41,6 +41,12 @@ public class BstVMTest {
     }
 
     @Test
+    void entryFieldsMayContainHyphens() {
+        BstVM vm = new BstVM("ENTRY { ctrl-article-title } {} {}");
+        assertEquals(Set.of("ctrl-article-title"), vm.getEntryFields());
+    }
+
+    @Test
     void fieldSelectionIncludesAliasesAndDateParts() {
         var selection = StyleFieldSelection.forFieldNames(new BstVM("ENTRY { journal date } {} {}").getEntryFields()).orElseThrow();
 
@@ -218,6 +224,38 @@ public class BstVMTest {
         assertEquals("A Colorful Morning", vm.getContext().stack().pop());
         assertEquals("Colorful Morning", vm.getContext().stack().pop());
         assertEquals(0, vm.getContext().stack().size());
+    }
+
+    @Test
+    void subtractionWithSpaceAfterNameSubtracts() {
+        BstVM vm = new BstVM("""
+                INTEGERS { a b }
+                FUNCTION { test } {
+                  #5 'a :=
+                  #2 'b :=
+                  a b - int.to.str$ write$
+                }
+                READ
+                EXECUTE { test }
+                """);
+
+        assertEquals("3", vm.render(List.of(defaultTestEntry())));
+    }
+
+    @Test
+    void identifiersMayContainConsecutiveAndTrailingHyphens() {
+        BstVM vm = new BstVM("""
+                INTEGERS { b- b--c }
+                FUNCTION { output--value- } {
+                  #5 'b- :=
+                  #2 'b--c :=
+                  b- b--c - int.to.str$ write$
+                }
+                READ
+                EXECUTE { output--value- }
+                """);
+
+        assertEquals("3", vm.render(List.of(defaultTestEntry())));
     }
 
     @Test
