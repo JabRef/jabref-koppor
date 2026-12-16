@@ -16,6 +16,7 @@ Note that this project **does not** adhere to [Semantic Versioning](https://semv
 - We added an integrity check that reports a URL and visit date made redundant by the entry's DOI. [#802](https://github.com/JabRef/jabref-koppor/pull/802)
 - We added an integrity check for URLs and visit dates on published papers and URLs repeating the DOI. [#802](https://github.com/JabRef/jabref-koppor/pull/802)
 - We added restoring of the library tab and entry that were selected when JabRef was closed. [#16911](https://github.com/JabRef/jabref/pull/16911)
+- We added restricting the columns of the consistency check to the fields a biblatex `.bbx` or `.cbx` style uses. [#17710](https://github.com/JabRef/jabref/pull/17710)
 
 ### Changed
 
