@@ -70,8 +70,8 @@ dependencies.constraints {
     api("com.fasterxml:aalto-xml:1.4.0")
     api("com.github.ben-manes.caffeine:caffeine:3.3.1")
     api("com.github.javakeyring:java-keyring:1.0.4")
-    api("com.github.javaparser:javaparser-core:3.28.2")
-    api("com.github.javaparser:javaparser-symbol-solver-core:3.28.2")
+    api("com.github.javaparser:javaparser-core:3.29.0")
+    api("com.github.javaparser:javaparser-symbol-solver-core:3.29.0")
     api("com.github.sialcasa.mvvmFX:mvvmfx-validation:f195849ca9") //jitpack
 
     // Kept apart by the blank lines: next to a neighbouring entry, every version bump of that entry
@@ -79,7 +79,7 @@ dependencies.constraints {
     // In-flight test of github.com/dlsc-software-consulting-gmbh/PDFViewFX/pull/48: latest commit of its branch (Gradle re-checks snapshots every 24 h; --refresh-dependencies forces it); gradle/modules.properties points com.dlsc.pdfviewfx here
     api("com.github.koppor.PDFViewFX:pdfviewfx:annotations-SNAPSHOT") //jitpack
 
-    api("com.google.errorprone:error_prone_core:2.53.0")
+    api("com.google.errorprone:error_prone_core:2.54.0")
     api("com.google.guava:guava:33.8.0-jre")
     api("com.googlecode.plist:dd-plist:1.32.0")
     api("com.h2database:h2-mvstore:2.5.252")
