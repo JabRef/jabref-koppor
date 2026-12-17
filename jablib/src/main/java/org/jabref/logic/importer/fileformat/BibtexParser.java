@@ -490,21 +490,32 @@ public class BibtexParser implements Parser {
             // Since each static group has their own dict element, we iterate through them
             for (int i = 0; i < dictList.getLength(); i++) {
                 Element dictElement = (Element) dictList.item(i);
-                NodeList keyList = dictElement.getElementsByTagName("key");
-                NodeList stringList = dictElement.getElementsByTagName("string");
-
+                NodeList children = dictElement.getChildNodes();
                 String groupName = null;
                 String citationKeys = null;
-
-                // Retrieves group name and group entries and adds these to the metadata
-                for (int j = 0; j < keyList.getLength(); j++) {
-                    if (keyList.item(j).getTextContent().matches("group name")) {
-                        groupName = stringList.item(j).getTextContent();
-                    } else if (keyList.item(j).getTextContent().matches("keys")) {
-                        citationKeys = stringList.item(j).getTextContent(); // adds group entries
+                String key = null;
+                for (int j = 0; j < children.getLength(); j++) {
+                    if (!(children.item(j) instanceof Element element)) {
+                        continue;
+                    }
+                    if ("key".equals(element.getTagName())) {
+                        key = element.getTextContent();
+                    } else {
+                        if ("string".equals(element.getTagName()) && key != null) {
+                            switch (key) {
+                                case "group name" ->
+                                        groupName = element.getTextContent();
+                                case "keys" ->
+                                        citationKeys = element.getTextContent();
+                            }
+                        }
+                        key = null;
                     }
                 }
-                // Adds the group name and citation keys to the field so all the entries can be added in the groups once parsed
+                if (groupName == null || citationKeys == null) {
+                    parserResult.addWarning(Localization.lang("Skipped incomplete BibDesk group"));
+                    continue;
+                }
                 parsedBibDeskGroups.putIfAbsent(groupName, citationKeys);
             }
         } catch (ParserConfigurationException | IOException | SAXException e) {
