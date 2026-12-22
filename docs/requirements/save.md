@@ -60,6 +60,11 @@ Needs: impl, utest
 
 When the user accepts or merges changes from a backup while opening a library, the resulting library differs from the file on disk.
 The library must open as modified, so that closing it asks the user to save and the accepted content is not lost.
+## Backup review must let users reveal the compared file for any change
+`req~jabgui.autosaveandbackup.reveal-reviewed-file~1`
+
+The **On disk** link reveals the backup used for the comparison, regardless of the selected change.
+It uses the platform file browser to select the backup where file selection is supported, including when a custom directory-opening command is configured.
 
 Needs: impl, utest
 
