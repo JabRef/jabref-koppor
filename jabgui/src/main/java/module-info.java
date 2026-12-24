@@ -43,8 +43,6 @@ open module org.jabref {
     requires de.saxsys.mvvmfx.validation;
 
     requires org.controlsfx.controls;
-    requires org.fxmisc.flowless;
-    requires org.fxmisc.richtext;
 
     requires org.kordamp.ikonli.core;
     requires org.kordamp.ikonli.javafx;
@@ -57,8 +55,6 @@ open module org.jabref {
             with org.jabref.gui.icon.JabRefIkonHandler;
     provides org.kordamp.ikonli.IkonProvider
             with JabRefIconProvider;
-
-    requires reactfx;
 
     requires tools.maran.svg;
     requires tools.maran.svg.materialdesign;
@@ -137,6 +133,7 @@ open module org.jabref {
     // requires com.ibm.icu;
 
     requires flexmark;
+    requires flexmark.ext.tables;
     requires flexmark.html2md.converter;
     requires flexmark.util.ast;
     requires flexmark.util.collection;
@@ -170,13 +167,16 @@ open module org.jabref {
 
     // requires net.harawata.appdirs;
     // requires com.sun.jna;
-    requires com.sun.jna.platform;
 
     requires org.eclipse.jgit;
     // uses org.eclipse.jgit.transport.SshSessionFactory;
     // uses org.eclipse.jgit.lib.Signer;
 
     requires org.jspecify;
+
+    // region nimbusds / OAuth2
+    requires oauth2.oidc.sdk;
+    // endregion
 
     // region: other libraries (alphabetically)
     // requires cuid;
