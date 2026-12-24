@@ -36,7 +36,7 @@ class OpenConsoleActionTest {
         OpenConsoleAction action = new OpenConsoleAction(stateManager, preferences, null, mock(NativeDesktop.class));
         action.execute();
         verify(stateManager, times(1)).getActiveDatabase();
-        verify(current, times(1)).getDatabasePath();
+        verify(current, times(1)).getPathOnDisk();
     }
 
     @Test
@@ -44,7 +44,7 @@ class OpenConsoleActionTest {
         OpenConsoleAction action = new OpenConsoleAction(() -> other, stateManager, preferences, null, mock(NativeDesktop.class));
         action.execute();
         verify(stateManager, never()).getActiveDatabase();
-        verify(other, times(1)).getDatabasePath();
+        verify(other, times(1)).getPathOnDisk();
     }
 
     @Test
@@ -52,6 +52,6 @@ class OpenConsoleActionTest {
         OpenConsoleAction action = new OpenConsoleAction(() -> null, stateManager, preferences, null, mock(NativeDesktop.class));
         action.execute();
         verify(stateManager, times(1)).getActiveDatabase();
-        verify(current, times(1)).getDatabasePath();
+        verify(current, times(1)).getPathOnDisk();
     }
 }
