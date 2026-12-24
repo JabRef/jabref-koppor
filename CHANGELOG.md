@@ -11,6 +11,7 @@ Note that this project **does not** adhere to [Semantic Versioning](https://semv
 
 ### Added
 
+- We added a new export format "Simple HTML (Velocity)" (`simplehtml-velocity`), the first export based on the [Apache Velocity](https://velocity.apache.org/) template engine, which will gradually replace the `.layout`-based export format. [#12418](https://github.com/JabRef/jabref/issues/12418)
 - We added BibTeX syntax highlighting when reviewing backup and external library changes. [#18172](https://github.com/JabRef/jabref/pull/18172)
 
 ### Changed
