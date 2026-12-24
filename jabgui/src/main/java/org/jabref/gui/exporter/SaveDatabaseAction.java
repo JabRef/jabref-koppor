@@ -25,6 +25,7 @@ import org.jabref.gui.LibraryTab;
 import org.jabref.gui.StateManager;
 import org.jabref.gui.autosaveandbackup.AutosaveManager;
 import org.jabref.gui.autosaveandbackup.BackupManager;
+import org.jabref.gui.desktop.os.NativeDesktop;
 import org.jabref.gui.git.GitAutoSync;
 import org.jabref.gui.git.GitPullScheduler;
 import org.jabref.gui.maintable.BibEntryTableViewModel;
@@ -32,6 +33,7 @@ import org.jabref.gui.maintable.columns.MainTableColumn;
 import org.jabref.gui.preferences.GuiPreferences;
 import org.jabref.gui.util.FileDialogConfiguration;
 import org.jabref.gui.util.UiTaskExecutor;
+import org.jabref.logic.directorylibrary.DirectoryLibrarySynchronizer;
 import org.jabref.logic.exporter.AtomicFileWriter;
 import org.jabref.logic.exporter.BibDatabaseWriter;
 import org.jabref.logic.exporter.BibWriter;
@@ -68,6 +70,7 @@ public class SaveDatabaseAction {
     private final LibraryTab libraryTab;
     private final DialogService dialogService;
     private final GuiPreferences preferences;
+    private final NativeDesktop nativeDesktop;
     private final BibEntryTypesManager entryTypesManager;
     private final StateManager stateManager;
     private final JournalAbbreviationRepository journalAbbreviationRepository;
@@ -97,7 +100,8 @@ public class SaveDatabaseAction {
                 stateManager,
                 journalAbbreviationRepository,
                 Injector.instantiateModelOrService(GitHandlerRegistry.class),
-                Injector.instantiateModelOrService(TaskExecutor.class));
+                Injector.instantiateModelOrService(TaskExecutor.class),
+                Injector.instantiateModelOrService(NativeDesktop.class));
     }
 
     public SaveDatabaseAction(LibraryTab libraryTab,
@@ -107,7 +111,8 @@ public class SaveDatabaseAction {
                               StateManager stateManager,
                               JournalAbbreviationRepository journalAbbreviationRepository,
                               GitHandlerRegistry gitHandlerRegistry,
-                              TaskExecutor taskExecutor) {
+                              TaskExecutor taskExecutor,
+                              NativeDesktop nativeDesktop) {
         this.libraryTab = libraryTab;
         this.dialogService = dialogService;
         this.preferences = preferences;
@@ -116,6 +121,7 @@ public class SaveDatabaseAction {
         this.journalAbbreviationRepository = journalAbbreviationRepository;
         this.gitHandlerRegistry = gitHandlerRegistry;
         this.taskExecutor = taskExecutor;
+        this.nativeDesktop = nativeDesktop;
     }
 
     public SaveResult save() {
@@ -264,7 +270,26 @@ public class SaveDatabaseAction {
         return selectedPath;
     }
 
+    public static String joinPaths(List<Path> files) {
+        return files.stream().map(Path::toString).collect(Collectors.joining("\n"));
+    }
+
     private SaveResult save(BibDatabaseContext bibDatabaseContext, SaveDatabaseMode mode, boolean mayAutoCommit) {
+        if (bibDatabaseContext.getLocation() == DatabaseLocation.DIRECTORY) {
+            // A directory library persists into its sidecar files; saving means flushing the
+            // debounced writes, never writing a .bib ("Save as" remains the explicit snapshot)
+            // [impl->req~directory-library.write-back~2]
+            List<Path> unwritable = Optional.ofNullable(bibDatabaseContext.getDirectorySynchronizer())
+                                            .map(DirectoryLibrarySynchronizer::flush)
+                                            .orElse(List.of());
+            if (!unwritable.isEmpty()) {
+                dialogService.showErrorDialogAndWait(Localization.lang("Save library"),
+                        Localization.lang("Could not write the changes to the following files: %0", joinPaths(unwritable)));
+                return SaveResult.FAILURE;
+            }
+            dialogService.notify(Localization.lang("Library saved"));
+            return SaveResult.SUCCESS;
+        }
         Optional<Path> databasePath = bibDatabaseContext.getDatabasePath();
         if (databasePath.isEmpty()) {
             Optional<Path> savePath = askForSavePath();
@@ -280,6 +305,11 @@ public class SaveDatabaseAction {
         }
 
         synchronized (libraryTab) {
+            if (mode == SaveDatabaseMode.SILENT && libraryTab.isClosingOrClosed()) {
+                // The user may discard the changes, or has already done so
+                LOGGER.debug("Not autosaving {}, because its tab is being closed", targetPath);
+                return SaveResult.FAILURE;
+            }
             if (libraryTab.isSaving()) {
                 // Another thread is already writing this library; that save is still in flight.
                 return SaveResult.ALREADY_SAVING;
@@ -337,7 +367,8 @@ public class SaveDatabaseAction {
                 gitHandlerRegistry,
                 taskExecutor,
                 preferences,
-                stateManager);
+                stateManager,
+                nativeDesktop);
         if (databaseContext.getMetaData().isGitAutoPush()) {
             gitAutoSync.commitAndPush(targetPath, databaseContext);
         } else {

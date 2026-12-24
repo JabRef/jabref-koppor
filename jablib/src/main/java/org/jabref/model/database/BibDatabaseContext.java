@@ -33,7 +33,6 @@ import org.jabref.logic.util.io.BackupFileUtil;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.metadata.MetaData;
 
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -47,7 +46,6 @@ import org.slf4j.LoggerFactory;
 /// To get an instance for a .bib file, use [org.jabref.logic.importer.fileformat.BibtexParser].
 ///
 @AllowedToUseLogic("because it needs access to shared database features")
-@NullMarked
 public class BibDatabaseContext {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(BibDatabaseContext.class);
@@ -77,6 +75,9 @@ public class BibDatabaseContext {
 
     @Nullable
     private DirectoryLibrarySynchronizer directorySynchronizer;
+
+    @Nullable
+    private CoarseChangeFilter directoryListener;
 
     private DatabaseLocation location;
 
@@ -115,7 +116,7 @@ public class BibDatabaseContext {
         metaData.setMode(bibDatabaseMode);
     }
 
-    public void setDatabasePath(@Nullable Path file) {
+    public void setDatabasePath(Path file) {
         this.path = file;
     }
 
@@ -321,6 +322,10 @@ public class BibDatabaseContext {
 
     public void attachDirectorySynchronizer(DirectoryLibrarySynchronizer directorySynchronizer) {
         this.directorySynchronizer = directorySynchronizer;
+        // Relays entry events keystroke-filtered to the synchronizer's write-back direction,
+        // mirroring convertToSharedDatabase
+        this.directoryListener = new CoarseChangeFilter(this);
+        directoryListener.registerListener(directorySynchronizer);
     }
 
     public @Nullable DirectoryLibrarySynchronizer getDirectorySynchronizer() {
@@ -334,9 +339,17 @@ public class BibDatabaseContext {
             }
             dbmsListener.shutdown();
         }
+        if (directoryListener != null) {
+            if (directorySynchronizer != null) {
+                directoryListener.unregisterListener(directorySynchronizer);
+            }
+            directoryListener.shutdown();
+            this.directoryListener = null;
+        }
         if (directorySynchronizer != null) {
+            // Flushes pending sidecar writes and stops the directory watcher
             directorySynchronizer.shutdown();
-            directorySynchronizer = null;
+            this.directorySynchronizer = null;
         }
 
         this.directoryLibraryRoot = null;
