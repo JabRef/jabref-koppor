@@ -9,10 +9,11 @@ import javafx.scene.control.TableView;
 import org.jabref.architecture.AllowedToUseClassGetResource;
 import org.jabref.gui.DialogService;
 import org.jabref.gui.StateManager;
+import org.jabref.gui.desktop.os.NativeDesktop;
 import org.jabref.gui.maintable.BibEntryTableViewModel;
+import org.jabref.gui.maintable.ColumnPreferencesRecorder;
 import org.jabref.gui.maintable.MainTableColumnFactory;
 import org.jabref.gui.maintable.MainTablePreferences;
-import org.jabref.gui.maintable.PersistenceVisualStateTable;
 import org.jabref.gui.maintable.columns.LibraryColumn;
 import org.jabref.gui.maintable.columns.MainTableColumn;
 import org.jabref.gui.preferences.GuiPreferences;
@@ -27,7 +28,8 @@ public class SearchResultsTable extends TableView<BibEntryTableViewModel> {
                               GuiPreferences preferences,
                               DialogService dialogService,
                               StateManager stateManager,
-                              TaskExecutor taskExecutor) {
+                              TaskExecutor taskExecutor,
+                              NativeDesktop nativeDesktop) {
         super();
 
         this.getStyleClass().add("main-table");
@@ -40,7 +42,8 @@ public class SearchResultsTable extends TableView<BibEntryTableViewModel> {
                 preferences.getSearchDialogColumnPreferences(),
                 dialogService,
                 stateManager,
-                taskExecutor).createColumns();
+                taskExecutor,
+                nativeDesktop).createColumns();
 
         if (allCols.stream().noneMatch(LibraryColumn.class::isInstance)) {
             allCols.addFirst(new LibraryColumn());
@@ -65,7 +68,7 @@ public class SearchResultsTable extends TableView<BibEntryTableViewModel> {
         model.getEntriesFilteredAndSorted().comparatorProperty().bind(this.comparatorProperty());
 
         // Store visual state
-        new PersistenceVisualStateTable(this, preferences.getSearchDialogColumnPreferences()).addListeners();
+        new ColumnPreferencesRecorder(this, preferences.getSearchDialogColumnPreferences()).bind();
 
         database.getDatabase().registerListener(this);
     }
