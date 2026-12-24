@@ -7,6 +7,7 @@ import java.util.Optional;
 
 import org.jabref.logic.citation.repository.BibEntryCitationsAndReferencesRepository;
 import org.jabref.logic.citation.repository.BibEntryRelationsRepositoryTestHelpers;
+import org.jabref.logic.importer.FetcherException;
 import org.jabref.logic.importer.fetcher.citation.CitationFetcher;
 import org.jabref.logic.importer.fetcher.citation.CitationFetcherHelpersForTest;
 import org.jabref.model.entry.BibEntry;
@@ -64,7 +65,7 @@ class SearchCitationsRelationsServiceTest {
     @Nested
     class CitationsTests {
         @Test
-        void serviceShouldSearchForCitations() throws Exception {
+        void serviceShouldSearchForCitations() throws FetcherException {
             // GIVEN
             BibEntry cited = new BibEntry();
             List<BibEntry> citationsToReturn = List.of(new BibEntry());
@@ -81,7 +82,7 @@ class SearchCitationsRelationsServiceTest {
         }
 
         @Test
-        void serviceShouldCallTheFetcherForCitationsWhenRepositoryIsUpdatable() throws Exception {
+        void serviceShouldCallTheFetcherForCitationsWhenRepositoryIsUpdatable() throws FetcherException {
             // GiVEN
             BibEntry cited = new BibEntry();
             BibEntry newCitations = new BibEntry();
@@ -109,7 +110,7 @@ class SearchCitationsRelationsServiceTest {
         }
 
         @Test
-        void serviceShouldFetchCitationsIfRepositoryIsEmpty() throws Exception {
+        void serviceShouldFetchCitationsIfRepositoryIsEmpty() throws FetcherException {
             BibEntry cited = new BibEntry();
             BibEntry newCitations = new BibEntry();
             List<BibEntry> citationsToReturn = List.of(newCitations);
@@ -128,7 +129,7 @@ class SearchCitationsRelationsServiceTest {
         }
 
         @Test
-        void insertingAnEmptyCitationsShouldBePossible() throws Exception {
+        void insertingAnEmptyCitationsShouldBePossible() throws FetcherException {
             BibEntry cited = new BibEntry();
             Map<BibEntry, List<BibEntry>> citationsDatabase = new HashMap<>();
             CitationFetcher fetcher = createEmptyMockFetcher();
@@ -148,7 +149,7 @@ class SearchCitationsRelationsServiceTest {
     @Nested
     class ReferencesTests {
         @Test
-        void serviceShouldSearchForReferences() throws Exception {
+        void serviceShouldSearchForReferences() throws FetcherException {
             // GIVEN
             BibEntry referencer = new BibEntry();
             List<BibEntry> referencesToReturn = List.of(new BibEntry());
@@ -165,7 +166,7 @@ class SearchCitationsRelationsServiceTest {
         }
 
         @Test
-        void serviceShouldCallTheFetcherForReferencesWhenRepositoryIsUpdatable() throws Exception {
+        void serviceShouldCallTheFetcherForReferencesWhenRepositoryIsUpdatable() throws FetcherException {
             // GIVEN
             BibEntry referencer = new BibEntry();
             BibEntry newReference = new BibEntry();
@@ -193,7 +194,7 @@ class SearchCitationsRelationsServiceTest {
         }
 
         @Test
-        void serviceShouldFetchReferencesIfRepositoryIsEmpty() throws Exception {
+        void serviceShouldFetchReferencesIfRepositoryIsEmpty() throws FetcherException {
             BibEntry reference = new BibEntry();
             BibEntry newCitations = new BibEntry();
             List<BibEntry> referencesToReturn = List.of(newCitations);
@@ -214,7 +215,7 @@ class SearchCitationsRelationsServiceTest {
         }
 
         @Test
-        void insertingAnEmptyReferencesShouldBePossible() throws Exception {
+        void insertingAnEmptyReferencesShouldBePossible() throws FetcherException {
             BibEntry referencer = new BibEntry();
             Map<BibEntry, List<BibEntry>> referenceDatabase = new HashMap<>();
             CitationFetcher fetcher = createEmptyMockFetcher();
@@ -233,7 +234,7 @@ class SearchCitationsRelationsServiceTest {
         }
 
         @Test
-        void serviceShouldUpdateCitationCountWithEmptyPaperDetailsResponse() throws Exception {
+        void serviceShouldUpdateCitationCountWithEmptyPaperDetailsResponse() throws FetcherException {
             int expectedResult = 0;
             BibEntry referencer = new BibEntry();
             Map<BibEntry, List<BibEntry>> referenceDatabase = new HashMap<>();
@@ -248,7 +249,7 @@ class SearchCitationsRelationsServiceTest {
         }
 
         @Test
-        void serviceShouldCorrectlyFetchCitationCountField() throws Exception {
+        void serviceShouldCorrectlyFetchCitationCountField() throws FetcherException {
             int expectedResult = 3;
             BibEntry reference = new BibEntry();
             Integer citationCount = 3;
@@ -265,7 +266,7 @@ class SearchCitationsRelationsServiceTest {
         }
 
         @Test
-        void serviceShouldUpdateBecauseIsisCitationsUpdatableTrue() throws Exception {
+        void serviceShouldUpdateBecauseIsisCitationsUpdatableTrue() throws FetcherException {
             int expectedResult = 3;
             BibEntry reference = new BibEntry();
             Integer citationCount = 3;

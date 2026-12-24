@@ -1,5 +1,6 @@
 package org.jabref.logic.importer.fileformat;
 
+import java.io.IOException;
 import java.io.Reader;
 import java.io.StringWriter;
 import java.nio.file.Path;
@@ -35,6 +36,7 @@ import org.jabref.logic.formatter.bibtexfields.NormalizeMonthFormatter;
 import org.jabref.logic.formatter.bibtexfields.NormalizePagesFormatter;
 import org.jabref.logic.formatter.casechanger.LowerCaseFormatter;
 import org.jabref.logic.importer.ImportFormatPreferences;
+import org.jabref.logic.importer.ParseException;
 import org.jabref.logic.importer.ParserResult;
 import org.jabref.logic.os.OS;
 import org.jabref.model.TreeNode;
@@ -110,7 +112,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void fromStringRecognizesEntry() throws Exception {
+    void fromStringRecognizesEntry() throws ParseException {
         List<BibEntry> result = parser
                 .parseEntries("@article{test,author={Ed von Test}}");
         BibEntry expected = new BibEntry(StandardEntryType.Article)
@@ -120,20 +122,20 @@ class BibtexParserTest {
     }
 
     @Test
-    void fromStringReturnsEmptyListFromEmptyString() throws Exception {
+    void fromStringReturnsEmptyListFromEmptyString() throws ParseException {
         Collection<BibEntry> parsed = parser.parseEntries("");
         assertEquals(List.of(), parsed);
     }
 
     @Test
-    void fromStringReturnsEmptyListIfNoEntryRecognized() throws Exception {
+    void fromStringReturnsEmptyListIfNoEntryRecognized() throws ParseException {
         Collection<BibEntry> parsed = parser
                 .parseEntries("@@article@@{{{{{{}");
         assertEquals(List.of(), parsed);
     }
 
     @Test
-    void singleFromStringRecognizesEntry() throws Exception {
+    void singleFromStringRecognizesEntry() throws ParseException {
         Optional<BibEntry> parsed = BibtexParser.singleFromString(
                 """
                         @article{canh05,  author = {Crowston, K. and Annabi, H.},
@@ -148,7 +150,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void singleFromStringRecognizesEntryInMultiple() throws Exception {
+    void singleFromStringRecognizesEntryInMultiple() throws ParseException {
         Optional<BibEntry> parsed = BibtexParser.singleFromString("""
                         @article{canh05, author = {Crowston, K. and Annabi, H.},
                             title = {Title A}}
@@ -159,19 +161,19 @@ class BibtexParserTest {
     }
 
     @Test
-    void singleFromStringReturnsEmptyFromEmptyString() throws Exception {
+    void singleFromStringReturnsEmptyFromEmptyString() throws ParseException {
         Optional<BibEntry> parsed = BibtexParser.singleFromString("", importFormatPreferences);
         assertEquals(Optional.empty(), parsed);
     }
 
     @Test
-    void singleFromStringReturnsEmptyIfNoEntryRecognized() throws Exception {
+    void singleFromStringReturnsEmptyIfNoEntryRecognized() throws ParseException {
         Optional<BibEntry> parsed = BibtexParser.singleFromString("@@article@@{{{{{{}", importFormatPreferences);
         assertEquals(Optional.empty(), parsed);
     }
 
     @Test
-    void parseRecognizesEntry() throws Exception {
+    void parseRecognizesEntry() throws IOException {
         ParserResult result = parser
                 .parse(Reader.of("@article{test,author={Ed von Test}}"));
         BibEntry expected = new BibEntry(StandardEntryType.Article)
@@ -181,7 +183,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseRecognizesFieldValuesInQuotationMarks() throws Exception {
+    void parseRecognizesFieldValuesInQuotationMarks() throws IOException {
         ParserResult result = parser
                 .parse(Reader.of("@article{test,author=\"Ed von Test\"}"));
         BibEntry expected = new BibEntry(StandardEntryType.Article)
@@ -191,7 +193,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseRecognizesEntryOnlyWithKey() throws Exception {
+    void parseRecognizesEntryOnlyWithKey() throws IOException {
         ParserResult result = parser.parse(Reader.of("@article{test}"));
         BibEntry expected = new BibEntry(StandardEntryType.Article)
                 .withCitationKey("test");
@@ -199,7 +201,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseRecognizesEntryWithWhitespaceAtBeginning() throws Exception {
+    void parseRecognizesEntryWithWhitespaceAtBeginning() throws IOException {
         ParserResult result = parser
                 .parse(Reader.of(" @article{test,author={Ed von Test}}"));
         BibEntry expected = new BibEntry(StandardEntryType.Article)
@@ -210,7 +212,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseRecognizesEntryWithWhitespace() throws Exception {
+    void parseRecognizesEntryWithWhitespace() throws IOException {
         ParserResult result = parser
                 .parse(Reader.of("@article { test,author={Ed von Test}}"));
         BibEntry expected = new BibEntry(StandardEntryType.Article)
@@ -220,7 +222,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseRecognizesEntryWithNewlines() throws Exception {
+    void parseRecognizesEntryWithNewlines() throws IOException {
         ParserResult result = parser
                 .parse(Reader.of("@article\n{\ntest,author={Ed von Test}}"));
         BibEntry expected = new BibEntry(StandardEntryType.Article)
@@ -232,7 +234,7 @@ class BibtexParserTest {
     // [utest->req~import.bibtex.key-leading-whitespace~1]
     @ParameterizedTest
     @ValueSource(strings = {"", " \t", "\n", "\r", "\r\n", "\n\n", "\r\n\r\n"})
-    void parseRecognizesCitationKeyAfterLeadingWhitespace(String whitespace) throws Exception {
+    void parseRecognizesCitationKeyAfterLeadingWhitespace(String whitespace) throws IOException {
         ParserResult result = parser.parse(Reader.of("@inproceedings{" + whitespace + "somebody2023,\ntitle={...}\n}"));
         BibEntry expected = new BibEntry(StandardEntryType.InProceedings)
                 .withCitationKey("somebody2023")
@@ -245,7 +247,7 @@ class BibtexParserTest {
     // [utest->req~import.bibtex.missing-key-recovery~1]
     @ParameterizedTest
     @MethodSource
-    void parsePreservesFirstFieldWhenCitationKeyAndCommaAreMissing(String entry, String warning) throws Exception {
+    void parsePreservesFirstFieldWhenCitationKeyAndCommaAreMissing(String entry, String warning) throws IOException {
         ParserResult result = parser.parse(Reader.of(entry));
         BibEntry expected = new BibEntry(StandardEntryType.Article)
                 .withField(StandardField.AUTHOR, "Ed von Test")
@@ -267,7 +269,7 @@ class BibtexParserTest {
     // [utest->req~import.bibtex.missing-key-recovery~1]
     @ParameterizedTest
     @ValueSource(strings = {"\n", "\r\n"})
-    void parseReportsLineForEachMissingCitationKey(String newline) throws Exception {
+    void parseReportsLineForEachMissingCitationKey(String newline) throws IOException {
         String firstEntry = "@article{" + newline + "author" + newline + "={Ed von Test}}";
         String secondEntry = "@article{" + newline + "title={Test}}";
         ParserResult result = parser.parse(Reader.of(firstEntry + newline + secondEntry));
@@ -280,7 +282,7 @@ class BibtexParserTest {
 
     // [utest->req~import.bibtex.missing-key-recovery~1]
     @Test
-    void parsePreservesFirstFieldWithWhitespaceAtLookaheadLimit() throws Exception {
+    void parsePreservesFirstFieldWithWhitespaceAtLookaheadLimit() throws IOException {
         ParserResult result = parser.parse(Reader.of("@article{\nauthor" + " ".repeat(1024) + "={Ed von Test},title={Test}}"));
         BibEntry expected = new BibEntry(StandardEntryType.Article)
                 .withField(StandardField.AUTHOR, "Ed von Test")
@@ -293,7 +295,7 @@ class BibtexParserTest {
     // [utest->req~import.bibtex.missing-key-recovery~1]
     @ParameterizedTest
     @ValueSource(strings = {" ", "\t", "\r\n", "\n \t"})
-    void parsePreservesFirstFieldWithWhitespaceBeyondLookaheadLimit(String whitespace) throws Exception {
+    void parsePreservesFirstFieldWithWhitespaceBeyondLookaheadLimit(String whitespace) throws IOException {
         String entry = "@article{\nauthor" + whitespace.repeat(1025) + "={Ed von Test},title={Test}}";
         String followingEntry = "@article{next,title={Next entry}}";
         ParserResult result = parser.parse(Reader.of(entry + followingEntry));
@@ -313,7 +315,7 @@ class BibtexParserTest {
     // [utest->req~import.bibtex.missing-key-recovery~1]
     @ParameterizedTest
     @CsvSource({"2047, 0", "2048, 0", "8192, 0", "2048, 4096"})
-    void parsePreservesLongFirstFieldWhenCitationKeyAndCommaAreMissing(int fieldNameLength, int whitespaceLength) throws Exception {
+    void parsePreservesLongFirstFieldWhenCitationKeyAndCommaAreMissing(int fieldNameLength, int whitespaceLength) throws IOException {
         String fieldName = "x".repeat(fieldNameLength);
         String entry = "@article{\n" + fieldName + " ".repeat(whitespaceLength) + "={Value},title={Test}}";
         ParserResult result = parser.parse(Reader.of(entry));
@@ -334,7 +336,7 @@ class BibtexParserTest {
             "@article{\nauthor={Ed von Test},title={Test}}",
             "@article{,\nauthor={Ed von Test},title={Test}}"
     })
-    void parseUsesWholeEntryRangeWhenCitationKeyIsMissing(String entry) throws Exception {
+    void parseUsesWholeEntryRangeWhenCitationKeyIsMissing(String entry) throws IOException {
         ParserResult result = parser.parse(Reader.of(entry));
         BibEntry parsedEntry = result.getDatabase().getEntries().getFirst();
 
@@ -347,7 +349,7 @@ class BibtexParserTest {
     // [utest->req~import.bibtex.missing-key-recovery~1]
     @ParameterizedTest
     @ValueSource(strings = {"@article{\n}", "@article{,\n}", "@article(\n)", "@article(\r\n)", "@article(\n\n)", "@article()"})
-    void parseUsesWholeEntryRangeWhenCitationKeyAndFieldsAreMissing(String entry) throws Exception {
+    void parseUsesWholeEntryRangeWhenCitationKeyAndFieldsAreMissing(String entry) throws IOException {
         ParserResult result = parser.parse(Reader.of(entry));
 
         assertEquals(List.of(new BibEntry(StandardEntryType.Article)), result.getDatabase().getEntries());
@@ -360,7 +362,7 @@ class BibtexParserTest {
 
     // [utest->req~import.bibtex.key-leading-whitespace~1]
     @Test
-    void parseStoresCitationKeyRangeAfterLeadingWhitespace() throws Exception {
+    void parseStoresCitationKeyRangeAfterLeadingWhitespace() throws IOException {
         ParserResult result = parser.parse(Reader.of("@article{\nkey,title={Test}}"));
         BibEntry parsedEntry = result.getDatabase().getEntries().getFirst();
 
@@ -370,7 +372,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseRecognizesEntryWithUnknownType() throws Exception {
+    void parseRecognizesEntryWithUnknownType() throws IOException {
         ParserResult result = parser
                 .parse(Reader.of("@unknown{test,author={Ed von Test}}"));
         BibEntry expected = new BibEntry(new UnknownEntryType("unknown"))
@@ -380,7 +382,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseRecognizesEntryWithVeryLongType() throws Exception {
+    void parseRecognizesEntryWithVeryLongType() throws IOException {
         ParserResult result = parser.parse(
                 Reader.of("@thisIsALongStringToTestMaybeItIsToLongWhoKnowsNOTme{test,author={Ed von Test}}"));
         BibEntry expected = new BibEntry(new UnknownEntryType("thisisalongstringtotestmaybeitistolongwhoknowsnotme"))
@@ -390,7 +392,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseRecognizesEntryInParenthesis() throws Exception {
+    void parseRecognizesEntryInParenthesis() throws IOException {
         ParserResult result = parser
                 .parse(Reader.of("@article(test,author={Ed von Test})"));
         BibEntry expected = new BibEntry(StandardEntryType.Article)
@@ -402,7 +404,7 @@ class BibtexParserTest {
     // [utest->req~import.bibtex.missing-key-recovery~1]
     @ParameterizedTest
     @ValueSource(strings = {"", "key", "Smith(2000)", "Smith((2000))"})
-    void parseRecognizesParenthesizedEntryBeforeFollowingEntry(String key) throws Exception {
+    void parseRecognizesParenthesizedEntryBeforeFollowingEntry(String key) throws IOException {
         ParserResult result = parser.parse(Reader.of("@article(\n" + key + ")\n@article{following,title={Control}}"));
 
         assertEquals(List.of(
@@ -415,7 +417,7 @@ class BibtexParserTest {
     // [utest->req~import.bibtex.citation-key-parentheses~1]
     @ParameterizedTest
     @ValueSource(strings = {"key)", "key(with)parentheses"})
-    void parsePreservesParenthesesInBracedCitationKeys(String key) throws Exception {
+    void parsePreservesParenthesesInBracedCitationKeys(String key) throws IOException {
         ParserResult result = parser.parse(Reader.of("@article{" + key + ",title={Test}}"));
 
         assertEquals(List.of(new BibEntry(StandardEntryType.Article).withCitationKey(key).withField(StandardField.TITLE, "Test")),
@@ -426,7 +428,7 @@ class BibtexParserTest {
     // [utest->req~import.bibtex.citation-key-parentheses~1]
     @ParameterizedTest
     @ValueSource(strings = {"Smith(2000)", "Smith((2000))"})
-    void parsePreservesParenthesesInParenthesizedCitationKeys(String key) throws Exception {
+    void parsePreservesParenthesesInParenthesizedCitationKeys(String key) throws IOException {
         String entry = "@article(" + key + ", title={x})";
         ParserResult result = parser.parse(Reader.of(entry));
 
@@ -438,7 +440,7 @@ class BibtexParserTest {
 
     // [utest->req~import.bibtex.citation-key-parentheses~1]
     @Test
-    void parsePreservesFollowingEntryAfterParenthesizedCitationKey() throws Exception {
+    void parsePreservesFollowingEntryAfterParenthesizedCitationKey() throws IOException {
         String entry = "@article(Smith(2000), title={x})\n";
         String followingEntry = "@article{following,title={Control}}";
         ParserResult result = parser.parse(Reader.of(entry + followingEntry));
@@ -456,7 +458,7 @@ class BibtexParserTest {
     // [utest->req~import.bibtex.key-missing-comma~1]
     @ParameterizedTest
     @MethodSource
-    void parseRecognizesCitationKeyWhenCommaIsMissing(String entry, int keyLine) throws Exception {
+    void parseRecognizesCitationKeyWhenCommaIsMissing(String entry, int keyLine) throws IOException {
         ParserResult result = parser.parse(Reader.of(entry));
 
         BibEntry expected = new BibEntry(StandardEntryType.Article)
@@ -481,7 +483,7 @@ class BibtexParserTest {
 
     // [utest->req~import.bibtex.key-missing-comma~1]
     @Test
-    void parseKeepsFollowingEntryIntactAfterMissingComma() throws Exception {
+    void parseKeepsFollowingEntryIntactAfterMissingComma() throws IOException {
         String entry = "@article{key title = {x}}\n";
         String followingEntry = "@article{next, title = {y}}";
 
@@ -495,7 +497,7 @@ class BibtexParserTest {
     // [utest->req~import.bibtex.key-missing-comma~1]
     @ParameterizedTest
     @MethodSource
-    void parseEndsCitationKeyRangeBeforeSeparatorWhenCommaIsMissing(String entry) throws Exception {
+    void parseEndsCitationKeyRangeBeforeSeparatorWhenCommaIsMissing(String entry) throws IOException {
         ParserResult result = parser.parse(Reader.of(entry));
 
         BibEntry parsedEntry = result.getDatabase().getEntries().getFirst();
@@ -510,7 +512,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseRecognizesEntryWithBigNumbers() throws Exception {
+    void parseRecognizesEntryWithBigNumbers() throws IOException {
         ParserResult result = parser.parse(Reader.of("""
                 @article{canh05,isbn = 1234567890123456789,
                 isbn2 = {1234567890123456789},
@@ -525,7 +527,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseRecognizesCitationKeyWithSpecialCharacters() throws Exception {
+    void parseRecognizesCitationKeyWithSpecialCharacters() throws IOException {
         ParserResult result = parser
                 .parse(Reader.of("@article{te_st:with-special(characters),author={Ed von Test}}"));
         BibEntry expected = new BibEntry(StandardEntryType.Article)
@@ -535,7 +537,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseRecognizesEntryWhereLastFieldIsFinishedWithComma() throws Exception {
+    void parseRecognizesEntryWhereLastFieldIsFinishedWithComma() throws IOException {
         ParserResult result = parser
                 .parse(Reader.of("@article{test,author={Ed von Test},}"));
         BibEntry expected = new BibEntry(StandardEntryType.Article)
@@ -545,7 +547,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseRecognizesEntryWithAtInField() throws Exception {
+    void parseRecognizesEntryWithAtInField() throws IOException {
         ParserResult result = parser
                 .parse(Reader.of("@article{test,author={Ed von T@st}}"));
         BibEntry expected = new BibEntry(StandardEntryType.Article)
@@ -555,7 +557,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseRecognizesEntryPrecedingComment() throws Exception {
+    void parseRecognizesEntryPrecedingComment() throws IOException {
         String comment = "@Comment{@article{myarticle,}" + OS.NEWLINE
                 + "@inproceedings{blabla, title={the proceedings of bl@bl@}; }" + OS.NEWLINE + "}" + OS.NEWLINE;
         String entryWithComment = comment + "@article{test,author={Ed von T@st}}";
@@ -572,7 +574,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseRecognizesMultipleEntries() throws Exception {
+    void parseRecognizesMultipleEntries() throws IOException {
         ParserResult result = parser.parse(
                 Reader.of("""
                         @article{canh05,  author = {Crowston, K. and Annabi, H.},
@@ -590,7 +592,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseSetsParsedSerialization() throws Exception {
+    void parseSetsParsedSerialization() throws IOException {
         String firstEntry = "@article{canh05," + "  author = {Crowston, K. and Annabi, H.}," + OS.NEWLINE
                 + "  title = {Title A}}" + OS.NEWLINE;
         String secondEntry = "@inProceedings{foo," + "  author={Norton Bar}}";
@@ -601,7 +603,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseRecognizesMultipleEntriesOnSameLine() throws Exception {
+    void parseRecognizesMultipleEntriesOnSameLine() throws IOException {
         ParserResult result = parser
                 .parse(Reader.of("@article{canh05}" + "@inProceedings{foo}"));
         List<BibEntry> expected = List.of(
@@ -613,7 +615,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseCombinesMultipleAuthorFields() throws Exception {
+    void parseCombinesMultipleAuthorFields() throws IOException {
         ParserResult result = parser.parse(
                 Reader.of("@article{test,author={Ed von Test},author={Second Author},author={Third Author}}"));
         BibEntry expected = new BibEntry(StandardEntryType.Article)
@@ -623,7 +625,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseCombinesMultipleEditorFields() throws Exception {
+    void parseCombinesMultipleEditorFields() throws IOException {
         ParserResult result = parser.parse(
                 Reader.of("@article{test,editor={Ed von Test},editor={Second Author},editor={Third Author}}"));
         BibEntry expected = new BibEntry(StandardEntryType.Article)
@@ -633,7 +635,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseCombinesMultipleKeywordsFields() throws Exception {
+    void parseCombinesMultipleKeywordsFields() throws IOException {
         ParserResult result = parser.parse(
                 Reader.of("@article{test,Keywords={Test},Keywords={Second Keyword},Keywords={Third Keyword}}"));
         BibEntry expected = new BibEntry(StandardEntryType.Article)
@@ -643,7 +645,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseRecognizesHeaderButIgnoresEncoding() throws Exception {
+    void parseRecognizesHeaderButIgnoresEncoding() throws IOException {
         ParserResult result = parser.parse(Reader.of("""
                 This file was created with JabRef 2.1 beta 2.
                 Encoding: Cp1252
@@ -678,7 +680,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseRecognizesFormattedEntry() throws Exception {
+    void parseRecognizesFormattedEntry() throws IOException {
         ParserResult result = parser.parse(
                 Reader.of("""
                         @INPROCEEDINGS{CroAnnHow05,
@@ -705,7 +707,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseRecognizesNumbersWithoutBracketsOrQuotationMarks() throws Exception {
+    void parseRecognizesNumbersWithoutBracketsOrQuotationMarks() throws IOException {
         ParserResult result = parser
                 .parse(Reader.of("@article{test,year = 2005}"));
         BibEntry expected = new BibEntry(StandardEntryType.Article)
@@ -715,7 +717,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseRecognizesUppercaseFields() throws Exception {
+    void parseRecognizesUppercaseFields() throws IOException {
         ParserResult result = parser
                 .parse(Reader.of("@article{test,AUTHOR={Ed von Test}}"));
         BibEntry expected = new BibEntry(StandardEntryType.Article)
@@ -725,7 +727,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseRecognizesAbsoluteFile() throws Exception {
+    void parseRecognizesAbsoluteFile() throws IOException {
         ParserResult result = parser
                 .parse(Reader.of("@article{test,file = {D:\\Documents\\literature\\Tansel-PRL2006.pdf}}"));
         BibEntry expected = new BibEntry(StandardEntryType.Article)
@@ -735,7 +737,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseRecognizesFinalSlashAsSlash() throws Exception {
+    void parseRecognizesFinalSlashAsSlash() throws IOException {
         ParserResult result = parser
                 .parse(Reader.of("""
                         @misc{,
@@ -751,14 +753,14 @@ class BibtexParserTest {
 
     /// JabRef's heuristics is not able to parse this special case.
     @Test
-    void parseFailsWithFinalSlashAsSlashWhenSingleLine() throws Exception {
+    void parseFailsWithFinalSlashAsSlashWhenSingleLine() throws IOException {
         ParserResult parserResult = parser.parse(Reader.of("@misc{, test = {wired\\}}"));
         // In case JabRef was more relaxed, `assertFalse` would be provided here.
         assertTrue(parserResult.hasWarnings());
     }
 
     @Test
-    void parseRecognizesDateFieldWithConcatenation() throws Exception {
+    void parseRecognizesDateFieldWithConcatenation() throws IOException {
         ParserResult result = parser
                 .parse(Reader.of("@article{test,date = {1-4~} # nov}"));
         BibEntry expected = new BibEntry(StandardEntryType.Article)
@@ -768,7 +770,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseReturnsEmptyListIfNoEntryRecognized() throws Exception {
+    void parseReturnsEmptyListIfNoEntryRecognized() throws IOException {
         ParserResult result = parser.parse(
                 Reader.of("""
                           author = {Crowston, K. and Annabi, H. and Howison, J. and Masango, C.},
@@ -784,7 +786,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseReturnsEmptyListIfNoEntryExistent() throws Exception {
+    void parseReturnsEmptyListIfNoEntryExistent() throws IOException {
         ParserResult result = parser
                 .parse(Reader.of("""
                         This was created with JabRef 2.1 beta 2.
@@ -826,7 +828,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseNotWarnsAboutEntryWithoutCitationKey() throws Exception {
+    void parseNotWarnsAboutEntryWithoutCitationKey() throws IOException {
         ParserResult result = parser
                 .parse(Reader.of("@article{,author={Ed von Test}}"));
         assertFalse(result.hasWarnings());
@@ -836,7 +838,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseIgnoresAndWarnsAboutEntryWithUnmatchedOpenBracket() throws Exception {
+    void parseIgnoresAndWarnsAboutEntryWithUnmatchedOpenBracket() throws IOException {
         ParserResult result = parser
                 .parse(Reader.of("@article{test,author={author missing bracket}"));
         assertTrue(result.hasWarnings());
@@ -844,7 +846,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseIgnoresAndWarnsAboutEntryWithUnclosedFieldBraceFollowedByFurtherFields() throws Exception {
+    void parseIgnoresAndWarnsAboutEntryWithUnclosedFieldBraceFollowedByFurtherFields() throws IOException {
         ParserResult result = parser.parse(Reader.of("""
                 @Article{Centeno2022,
                 author={Centeno, Eduarda Gervini Zampieri and Moreni, Giulia and Vriend, Chris and Douw, Linda and Santos,
@@ -867,7 +869,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseContinuesAfterEntryWithUnmatchedOpenBracket() throws Exception {
+    void parseContinuesAfterEntryWithUnmatchedOpenBracket() throws IOException {
         ParserResult result = parser.parse(Reader.of("""
                 @article{broken,
                   title = {accuracy of multilingual models by 3 to 15{{\\%}.
@@ -886,7 +888,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseContinuesAfterUnmatchedOpenBracketWithIndentedEntryAndSeparateDelimiter() throws Exception {
+    void parseContinuesAfterUnmatchedOpenBracketWithIndentedEntryAndSeparateDelimiter() throws IOException {
         ParserResult result = parser.parse(Reader.of("""
                 @article{broken,
                   title = {accuracy of multilingual models by 3 to 15{{\\%}.
@@ -906,7 +908,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseRetainsLineLeadingBibtexLikeTextInBracedField() throws Exception {
+    void parseRetainsLineLeadingBibtexLikeTextInBracedField() throws IOException {
         ParserResult result = parser.parse(Reader.of("""
                 @article{test,
                   title = {prefix
@@ -927,7 +929,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseAddsEscapedOpenBracketToFieldValue() throws Exception {
+    void parseAddsEscapedOpenBracketToFieldValue() throws IOException {
         ParserResult result = parser
                 .parse(Reader.of("@article{test,review={escaped \\{ bracket}}"));
         assertFalse(result.hasWarnings());
@@ -939,7 +941,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseAddsEscapedClosingBracketToFieldValue() throws Exception {
+    void parseAddsEscapedClosingBracketToFieldValue() throws IOException {
         ParserResult result = parser
                 .parse(Reader.of("@article{test,review={escaped \\} bracket}}"));
 
@@ -951,7 +953,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseIgnoresAndWarnsAboutEntryWithUnmatchedOpenBracketInQuotationMarks() throws Exception {
+    void parseIgnoresAndWarnsAboutEntryWithUnmatchedOpenBracketInQuotationMarks() throws IOException {
         ParserResult result = parser
                 .parse(Reader.of("@article{test,author=\"author {missing bracket\"}"));
 
@@ -962,7 +964,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseMovesArbitraryContentAfterEntryToEpilog() throws Exception {
+    void parseMovesArbitraryContentAfterEntryToEpilog() throws IOException {
         ParserResult result = parser
                 .parse(Reader.of("@article{test,author={author bracket }}}"));
 
@@ -973,7 +975,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseWarnsAboutUnmatchedContentInEntryWithoutComma() throws Exception {
+    void parseWarnsAboutUnmatchedContentInEntryWithoutComma() throws IOException {
         ParserResult result = parser.parse(Reader.of("@article{test,author={author bracket } too much}"));
 
         List<BibEntry> entries = result.getDatabase().getEntries();
@@ -982,7 +984,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseWarnsAboutUnmatchedContentInEntry() throws Exception {
+    void parseWarnsAboutUnmatchedContentInEntry() throws IOException {
         ParserResult result = parser.parse(Reader.of("@article{test,author={author bracket }, too much}"));
 
         List<BibEntry> entries = result.getDatabase().getEntries();
@@ -992,7 +994,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseAcceptsEntryWithAtSymbolInBrackets() throws Exception {
+    void parseAcceptsEntryWithAtSymbolInBrackets() throws IOException {
         ParserResult result = parser
                 .parse(Reader.of("@article{test,author={author @ good}}"));
 
@@ -1003,7 +1005,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseRecognizesEntryWithAtSymbolInQuotationMarks() throws Exception {
+    void parseRecognizesEntryWithAtSymbolInQuotationMarks() throws IOException {
         ParserResult result = parser
                 .parse(Reader.of("@article{test,author=\"author @ good\"}"));
 
@@ -1015,7 +1017,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseRecognizesFieldsWithBracketsEnclosedInQuotationMarks() throws Exception {
+    void parseRecognizesFieldsWithBracketsEnclosedInQuotationMarks() throws IOException {
         ParserResult result = parser
                 .parse(Reader.of("@article{test,author=\"Test {Ed {von} Test}\"}"));
 
@@ -1027,7 +1029,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseRecognizesFieldsWithEscapedQuotationMarks() throws Exception {
+    void parseRecognizesFieldsWithEscapedQuotationMarks() throws IOException {
         // Quotes in fields of the form key = "value" have to be escaped by putting them into braces
         ParserResult result = parser
                 .parse(Reader.of("@article{test,author=\"Test {\" Test}\"}"));
@@ -1040,7 +1042,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseRecognizesFieldsWithQuotationMarksInBrackets() throws Exception {
+    void parseRecognizesFieldsWithQuotationMarksInBrackets() throws IOException {
         ParserResult result = parser
                 .parse(Reader.of("@article{test,title=\"Comments on {\"}Filenames and Fonts{\"}\"}"));
 
@@ -1052,7 +1054,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseIgnoresAndWarnsAboutEntryWithFieldsThatAreNotSeparatedByComma() throws Exception {
+    void parseIgnoresAndWarnsAboutEntryWithFieldsThatAreNotSeparatedByComma() throws IOException {
         ParserResult result = parser
                 .parse(Reader.of("@article{test,author={Ed von Test} year=2005}"));
 
@@ -1061,7 +1063,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseIgnoresAndWarnsAboutCorruptedEntryButRecognizeOthers() throws Exception {
+    void parseIgnoresAndWarnsAboutCorruptedEntryButRecognizeOthers() throws IOException {
         ParserResult result = parser.parse(
                 Reader.of(
                         "@article{test,author={author missing bracket}" + "@article{test,author={Ed von Test}}"));
@@ -1078,7 +1080,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseRecognizesMonthFieldsWithFollowingComma() throws Exception {
+    void parseRecognizesMonthFieldsWithFollowingComma() throws IOException {
         ParserResult result = parser
                 .parse(Reader.of("@article{test,author={Ed von Test},month={8,}},"));
 
@@ -1094,7 +1096,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseRecognizesPreamble() throws Exception {
+    void parseRecognizesPreamble() throws IOException {
         ParserResult result = parser
                 .parse(Reader.of("@preamble{some text and \\latex}"));
 
@@ -1102,7 +1104,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseRecognizesUppercasePreamble() throws Exception {
+    void parseRecognizesUppercasePreamble() throws IOException {
         ParserResult result = parser
                 .parse(Reader.of("@PREAMBLE{some text and \\latex}"));
 
@@ -1110,7 +1112,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseRecognizesPreambleWithWhitespace() throws Exception {
+    void parseRecognizesPreambleWithWhitespace() throws IOException {
         ParserResult result = parser
                 .parse(Reader.of("@preamble {some text and \\latex}"));
 
@@ -1118,7 +1120,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseRecognizesPreambleInParenthesis() throws Exception {
+    void parseRecognizesPreambleInParenthesis() throws IOException {
         ParserResult result = parser
                 .parse(Reader.of("@preamble(some text and \\latex)"));
 
@@ -1126,7 +1128,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseRecognizesPreambleWithConcatenation() throws Exception {
+    void parseRecognizesPreambleWithConcatenation() throws IOException {
         ParserResult result = parser
                 .parse(Reader.of("@preamble{\"some text\" # \"and \\latex\"}"));
 
@@ -1134,7 +1136,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseRecognizesString() throws Exception {
+    void parseRecognizesString() throws IOException {
         ParserResult result = parser
                 .parse(Reader.of("@string{bourdieu = {Bourdieu, Pierre}}"));
 
@@ -1146,7 +1148,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseRecognizesStringWithQuotes() throws Exception {
+    void parseRecognizesStringWithQuotes() throws IOException {
         ParserResult result = parser
                 .parse(Reader.of("@string{bourdieu = \"Bourdieu, Pierre\"}"));
 
@@ -1158,7 +1160,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseSavesOneNewlineAfterStringInParsedSerialization() throws Exception {
+    void parseSavesOneNewlineAfterStringInParsedSerialization() throws IOException {
         String string = "@string{bourdieu = {Bourdieu, Pierre}}" + OS.NEWLINE;
         ParserResult result = parser
                 .parse(Reader.of(string + OS.NEWLINE + OS.NEWLINE));
@@ -1170,7 +1172,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseRecognizesStringWithWhitespace() throws Exception {
+    void parseRecognizesStringWithWhitespace() throws IOException {
         ParserResult result = parser
                 .parse(Reader.of("@string {bourdieu = {Bourdieu, Pierre}}"));
 
@@ -1182,7 +1184,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseRecognizesStringInParenthesis() throws Exception {
+    void parseRecognizesStringInParenthesis() throws IOException {
         ParserResult result = parser
                 .parse(Reader.of("@string(bourdieu = {Bourdieu, Pierre})"));
 
@@ -1194,7 +1196,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseRecognizesMultipleStrings() throws Exception {
+    void parseRecognizesMultipleStrings() throws IOException {
         ParserResult result = parser
                 .parse(Reader.of("@string{bourdieu = {Bourdieu, Pierre}}" + "@string{adieu = {Adieu, Pierre}}"));
 
@@ -1216,7 +1218,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseRecognizesStringAndEntry() throws Exception {
+    void parseRecognizesStringAndEntry() throws IOException {
         ParserResult result = parser.parse(
                 Reader.of("@string{bourdieu = {Bourdieu, Pierre}}"
                         + "@book{bourdieu-2002-questions-sociologie, " + "    Address = {Paris}," + "    Author = bourdieu,"
@@ -1242,7 +1244,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseWarnsAboutStringsWithSameNameAndOnlyKeepsOne() throws Exception {
+    void parseWarnsAboutStringsWithSameNameAndOnlyKeepsOne() throws IOException {
         ParserResult result = parser
                 .parse(Reader.of("@string{bourdieu = {Bourdieu, Pierre}}" + "@string{bourdieu = {Other}}"));
 
@@ -1251,7 +1253,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseIgnoresComments() throws Exception {
+    void parseIgnoresComments() throws IOException {
         ParserResult result = parser
                 .parse(Reader.of("@comment{some text and \\latex}"));
 
@@ -1260,7 +1262,7 @@ class BibtexParserTest {
 
     // TODO: We should keep @comment if it is the only "thing" in the file
     @Test
-    void parseIgnoresUppercaseComments() throws Exception {
+    void parseIgnoresUppercaseComments() throws IOException {
         ParserResult result = parser
                 .parse(Reader.of("@COMMENT{some text and \\latex}"));
         assertFalse(result.hasWarnings()); // FIXME: We silently remove @COMMENT
@@ -1268,7 +1270,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseKeepsCommentsAsUserComments() throws Exception {
+    void parseKeepsCommentsAsUserComments() throws IOException {
         ParserResult result = parser
                 .parse(Reader.of("@comment{some text and \\latex}" + "@article{test,author={Ed von Test}}"));
 
@@ -1280,7 +1282,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseIgnoresCommentsAfterEntry() throws Exception {
+    void parseIgnoresCommentsAfterEntry() throws IOException {
         ParserResult result = parser
                 .parse(Reader.of("@article{test,author={Ed von Test}}" + "@comment{some text and \\latex}"));
 
@@ -1292,7 +1294,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseIgnoresText() throws Exception {
+    void parseIgnoresText() throws IOException {
         ParserResult result = parser
                 .parse(Reader.of("comment{some text and \\latex"));
 
@@ -1300,7 +1302,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseIgnoresTextBeforeEntry() throws Exception {
+    void parseIgnoresTextBeforeEntry() throws IOException {
         ParserResult result = parser
                 .parse(Reader.of("comment{some text and \\latex" + "@article{test,author={Ed von Test}}"));
 
@@ -1315,7 +1317,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseIgnoresTextAfterEntry() throws Exception {
+    void parseIgnoresTextAfterEntry() throws IOException {
         ParserResult result = parser
                 .parse(Reader.of("@article{test,author={Ed von Test}}" + "comment{some text and \\latex"));
 
@@ -1330,7 +1332,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parsKeesNewlines() throws Exception {
+    void parsKeesNewlines() throws IOException {
         ParserResult result = parser
                 .parse(Reader.of("@article{test,a = {a\nb}}"));
 
@@ -1341,7 +1343,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parsKeepsMultipleNewlines() throws Exception {
+    void parsKeepsMultipleNewlines() throws IOException {
         ParserResult result = parser
                 .parse(Reader.of("""
                         @article{test,a = {a
@@ -1361,7 +1363,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseKeepsTabs() throws Exception {
+    void parseKeepsTabs() throws IOException {
         ParserResult result = parser
                 .parse(Reader.of("@article{test,a = {a\tb}}"));
 
@@ -1372,7 +1374,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parsKeepsMultipleTabs() throws Exception {
+    void parsKeepsMultipleTabs() throws IOException {
         ParserResult result = parser
                 .parse(Reader.of("@article{test,a = {a\t\tb}," + "b = {a\t \tb}," + "c = {a \t \t b}}"));
 
@@ -1385,7 +1387,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parsePreservesMultipleSpacesInNonWrappableField() throws Exception {
+    void parsePreservesMultipleSpacesInNonWrappableField() throws IOException {
         when(importFormatPreferences.fieldPreferences().getNonWrappableFields()).thenReturn(
                 FXCollections.observableArrayList(List.of(StandardField.FILE)));
         BibtexParser parser = new BibtexParser(importFormatPreferences);
@@ -1399,7 +1401,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parsePreservesTabsInAbstractField() throws Exception {
+    void parsePreservesTabsInAbstractField() throws IOException {
         ParserResult result = parser.parse(Reader.of("@article{canh05,abstract = {ups  \tsala}}"));
 
         Collection<BibEntry> parsedEntries = result.getDatabase().getEntries();
@@ -1409,7 +1411,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parsePreservesNewlineInAbstractField() throws Exception {
+    void parsePreservesNewlineInAbstractField() throws IOException {
         ParserResult result = parser.parse(Reader.of("@article{canh05,abstract = {ups \nsala}}"));
 
         Collection<BibEntry> parsedEntries = result.getDatabase().getEntries();
@@ -1419,7 +1421,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseHandlesAccentsCorrectly() throws Exception {
+    void parseHandlesAccentsCorrectly() throws IOException {
         ParserResult result = parser
                 .parse(Reader.of("@article{test,author = {H'{e}lne Fiaux}}"));
 
@@ -1435,7 +1437,7 @@ class BibtexParserTest {
 
     /// Test for <a href="https://github.com/JabRef/jabref/issues/669">#669</a>
     @Test
-    void parsePreambleAndEntryWithoutNewLine() throws Exception {
+    void parsePreambleAndEntryWithoutNewLine() throws IOException {
         ParserResult result = parser
                 .parse(Reader.of("@preamble{some text and \\latex}@article{test,author = {H'{e}lne Fiaux}}"));
 
@@ -1451,7 +1453,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseFileHeaderAndPreambleWithoutNewLine() throws Exception {
+    void parseFileHeaderAndPreambleWithoutNewLine() throws IOException {
         ParserResult result = parser
                 .parse(Reader.of("\\% Encoding: US-ASCII@preamble{some text and \\latex}"));
 
@@ -1460,7 +1462,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseSavesEntryInParsedSerialization() throws Exception {
+    void parseSavesEntryInParsedSerialization() throws IOException {
         String testEntry = "@article{test,author={Ed von Test}}";
         ParserResult result = parser.parse(Reader.of(testEntry));
 
@@ -1472,7 +1474,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseSavesOneNewlineAfterEntryInParsedSerialization() throws Exception {
+    void parseSavesOneNewlineAfterEntryInParsedSerialization() throws IOException {
         String testEntry = "@article{test,author={Ed von Test}}";
         ParserResult result = parser
                 .parse(Reader.of(testEntry + OS.NEWLINE + OS.NEWLINE));
@@ -1485,7 +1487,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseSavesAllButOneNewlinesBeforeEntryInParsedSerialization() throws Exception {
+    void parseSavesAllButOneNewlinesBeforeEntryInParsedSerialization() throws IOException {
         String testEntry = "@article{test,author={Ed von Test}}";
         ParserResult result = parser
                 .parse(Reader.of(OS.NEWLINE + OS.NEWLINE + OS.NEWLINE + testEntry));
@@ -1499,7 +1501,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseRemovesEncodingLineAndSeparatorInParsedSerialization() throws Exception {
+    void parseRemovesEncodingLineAndSeparatorInParsedSerialization() throws IOException {
         String testEntry = "@article{test,author={Ed von Test}}";
         ParserResult result = parser.parse(
                 Reader.of(SaveConfiguration.ENCODING_PREFIX + OS.NEWLINE + OS.NEWLINE + OS.NEWLINE + testEntry));
@@ -1514,7 +1516,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseSavesNewlinesBetweenEntriesInParsedSerialization() throws Exception {
+    void parseSavesNewlinesBetweenEntriesInParsedSerialization() throws IOException {
         String testEntryOne = "@article{test1,author={Ed von Test}}";
         String testEntryTwo = "@article{test2,author={Ed von Test}}";
         ParserResult result = parser
@@ -1538,14 +1540,14 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseIgnoresWhitespaceInEpilogue() throws Exception {
+    void parseIgnoresWhitespaceInEpilogue() throws IOException {
         ParserResult result = parser.parse(Reader.of("   " + OS.NEWLINE));
 
         assertEquals("", result.getDatabase().getEpilog());
     }
 
     @Test
-    void parseIgnoresWhitespaceInEpilogueAfterEntry() throws Exception {
+    void parseIgnoresWhitespaceInEpilogueAfterEntry() throws IOException {
         String testEntry = "@article{test,author={Ed von Test}}";
         ParserResult result = parser
                 .parse(Reader.of(testEntry + OS.NEWLINE + OS.NEWLINE + OS.NEWLINE + "  " + OS.NEWLINE));
@@ -1559,7 +1561,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseTrimsWhitespaceInEpilogueAfterEntry() throws Exception {
+    void parseTrimsWhitespaceInEpilogueAfterEntry() throws IOException {
         String testEntry = "@article{test,author={Ed von Test}}";
         ParserResult result = parser
                 .parse(Reader.of(testEntry + OS.NEWLINE + OS.NEWLINE + OS.NEWLINE + " epilogue " + OS.NEWLINE));
@@ -1573,7 +1575,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseRecognizesSaveActionsAfterEntry() throws Exception {
+    void parseRecognizesSaveActionsAfterEntry() throws IOException {
         ParserResult parserResult = parser.parse(
                 Reader.of("""
                         @InProceedings{6055279,
@@ -1597,7 +1599,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parserKeepsSaveActions() throws Exception {
+    void parserKeepsSaveActions() throws IOException {
         ParserResult parserResult = parser.parse(
                 Reader.of("""
                         @InProceedings{6055279,
@@ -1639,7 +1641,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseRecognizesCRLFLineBreak() throws Exception {
+    void parseRecognizesCRLFLineBreak() throws IOException {
         ParserResult result = parser.parse(
                 Reader.of("""
                         @InProceedings{6055279,\r
@@ -1658,7 +1660,7 @@ class BibtexParserTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"", "\n", "\r\n"})
-    void parsePreservesInputReadForNewlineDetection(String newline) throws Exception {
+    void parsePreservesInputReadForNewlineDetection(String newline) throws IOException {
         String entry = "@article{key," + newline + "title={Test}}";
         ParserResult result = parser.parse(Reader.of(entry));
 
@@ -1670,7 +1672,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseRecognizesLFLineBreak() throws Exception {
+    void parseRecognizesLFLineBreak() throws IOException {
         ParserResult result = parser.parse(
                 Reader.of("""
                         @InProceedings{6055279,
@@ -1688,7 +1690,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void integrationTestSaveActions() throws Exception {
+    void integrationTestSaveActions() throws IOException {
         ParserResult parserResult = parser
                 .parse(Reader.of("@comment{jabref-meta: saveActions:enabled;title[lower_case]}"));
 
@@ -1700,7 +1702,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void integrationTestBibEntryType() throws Exception {
+    void integrationTestBibEntryType() throws IOException {
         ParserResult result = parser.parse(
                 Reader.of("@comment{jabref-entrytype: Lecturenotes: req[author;title] opt[language;url]}"));
 
@@ -1720,7 +1722,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void integrationTestBibEntryTypeReadV2First() throws Exception {
+    void integrationTestBibEntryTypeReadV2First() throws IOException {
         ParserResult result = parser.parse(
                 Reader.of("@comment{jabref-entrytype-v2: Customtype: req[title] opt[customfield|VERBATIM]}" + OS.NEWLINE
                         + "@comment{jabref-entrytype: Customtype: req[title] opt[customfield]}"));
@@ -1736,7 +1738,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void integrationTestBibEntryTypeReadV1First() throws Exception {
+    void integrationTestBibEntryTypeReadV1First() throws IOException {
         ParserResult result = parser.parse(
                 Reader.of("@comment{jabref-entrytype: Customtype: req[title] opt[customfield]}" + OS.NEWLINE
                         + "@comment{jabref-entrytype-v2: Customtype: req[title] opt[customfield|VERBATIM]}"));
@@ -1753,7 +1755,7 @@ class BibtexParserTest {
     /// A file must not yield two definitions of one entry type: only one of them can be stored, so the other one
     /// would be offered at every start - see <https://github.com/JabRef/jabref/issues/9930>.
     @Test
-    void lastOfTwoLegacyDefinitionsOfOneEntryTypeWins() throws Exception {
+    void lastOfTwoLegacyDefinitionsOfOneEntryTypeWins() throws IOException {
         ParserResult result = parser.parse(
                 Reader.of("@comment{jabref-entrytype: Customtype: req[author] opt[url]}" + OS.NEWLINE
                         + "@comment{jabref-entrytype: Customtype: req[title] opt[doi]}"));
@@ -1764,7 +1766,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void integrationTestBibEntryTypeV2WithProperties() throws Exception {
+    void integrationTestBibEntryTypeV2WithProperties() throws IOException {
         ParserResult result = parser.parse(
                 Reader.of("@Comment{jabref-entrytype-v2: person: req[Name|PERSON_NAMES] opt[Googlescholar|EXTERNAL;Orcid|EXTERNAL]}"));
 
@@ -1790,7 +1792,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void integrationTestSaveOrderConfig() throws Exception {
+    void integrationTestSaveOrderConfig() throws IOException {
         ParserResult result = parser.parse(
                 Reader.of(
                         "@Comment{jabref-meta: saveOrderConfig:specified;author;false;year;true;abstract;false;}"));
@@ -1805,7 +1807,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void integrationTestCustomKeyPattern() throws Exception {
+    void integrationTestCustomKeyPattern() throws IOException {
         ParserResult result = parser
                 .parse(Reader.of("@comment{jabref-meta: keypattern_article:articleTest;}" + OS.NEWLINE
                         + "@comment{jabref-meta: keypatterndefault:test;}"));
@@ -1820,7 +1822,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void integrationTestBiblatexMode() throws Exception {
+    void integrationTestBiblatexMode() throws IOException {
         ParserResult result = parser
                 .parse(Reader.of("@comment{jabref-meta: databaseType:biblatex;}"));
 
@@ -1830,7 +1832,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void integrationTestGroupTree() throws Exception {
+    void integrationTestGroupTree() throws IOException {
         ParserResult result = parser.parse(Reader.of("""
                 @comment{jabref-meta: groupsversion:3;}
                 @comment{jabref-meta: groupstree:
@@ -1855,7 +1857,7 @@ class BibtexParserTest {
 
     /// Checks that BibDesk Static Groups are available after parsing the library
     @Test
-    void integrationTestBibDeskStaticGroup() throws Exception {
+    void integrationTestBibDeskStaticGroup() throws IOException {
         ParserResult result = parser.parse(Reader.of("""
                 @article{Swain:2023aa,
                     author = {Subhashree Swain and P. Shalima and K.V.P. Latha},
@@ -1923,7 +1925,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void bibDeskStaticGroupsUseTheEffectiveKeywordSeparator() throws Exception {
+    void bibDeskStaticGroupsUseTheEffectiveKeywordSeparator() throws IOException {
         ParserResult result = parser.parse(Reader.of("""
                 @article{test,
                     keywords = {first; second},
@@ -1946,7 +1948,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void bibDeskStaticGroupsDoNotDuplicateWhenReopeningSavedLibrary() throws Exception {
+    void bibDeskStaticGroupsDoNotDuplicateWhenReopeningSavedLibrary() throws IOException {
         ParserResult result = parser.parse(Reader.of("""
                 @article{test,
                     keywords = {first; second},
@@ -1987,7 +1989,7 @@ class BibtexParserTest {
     /// Checks that BibDesk Smart Groups are available after parsing the library
     @Test
     @Disabled("Not yet supported")
-    void integrationTestBibDeskSmartGroup() throws Exception {
+    void integrationTestBibDeskSmartGroup() throws IOException {
         ParserResult result = parser.parse(Reader.of("""
                 @article{Kraljic:2023aa,
                     author = {Katarina Kraljic and Florent Renaud and Yohan Dubois and Christophe Pichon and Oscar Agertz and Eric Andersson and Julien Devriendt and Jonathan Freundlich and Sugata Kaviraj and Taysun Kimm and Garreth Martin and S{\\'e}bastien Peirani and {\\'A}lvaro Segovia Otero and Marta Volonteri and Sukyoung K. Yi},
@@ -2104,7 +2106,7 @@ class BibtexParserTest {
     /// Checks that both BibDesk Static Groups and Smart Groups are available after parsing the library
     @Test
     @Disabled("Not yet supported")
-    void integrationTestBibDeskMultipleGroup() throws Exception {
+    void integrationTestBibDeskMultipleGroup() throws IOException {
         ParserResult result = parser.parse(Reader.of("""
                 @article{Kraljic:2023aa,
                     author = {Katarina Kraljic and Florent Renaud and Yohan Dubois and Christophe Pichon and Oscar Agertz and Eric Andersson and Julien Devriendt and Jonathan Freundlich and Sugata Kaviraj and Taysun Kimm and Garreth Martin and S{\\'e}bastien Peirani and {\\'A}lvaro Segovia Otero and Marta Volonteri and Sukyoung K. Yi},
@@ -2216,7 +2218,7 @@ class BibtexParserTest {
 
     /// Checks that a TexGroup finally gets the required data, after parsing the library.
     @Test
-    void integrationTestTexGroup() throws Exception {
+    void integrationTestTexGroup() throws IOException {
         String userHostInfo = OS.getUserHostInfo().getUserHostString();
         ParserResult result = parser.parse(Reader.of(
                 "@comment{jabref-meta: grouping:" + OS.NEWLINE
@@ -2239,7 +2241,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void integrationTestProtectedFlag() throws Exception {
+    void integrationTestProtectedFlag() throws IOException {
         ParserResult result = parser
                 .parse(Reader.of("@comment{jabref-meta: protectedFlag:true;}"));
 
@@ -2247,7 +2249,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void integrationTestGitAutoPull() throws Exception {
+    void integrationTestGitAutoPull() throws IOException {
         ParserResult result = parser
                 .parse(Reader.of("@comment{jabref-meta: gitAutoPull:true;}"));
 
@@ -2255,7 +2257,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void integrationTestGitAutoCommit() throws Exception {
+    void integrationTestGitAutoCommit() throws IOException {
         ParserResult result = parser
                 .parse(Reader.of("@comment{jabref-meta: gitAutoCommit:true;}"));
 
@@ -2263,7 +2265,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void integrationTestGitAutoPush() throws Exception {
+    void integrationTestGitAutoPush() throws IOException {
         ParserResult result = parser
                 .parse(Reader.of("@comment{jabref-meta: gitAutoPush:true;}"));
 
@@ -2271,7 +2273,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void integrationTestContentSelectors() throws Exception {
+    void integrationTestContentSelectors() throws IOException {
         ParserResult result = parser.parse(
                 Reader.of("@Comment{jabref-meta: selector_pubstate:approved;captured;received;status;}"));
 
@@ -2285,7 +2287,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseReallyUnknownType() throws Exception {
+    void parseReallyUnknownType() throws ParseException {
         String bibtexEntry = """
                 @ReallyUnknownType{test,
                  Comment                  = {testentry}
@@ -2301,7 +2303,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseOtherTypeTest() throws Exception {
+    void parseOtherTypeTest() throws ParseException {
         String bibtexEntry = """
                 @Other{test,
                  Comment                  = {testentry}
@@ -2317,7 +2319,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseRecognizesDatabaseID() throws Exception {
+    void parseRecognizesDatabaseID() throws IOException {
         String expectedDatabaseID = "q1w2e3r4t5z6";
         String sharedDatabaseFileContent = "\\% DBID: " + expectedDatabaseID +
                 OS.NEWLINE +
@@ -2330,7 +2332,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseDoesNotRecognizeDatabaseIDasUserComment() throws Exception {
+    void parseDoesNotRecognizeDatabaseIDasUserComment() throws IOException {
         String sharedDatabaseFileContent = "\\% Encoding: UTF-8" + OS.NEWLINE +
                 "\\% DBID: q1w2e3r4t5z6" + OS.NEWLINE +
                 "@Article{a}";
@@ -2343,7 +2345,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void integrationTestFileDirectories() throws Exception {
+    void integrationTestFileDirectories() throws IOException {
         ParserResult result = parser.parse(
                 Reader.of("@comment{jabref-meta: fileDirectory:\\\\Literature\\\\;}"
                         + "@comment{jabref-meta: fileDirectory-defaultOwner-user:D:\\\\Documents;}"
@@ -2361,7 +2363,7 @@ class BibtexParserTest {
             "\\\\servername\\path\\to\\file",
             "//servername/path/to/file",
             "."})
-    void fileDirectoriesUnmodified(String directory) throws Exception {
+    void fileDirectoriesUnmodified(String directory) throws IOException {
         ParserResult result = parser.parse(
                 Reader.of("@comment{jabref-meta: fileDirectory:" + directory + "}"));
         assertEquals(directory, result.getMetaData().getLibrarySpecificFileDirectory().get());
@@ -2371,14 +2373,14 @@ class BibtexParserTest {
     @CsvSource({
             "C:\\temp\\test, C:\\\\temp\\\\test",
             "\\\\servername\\path\\to\\file, \\\\\\\\servername\\\\path\\\\to\\\\file"})
-    void fileDirectoryWithDoubleEscapeIsRead(String expected, String provided) throws Exception {
+    void fileDirectoryWithDoubleEscapeIsRead(String expected, String provided) throws IOException {
         ParserResult result = parser.parse(
                 Reader.of("@comment{jabref-meta: fileDirectory: " + provided + "}"));
         assertEquals(expected, result.getMetaData().getLibrarySpecificFileDirectory().get());
     }
 
     @Test
-    void parseReturnsEntriesInSameOrder() throws Exception {
+    void parseReturnsEntriesInSameOrder() throws IOException {
         List<BibEntry> expected = new ArrayList<>();
         BibEntry first = new BibEntry();
         first.setType(StandardEntryType.Article);
@@ -2405,7 +2407,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parsePrecedingComment() throws Exception {
+    void parsePrecedingComment() throws IOException {
         String bibtexEntry = """
                 % Some random comment that should stay here
                 @Article{test,
@@ -2429,7 +2431,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseCommentAndEntryInOneLine() throws Exception {
+    void parseCommentAndEntryInOneLine() throws IOException {
         String bibtexEntry = """
                 Some random comment that should stay here @Article{test,
                   Author                   = {Foo Bar},
@@ -2452,7 +2454,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void preserveEncodingPrefixInsideEntry() throws Exception {
+    void preserveEncodingPrefixInsideEntry() throws ParseException {
         BibEntry expected = new BibEntry(StandardEntryType.Article)
                 .withCitationKey("test")
                 .withField(StandardField.AUTHOR, SaveConfiguration.ENCODING_PREFIX);
@@ -2464,7 +2466,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseBracketedComment() throws Exception {
+    void parseBracketedComment() throws IOException {
         String commentText = "@Comment{someComment}";
 
         ParserResult result = parser.parse(Reader.of(commentText));
@@ -2473,7 +2475,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseRegularCommentBeforeEntry() throws Exception {
+    void parseRegularCommentBeforeEntry() throws IOException {
         String bibtexEntry = """
                 @Comment{someComment}
                 @Article{test,
@@ -2491,7 +2493,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseCommentWithoutBrackets() throws Exception {
+    void parseCommentWithoutBrackets() throws IOException {
         String commentText = "@Comment someComment";
 
         ParserResult result = parser.parse(Reader.of(commentText));
@@ -2500,7 +2502,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseCommentWithoutBracketsBeforeEntry() throws Exception {
+    void parseCommentWithoutBracketsBeforeEntry() throws IOException {
         String bibtexEntry = """
                 @Comment someComment
                 @Article{test,
@@ -2518,7 +2520,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseCommentContainingEntries() throws Exception {
+    void parseCommentContainingEntries() throws IOException {
         String bibtexEntry = """
                 @Comment{@article{myarticle,}
                 @inproceedings{blabla, title={the proceedings of blabla}; }
@@ -2538,7 +2540,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseCommentContainingEntriesAndAtSymbols() throws Exception {
+    void parseCommentContainingEntriesAndAtSymbols() throws IOException {
         String bibtexEntry = """
                 @Comment{@article{myarticle,}
                 @inproceedings{blabla, title={the proceedings of bl@bl@}; }
@@ -2558,7 +2560,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseEmptyPreambleLeadsToEmpty() throws Exception {
+    void parseEmptyPreambleLeadsToEmpty() throws IOException {
         ParserResult result = parser.parse(Reader.of("@preamble{}"));
 
         assertFalse(result.hasWarnings());
@@ -2566,7 +2568,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseEmptyFileLeadsToPreamble() throws Exception {
+    void parseEmptyFileLeadsToPreamble() throws IOException {
         ParserResult result = parser.parse(Reader.of(""));
 
         assertFalse(result.hasWarnings());
@@ -2574,35 +2576,35 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseYearWithMonthString() throws Exception {
+    void parseYearWithMonthString() throws ParseException {
         Optional<BibEntry> result = parser.parseSingleEntry("@ARTICLE{HipKro03, year = {2003}, month = feb }");
 
         assertEquals(new Date(2003, 2), result.get().getPublicationDate().get());
     }
 
     @Test
-    void parseYearWithIllFormattedMonthString() throws Exception {
+    void parseYearWithIllFormattedMonthString() throws ParseException {
         Optional<BibEntry> result = parser.parseSingleEntry("@ARTICLE{HipKro03, year = {2003}, month = #FEB# }");
 
         assertEquals(new Date(2003, 2), result.get().getPublicationDate().get());
     }
 
     @Test
-    void parseYearWithMonthNumber() throws Exception {
+    void parseYearWithMonthNumber() throws ParseException {
         Optional<BibEntry> result = parser.parseSingleEntry("@ARTICLE{HipKro03, year = {2003}, month = 2 }");
 
         assertEquals(new Date(2003, 2), result.get().getPublicationDate().get());
     }
 
     @Test
-    void parseYear() throws Exception {
+    void parseYear() throws ParseException {
         Optional<BibEntry> result = parser.parseSingleEntry("@ARTICLE{HipKro03, year = {2003} }");
 
         assertEquals(new Date(2003), result.get().getPublicationDate().get());
     }
 
     @Test
-    void parseEntryUsingStringConstantsForTwoAuthorsWithEtAsStringConstant() throws Exception {
+    void parseEntryUsingStringConstantsForTwoAuthorsWithEtAsStringConstant() throws ParseException {
         // source of the example: https://docs.jabref.org/fields/strings
         Collection<BibEntry> parsed = parser
                 .parseEntries("@String { kopp = \"Kopp, Oliver\" }" +
@@ -2618,7 +2620,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseStringConstantsForTwoAuthorsHasCorrectBibTeXEntry() throws Exception {
+    void parseStringConstantsForTwoAuthorsHasCorrectBibTeXEntry() throws ParseException {
         // source of the example: https://docs.jabref.org/fields/strings
         Collection<BibEntry> parsed = parser
                 .parseEntries("@String { kopp = \"Kopp, Oliver\" }" +
@@ -2634,7 +2636,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseStringConstantsForTwoAuthors() throws Exception {
+    void parseStringConstantsForTwoAuthors() throws ParseException {
         // source of the example: https://docs.jabref.org/fields/strings
         Collection<BibEntry> parsed = parser
                 .parseEntries("@String { kopp = \"Kopp, Oliver\" }" +
@@ -2646,49 +2648,49 @@ class BibtexParserTest {
     }
 
     @Test
-    void textAprilIsParsedAsMonthApril() throws Exception {
+    void textAprilIsParsedAsMonthApril() throws ParseException {
         Optional<BibEntry> result = parser.parseSingleEntry("@Misc{m, month = \"apr\" }");
 
         assertEquals(Month.APRIL, result.get().getMonth().get());
     }
 
     @Test
-    void textAprilIsDisplayedAsConstant() throws Exception {
+    void textAprilIsDisplayedAsConstant() throws ParseException {
         Optional<BibEntry> result = parser.parseSingleEntry("@Misc{m, month = \"apr\" }");
 
         assertEquals("apr", result.get().getField(StandardField.MONTH).get());
     }
 
     @Test
-    void bibTeXConstantAprilIsParsedAsMonthApril() throws Exception {
+    void bibTeXConstantAprilIsParsedAsMonthApril() throws ParseException {
         Optional<BibEntry> result = parser.parseSingleEntry("@Misc{m, month = apr }");
 
         assertEquals(Month.APRIL, result.get().getMonth().get());
     }
 
     @Test
-    void bibTeXConstantAprilIsDisplayedAsConstant() throws Exception {
+    void bibTeXConstantAprilIsDisplayedAsConstant() throws ParseException {
         Optional<BibEntry> result = parser.parseSingleEntry("@Misc{m, month = apr }");
 
         assertEquals("#apr#", result.get().getField(StandardField.MONTH).get());
     }
 
     @Test
-    void bibTeXConstantAprilIsParsedAsStringMonthAprilWhenReadingTheField() throws Exception {
+    void bibTeXConstantAprilIsParsedAsStringMonthAprilWhenReadingTheField() throws ParseException {
         Optional<BibEntry> result = parser.parseSingleEntry("@Misc{m, month = apr }");
 
         assertEquals(Optional.of("#apr#"), result.get().getField(StandardField.MONTH));
     }
 
     @Test
-    void parseMonth21AsSpring() throws Exception {
+    void parseMonth21AsSpring() throws ParseException {
         Optional<BibEntry> result = parser.parseSingleEntry("@Article{ParseTest, date = {2025-21} }");
         Season season = result.get().getPublicationDate().get().getSeason().get();
         assertEquals(Season.SPRING, season);
     }
 
     @Test
-    void parseDuplicateKeywordsWithOnlyOneEntry() throws Exception {
+    void parseDuplicateKeywordsWithOnlyOneEntry() throws ParseException {
         Optional<BibEntry> result = parser.parseSingleEntry("""
                 @Article{,
                 Keywords={asdf,asdf,asdf},
@@ -2702,7 +2704,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseDuplicateKeywordsWithTwoEntries() throws Exception {
+    void parseDuplicateKeywordsWithTwoEntries() throws IOException {
         BibEntry expectedEntryFirst = new BibEntry(StandardEntryType.Article)
                 .withField(StandardField.KEYWORDS, "bbb")
                 .withCitationKey("Test2017");
@@ -2724,7 +2726,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseBibDeskLinkedFiles() throws Exception {
+    void parseBibDeskLinkedFiles() throws IOException {
 
         BibEntry expectedEntry = new BibEntry(StandardEntryType.Article);
         expectedEntry.withCitationKey("Kovakkuni:2023aa")
@@ -2759,7 +2761,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void parseInvalidBibDeskFilesResultsInWarnings() throws Exception {
+    void parseInvalidBibDeskFilesResultsInWarnings() throws IOException {
         // the first entry is invalid base 64, the second entry is correct plist format and contains the key at index4 in the plist array
         String entries = """
                 @Article{Test2017,
@@ -2784,7 +2786,7 @@ class BibtexParserTest {
     // [utest->req~import.bibtex.merge-conflict-markers~1]
     @ParameterizedTest
     @MethodSource
-    void mergeConflictMarkersResultInAnErrorMessage(String fileContent) throws Exception {
+    void mergeConflictMarkersResultInAnErrorMessage(String fileContent) throws IOException {
         ParserResult result = parser.parse(Reader.of(fileContent));
 
         assertEquals(List.of("Found a merge conflict marker in line 3. Please resolve the conflict in the file before opening it."), result.warnings());
@@ -2873,7 +2875,7 @@ class BibtexParserTest {
     /// The parser peeks (reads and unreads) while scanning a quoted value, so a character must not be counted twice.
     @ParameterizedTest
     @ValueSource(strings = {"<<<<", "<<<<<", "<<<<<<", ">>>>", ">>>>>", ">>>>>>"})
-    void runShorterThanAConflictMarkerIsKept(String shortRun) throws Exception {
+    void runShorterThanAConflictMarkerIsKept(String shortRun) throws IOException {
         BibEntry expected = new BibEntry(StandardEntryType.Article)
                 .withCitationKey("test")
                 .withField(StandardField.COMMENT, "line one\n" + shortRun + " quoted mail\nline two");
@@ -2890,7 +2892,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void lineOfSevenPipesIsNoConflictMarker() throws Exception {
+    void lineOfSevenPipesIsNoConflictMarker() throws IOException {
         BibEntry expected = new BibEntry(StandardEntryType.Article)
                 .withCitationKey("test")
                 .withField(StandardField.COMMENT, "line one\n|||||||\nline two");
@@ -2907,7 +2909,7 @@ class BibtexParserTest {
     }
 
     @Test
-    void lineOfSevenEqualSignsIsNoConflictMarker() throws Exception {
+    void lineOfSevenEqualSignsIsNoConflictMarker() throws IOException {
         BibEntry expected = new BibEntry(StandardEntryType.Article)
                 .withCitationKey("test")
                 .withField(StandardField.COMMENT, "line one\n=======\nline two");

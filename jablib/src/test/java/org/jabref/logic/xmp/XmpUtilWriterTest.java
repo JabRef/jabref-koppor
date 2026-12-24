@@ -1,6 +1,8 @@
 package org.jabref.logic.xmp;
 
 import java.io.IOException;
+import java.net.URISyntaxException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -117,22 +119,22 @@ class XmpUtilWriterTest {
     }
 
     @Test
-    void olly2018Works() throws Exception {
+    void olly2018Works() throws IOException, TransformerException {
         singleEntryWorks(olly2018);
     }
 
     @Test
-    void toral2006Works() throws Exception {
+    void toral2006Works() throws IOException, TransformerException {
         singleEntryWorks(toral2006);
     }
 
     @Test
-    void vapnik2000Works() throws Exception {
+    void vapnik2000Works() throws IOException, TransformerException {
         singleEntryWorks(vapnik2000);
     }
 
     @Test
-    void writeTwoBibEntries(@TempDir Path tempDir) throws Exception {
+    void writeTwoBibEntries(@TempDir Path tempDir) throws IOException, TransformerException {
         Path pdfFile = this.createDefaultFile("JabRef_writeTwo.pdf", tempDir);
         List<BibEntry> entries = List.of(olly2018, toral2006);
         new XmpUtilWriter(xmpPreferences).writeXmp(pdfFile.toAbsolutePath(), entries, null);
@@ -147,7 +149,7 @@ class XmpUtilWriterTest {
     }
 
     @Test
-    void writeThreeBibEntries(@TempDir Path tempDir) throws Exception {
+    void writeThreeBibEntries(@TempDir Path tempDir) throws IOException, TransformerException {
         Path pdfFile = this.createDefaultFile("JabRef_writeThree.pdf", tempDir);
         List<BibEntry> entries = List.of(olly2018, vapnik2000, toral2006);
         new XmpUtilWriter(xmpPreferences).writeXmp(pdfFile.toAbsolutePath(), entries, null);
@@ -162,7 +164,7 @@ class XmpUtilWriterTest {
     }
 
     @Test
-    void proctingBracesAreRemovedAtTitle(@TempDir Path tempDir) throws Exception {
+    void proctingBracesAreRemovedAtTitle(@TempDir Path tempDir) throws IOException, TransformerException {
         Path pdfFile = this.createDefaultFile("JabRef_writeBraces.pdf", tempDir);
         BibEntry original = new BibEntry()
                 .withField(StandardField.TITLE, "Some {P}rotected {T}erm");
@@ -177,7 +179,7 @@ class XmpUtilWriterTest {
     }
 
     @Test
-    void proctingBracesAreKeptAtPages(@TempDir Path tempDir) throws Exception {
+    void proctingBracesAreKeptAtPages(@TempDir Path tempDir) throws IOException, TransformerException {
         Path pdfFile = this.createDefaultFile("JabRef_writeBraces.pdf", tempDir);
         BibEntry original = new BibEntry()
                 .withField(StandardField.PAGES, "{55}-{99}");
@@ -190,7 +192,7 @@ class XmpUtilWriterTest {
     }
 
     @Test
-    void doubleDashAtPageNumberIsKept(@TempDir Path tempDir) throws Exception {
+    void doubleDashAtPageNumberIsKept(@TempDir Path tempDir) throws IOException, TransformerException {
         Path pdfFile = this.createDefaultFile("JabRef_writeBraces.pdf", tempDir);
         BibEntry original = new BibEntry()
                 .withField(StandardField.PAGES, "2--33");
@@ -203,7 +205,7 @@ class XmpUtilWriterTest {
     }
 
     @Test
-    void singleEntry(@TempDir Path tempDir) throws Exception {
+    void singleEntry(@TempDir Path tempDir) throws IOException, TransformerException {
         Path pdfFile = this.createDefaultFile("JabRef.pdf", tempDir);
         new XmpUtilWriter(xmpPreferences).writeXmp(pdfFile.toAbsolutePath(), List.of(vapnik2000), null);
         List<BibEntry> entryList = new XmpUtilReader().readXmp(pdfFile.toAbsolutePath(), xmpPreferences);
@@ -215,7 +217,7 @@ class XmpUtilWriterTest {
 
     @Test
         // [utest->req~logic.xmp.atomic-pdf-write~1]
-    void writeAndRemoveLeaveLoadablePdfAndNoTempFiles(@TempDir Path tempDir) throws Exception {
+    void writeAndRemoveLeaveLoadablePdfAndNoTempFiles(@TempDir Path tempDir) throws IOException, TransformerException {
         Path pdfFile = this.createDefaultFile("JabRef_atomic.pdf", tempDir);
 
         new XmpUtilWriter(xmpPreferences).writeXmp(pdfFile.toAbsolutePath(), List.of(olly2018), null);
@@ -235,7 +237,7 @@ class XmpUtilWriterTest {
 
     @Test
         // [utest->req~logic.xmp.atomic-pdf-write~1]
-    void failedWriteLeavesOriginalUntouchedAndNoTempFiles(@TempDir Path tempDir) throws Exception {
+    void failedWriteLeavesOriginalUntouchedAndNoTempFiles(@TempDir Path tempDir) throws IOException, URISyntaxException {
         Path pdfFile = tempDir.resolve("encrypted.pdf");
         Files.copy(Path.of(XmpUtilWriterTest.class.getResource("/pdfs/encrypted.pdf").toURI()), pdfFile);
         byte[] originalBytes = Files.readAllBytes(pdfFile);
@@ -386,6 +388,27 @@ class XmpUtilWriterTest {
         List<BibEntry> reimported = new XmpUtilReader().readXmp(pdf, xmpPreferences);
 
         assertEquals(List.of(Optional.of(original)), reimported.stream().map(entry -> entry.getField(StandardField.DOI)).toList());
+    }
+
+    // [utest->req~export.xmp-url-as-rdf-resource~1]
+    @Test
+    void writeUrlAsRdfResourceAndReadItBack() throws IOException, TransformerException {
+        Path pdfFile = this.createDefaultFile("JabRef_url.pdf", tempDir);
+        BibEntry entry = new BibEntry(StandardEntryType.Misc)
+                .withField(StandardField.TITLE, "Markdown Architectural Decision Records")
+                .withField(StandardField.URL, "https://adr.github.io/madr/");
+
+        new XmpUtilWriter(xmpPreferences).writeXmp(pdfFile, entry, null);
+
+        String xmp;
+        try (PDDocument document = Loader.loadPDF(pdfFile.toFile())) {
+            xmp = new String(document.getDocumentCatalog().getMetadata().toByteArray(), StandardCharsets.UTF_8);
+        }
+        assertEquals(List.of("https://adr.github.io/madr/"), new XmpRelationResourceReader().readRelationResources(xmp));
+
+        List<BibEntry> entriesRead = new XmpUtilReader().readXmp(pdfFile, xmpPreferences);
+        entriesRead.forEach(entryRead -> entryRead.clearField(StandardField.FILE));
+        assertEquals(List.of(entry), entriesRead);
     }
 
     /// Creates a temporary PDF-file with a single empty page.

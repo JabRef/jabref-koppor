@@ -14,7 +14,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-class SSRNTest {
+public class SSRNTest {
     private static Stream<Arguments> provideTestData() {
         return Stream.of(
                 // Basic string
@@ -34,7 +34,7 @@ class SSRNTest {
     /// @param input      the input to be checked
     @ParameterizedTest
     @MethodSource("provideTestData")
-    void acceptCorrectSSRNAbstracts(boolean findInText, String input) {
+    public void acceptCorrectSSRNAbstracts(boolean findInText, String input) {
         assertEquals("4904445", new SSRN(input).asString());
         Optional<SSRN> parsed = SSRN.parse(input);
 
@@ -47,19 +47,24 @@ class SSRNTest {
     }
 
     @Test
-    void findInText() {
+    public void findInText() {
         Optional<SSRN> parsed = SSRN.parse("The example paper (https://ssrn.com/abstract=4904445) should be found within this text");
         assertTrue(parsed.isPresent());
         assertEquals("4904445", parsed.get().asString());
     }
 
     @Test
-    void identifierNormalisation() {
+    public void tooLargeAbstractIdIsNotParsed() {
+        assertEquals(Optional.empty(), SSRN.parse("https://ssrn.com/abstract=99999999999"));
+    }
+
+    @Test
+    public void identifierNormalisation() {
         assertEquals("123456", new SSRN(123456).asString());
     }
 
     @Test
-    void identifierExternalUrl() {
+    public void identifierExternalUrl() {
         SSRN ssrnIdentifier = new SSRN(123456);
         URI uri = URLUtil.createUri("https://ssrn.com/abstract=123456");
         assertEquals(Optional.of(uri), ssrnIdentifier.getExternalURI());
