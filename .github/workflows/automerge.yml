@@ -1,24 +1,101 @@
-name: Automerge Pull Requests
-on: [pull_request]
+name: Auto Merge
+on: [ pull_request_target, workflow_dispatch ]
+
+permissions:
+  contents: write
+  pull-requests: write
 
 jobs:
   automerge:
-    name: Automerge Dependabot
-    runs-on: ubuntu-latest
-    if: github.actor == 'dependabot[bot]'
+    runs-on: ubuntu-slim
+    # In JabRef/jabref, on-pr-opened-updated.yml removes "automerge" when a human pushes; the black-forest
+    # repository has no such cleanup, so a human push there must not be acted on with a stale label.
+    if: >
+      github.repository == 'JabRef/jabref' ||
+      (github.repository == 'JabRef/jabref-black-forest' &&
+       !(github.event.action == 'synchronize' && !contains(fromJSON('["dependabot[bot]", "renovate-bot", "jabref-machine"]'), github.event.sender.login)))
+    # Serialize with on-pr-labeled.yml's automerge job (same group) so the
+    # approve guard never races: the second run starts only after the first
+    # finished and its approval is visible.
+    concurrency:
+      group: automerge-pr-${{ github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: false
+    env:
+      HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+      USER:      ${{ github.event.pull_request.user.login }}
+      TITLE:     ${{ github.event.pull_request.title }}
     steps:
-      - name: 'Wait for status checks'
-        id: waitforstatuschecks
-        uses: "WyriHaximus/github-action-wait-for-status@v1.2"
+      - uses: awalsh128/cache-apt-pkgs-action@9b0ebd2696a96af6cadc7d8863f1facc97353a82 # v2.0.4
         with:
-          ignoreActions: Automerge Dependabot
-          checkInterval: 13
+          packages: jq
+          version: 1.0
+      - name: Determine if job should run
+        id: shouldrun
+        shell: bash
+        run: |
+          echo USER: $USER
+
+          if [[ "$USER" == "renovate-bot" ]]; then
+            echo "✅ from renote-bot"
+            echo "shouldrun=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [[ "$USER" == "dependabot[bot]" ]]; then
+            echo "✅ from dependabot"
+            echo "shouldrun=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [[ "$HEAD_REPO" != "$GITHUB_REPOSITORY" ]]; then
+            echo "🚫 not from $GITHUB_REPOSITORY"
+            echo "shouldrun=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [[ "$USER" == "dependabot[bot]" ]] || \
+            [[ "$TITLE" == "Chore(deps): "* ]] || \
+            [[ "$TITLE" == "[Bot] "* ]] || \
+            [[ "$TITLE" == "Bump "* ]] || \
+            [[ "$TITLE" == "New Crowdin updates"* ]] || \
+            [[ "$TITLE" == "Update Gradle Wrapper from"* ]]; then
+            echo "✅ title OK"
+            echo "shouldrun=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          LABELS=$(gh api repos/${{ github.repository }}/issues/${{ github.event.pull_request.number }}/labels --jq '.[].name')
+          if echo "$LABELS" | grep -q "^automerge"; then
+            echo "✅ label automerge"
+            echo "shouldrun=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          echo "🚫 no automerge"
+          echo "shouldrun=false" >> "$GITHUB_OUTPUT"
         env:
-          GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}"
-      - name: Merge pull requests
-        uses: pascalgn/automerge-action@v0.12.0
-        if: steps.waitforstatuschecks.outputs.status == 'success'
+          GH_TOKEN: ${{secrets.GH_TOKEN_JABREF_MACHINE_PR_APPROVE}}
+      - name: Approve PR
+        # jabref-machine cannot approve its own PRs (ports); on-pr-labeled.yml approves those
+        if: steps.shouldrun.outputs.shouldrun == 'true' && github.event.pull_request.user.login != 'jabref-machine'
+        # Guard: a push directly followed by adding the "automerge" label makes both this
+        # workflow (live label query) and on-pr-labeled.yml approve — skip if an
+        # un-dismissed approval by jabref-machine already exists.
+        run: |
+          # Separate query from test so a failed API call fails the step
+          # instead of being mistaken for "no approval yet".
+          approvers=$(gh pr view "$PR_URL" --json reviews --jq '.reviews[] | select(.state == "APPROVED") | .author.login')
+          if grep -qx 'jabref-machine' <<< "$approvers"; then
+            echo "Already approved"
+          else
+            gh pr review --approve "$PR_URL"
+          fi
         env:
-          MERGE_METHOD: "squash"
-          MERGE_LABELS: ""
-          GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}"
+          PR_URL: ${{github.event.pull_request.html_url}}
+          GH_TOKEN: ${{secrets.GH_TOKEN_JABREF_MACHINE_PR_APPROVE}}
+      - name: Merge PR
+        if: steps.shouldrun.outputs.shouldrun == 'true'
+        run: gh pr merge --auto --squash "$PR_URL"
+        env:
+          PR_URL: ${{github.event.pull_request.html_url}}
+          GH_TOKEN: ${{secrets.GH_TOKEN_UPDATE_GRADLE_WRAPPER}}

@@ -1,0 +1,225 @@
+package org.jabref.gui.mergeentries.threewaymerge;
+
+import javafx.beans.property.BooleanProperty;
+import javafx.beans.property.ReadOnlyStringProperty;
+import javafx.beans.property.SimpleBooleanProperty;
+import javafx.scene.control.ToggleGroup;
+import javafx.scene.layout.GridPane;
+
+import org.jabref.gui.StateManager;
+import org.jabref.gui.desktop.os.NativeDesktop;
+import org.jabref.gui.mergeentries.threewaymerge.FieldRowViewModel.Selection;
+import org.jabref.gui.mergeentries.threewaymerge.cell.FieldNameCell;
+import org.jabref.gui.mergeentries.threewaymerge.cell.FieldValueCell;
+import org.jabref.gui.mergeentries.threewaymerge.cell.MergedFieldCell;
+import org.jabref.gui.mergeentries.threewaymerge.cell.MergedGroupsCell;
+import org.jabref.gui.mergeentries.threewaymerge.cell.ThreeWayMergeCell;
+import org.jabref.gui.mergeentries.threewaymerge.cell.sidebuttons.ToggleMergeUnmergeButton;
+import org.jabref.gui.mergeentries.threewaymerge.diffhighlighter.DiffTextArea;
+import org.jabref.gui.mergeentries.threewaymerge.diffhighlighter.SplitDiffHighlighter;
+import org.jabref.gui.mergeentries.threewaymerge.diffhighlighter.UnifiedDiffHighlighter;
+import org.jabref.gui.mergeentries.threewaymerge.fieldsmerger.FieldMergerFactory;
+import org.jabref.gui.mergeentries.threewaymerge.toolbar.ThreeWayMergeToolbar;
+import org.jabref.gui.preferences.GuiPreferences;
+import org.jabref.logic.util.strings.StringUtil;
+import org.jabref.model.entry.BibEntry;
+import org.jabref.model.entry.field.Field;
+import org.jabref.model.entry.field.FieldTextMapper;
+import org.jabref.model.entry.field.StandardField;
+
+import com.tobiasdiez.easybind.EasyBind;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/// A controller class to control left, right and merged field values
+public class FieldRowView {
+    private static final Logger LOGGER = LoggerFactory.getLogger(FieldRowView.class);
+
+    protected final FieldRowViewModel viewModel;
+
+    protected final BooleanProperty shouldShowDiffs = new SimpleBooleanProperty(true);
+    private final FieldNameCell fieldNameCell;
+    private final FieldValueCell leftValueCell;
+    private final FieldValueCell rightValueCell;
+    private final ThreeWayMergeCell mergedValueCell;
+
+    private final ToggleGroup toggleGroup = new ToggleGroup();
+
+    private GridPane parent;
+
+    public FieldRowView(Field field, BibEntry leftEntry, BibEntry rightEntry, BibEntry mergedEntry, FieldMergerFactory fieldMergerFactory, GuiPreferences preferences, NativeDesktop nativeDesktop, StateManager stateManager, int rowIndex) {
+        viewModel = new FieldRowViewModel(field, leftEntry, rightEntry, mergedEntry, fieldMergerFactory);
+
+        fieldNameCell = new FieldNameCell(FieldTextMapper.getDisplayName(field), rowIndex);
+        leftValueCell = new FieldValueCell(viewModel.getLeftFieldValue(), rowIndex, nativeDesktop, stateManager);
+        rightValueCell = new FieldValueCell(viewModel.getRightFieldValue(), rowIndex, nativeDesktop, stateManager);
+        mergedValueCell = createMergedValueCell(field, rowIndex, preferences, stateManager);
+
+        // As a workaround we need to have a reference to the parent grid pane to be able to show/hide the row.
+        // This won't be necessary when https://bugs.openjdk.org/browse/JDK-8136901 is fixed.
+        leftValueCell.parentProperty().addListener(_ -> {
+            if (leftValueCell.getParent() instanceof GridPane grid) {
+                parent = grid;
+            }
+        });
+
+        if (FieldMergerFactory.canMerge(field)) {
+            ToggleMergeUnmergeButton toggleMergeUnmergeButton = new ToggleMergeUnmergeButton(field);
+            toggleMergeUnmergeButton.setCanMerge(!viewModel.hasEqualLeftAndRightValues());
+            fieldNameCell.addSideButton(toggleMergeUnmergeButton);
+
+            EasyBind.listen(toggleMergeUnmergeButton.fieldStateProperty(), (_, _, fieldState) -> {
+                LOGGER.debug("Field merge state is {} for field {}", fieldState, field);
+                if (fieldState == ToggleMergeUnmergeButton.FieldState.MERGED) {
+                    viewModel.mergeFields();
+                } else {
+                    viewModel.unmergeFields();
+                }
+            });
+        }
+
+        toggleGroup.getToggles().addAll(leftValueCell, rightValueCell);
+
+        mergedValueCell.textProperty().bindBidirectional(viewModel.mergedFieldValueProperty());
+        leftValueCell.textProperty().bindBidirectional(viewModel.leftFieldValueProperty());
+        rightValueCell.textProperty().bindBidirectional(viewModel.rightFieldValueProperty());
+
+        EasyBind.subscribe(viewModel.selectionProperty(), selection -> {
+            if (selection == Selection.LEFT) {
+                toggleGroup.selectToggle(leftValueCell);
+            } else if (selection == Selection.RIGHT) {
+                toggleGroup.selectToggle(rightValueCell);
+            } else if (selection == Selection.NONE) {
+                toggleGroup.selectToggle(null);
+            }
+        });
+
+        EasyBind.subscribe(toggleGroup.selectedToggleProperty(), selectedToggle -> {
+            if (selectedToggle == leftValueCell) {
+                selectLeftValue();
+            } else if (selectedToggle == rightValueCell) {
+                selectRightValue();
+            } else {
+                selectNone();
+            }
+        });
+
+        // Hide rightValueCell and extend leftValueCell to 2 columns when fields are merged
+        EasyBind.subscribe(viewModel.isFieldsMergedProperty(), isFieldsMerged -> {
+            if (isFieldsMerged) {
+                rightValueCell.setVisible(false);
+                GridPane.setColumnSpan(leftValueCell, 2);
+            } else {
+                rightValueCell.setVisible(true);
+                GridPane.setColumnSpan(leftValueCell, 1);
+            }
+        });
+
+        EasyBind.listen(viewModel.hasEqualLeftAndRightBinding(), (_, _, isEqual) -> {
+            if (isEqual) {
+                LOGGER.debug("Left and right values are equal, LEFT==RIGHT=={}", viewModel.getLeftFieldValue());
+                hideDiff();
+            }
+        });
+    }
+
+    private ThreeWayMergeCell createMergedValueCell(Field field, int rowIndex, GuiPreferences preferences, StateManager stateManager) {
+        if (field == StandardField.GROUPS) {
+            return new MergedGroupsCell(viewModel.getMergedFieldValue(), rowIndex, preferences, stateManager);
+        }
+        return new MergedFieldCell(viewModel.getMergedFieldValue(), rowIndex);
+    }
+
+    public void selectLeftValue() {
+        viewModel.selectLeftValue();
+    }
+
+    public void selectRightValue() {
+        viewModel.selectRightValue();
+    }
+
+    public void selectNone() {
+        viewModel.selectNone();
+    }
+
+    public String getMergedValue() {
+        return mergedValueProperty().getValue();
+    }
+
+    public ReadOnlyStringProperty mergedValueProperty() {
+        return viewModel.mergedFieldValueProperty();
+    }
+
+    public FieldNameCell getFieldNameCell() {
+        return fieldNameCell;
+    }
+
+    public FieldValueCell getLeftValueCell() {
+        return leftValueCell;
+    }
+
+    public FieldValueCell getRightValueCell() {
+        return rightValueCell;
+    }
+
+    public ThreeWayMergeCell getMergedValueCell() {
+        return mergedValueCell;
+    }
+
+    public void showDiff(ShowDiffConfig diffConfig) {
+        if (!rightValueCell.isVisible() || StringUtil.isNullOrEmpty(viewModel.getLeftFieldValue()) || StringUtil.isNullOrEmpty(viewModel.getRightFieldValue())) {
+            return;
+        }
+        LOGGER.debug("Showing diffs...");
+
+        DiffTextArea leftLabel = leftValueCell.getDiffTextArea();
+        DiffTextArea rightLabel = rightValueCell.getDiffTextArea();
+        // Clearing old diff styles based on previous diffConfig
+        hideDiff();
+        if (shouldShowDiffs.get()) {
+            if (diffConfig.diffView() == ThreeWayMergeToolbar.DiffView.UNIFIED) {
+                new UnifiedDiffHighlighter(leftLabel, rightLabel, diffConfig.diffHighlightingMethod()).highlight();
+            } else {
+                new SplitDiffHighlighter(leftLabel, rightLabel, diffConfig.diffHighlightingMethod()).highlight();
+            }
+        }
+    }
+
+    public void hide() {
+        if (parent != null) {
+            parent.getChildren().removeAll(leftValueCell, rightValueCell, mergedValueCell, fieldNameCell);
+        }
+    }
+
+    public void show() {
+        if (parent != null) {
+            if (!parent.getChildren().contains(leftValueCell)) {
+                parent.getChildren().addAll(leftValueCell, rightValueCell, mergedValueCell, fieldNameCell);
+            }
+        }
+    }
+
+    public void hideDiff() {
+        if (!rightValueCell.isVisible()) {
+            return;
+        }
+
+        LOGGER.debug("Hiding diffs...");
+
+        leftValueCell.getDiffTextArea().setText(viewModel.getLeftFieldValue());
+        rightValueCell.getDiffTextArea().setText(viewModel.getRightFieldValue());
+    }
+
+    public boolean hasEqualLeftAndRightValues() {
+        return viewModel.hasEqualLeftAndRightValues();
+    }
+
+    public void autoSelectBetterValue() {
+        viewModel.autoSelectBetterValue();
+    }
+
+    @Override
+    public String toString() {
+        return "FieldRowView [shouldShowDiffs=" + shouldShowDiffs.get() + ", fieldNameCell=" + fieldNameCell + ", leftValueCell=" + leftValueCell + ", rightValueCell=" + rightValueCell + ", mergedValueCell=" + mergedValueCell + "]";
+    }
+}
