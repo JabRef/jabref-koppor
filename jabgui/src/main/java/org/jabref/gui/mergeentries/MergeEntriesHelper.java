@@ -98,13 +98,13 @@ public final class MergeEntriesHelper {
                 if (!merged.equals(libraryValue.orElse(""))) {
                     LOGGER.atDebug().addArgument(() -> libraryValue.orElse("")).addArgument(() -> fetcherValue.get()).addArgument(merged).log("Union-merging groups: {} + {} -> {}");
                     entryFromLibrary.setField(field, merged);
-                    compoundEdit.addEdit(new UndoableFieldChange(entryFromLibrary, field, libraryValue.orElse(null), merged));
+                    compoundEdit.addEdit(new UndoableFieldChange(entryFromLibrary, field, libraryValue.orElse(""), merged));
                     anyFieldsChanged = true;
                 }
             } else if (fetcherValue.isPresent() && shouldUpdateField(field, fetcherValue.get(), libraryValue)) {
-                LOGGER.atDebug().addArgument(field).addArgument(() -> libraryValue.orElse(null)).addArgument(() -> fetcherValue.get()).log("Updating field {}: {} -> {}");
+                LOGGER.atDebug().addArgument(field).addArgument(() -> libraryValue.orElse("")).addArgument(() -> fetcherValue.get()).log("Updating field {}: {} -> {}");
                 entryFromLibrary.setField(field, fetcherValue.get());
-                compoundEdit.addEdit(new UndoableFieldChange(entryFromLibrary, field, libraryValue.orElse(null), fetcherValue.get()));
+                compoundEdit.addEdit(new UndoableFieldChange(entryFromLibrary, field, libraryValue.orElse(""), fetcherValue.get()));
                 anyFieldsChanged = true;
             }
         }
@@ -126,7 +126,7 @@ public final class MergeEntriesHelper {
             if (value.isPresent()) {
                 LOGGER.atDebug().addArgument(field).addArgument(() -> value.get()).log("Removing obsolete field {} with value {}");
                 entryFromLibrary.clearField(field);
-                compoundEdit.addEdit(new UndoableFieldChange(entryFromLibrary, field, value.get(), null));
+                compoundEdit.addEdit(new UndoableFieldChange(entryFromLibrary, field, value.get(), ""));
                 anyFieldsRemoved = true;
             }
         }
