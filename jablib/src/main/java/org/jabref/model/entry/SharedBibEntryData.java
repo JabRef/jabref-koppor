@@ -6,7 +6,10 @@ import com.google.common.base.MoreObjects;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
-/// Stores all information needed to manage entries on a shared (SQL) database.
+/// Stores all information needed to synchronize an entry with a shared (SQL) database or a JabDrive server.
+///
+/// The id of the SQL synchronization is a number, the one of the JabDrive synchronization a CUID2. Each
+/// synchronization treats an entry carrying an id of the other kind as an entry it does not know yet.
 public class SharedBibEntryData implements Comparable<SharedBibEntryData> {
 
     // The fields are volatile, because both the model thread and the shared database worker read and write them
@@ -34,7 +37,7 @@ public class SharedBibEntryData implements Comparable<SharedBibEntryData> {
         return sharedIdAsString;
     }
 
-    /// @return -1 if no sharedId is set yet
+    /// @return -1 if no sharedId is set yet - or if it is no number
     public int getSharedIdAsInt() {
         return sharedIdAsInt;
     }
@@ -44,7 +47,9 @@ public class SharedBibEntryData implements Comparable<SharedBibEntryData> {
         try {
             this.sharedIdAsInt = Integer.parseInt(sharedIdAsString);
         } catch (NumberFormatException _) {
-            this.sharedIdAsInt = Objects.hash(sharedIdAsString);
+            // An id that is no number (a CUID2 of the JabDrive synchronization) is no id of an SQL row: for the SQL
+            // synchronization, the entry is not shared yet. A hash of the string would be taken for a row's id.
+            this.sharedIdAsInt = -1;
         }
     }
 

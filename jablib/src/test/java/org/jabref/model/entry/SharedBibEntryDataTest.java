@@ -42,4 +42,22 @@ class SharedBibEntryDataTest {
         assertEquals(data1, data2);
         assertEquals(data1.hashCode(), data2.hashCode());
     }
+
+    /// An id of the JabDrive synchronization must not be taken for the id of a row of a shared SQL database
+    @Test
+    void idThatIsNoNumberIsNoSqlId() {
+        SharedBibEntryData data = new SharedBibEntryData();
+        data.setSharedId("tz4a98xxat96iws9zmbrgj3a");
+
+        assertEquals("tz4a98xxat96iws9zmbrgj3a", data.getSharedIdAsString());
+        assertEquals(-1, data.getSharedIdAsInt());
+    }
+
+    @Test
+    void numericIdIsSqlId() {
+        SharedBibEntryData data = new SharedBibEntryData();
+        data.setSharedId("42");
+
+        assertEquals(42, data.getSharedIdAsInt());
+    }
 }

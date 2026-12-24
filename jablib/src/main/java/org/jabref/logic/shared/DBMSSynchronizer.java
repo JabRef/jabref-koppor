@@ -501,7 +501,7 @@ public class DBMSSynchronizer implements DatabaseSynchronizer {
     /// Writes a pulled entry over the local one. Nothing is recorded: the change is not this
     /// user's to take back — see the class javadoc.
     // [impl->adr~shared-changes-are-not-undoable~1]
-    private static void overwriteLocalEntry(BibEntry localEntry, BibEntry sharedEntry) {
+    public static void overwriteLocalEntry(BibEntry localEntry, BibEntry sharedEntry) {
         localEntry.setType(sharedEntry.getType(), EntriesEventSource.SHARED);
         localEntry.getSharedBibEntryData().setVersion(sharedEntry.getSharedBibEntryData().getVersion());
         sharedEntry.getFieldMap().forEach((field, value) -> localEntry.setField(field, value, EntriesEventSource.SHARED));
