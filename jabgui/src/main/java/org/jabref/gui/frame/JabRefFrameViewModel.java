@@ -6,17 +6,19 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.SequencedMap;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
-
-import javax.swing.undo.UndoManager;
+import java.util.stream.Stream;
 
 import javafx.beans.value.ChangeListener;
 import javafx.beans.value.ObservableBooleanValue;
@@ -28,6 +30,7 @@ import org.jabref.gui.LibraryTab;
 import org.jabref.gui.LibraryTabContainer;
 import org.jabref.gui.StateManager;
 import org.jabref.gui.clipboard.ClipBoardManager;
+import org.jabref.gui.desktop.os.NativeDesktop;
 import org.jabref.gui.externalfiles.ImportHandler;
 import org.jabref.gui.importer.ImportEntriesDialog;
 import org.jabref.gui.importer.actions.OpenDatabaseAction;
@@ -35,7 +38,7 @@ import org.jabref.gui.preferences.GuiPreferences;
 import org.jabref.gui.util.UiTaskExecutor;
 import org.jabref.logic.UiCommand;
 import org.jabref.logic.ai.AiService;
-import org.jabref.logic.groups.GroupsFactory;
+import org.jabref.logic.groups.GroupsHelper;
 import org.jabref.logic.importer.ImportCleanup;
 import org.jabref.logic.importer.ImportException;
 import org.jabref.logic.importer.ImportFormatReader;
@@ -45,6 +48,9 @@ import org.jabref.logic.importer.ParserResult;
 import org.jabref.logic.importer.fileformat.BibtexParser;
 import org.jabref.logic.l10n.Localization;
 import org.jabref.logic.os.OS;
+import org.jabref.logic.shared.DatabaseConnectionProperties;
+import org.jabref.logic.shared.DatabaseLocation;
+import org.jabref.logic.shared.SharedDatabaseSessionService;
 import org.jabref.logic.util.BackgroundTask;
 import org.jabref.logic.util.TaskExecutor;
 import org.jabref.logic.util.io.FileUtil;
@@ -52,7 +58,6 @@ import org.jabref.logic.util.strings.StringUtil;
 import org.jabref.model.database.BibDatabaseContext;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.BibEntryTypesManager;
-import org.jabref.model.groups.GroupTreeNode;
 import org.jabref.model.util.FileUpdateMonitor;
 
 import com.google.common.annotations.VisibleForTesting;
@@ -73,9 +78,9 @@ public class JabRefFrameViewModel {
     private final Supplier<OpenDatabaseAction> openDatabaseAction;
     private final BibEntryTypesManager entryTypesManager;
     private final FileUpdateMonitor fileUpdateMonitor;
-    private final UndoManager undoManager;
     private final ClipBoardManager clipBoardManager;
     private final TaskExecutor taskExecutor;
+    private final NativeDesktop nativeDesktop;
 
     public JabRefFrameViewModel(GuiPreferences preferences,
                                 AiService aiService,
@@ -85,9 +90,9 @@ public class JabRefFrameViewModel {
                                 Supplier<OpenDatabaseAction> openDatabaseAction,
                                 BibEntryTypesManager entryTypesManager,
                                 FileUpdateMonitor fileUpdateMonitor,
-                                UndoManager undoManager,
                                 ClipBoardManager clipBoardManager,
-                                TaskExecutor taskExecutor) {
+                                TaskExecutor taskExecutor,
+                                NativeDesktop nativeDesktop) {
         this.preferences = preferences;
         this.aiService = aiService;
         this.stateManager = stateManager;
@@ -96,12 +101,12 @@ public class JabRefFrameViewModel {
         this.openDatabaseAction = openDatabaseAction;
         this.entryTypesManager = entryTypesManager;
         this.fileUpdateMonitor = fileUpdateMonitor;
-        this.undoManager = undoManager;
         this.clipBoardManager = clipBoardManager;
         this.taskExecutor = taskExecutor;
+        this.nativeDesktop = nativeDesktop;
     }
 
-    void storeLastOpenedFiles(List<Path> filenames, Path focusedDatabase) {
+    void storeLastOpenedFiles(List<Path> filenames, Path focusedDatabase, List<String> sharedDatabaseIds) {
         if (preferences.getWorkspacePreferences().shouldOpenLastEdited()) {
             // Here we store the names of all current files. If there is no current file, we remove any
             // previously stored filename.
@@ -111,7 +116,34 @@ public class JabRefFrameViewModel {
                 preferences.getLastFilesOpenedPreferences().setLastFilesOpened(filenames);
                 preferences.getLastFilesOpenedPreferences().setLastFocusedFile(focusedDatabase);
             }
+            preferences.getLastFilesOpenedPreferences().setLastSharedDatabasesOpened(sharedDatabaseIds);
         }
+    }
+
+    /// Shared databases that are backed by a local file are reopened through that file (it carries the shared database id).
+    /// The others only live in the connection, so their connection properties are collected here, keyed by a generated id.
+    /// Nothing is written yet: the user may still cancel the quit, and a credential must not land in the keyring for a
+    /// database that then stays open.
+    private static SequencedMap<String, DatabaseConnectionProperties> collectSharedDatabases(List<LibraryTab> tabs) {
+        SequencedMap<String, DatabaseConnectionProperties> sharedDatabases = new LinkedHashMap<>();
+        tabs.stream()
+            // A tab still loading has no connection yet, so there is nothing to persist for it (its id is kept separately)
+            .filter(tab -> !tab.isLoading())
+            .map(LibraryTab::getBibDatabaseContext)
+            .filter(context -> context.getLocation() == DatabaseLocation.SHARED && context.getDatabasePath().isEmpty())
+            .forEach(context -> {
+                String id = context.getDatabase().getSharedDatabaseID().orElseGet(() -> context.getDatabase().generateSharedDatabaseID());
+                sharedDatabases.put(id, context.getDBMSSynchronizer().getConnectionProperties());
+            });
+        return sharedDatabases;
+    }
+
+    /// A remembered shared database still reconnecting has no connection to persist, but must not be forgotten either
+    private static List<String> collectLoadingSharedDatabaseIds(List<LibraryTab> tabs) {
+        return tabs.stream()
+                   .filter(LibraryTab::isLoading)
+                   .flatMap(tab -> tab.getBibDatabaseContext().getDatabase().getSharedDatabaseID().stream())
+                   .toList();
     }
 
     /// Quit JabRef
@@ -135,18 +167,30 @@ public class JabRefFrameViewModel {
                                                  .map(LibraryTab::getBibDatabaseContext)
                                                  .map(BibDatabaseContext::getDatabasePath)
                                                  .flatMap(Optional::stream)
+                                                 .map(Path::toAbsolutePath)
                                                  .toList();
         Path focusedLibraries = Optional.ofNullable(tabContainer.getCurrentLibraryTab())
                                         .map(LibraryTab::getBibDatabaseContext)
                                         .flatMap(BibDatabaseContext::getDatabasePath)
+                                        .map(Path::toAbsolutePath)
                                         .orElse(null);
+        SequencedMap<String, DatabaseConnectionProperties> sharedDatabases = collectSharedDatabases(tabContainer.getLibraryTabs());
+        List<String> loadingSharedDatabaseIds = collectLoadingSharedDatabaseIds(tabContainer.getLibraryTabs());
+        List<String> unconnectedSharedDatabaseIds = tabContainer.getUnconnectedSharedDatabaseIds();
 
         // Then ask if the user really wants to close, if the library has not been saved since last save.
-        if (!tabContainer.closeTabs(tabContainer.getLibraryTabs())) {
+        if (!tabContainer.closeTabs(tabContainer.getLibraryTabs(), false)) {
             return false;
         }
 
-        storeLastOpenedFiles(openedLibraries, focusedLibraries); // store only if successfully having closed the libraries
+        new SharedDatabaseSessionService(preferences.getSharedDatabasePreferences()).persistConnections(sharedDatabases);
+        // Shared databases still loading or failed to reconnect have no library tab, but their connection settings are
+        // still stored and must stay in the list so that the next start tries them again.
+        List<String> sharedDatabaseIds = Stream.of(sharedDatabases.keySet(), loadingSharedDatabaseIds, unconnectedSharedDatabaseIds)
+                                               .flatMap(Collection::stream)
+                                               .distinct()
+                                               .toList();
+        storeLastOpenedFiles(openedLibraries, focusedLibraries, sharedDatabaseIds); // store only if successfully having closed the libraries
 
         ProcessingLibraryDialog processingLibraryDialog = new ProcessingLibraryDialog(dialogService);
         processingLibraryDialog.showAndWait(tabContainer.getLibraryTabs());
@@ -178,13 +222,12 @@ public class JabRefFrameViewModel {
                       .forEach(command -> openDatabaseAction.get().openFiles(command.toImport()));
 
             uiCommands.stream()
-                      .filter(UiCommand.AppendFilesToCurrentLibrary.class::isInstance)
-                      .map(UiCommand.AppendFilesToCurrentLibrary.class::cast)
-                      .map(UiCommand.AppendFilesToCurrentLibrary::toAppend)
-                      .filter(Objects::nonNull)
-                      .findAny().ifPresent(toAppend -> {
-                          LOGGER.debug("Append to current library {} requested", toAppend);
-                          waitForLoadingFinished(() -> appendToCurrentLibrary(toAppend));
+                      .filter(UiCommand.AppendFilesToLibrary.class::isInstance)
+                      .map(UiCommand.AppendFilesToLibrary.class::cast)
+                      .findAny().ifPresent(command -> {
+                          LOGGER.debug("Append to library {} requested", command.toAppend());
+                          selectLibraryTab(command.library());
+                          waitForLoadingFinished(() -> appendToCurrentLibrary(command.toAppend()));
                       });
 
             uiCommands.stream()
@@ -201,13 +244,17 @@ public class JabRefFrameViewModel {
                       .map(UiCommand.AppendFileOrUrlToCurrentLibrary.class::cast)
                       .findAny().ifPresent(importFile -> importFromFileAndOpen(importFile.location()));
 
-            uiCommands.stream().filter(UiCommand.AppendBibTeXToCurrentLibrary.class::isInstance)
-                      .map(UiCommand.AppendBibTeXToCurrentLibrary.class::cast)
-                      .findAny().ifPresent(importBibTex ->
-                              importBibtexStringAndOpen(
-                                      importBibTex.bibtex(),
-                                      // importBibtexStringAndOpen accepts null targetGroup to indicate "no group assignment"
-                                      importBibTex.targetGroup().orElse(null)));
+            uiCommands.stream().filter(UiCommand.AppendBibTeXToLibrary.class::isInstance)
+                      .map(UiCommand.AppendBibTeXToLibrary.class::cast)
+                      .findAny().ifPresent(importBibTex -> {
+                          selectLibraryTab(importBibTex.library());
+                          // selectLibraryTab may have just opened the target library, which loads in
+                          // the background; wait for it so the import targets the loaded tab.
+                          waitForLoadingFinished(() -> importBibtexStringAndOpen(
+                                  importBibTex.bibtex(),
+                                  // importBibtexStringAndOpen accepts null targetGroup to indicate "no group assignment"
+                                  importBibTex.targetGroup().orElse(null)));
+                      });
         }
 
         // Handle jumpToEntry
@@ -232,7 +279,7 @@ public class JabRefFrameViewModel {
                           if (preferences.getRemotePreferences().directHttpImport()) {
                               directImportEntries(parserResult, targetGroup);
                           } else {
-                              addParserResult(parserResult);
+                              addParserResult(parserResult, targetGroup);
                           }
                       })
                       .onFailure(e -> LOGGER.error("Unable to parse provided bibtex {}", importStr, e))
@@ -254,13 +301,38 @@ public class JabRefFrameViewModel {
                       .executeWith(taskExecutor);
     }
 
+    /// Selects the tab whose library lives at `library` so that the subsequent append
+    /// targets it instead of the previously active tab. An empty Optional leaves the current tab
+    /// unchanged. If the library is not open yet, it is opened in a new (raised) tab; the actual
+    /// loading happens in the background, so callers must run the append via
+    /// [#waitForLoadingFinished(Runnable)] to let the new tab finish loading first. A path
+    /// that does not exist (or is not a .bib file) is silently ignored by
+    /// [OpenDatabaseAction#openFile(Path)] and the current tab is kept (the server side
+    /// already rejects unknown ids with 404, so this is only a defensive fallback).
+    private void selectLibraryTab(Optional<Path> library) {
+        library.map(path -> path.toAbsolutePath().normalize()).ifPresent(normalized ->
+                tabContainer.getLibraryTabs().stream()
+                            .filter(tab -> tab.getBibDatabaseContext().getDatabasePath()
+                                              .map(path -> path.toAbsolutePath().normalize().equals(normalized))
+                                              .orElse(false))
+                            .findFirst()
+                            .ifPresentOrElse(
+                                    tabContainer::showLibraryTab,
+                                    () -> {
+                                        LOGGER.info("Requested library {} is not open; opening it", normalized);
+                                        openDatabaseAction.get().openFile(normalized);
+                                    }));
+    }
+
     private void directImportEntries(ParserResult parserResult, @Nullable String targetGroup) {
         LibraryTab libraryTab = tabContainer.getCurrentLibraryTab();
         BibDatabaseContext databaseContext = libraryTab.getBibDatabaseContext();
         List<BibEntry> entries = parserResult.getDatabase().getEntries();
         newImportHandler(databaseContext).importEntries(entries);
         if (StringUtil.isNotBlank(targetGroup)) {
-            assignToGroup(databaseContext, entries, targetGroup);
+            // TODO: if an existing group is not assignable (e.g. a search or automatic group),
+            //       the assignment silently does nothing - no error is reported to the caller.
+            GroupsHelper.assignEntriesToGroup(databaseContext, entries, targetGroup, databaseContext.getKeywordSeparator(preferences.getBibEntryPreferences().getKeywordSeparator()));
         }
     }
 
@@ -269,25 +341,11 @@ public class JabRefFrameViewModel {
                 databaseContext,
                 preferences,
                 fileUpdateMonitor,
-                undoManager,
+                stateManager.getUndoManager(databaseContext),
                 stateManager,
                 dialogService,
-                taskExecutor);
-    }
-
-    /// Assigns the imported entries to the group named {@code groupName}, creating it as a
-    /// top-level group if it does not exist yet.
-    ///
-    /// TODO: if an existing group is not assignable (e.g. a search or automatic group),
-    ///       the assignment silently does nothing - no error is reported to the caller.
-    private void assignToGroup(BibDatabaseContext databaseContext, List<BibEntry> entries, String groupName) {
-        GroupTreeNode root = databaseContext.getMetaData().getGroups().orElseGet(() -> {
-            GroupTreeNode newRoot = GroupTreeNode.fromGroup(GroupsFactory.createAllEntriesGroup());
-            databaseContext.getMetaData().setGroups(newRoot);
-            return newRoot;
-        });
-        root.findOrCreateExplicitGroup(groupName, preferences.getBibEntryPreferences().getKeywordSeparator())
-            .addEntriesToGroup(entries);
+                taskExecutor,
+                nativeDesktop);
     }
 
     private void checkForBibInUpperDir() {
@@ -303,6 +361,7 @@ public class JabRefFrameViewModel {
     /// By "close by" a `.bib` file in the current folder or one level up of `JabRef.exe`is meant.
     ///
     /// Paths:
+    ///
     ///   - `...\{example-dir}\JabRef\JabRef.exe` (Windows)
     ///   - `.../{example-dir}/JabRef/bin/JabRef` (Linux)
     ///   - `...\{example-dir}\JabRef\runtime\bin\JabRef.bat` (Windows)
@@ -431,6 +490,11 @@ public class JabRefFrameViewModel {
 
     @VisibleForTesting
     void addParserResult(ParserResult parserResult) {
+        addParserResult(parserResult, null);
+    }
+
+    /// @param targetGroup optional group the imported entries are assigned to (e.g. the REST `?group=` parameter). It pre-selects/falls back to that group in the import dialog, which creates it (top-level) on confirm if missing. An explicit pick in the dialog overrides it; cancelling imports nothing.
+    void addParserResult(ParserResult parserResult, @Nullable String targetGroup) {
         LOGGER.trace("Adding the entries to the open tab.");
         LibraryTab libraryTab = tabContainer.getCurrentLibraryTab();
         if (libraryTab == null) {
@@ -449,7 +513,7 @@ public class JabRefFrameViewModel {
         BackgroundTask<ParserResult> task = BackgroundTask.wrap(() -> parserResult);
         ImportCleanup cleanup = ImportCleanup.targeting(libraryTab.getBibDatabaseContext().getMode(), preferences.getFieldPreferences());
         cleanup.doPostCleanup(parserResult.getDatabase().getEntries());
-        ImportEntriesDialog dialog = new ImportEntriesDialog(libraryTab.getBibDatabaseContext(), task);
+        ImportEntriesDialog dialog = new ImportEntriesDialog(libraryTab.getBibDatabaseContext(), task, targetGroup);
 
         dialog.setTitle(Localization.lang("Import"));
         dialogService.showCustomDialogAndWait(dialog);
@@ -513,7 +577,7 @@ public class JabRefFrameViewModel {
         Set<String> keysToSelect = new HashSet<>(entryKeys);
         LibraryTab firstFoundTab = null;
         for (LibraryTab libraryTab : sortedTabs) {
-            List<BibEntry> entrysToSelectInCurrentTab = new ArrayList<>(keysToSelect.size());
+            List<BibEntry> entriesToSelectInCurrentTab = new ArrayList<>(keysToSelect.size());
             for (BibEntry entry : libraryTab.getDatabase()
                                             .getEntries()) {
                 Optional<String> citationKeyOptional = entry.getCitationKey();
@@ -529,9 +593,9 @@ public class JabRefFrameViewModel {
                 }
                 LOGGER.debug("Found entry {} in library tab {}", citationKey, libraryTab);
                 keysToSelect.remove(citationKey);
-                entrysToSelectInCurrentTab.add(entry);
+                entriesToSelectInCurrentTab.add(entry);
             }
-            libraryTab.clearAndSelect(entrysToSelectInCurrentTab);
+            libraryTab.clearAndSelect(entriesToSelectInCurrentTab);
         }
         LOGGER.trace("End of loop");
         if (firstFoundTab != null) {

@@ -18,7 +18,6 @@ import org.jabref.http.dto.GsonMessageBodyReader;
 import org.jabref.http.dto.GsonMessageBodyWriter;
 import org.jabref.http.server.cayw.CAYWResource;
 import org.jabref.http.server.cayw.format.FormatterService;
-import org.jabref.http.server.command.CommandResource;
 import org.jabref.http.server.resources.CitationsResource;
 import org.jabref.http.server.resources.EntriesResource;
 import org.jabref.http.server.resources.EntryResource;
@@ -28,11 +27,15 @@ import org.jabref.http.server.resources.LibrariesResource;
 import org.jabref.http.server.resources.LibraryResource;
 import org.jabref.http.server.resources.MapResource;
 import org.jabref.http.server.resources.RootResource;
+import org.jabref.http.server.resources.callback.CallbackResource;
+import org.jabref.http.server.resources.command.CommandResource;
 import org.jabref.http.server.services.CitationCacheService;
 import org.jabref.logic.UiMessageHandler;
+import org.jabref.logic.citedrive.OAuthSessionRegistry;
 import org.jabref.logic.os.OS;
 import org.jabref.logic.preferences.CliPreferences;
 import org.jabref.model.database.BibDatabase;
+import org.jabref.model.entry.BibEntryTypesManager;
 
 import net.harawata.appdirs.AppDirsFactory;
 import org.glassfish.grizzly.http.server.HttpServer;
@@ -43,7 +46,6 @@ import org.glassfish.jersey.grizzly2.httpserver.GrizzlyHttpServerFactory;
 import org.glassfish.jersey.server.ResourceConfig;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.NullMarked;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -51,9 +53,11 @@ import org.slf4j.LoggerFactory;
 public class Server {
     private static final Logger LOGGER = LoggerFactory.getLogger(Server.class);
     private final CliPreferences preferences;
+    private final OAuthSessionRegistry oAuthSessionRegistry;
 
-    public Server(CliPreferences preferences) {
+    public Server(CliPreferences preferences, OAuthSessionRegistry oAuthSessionRegistry) {
         this.preferences = preferences;
+        this.oAuthSessionRegistry = oAuthSessionRegistry;
     }
 
     /// Entry point for the CLI
@@ -86,6 +90,9 @@ public class Server {
 
         ServiceLocator serviceLocator = ServiceLocatorUtilities.createAndPopulateServiceLocator();
         ServiceLocatorUtilities.addOneConstant(serviceLocator, srvStateManager, "statemanager", SrvStateManager.class);
+        // No GUI in standalone mode: bind the null object so the resources' mandatory
+        // UiMessageHandler injection resolves and GUI-only endpoints can reject with a clean 400.
+        ServiceLocatorUtilities.addOneConstant(serviceLocator, UiMessageHandler.NONE, "uimessagehandler", UiMessageHandler.class);
         HttpServer httpServer = startServer(serviceLocator, uri);
 
         // Required for CLI only
@@ -103,26 +110,21 @@ public class Server {
         return httpServer;
     }
 
-    /// Entry point for the GUI
-    public HttpServer run(SrvStateManager srvStateManager, URI uri) {
-        return run(srvStateManager, null, uri);
-    }
-
     /// Entry point for the GUI with UiMessageHandler
-    public HttpServer run(SrvStateManager srvStateManager, @Nullable UiMessageHandler uiMessageHandler, URI uri) {
+    public HttpServer run(SrvStateManager srvStateManager, UiMessageHandler uiMessageHandler, URI uri) {
         ServiceLocator serviceLocator = ServiceLocatorUtilities.createAndPopulateServiceLocator();
         ServiceLocatorUtilities.addOneConstant(serviceLocator, srvStateManager, "statemanager", SrvStateManager.class);
-        if (uiMessageHandler != null) {
-            ServiceLocatorUtilities.addOneConstant(serviceLocator, uiMessageHandler, "uimessagehandler", UiMessageHandler.class);
-        }
-
+        ServiceLocatorUtilities.addOneConstant(serviceLocator, uiMessageHandler, "uimessagehandler", UiMessageHandler.class);
         return startServer(serviceLocator, uri);
     }
 
     private HttpServer startServer(ServiceLocator serviceLocator, URI uri) {
+        // Add remaining services - the difference between CLI and GUI is the SrvStateManager added before
+        ServiceLocatorUtilities.addOneConstant(serviceLocator, oAuthSessionRegistry);
         ServiceLocatorUtilities.addOneConstant(serviceLocator, preferences, "preferences", CliPreferences.class);
         ServiceLocatorUtilities.addOneConstant(serviceLocator, new CitationCacheService());
         ServiceLocatorUtilities.addOneConstant(serviceLocator, new FormatterService());
+        ServiceLocatorUtilities.addOneConstant(serviceLocator, preferences.getCustomEntryTypesRepository(), "entrytypesmanager", BibEntryTypesManager.class);
         ServiceLocatorUtilities.addFactoryConstants(serviceLocator, new GsonFactory());
 
         // see https://stackoverflow.com/a/33794265/873282
@@ -143,6 +145,7 @@ public class Server {
 
         // Other resources
         resourceConfig.register(CommandResource.class);
+        resourceConfig.register(CallbackResource.class);
         resourceConfig.register(CAYWResource.class);
 
         // Supporting classes

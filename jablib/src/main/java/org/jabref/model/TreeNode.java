@@ -11,7 +11,7 @@ import java.util.stream.Stream;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 
-import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
 /// Represents a node in a tree.
 ///
@@ -35,10 +35,13 @@ public abstract class TreeNode<T extends TreeNode<T>> {
 
     /// Array of children, may be empty if this node has no children (but never null)
     private final ObservableList<T> children;
+    /// Cached read-only view of `children` to avoid allocating a new wrapper on every `getChildren()` call.
+    private final ObservableList<T> unmodifiableChildren;
     /// This node's parent, or null if this node has no parent
+    @Nullable
     private T parent;
     /// The function which is invoked when something changed in the subtree.
-    private Consumer<T> onDescendantChanged = t -> {
+    private Consumer<T> onDescendantChanged = _ -> {
         /* Do nothing */
     };
 
@@ -48,6 +51,7 @@ public abstract class TreeNode<T extends TreeNode<T>> {
     public TreeNode(Class<T> derivingClass) {
         parent = null;
         children = FXCollections.observableArrayList();
+        unmodifiableChildren = FXCollections.unmodifiableObservableList(children);
 
         if (!derivingClass.isInstance(this)) {
             throw new UnsupportedOperationException("The class extending TreeNode<T> has to derive from T");
@@ -110,7 +114,7 @@ public abstract class TreeNode<T extends TreeNode<T>> {
     /// @return an integer giving the index of the node in this node's child list
     /// or an empty Optional if the specified node is a not a child of this node
     /// @throws NullPointerException if childNode is null
-    public Optional<Integer> getIndexOfChild(@NonNull T childNode) {
+    public Optional<Integer> getIndexOfChild(T childNode) {
         int index = children.indexOf(childNode);
         if (index == -1) {
             return Optional.empty();
@@ -146,7 +150,7 @@ public abstract class TreeNode<T extends TreeNode<T>> {
     /// @throws NullPointerException           if target is null
     /// @throws ArrayIndexOutOfBoundsException if targetIndex is out of bounds
     /// @throws UnsupportedOperationException  if target is an descendant of this node
-    public void moveTo(@NonNull T target) {
+    public void moveTo(T target) {
         Optional<T> oldParent = getParent();
         if (oldParent.isPresent() && (oldParent.get() == target)) {
             this.moveTo(target, target.getNumberOfChildren() - 1);
@@ -222,7 +226,7 @@ public abstract class TreeNode<T extends TreeNode<T>> {
     /// from the old parent. You should probably call moveTo or remove to change the tree.
     ///
     /// @param parent the new parent
-    protected void setParent(T parent) {
+    protected void setParent(@Nullable T parent) {
         this.parent = parent;
     }
 
@@ -259,7 +263,7 @@ public abstract class TreeNode<T extends TreeNode<T>> {
     /// @return true if anotherNode is a descendant of this node
     /// @throws NullPointerException if anotherNode is null
     /// @see #isNodeDescendant
-    public boolean isAncestorOf(@NonNull T anotherNode) {
+    public boolean isAncestorOf(T anotherNode) {
         if (anotherNode == this) {
             return true;
         } else {
@@ -330,7 +334,7 @@ public abstract class TreeNode<T extends TreeNode<T>> {
     /// @param anotherNode node to test as descendant of this node
     /// @return true if this node is an ancestor of anotherNode
     /// @see #isAncestorOf
-    public boolean isNodeDescendant(@NonNull T anotherNode) {
+    public boolean isNodeDescendant(T anotherNode) {
         return this.isAncestorOf(anotherNode);
     }
 
@@ -343,13 +347,17 @@ public abstract class TreeNode<T extends TreeNode<T>> {
     ///
     /// @return a list of this node's children
     public ObservableList<T> getChildren() {
-        return FXCollections.unmodifiableObservableList(children);
+        return unmodifiableChildren;
+    }
+
+    protected ObservableList<T> getChildrenInternal() {
+        return children;
     }
 
     /// Removes the given child from this node's child list, giving it an empty parent.
     ///
     /// @param child a child of this node to remove
-    public void removeChild(@NonNull T child) {
+    public void removeChild(T child) {
         children.remove(child);
         child.setParent(null);
 
@@ -387,7 +395,7 @@ public abstract class TreeNode<T extends TreeNode<T>> {
     /// @param index the position where the node should be added
     /// @return the child node
     /// @throws IndexOutOfBoundsException if the index is out of range
-    public T addChild(@NonNull T child, int index) {
+    public T addChild(T child, int index) {
         if (child.getParent().isPresent()) {
             throw new UnsupportedOperationException("Cannot add a node which already has a parent, use moveTo instead");
         }
@@ -414,7 +422,7 @@ public abstract class TreeNode<T extends TreeNode<T>> {
         }
     }
 
-    /// Sorts the list of children according to the order induced by the specified {@link Comparator}.
+    /// Sorts the list of children according to the order induced by the specified [Comparator].
     ///
     /// All children must be mutually comparable using the specified comparator
     /// (that is, `c.compare(e1, e2)` must not throw a `ClassCastException`
@@ -423,7 +431,7 @@ public abstract class TreeNode<T extends TreeNode<T>> {
     /// @param comparator the comparator used to compare the child nodes
     /// @param recursive  if true the whole subtree is sorted
     /// @throws NullPointerException if the comparator is null
-    public void sortChildren(@NonNull Comparator<? super T> comparator, boolean recursive) {
+    public void sortChildren(Comparator<? super T> comparator, boolean recursive) {
         if (this.isLeaf()) {
             return; // nothing to sort
         }
@@ -458,7 +466,7 @@ public abstract class TreeNode<T extends TreeNode<T>> {
     /// @throws NullPointerException           if target is null
     /// @throws ArrayIndexOutOfBoundsException if targetIndex is out of bounds
     /// @throws UnsupportedOperationException  if target is an descendant of this node
-    public void moveTo(@NonNull T target, int targetIndex) {
+    public void moveTo(T target, int targetIndex) {
         // Check that the target node is not an ancestor of this node, because this would create loops in the tree
         if (this.isAncestorOf(target)) {
             throw new UnsupportedOperationException("the target cannot be a descendant of this node");
@@ -493,6 +501,7 @@ public abstract class TreeNode<T extends TreeNode<T>> {
     /// Adds the given function to the list of subscribers which are notified when something changes in the subtree.
     ///
     /// The following events are supported (the text in parentheses specifies which node is passed as the source):
+    ///
     /// - addChild (new parent)
     /// - removeChild (old parent)
     /// - move (old parent and new parent)
@@ -508,7 +517,7 @@ public abstract class TreeNode<T extends TreeNode<T>> {
     protected void notifyAboutDescendantChange(T source) {
         onDescendantChanged.accept(source);
 
-        if (!isRoot()) {
+        if (parent != null) {
             parent.notifyAboutDescendantChange(source);
         }
     }
@@ -529,6 +538,6 @@ public abstract class TreeNode<T extends TreeNode<T>> {
     }
 
     public Stream<T> iterateOverTree() {
-        return Stream.concat(Stream.of((T) this), getChildren().stream().flatMap(TreeNode::iterateOverTree));
+        return Stream.concat(Stream.of((T) this), getChildrenInternal().stream().flatMap(TreeNode::iterateOverTree));
     }
 }

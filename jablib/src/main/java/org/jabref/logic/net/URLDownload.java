@@ -23,9 +23,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.security.KeyManagementException;
 import java.security.NoSuchAlgorithmException;
-import java.security.SecureRandom;
 import java.time.Duration;
 import java.util.HashMap;
 import java.util.List;
@@ -64,10 +62,13 @@ import org.slf4j.LoggerFactory;
 /// ``
 ///
 /// Almost every call to a public method creates a new HTTP connection
-/// (except for {@link #asString(Charset, URLConnection) asString},
+/// (except for [asString][#asString(Charset, URLConnection)],
 /// which uses an already opened connection).
 ///
 /// Nothing is cached.
+///
+/// Implementation note: This relies on <https://kong.github.io/unirest-java/configuration/> setting `followRedirects` to `true`
+/// and enabling cookie management.
 public class URLDownload {
 
     public static final String USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:151.0) Gecko/20100101 Firefox/151.0";
@@ -83,14 +84,9 @@ public class URLDownload {
 
     private String postData = "";
     private Duration connectTimeout = DEFAULT_CONNECT_TIMEOUT;
-    private SSLContext sslContext;
-
-    static {
-        Unirest.config()
-               .followRedirects(true)
-               .enableCookieManagement(true)
-               .setDefaultHeader("User-Agent", USER_AGENT);
-    }
+    // Can be null if SSL is not supported. If null, then ignore.
+    private @Nullable SSLContext sslContext;
+    private boolean logResponseBody = true;
 
     /// @param source the URL to download from
     /// @throws MalformedURLException if no protocol is specified in the source, or an unknown protocol is found
@@ -104,10 +100,12 @@ public class URLDownload {
         this.addHeader("User-Agent", URLDownload.USER_AGENT);
 
         try {
-            sslContext = SSLContext.getInstance("TLSv1.2");
-            sslContext.init(null, null, new SecureRandom());
-            // Note: SSL certificates are installed at {@link TrustStoreManager#configureTrustStore(Path)}
-        } catch (NoSuchAlgorithmException | KeyManagementException e) {
+            // Use the JVM-wide default context, which reflects the merged JRE + JabRef
+            // trust managers installed by TrustStoreManager#configureTrustStore(Path).
+            // Building a fresh context with init(null, null, ...) here would silently
+            // fall back to the plain JRE cacerts and ignore that configuration.
+            sslContext = SSLContext.getDefault();
+        } catch (NoSuchAlgorithmException e) {
             LOGGER.error("Could not initialize SSL context", e);
             sslContext = null;
         }
@@ -180,8 +178,7 @@ public class URLDownload {
     ///
     /// @return the status code of the response
     public boolean canBeReached() throws UnirestException {
-
-        int statusCode = Unirest.head(source.toString()).asString().getStatus();
+        int statusCode = Unirest.head(source.toString()).headers(parameters).asString().getStatus();
         return (statusCode >= 200) && (statusCode < 300);
     }
 
@@ -195,6 +192,12 @@ public class URLDownload {
 
     public void addHeader(String key, String value) {
         this.parameters.put(key, value);
+    }
+
+    /// Keeps the bodies of error responses out of the log, for services which repeat the submitted credentials in them.
+    /// The body stays available to the caller through the thrown [FetcherException].
+    public void omitResponseBodyFromLog() {
+        logResponseBody = false;
     }
 
     public void setPostData(String postData) {
@@ -279,7 +282,7 @@ public class URLDownload {
         LOGGER.debug("Response code: {}", responseCode); // We could check for != 200, != 204
         if (responseCode >= 300) {
             SimpleHttpResponse simpleHttpResponse = new SimpleHttpResponse(urlConnection);
-            LOGGER.error("Failed to read from url: {}", simpleHttpResponse);
+            LOGGER.error("Failed to read from url: {}", toLoggableResponse(simpleHttpResponse));
             throw FetcherException.of(this.source, simpleHttpResponse);
         }
         long fileSize = urlConnection.getContentLengthLong();
@@ -386,7 +389,7 @@ public class URLDownload {
             } else if (status >= 400) {
                 // in case of an error, propagate the error message
                 SimpleHttpResponse httpResponse = new SimpleHttpResponse(httpURLConnection);
-                LOGGER.info("{}: {}", FetcherException.getRedactedUrl(this.source.toString()), httpResponse);
+                LOGGER.info("{}: {}", FetcherException.getRedactedUrl(this.source.toString()), toLoggableResponse(httpResponse));
                 if (status < 500) {
                     throw new FetcherClientException(this.source, httpResponse);
                 } else {
@@ -395,6 +398,10 @@ public class URLDownload {
             }
         }
         return connection;
+    }
+
+    private SimpleHttpResponse toLoggableResponse(SimpleHttpResponse response) {
+        return logResponseBody ? response : new SimpleHttpResponse(response.statusCode(), response.responseMessage(), "");
     }
 
     private URLConnection getUrlConnection() throws IOException {

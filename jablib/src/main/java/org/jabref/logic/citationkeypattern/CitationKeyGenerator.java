@@ -4,9 +4,12 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.regex.PatternSyntaxException;
 
+import org.jabref.logic.formatter.bibtexfields.NormalizeNamesFormatter;
+import org.jabref.logic.importer.AuthorListParser;
 import org.jabref.logic.util.strings.StringUtil;
 import org.jabref.logic.util.strings.Transliteration;
 import org.jabref.model.FieldChange;
@@ -36,19 +39,40 @@ public class CitationKeyGenerator extends BracketedPattern {
     private final BibDatabase database;
     private final CitationKeyPatternPreferences citationKeyPatternPreferences;
     private final String unwantedCharacters;
+    private final Character keywordSeparator;
+    private final Set<String> reservedCitationKeys;
 
     public CitationKeyGenerator(BibDatabaseContext bibDatabaseContext, CitationKeyPatternPreferences citationKeyPatternPreferences) {
+        this(bibDatabaseContext, citationKeyPatternPreferences, Set.of());
+    }
+
+    /// Creates a generator with an immutable snapshot of citation keys reserved by an import batch.
+    public CitationKeyGenerator(BibDatabaseContext bibDatabaseContext,
+                                CitationKeyPatternPreferences citationKeyPatternPreferences,
+                                Set<String> reservedCitationKeys) {
         this(bibDatabaseContext.getMetaData().getCiteKeyPatterns(citationKeyPatternPreferences.getKeyPatterns()),
                 bibDatabaseContext.getDatabase(),
-                citationKeyPatternPreferences);
+                citationKeyPatternPreferences,
+                bibDatabaseContext.getKeywordSeparator(citationKeyPatternPreferences.getKeywordSeparator()),
+                reservedCitationKeys);
     }
 
     public CitationKeyGenerator(@NonNull AbstractCitationKeyPatterns citeKeyPattern,
                                 @NonNull BibDatabase database,
                                 @NonNull CitationKeyPatternPreferences citationKeyPatternPreferences) {
+        this(citeKeyPattern, database, citationKeyPatternPreferences, citationKeyPatternPreferences.getKeywordSeparator(), Set.of());
+    }
+
+    private CitationKeyGenerator(AbstractCitationKeyPatterns citeKeyPattern,
+                                 BibDatabase database,
+                                 CitationKeyPatternPreferences citationKeyPatternPreferences,
+                                 Character keywordSeparator,
+                                 Set<String> reservedCitationKeys) {
         this.citeKeyPattern = citeKeyPattern;
         this.database = database;
         this.citationKeyPatternPreferences = citationKeyPatternPreferences;
+        this.keywordSeparator = keywordSeparator;
+        this.reservedCitationKeys = Set.copyOf(reservedCitationKeys);
         this.unwantedCharacters = citationKeyPatternPreferences.getUnwantedCharacters();
     }
 
@@ -139,9 +163,9 @@ public class CitationKeyGenerator extends BracketedPattern {
         return CharMatcher.whitespace().removeFrom(removeUnwantedCharacters(key, unwantedCharacters));
     }
 
-    /// Generate a citation key for the given {@link BibEntry}.
+    /// Generate a citation key for the given [BibEntry].
     ///
-    /// @param entry a {@link BibEntry}
+    /// @param entry a [BibEntry]
     /// @return a citation key based on the user's preferences
     public String generateKey(@NonNull BibEntry entry) {
         String currentKey = entry.getCitationKey().orElse(null);
@@ -159,16 +183,17 @@ public class CitationKeyGenerator extends BracketedPattern {
     /// @param oldKey the old key
     /// @return a key, if needed, with an appended letter
     private String appendLettersToKey(String key, String oldKey) {
-        long occurrences = database.getNumberOfCitationKeyOccurrences(key);
+        String collisionKey = getCollisionKey(key);
+        long occurrences = database.getNumberOfCitationKeyOccurrences(collisionKey);
 
-        if ((occurrences > 0) && Objects.equals(oldKey, key)) {
+        if ((occurrences > 0) && Objects.equals(oldKey, collisionKey)) {
             occurrences--; // No change, so we can accept one dupe.
         }
 
         boolean alwaysAddLetter = citationKeyPatternPreferences.getKeySuffix()
                 == CitationKeyPatternPreferences.KeySuffix.ALWAYS;
 
-        if (alwaysAddLetter || occurrences != 0) {
+        if (alwaysAddLetter || occurrences != 0 || reservedCitationKeys.contains(collisionKey)) {
             // The key is already in use, so we must modify it.
             boolean firstLetterA = citationKeyPatternPreferences.getKeySuffix()
                     == CitationKeyPatternPreferences.KeySuffix.SECOND_WITH_A;
@@ -182,16 +207,26 @@ public class CitationKeyGenerator extends BracketedPattern {
                 moddedKey = key + getAppendix(number);
                 number++;
 
-                occurrences = database.getNumberOfCitationKeyOccurrences(moddedKey);
+                collisionKey = getCollisionKey(moddedKey);
+                occurrences = database.getNumberOfCitationKeyOccurrences(collisionKey);
                 // only happens if #getAddition() is buggy
-                if (Objects.equals(oldKey, moddedKey)) {
+                if (Objects.equals(oldKey, collisionKey)) {
                     occurrences--;
                 }
-            } while (occurrences > 0);
+            } while (occurrences > 0 || reservedCitationKeys.contains(collisionKey));
 
             key = moddedKey;
         }
         return key;
+    }
+
+    // [impl->req~import.libreoffice.unambiguous-keys~1]
+    private String getCollisionKey(String key) {
+        // Preserve legacy collision checks for callers that do not reserve import keys.
+        if (reservedCitationKeys.isEmpty()) {
+            return key;
+        }
+        return transliterateIfNeeded(cleanKey(key, unwantedCharacters));
     }
 
     public String transliterateIfNeeded(String key) {
@@ -231,23 +266,24 @@ public class CitationKeyGenerator extends BracketedPattern {
         return expandBrackets(citationKeyPattern.stringRepresentation(), expandBracketContent(entry));
     }
 
-    /// A helper method to create a {@link Function} that takes a single bracketed expression, expands it, and cleans the key.
+    /// A helper method to create a [Function] that takes a single bracketed expression, expands it, and cleans the key.
     ///
-    /// @param entry the {@link BibEntry} that a citation key is generated for
-    /// @return a cleaned citation key for the given {@link BibEntry}
+    /// @param entry the [BibEntry] that a citation key is generated for
+    /// @return a cleaned citation key for the given [BibEntry]
+    // [impl->req~save.citation-keys.normalize-extended-names~1]
     private Function<String, String> expandBracketContent(BibEntry entry) {
-        Character keywordDelimiter = citationKeyPatternPreferences.getKeywordSeparator();
+        Character keywordDelimiter = keywordSeparator;
 
         return (String bracket) -> {
-            String expandedPattern;
             List<String> fieldParts = parseFieldAndModifiers(bracket);
-
-            expandedPattern = removeUnwantedCharacters(getFieldValue(entry, fieldParts.getFirst(), keywordDelimiter, database), unwantedCharacters);
-            // check whether there is a modifier on the end such as
-            // ":lower":
-            if (fieldParts.size() > 1) {
-                // apply modifiers:
-                expandedPattern = applyModifiers(expandedPattern, fieldParts, 1, expandBracketContent(entry));
+            List<String> modifiers = fieldParts.subList(1, fieldParts.size());
+            String expandedPattern = getFieldValue(entry, fieldParts.getFirst(), keywordDelimiter, database);
+            // Name normalization needs the separators and braces to recognize extended name parts.
+            if (!modifiers.contains(NormalizeNamesFormatter.KEY) || !AuthorListParser.containsExtendedName(expandedPattern)) {
+                expandedPattern = removeUnwantedCharacters(expandedPattern, unwantedCharacters);
+            }
+            if (!modifiers.isEmpty()) {
+                expandedPattern = applyModifiers(expandedPattern, modifiers, 0, expandBracketContent(entry));
             }
             return cleanKey(expandedPattern, unwantedCharacters);
         };

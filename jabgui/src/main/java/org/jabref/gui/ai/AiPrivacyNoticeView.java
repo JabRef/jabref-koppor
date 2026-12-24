@@ -11,9 +11,11 @@ import javafx.scene.layout.VBox;
 import javafx.scene.text.Text;
 
 import org.jabref.gui.DialogService;
+import org.jabref.gui.desktop.os.NativeDesktop;
 import org.jabref.gui.preferences.GuiPreferences;
 import org.jabref.gui.util.URLs;
 import org.jabref.logic.ai.AiNamingUtils;
+import org.jabref.logic.ai.AiService;
 import org.jabref.model.ai.llm.AiProvider;
 
 import com.airhacks.afterburner.views.ViewLoader;
@@ -26,6 +28,8 @@ public class AiPrivacyNoticeView extends ScrollPane {
 
     @Inject private GuiPreferences preferences;
     @Inject private DialogService dialogService;
+    @Inject private AiService aiService;
+    @Inject private NativeDesktop nativeDesktop;
 
     private AiPrivacyNoticeViewModel viewModel;
 
@@ -39,10 +43,11 @@ public class AiPrivacyNoticeView extends ScrollPane {
     private void initialize() {
         viewModel = new AiPrivacyNoticeViewModel(
                 preferences.getAiPreferences(),
-                preferences.getExternalApplicationsPreferences(),
+                nativeDesktop,
                 preferences.getEntryEditorPreferences(),
                 preferences.getGroupsPreferences(),
-                dialogService
+                dialogService,
+                aiService.getEmbeddingModelMetadataService()
         );
 
         setupBindings();
@@ -94,8 +99,8 @@ public class AiPrivacyNoticeView extends ScrollPane {
         viewModel.onPrivacyAgree();
     }
 
-    // [impl->req~ai.chat.entries.hide-tab~1]
-    // [impl->req~ai.chat.groups.hide-context-menu~1]
+    // [impl->feat~ai.chat.entries.hide-tab~1]
+    // [impl->feat~ai.chat.groups.hide-context-menu~1]
     @FXML
     private void onPrivacyDisagree() {
         viewModel.privacyDisagree();

@@ -19,7 +19,7 @@ import org.jabref.model.entry.types.EntryType;
 import org.jabref.model.entry.types.EntryTypeFactory;
 import org.jabref.model.util.ListUtil;
 
-import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
 /// Matches entries if a given field contains a specified word.
 @AllowedToUseLogic("Uses StringUtil temporarily")
@@ -48,26 +48,24 @@ public class WordKeywordGroup extends KeywordGroup implements GroupEntryChanger 
         }
     }
 
-    private static boolean containsCaseInsensitive(Set<String> searchIn, Collection<String> searchFor) {
-        for (String searchWord : searchFor) {
-            if (!containsCaseInsensitive(searchIn, searchWord)) {
+    private static boolean containsCaseInsensitive(Set<String> searchIn, String[] searchWords) {
+        for (String searchWord : searchWords) {
+            boolean found = false;
+            for (String word : searchIn) {
+                if (word.equalsIgnoreCase(searchWord)) {
+                    found = true;
+                    break;
+                }
+            }
+            if (!found) {
                 return false;
             }
         }
         return true;
     }
 
-    private static boolean containsCaseInsensitive(Set<String> searchIn, String searchFor) {
-        for (String word : searchIn) {
-            if (word.equalsIgnoreCase(searchFor)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
     @Override
-    public List<FieldChange> add(@NonNull Collection<BibEntry> entriesToAdd) {
+    public List<FieldChange> add(Collection<BibEntry> entriesToAdd) {
         List<FieldChange> changes = new ArrayList<>();
         for (BibEntry entry : new ArrayList<>(entriesToAdd)) {
             if (!contains(entry)) {
@@ -82,7 +80,7 @@ public class WordKeywordGroup extends KeywordGroup implements GroupEntryChanger 
     }
 
     @Override
-    public List<FieldChange> remove(@NonNull List<BibEntry> entriesToRemove) {
+    public List<FieldChange> remove(List<BibEntry> entriesToRemove) {
         List<FieldChange> changes = new ArrayList<>();
         for (BibEntry entry : new ArrayList<>(entriesToRemove)) {
             if (contains(entry)) {
@@ -97,7 +95,7 @@ public class WordKeywordGroup extends KeywordGroup implements GroupEntryChanger 
     }
 
     @Override
-    public boolean equals(Object o) {
+    public boolean equals(@Nullable Object o) {
         if (this == o) {
             return true;
         }
@@ -106,7 +104,11 @@ public class WordKeywordGroup extends KeywordGroup implements GroupEntryChanger 
         }
         return Objects.equals(getName(), other.getName())
                 && Objects.equals(getHierarchicalContext(), other.getHierarchicalContext())
-                && Objects.equals(searchField, other.searchField)
+                && hasSameAssignmentRule(other);
+    }
+
+    boolean hasSameAssignmentRule(WordKeywordGroup other) {
+        return Objects.equals(searchField, other.searchField)
                 && Objects.equals(searchExpression, other.searchExpression)
                 && Objects.equals(caseSensitive, other.caseSensitive)
                 && Objects.equals(keywordSeparator, other.keywordSeparator)
@@ -122,6 +124,11 @@ public class WordKeywordGroup extends KeywordGroup implements GroupEntryChanger 
     public AbstractGroup deepCopy() {
         return new WordKeywordGroup(getName(), getHierarchicalContext(), searchField, searchExpression,
                 caseSensitive, keywordSeparator, onlySplitWordsAtSeparator);
+    }
+
+    public WordKeywordGroup withKeywordSeparator(Character newKeywordSeparator) {
+        return new WordKeywordGroup(getName(), getHierarchicalContext(), searchField, searchExpression,
+                caseSensitive, newKeywordSeparator, onlySplitWordsAtSeparator);
     }
 
     @Override
@@ -141,10 +148,12 @@ public class WordKeywordGroup extends KeywordGroup implements GroupEntryChanger 
 
     @AllowedToUseLogic("Uses StringUtil temporarily")
     class StringSearchStrategy implements SearchStrategy {
-        Set<String> searchWords;
+        private final Set<String> searchWords;
+        private final String[] caseInsensitiveSearchWords;
 
         StringSearchStrategy() {
             searchWords = new HashSet<>(StringUtil.getStringAsWords(searchExpression));
+            caseInsensitiveSearchWords = searchWords.toArray(String[]::new);
         }
 
         @Override
@@ -153,7 +162,7 @@ public class WordKeywordGroup extends KeywordGroup implements GroupEntryChanger 
             if (caseSensitive) {
                 return content.containsAll(searchWords);
             } else {
-                return containsCaseInsensitive(content, searchWords);
+                return containsCaseInsensitive(content, caseInsensitiveSearchWords);
             }
         }
     }

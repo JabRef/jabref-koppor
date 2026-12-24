@@ -1,32 +1,27 @@
 package org.jabref.gui.icon;
 
-import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.InputStreamReader;
+import java.io.InputStream;
 import java.net.URL;
-import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.ServiceLoader;
-import java.util.Set;
+import java.util.Properties;
 
 import javafx.scene.Node;
-import javafx.scene.control.Button;
-import javafx.scene.control.ToggleButton;
+import javafx.scene.control.Dialog;
 import javafx.scene.image.Image;
 import javafx.scene.paint.Color;
+import javafx.stage.Stage;
 
 import org.jabref.architecture.AllowedToUseClassGetResource;
+import org.jabref.logic.os.OS;
 
-import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.NullMarked;
 import org.kordamp.ikonli.Ikon;
-import org.kordamp.ikonli.IkonProvider;
 import org.kordamp.ikonli.materialdesign2.MaterialDesignA;
 import org.kordamp.ikonli.materialdesign2.MaterialDesignB;
 import org.kordamp.ikonli.materialdesign2.MaterialDesignC;
@@ -50,60 +45,95 @@ import org.kordamp.ikonli.materialdesign2.MaterialDesignV;
 import org.kordamp.ikonli.materialdesign2.MaterialDesignW;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-
-import static java.util.EnumSet.allOf;
+import tools.maran.svg.SVG;
+import tools.maran.svg.materialdesign.MDIInterface;
+import tools.maran.svg.materialdesign.MDITechnology;
+import tools.maran.svg.materialdesign.MDIWorld;
 
 @AllowedToUseClassGetResource("JavaFX internally handles the passed URLs properly.")
+@NullMarked
 public class IconTheme {
 
     public static final Color DEFAULT_DISABLED_COLOR = Color.web("#c8c8c8");
+    public static final Color DEFAULT_GROUP_COLOR = Color.web("#8a8a8a");
     public static final Color SELECTED_COLOR = Color.web("#50618F");
-    private static final String DEFAULT_ICON_PATH = "/images/external/red.png";
+    private static final List<String> LOGO_SET = List.of(
+            "jabrefIcon16",
+            "jabrefIcon20",
+            "jabrefIcon32",
+            "jabrefIcon40",
+            "jabrefIcon48",
+            "jabrefIcon64",
+            "jabrefIcon128");
+
     private static final Logger LOGGER = LoggerFactory.getLogger(IconTheme.class);
-    private static final Map<String, String> KEY_TO_ICON = readIconThemeFile(IconTheme.class.getResource("/images/Icons.properties"), "/images/external/");
-    private static final Set<Ikon> ICON_NAMES = new HashSet<>();
 
-    public static Color getDefaultGroupColor() {
-        return Color.web("#8a8a8a");
+    private static final String ICON_PATH_PREFIX = "/images/external/";
+    private static final String DEFAULT_ICON_PATH = ICON_PATH_PREFIX + "red.png";
+    private static final Map<String, String> KEY_TO_ICON = readIconThemeFile(IconTheme.class.getResource("/images/Icons.properties"));
+
+    private IconTheme() {
     }
 
-    public static Optional<JabRefIcon> findIcon(String code, Color color) {
-        if (ICON_NAMES.isEmpty()) {
-            loadAllIkons();
+    public static Image getJabRefIcon() {
+        return new Image(getIconUrl("jabrefIcon48").toString());
+    }
+
+    public static List<Image> getLogoSet() {
+        return LOGO_SET.stream()
+                       .map(name -> new Image(getIconUrl(name).toString()))
+                       .toList();
+    }
+
+    /// Applies the JabRef icon set to the given [Stage] on platforms that support window icons (non-macOS).
+    /// On macOS, stage icons are omitted so that macOS LaunchServices and dynamic Asset Catalogs natively manage the Dock icon.
+    public static void applyLogo(Stage stage) {
+        if (!OS.OS_X) {
+            stage.getIcons().addAll(getLogoSet());
         }
-        return ICON_NAMES.stream().filter(icon -> icon.toString().equals(code.toUpperCase(Locale.ENGLISH)))
-                         .map(internalMat -> new InternalMaterialDesignIcon(internalMat).withColor(color)).findFirst();
     }
 
-    public static Image getJabRefImage() {
-        return getImageFX("jabrefIcon48");
-    }
-
-    private static void loadAllIkons() {
-        ServiceLoader<IkonProvider> providers = ServiceLoader.load(IkonProvider.class);
-
-        for (IkonProvider provider : providers) {
-            ICON_NAMES.addAll(allOf(provider.getIkon()));
+    /// Applies the specified icon to the given [Stage] on platforms that support window icons (non-macOS).
+    public static void applyLogo(Stage stage, Image image) {
+        if (!OS.OS_X) {
+            stage.getIcons().add(image);
         }
     }
 
-    /*
-     * Constructs an {@link Image} for the image representing the given function, in the resource
-     * file listing images.
-     *
-     * @param name The name of the icon, such as "open", "save", "saveAs" etc.
-     * @return The {@link Image} for the function.
-     */
-    private static Image getImageFX(String name) {
-        return new Image(getIconUrl(name).toString());
+    /// Applies the default JabRef icon to the window of the given [Dialog] on platforms that support window icons (non-macOS).
+    public static void applyLogo(Dialog<?> dialog) {
+        applyLogo(dialog, getJabRefIcon());
     }
 
-    /// Looks up the URL for the image representing the given function, in the resource
-    /// file listing images.
-    ///
-    /// @param name The name of the icon, such as "open", "save", "saveAs" etc.
-    /// @return The URL to the actual image to use.
-    public static URL getIconUrl(@NonNull String name) {
+    /// Applies the specified icon to the window of the given [Dialog] on platforms that support window icons (non-macOS).
+    public static void applyLogo(Dialog<?> dialog, Image image) {
+        if (!OS.OS_X) {
+            if (dialog.getDialogPane().getScene() != null && dialog.getDialogPane().getScene().getWindow() instanceof Stage stage) {
+                stage.getIcons().add(image);
+            }
+        }
+    }
+
+    public static Optional<JabRefIcon> findJabRefIcon(String iconCode) {
+        String normalizedIconCode = iconCode.toUpperCase(Locale.ENGLISH);
+
+        try {
+            return Optional.of(JabRefIcons.valueOf(normalizedIconCode));
+        } catch (IllegalArgumentException _) {
+            return java.util.Arrays.stream(JabRefIcons.values())
+                                   .filter(icon -> icon.matchesPersistedName(normalizedIconCode))
+                                   .findFirst()
+                                   .map(JabRefIcon.class::cast);
+        }
+    }
+
+    public static Optional<JabRefIcon> findGroupIcon(String iconCode) {
+        return findJabRefIcon(iconCode)
+                .or(() -> IkonliIcon.findIconByDescription(iconCode))
+                .or(() -> IkonliIcon.findIcon(iconCode));
+    }
+
+    private static URL getIconUrl(String name) {
         if (!KEY_TO_ICON.containsKey(name)) {
             LOGGER.warn("Could not find icon url by name {}, so falling back on default icon {}", name, DEFAULT_ICON_PATH);
         }
@@ -111,47 +141,23 @@ public class IconTheme {
         return Objects.requireNonNull(IconTheme.class.getResource(path), "Path must not be null for key " + name);
     }
 
-    /// Read a typical java property url into a Map. Currently, doesn't support escaping
-    /// of the '=' character - it simply looks for the first '=' to determine where the key ends.
-    /// Both the key and the value is trimmed for whitespace at the ends.
+    /// Reads file mapping icon keys to image file names, prefixing each value with [#ICON_PATH_PREFIX].
     ///
-    /// @param url    The URL to read information from.
-    /// @param prefix A String to prefix to all values read. Can represent e.g. the directory where icon files are to be found.
+    /// @param url The URL to read information from.
     /// @return A Map containing all key-value pairs found.
-    // FIXME: prefix can be removed?!
-    private static Map<String, String> readIconThemeFile(@NonNull URL url, @NonNull String prefix) {
-        Map<String, String> result = new HashMap<>();
-
-        try (BufferedReader in = new BufferedReader(
-                new InputStreamReader(url.openStream(), StandardCharsets.ISO_8859_1))) {
-            String line;
-            while ((line = in.readLine()) != null) {
-                if (!line.contains("=")) {
-                    continue;
-                }
-
-                int index = line.indexOf('=');
-                String key = line.substring(0, index).trim();
-                String value = prefix + line.substring(index + 1).trim();
-                result.put(key, value);
-            }
+    private static Map<String, String> readIconThemeFile(URL url) {
+        Properties properties = new Properties();
+        try (InputStream in = url.openStream()) {
+            properties.load(in);
         } catch (IOException e) {
             LOGGER.warn("Unable to read default icon theme.", e);
         }
+
+        Map<String, String> result = new HashMap<>();
+        for (String key : properties.stringPropertyNames()) {
+            result.put(key, ICON_PATH_PREFIX + properties.getProperty(key));
+        }
         return result;
-    }
-
-    public static List<Image> getLogoSetFX() {
-        List<Image> jabrefLogos = new ArrayList<>();
-        jabrefLogos.add(new Image(getIconUrl("jabrefIcon16").toString()));
-        jabrefLogos.add(new Image(getIconUrl("jabrefIcon20").toString()));
-        jabrefLogos.add(new Image(getIconUrl("jabrefIcon32").toString()));
-        jabrefLogos.add(new Image(getIconUrl("jabrefIcon40").toString()));
-        jabrefLogos.add(new Image(getIconUrl("jabrefIcon48").toString()));
-        jabrefLogos.add(new Image(getIconUrl("jabrefIcon64").toString()));
-        jabrefLogos.add(new Image(getIconUrl("jabrefIcon128").toString()));
-
-        return jabrefLogos;
     }
 
     public enum JabRefIcons implements JabRefIcon {
@@ -160,8 +166,8 @@ public class IconTheme {
         ADD_FILLED(MaterialDesignP.PLUS_CIRCLE),
         ADD_NOBOX(MaterialDesignP.PLUS),
         ADD_ARTICLE(MaterialDesignP.PLUS),
-        ADD_ENTRY(MaterialDesignP.PLAYLIST_PLUS),
-        CASE_SENSITIVE(MaterialDesignA.ALPHABETICAL),
+        ADD_ENTRY(MDITechnology.PLAYLIST_PLUS),
+        CASE_SENSITIVE(MDIInterface.ALPHABETICAL),
         EDIT_ENTRY(MaterialDesignT.TOOLTIP_EDIT),
         EDIT_STRINGS(MaterialDesignT.TOOLTIP_TEXT),
         FOLDER(MaterialDesignF.FOLDER_OUTLINE),
@@ -172,21 +178,21 @@ public class IconTheme {
         DOI(MaterialDesignB.BARCODE_SCAN),
         DUPLICATE(MaterialDesignC.CONTENT_DUPLICATE),
         EDIT(MaterialDesignP.PENCIL),
-        NEW(MaterialDesignF.FOLDER_PLUS),
-        SAVE(MaterialDesignC.CONTENT_SAVE),
+        NEW(MDITechnology.FOLDER_PLUS),
+        SAVE(MDITechnology.CONTENT_SAVE),
         SAVE_ALL(MaterialDesignC.CONTENT_SAVE_ALL),
         CLOSE(MaterialDesignC.CLOSE_CIRCLE),
-        PASTE(JabRefMaterialDesignIcon.PASTE),
-        CUT(MaterialDesignC.CONTENT_CUT),
-        COPY(MaterialDesignC.CONTENT_COPY),
+        PASTE(MDITechnology.CLIPBOARD_TEXT),
+        CUT(MDITechnology.CONTENT_CUT),
+        COPY(MDITechnology.CONTENT_COPY),
         COMMENT(MaterialDesignC.COMMENT),
-        REDO(MaterialDesignR.REDO),
-        UNDO(MaterialDesignU.UNDO),
+        REDO(MDIInterface.REDO),
+        UNDO(MDIInterface.UNDO),
         MARKER(MaterialDesignM.MARKER),
         REFRESH(MaterialDesignR.REFRESH),
         MEMORYSTICK(MaterialDesignU.USB_FLASH_DRIVE_OUTLINE),
-        DELETE_ENTRY(MaterialDesignD.DELETE),
-        SEARCH(MaterialDesignM.MAGNIFY),
+        DELETE_ENTRY(MDIInterface.DELETE),
+        SEARCH(MDIInterface.MAGNIFY),
         FILE_SEARCH(MaterialDesignF.FILE_FIND),
         FILE_STAR(MaterialDesignF.FILE_STAR),
         PDF_METADATA_READ(MaterialDesignF.FORMAT_ALIGN_TOP),
@@ -197,15 +203,15 @@ public class IconTheme {
         HELP(MaterialDesignH.HELP_CIRCLE),
         UP(MaterialDesignA.ARROW_UP),
         DOWN(MaterialDesignA.ARROW_DOWN),
-        LEFT(MaterialDesignA.ARROW_LEFT_BOLD),
-        RIGHT(MaterialDesignA.ARROW_RIGHT_BOLD),
+        LEFT(MDIInterface.ARROW_LEFT_BOLD),
+        RIGHT(MDIInterface.ARROW_RIGHT_BOLD),
         SOURCE(MaterialDesignC.CODE_BRACES),
-        MAKE_KEY(MaterialDesignK.KEY_VARIANT),
-        CLEANUP_ENTRIES(MaterialDesignB.BROOM),
+        MAKE_KEY(MDIInterface.KEY_VARIANT),
+        CLEANUP_ENTRIES(MDIWorld.BROOM),
         PRIORITY(MaterialDesignF.FLAG),
         PRIORITY_HIGH(Color.RED, MaterialDesignF.FLAG),
         PRIORITY_MEDIUM(Color.ORANGE, MaterialDesignF.FLAG),
-        PRIORITY_LOW(Color.rgb(111, 204, 117), MaterialDesignF.FLAG),
+        PRIORITY_LOW(Color.rgb(25, 118, 210, 1), MaterialDesignF.FLAG),
         PRINTED(MaterialDesignP.PRINTER),
         RANKING(MaterialDesignS.STAR),
         RANK1(MaterialDesignS.STAR, MaterialDesignS.STAR_OUTLINE, MaterialDesignS.STAR_OUTLINE, MaterialDesignS.STAR_OUTLINE, MaterialDesignS.STAR_OUTLINE),
@@ -219,7 +225,7 @@ public class IconTheme {
         AUTO_GROUP(MaterialDesignA.AUTO_FIX),
         GROUP_INTERSECTION(JabRefMaterialDesignIcon.SET_CENTER),
         GROUP_UNION(JabRefMaterialDesignIcon.SET_ALL),
-        EMAIL(MaterialDesignE.EMAIL),
+        EMAIL(MDITechnology.EMAIL),
         EXPORT_TO_CLIPBOARD(MaterialDesignC.CLIPBOARD_ARROW_LEFT),
         ATTACH_FILE(MaterialDesignP.PAPERCLIP),
         AUTO_FILE_LINK(MaterialDesignF.FILE_FIND),
@@ -229,24 +235,32 @@ public class IconTheme {
         COPY_TO_FOLDER(MaterialDesignC.CONTENT_COPY),
         RENAME(MaterialDesignR.RENAME_BOX),
         DELETE_FILE(MaterialDesignD.DELETE_FOREVER),
+        OCR(MaterialDesignT.TEXT_RECOGNITION),
         REMOVE_LINK(MaterialDesignL.LINK_OFF),
         AUTO_LINKED_FILE(MaterialDesignL.LINK_PLUS),
         QUALITY_ASSURED(MaterialDesignC.CERTIFICATE),
         QUALITY(MaterialDesignC.CERTIFICATE),
-        OPEN(MaterialDesignF.FOLDER_OUTLINE),
+        OPEN(MDITechnology.FOLDER_OUTLINE),
         OPEN_LIST(MaterialDesignF.FOLDER_OPEN_OUTLINE),
         ADD_ROW(MaterialDesignS.SERVER_PLUS),
         REMOVE_ROW(MaterialDesignS.SERVER_MINUS),
         PICTURE(MaterialDesignF.FILE_IMAGE),
-        READ_STATUS_READ(Color.rgb(111, 204, 117, 1), MaterialDesignE.EYE),
+        READ_STATUS_READ(Color.rgb(46, 165, 50, 1), MaterialDesignE.EYE),
         READ_STATUS_SKIMMED(Color.ORANGE, MaterialDesignE.EYE),
         READ_STATUS(MaterialDesignE.EYE),
         RELEVANCE(MaterialDesignS.STAR_CIRCLE),
+        // The golden color is used only to indicate that an entry is marked as relevant in the table;
+        // menus continue to use the neutral icon. This follows the discussion in
+        // https://github.com/JabRef/jabref/pull/17356, aiming for consistency with the colored Priority and Read Status icons.
+        // The amber shade is intended to remain visible in both light and dark themes,
+        // although its contrast against a white background may be limited.
+        RELEVANT_COLORED(Color.rgb(255, 179, 0), MaterialDesignS.STAR_CIRCLE),
         MERGE_ENTRIES(MaterialDesignC.COMPARE),
         CONNECT_OPEN_OFFICE(MaterialDesignO.OPEN_IN_APP),
         PLAIN_TEXT_IMPORT_TODO(MaterialDesignC.CHECKBOX_BLANK_CIRCLE_OUTLINE),
         PLAIN_TEXT_IMPORT_DONE(MaterialDesignC.CHECKBOX_MARKED_CIRCLE_OUTLINE),
         DONATE(MaterialDesignG.GIFT),
+        CONTRIBUTE(MaterialDesignS.SOURCE_PULL),
         MOVE_TAB_ARROW(MaterialDesignA.ARROW_UP_BOLD),
         OPTIONAL(MaterialDesignL.LABEL_OUTLINE),
         REQUIRED(MaterialDesignL.LABEL),
@@ -274,7 +288,7 @@ public class IconTheme {
         APPLICATION_WINEDT(JabRefMaterialDesignIcon.WINEDT),
         APPLICATION_SUBLIMETEXT(JabRefMaterialDesignIcon.SUBLIME_TEXT),
         APPLICATION_TEXSHOP(JabRefMaterialDesignIcon.TEXSHOP),
-        APPLICATION_TEXWORS(JabRefMaterialDesignIcon.TEXWORKS),
+        APPLICATION_TEXWORKS(JabRefMaterialDesignIcon.TEXWORKS),
         APPLICATION_VSCODE(JabRefMaterialDesignIcon.VSCODE),
         KEY_BINDINGS(MaterialDesignK.KEYBOARD),
         FIND_DUPLICATES(MaterialDesignC.CODE_EQUAL),
@@ -283,9 +297,9 @@ public class IconTheme {
         CHECK(MaterialDesignC.CHECK),
         WARNING(MaterialDesignA.ALERT),
         ERROR(MaterialDesignA.ALERT_CIRCLE),
-        REG_EX(MaterialDesignR.REGEX),
-        FULLTEXT(MaterialDesignF.FILE_EYE),
-        FILTER(MaterialDesignF.FILTER),
+        REG_EX(MDITechnology.REGEX),
+        FULLTEXT(MDITechnology.FILE_EYE),
+        FILTER(MDIInterface.FILTER),
         INVERT(MaterialDesignI.INVERT_COLORS),
         CONSOLE(MaterialDesignC.CONSOLE),
         FORUM(MaterialDesignF.FORUM),
@@ -317,7 +331,7 @@ public class IconTheme {
         NEW_GROUP(MaterialDesignP.PLUS),
         OPEN_LINK(MaterialDesignO.OPEN_IN_NEW),
         LOOKUP_IDENTIFIER(MaterialDesignS.SEARCH_WEB),
-        ADD_ENTRY_IMMEDIATE(MaterialDesignP.PLUS),
+        ADD_ENTRY_IMMEDIATE(MDIInterface.PLUS),
         ADD_ENTRY_IDENTIFIER(MaterialDesignC.CALL_RECEIVED),
         ADD_ENTRY_PLAINTEXT(MaterialDesignP.PLUS_BOX),
         LINKED_FILE_ADD(MaterialDesignP.PLUS),
@@ -348,10 +362,10 @@ public class IconTheme {
         LINK_VARIANT(MaterialDesignL.LINK_VARIANT),
         PROTECT_STRING(MaterialDesignC.CODE_BRACES),
         SELECT_ICONS(MaterialDesignA.APPS),
-        KEEP_SEARCH_STRING(MaterialDesignE.EARTH),
+        KEEP_SEARCH_STRING(MDIWorld.EARTH),
         KEEP_ON_TOP(MaterialDesignP.PIN),
         KEEP_ON_TOP_OFF(MaterialDesignP.PIN_OFF),
-        OPEN_GLOBAL_SEARCH(MaterialDesignO.OPEN_IN_NEW),
+        OPEN_GLOBAL_SEARCH(MDIInterface.OPEN_IN_NEW),
         REMOVE_TAGS(MaterialDesignC.CLOSE),
         ACCEPT_LEFT(MaterialDesignS.SUBDIRECTORY_ARROW_LEFT),
         ACCEPT_RIGHT(MaterialDesignS.SUBDIRECTORY_ARROW_RIGHT),
@@ -364,21 +378,31 @@ public class IconTheme {
         ABSOLUTE_PATH(MaterialDesignF.FAMILY_TREE),
         GIT_SYNC(MaterialDesignG.GIT),
         RELATIVE_PATH(MaterialDesignF.FILE_TREE_OUTLINE),
-        SHORTEN_DOI(MaterialDesignA.ARROW_COLLAPSE_HORIZONTAL);
+        SHORTEN_DOI(MaterialDesignA.ARROW_COLLAPSE_HORIZONTAL),
+
+        // Library tab icons, rendered through svgnode; see [SvgIcon].
+        WELCOME(MDIInterface.HOME_OUTLINE),
+        BIBTEX_LIBRARY(MDITechnology.BOOK_OUTLINE),
+        BIBLATEX_LIBRARY(MDITechnology.NOTEBOOK_OUTLINE),
+        SHARED_DATABASE_LIBRARY(MDITechnology.DATABASE_OUTLINE);
 
         private final JabRefIcon icon;
 
         JabRefIcons(Ikon... icons) {
-            icon = new InternalMaterialDesignIcon(icons);
+            icon = new IkonliIcon(icons);
         }
 
         JabRefIcons(Color color, Ikon... icons) {
-            icon = new InternalMaterialDesignIcon(color, icons);
+            icon = new IkonliIcon(color, icons);
+        }
+
+        JabRefIcons(SVG svg) {
+            icon = new SvgIcon(name(), svg.path());
         }
 
         @Override
-        public Ikon getIkon() {
-            return icon.getIkon();
+        public boolean matches(Node graphicNode) {
+            return icon.matches(graphicNode);
         }
 
         @Override
@@ -386,18 +410,9 @@ public class IconTheme {
             return icon.getGraphicNode();
         }
 
-        public Button asButton() {
-            Button button = new Button();
-            button.setGraphic(getGraphicNode());
-            button.getStyleClass().add("icon-button");
-            return button;
-        }
-
-        public ToggleButton asToggleButton() {
-            ToggleButton button = new ToggleButton();
-            button.setGraphic(getGraphicNode());
-            button.getStyleClass().add("icon-button");
-            return button;
+        @Override
+        public JabRefIcon withSize(int size) {
+            return icon.withSize(size);
         }
 
         @Override
@@ -408,6 +423,10 @@ public class IconTheme {
         @Override
         public JabRefIcon disabled() {
             return icon.disabled();
+        }
+
+        private boolean matchesPersistedName(String persistedIconName) {
+            return name().equals(persistedIconName) || icon.name().equalsIgnoreCase(persistedIconName);
         }
     }
 }

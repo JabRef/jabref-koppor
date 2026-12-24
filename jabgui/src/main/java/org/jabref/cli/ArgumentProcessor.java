@@ -8,7 +8,6 @@ import org.jabref.gui.preferences.GuiPreferences;
 import org.jabref.logic.JabRefException;
 import org.jabref.logic.UiCommand;
 import org.jabref.logic.l10n.Localization;
-import org.jabref.logic.shared.prefs.SharedDatabasePreferences;
 import org.jabref.logic.util.BuildInfo;
 import org.jabref.logic.util.strings.StringUtil;
 
@@ -82,7 +81,7 @@ public class ArgumentProcessor {
 
         if (guiCli.libraries != null && !guiCli.libraries.isEmpty()) {
             if (guiCli.append) {
-                uiCommands.add(new UiCommand.AppendFilesToCurrentLibrary(guiCli.libraries));
+                uiCommands.add(new UiCommand.AppendFilesToLibrary(guiCli.libraries));
             } else {
                 uiCommands.add(new UiCommand.OpenLibraries(guiCli.libraries));
             }
@@ -92,7 +91,7 @@ public class ArgumentProcessor {
             uiCommands.add(new UiCommand.AppendFileOrUrlToCurrentLibrary(guiCli.importToOpen));
         }
         if (guiCli.importBibtex != null) {
-            uiCommands.add(new UiCommand.AppendBibTeXToCurrentLibrary(guiCli.importBibtex));
+            uiCommands.add(new UiCommand.AppendBibTeXToLibrary(guiCli.importBibtex));
         }
         return uiCommands;
     }
@@ -101,7 +100,6 @@ public class ArgumentProcessor {
         try {
             System.out.println(Localization.lang("Setting all preferences to default values."));
             preferences.clear();
-            new SharedDatabasePreferences().clear();
         } catch (BackingStoreException e) {
             System.err.println(Localization.lang("Unable to clear preferences."));
             LOGGER.error("Unable to clear preferences", e);

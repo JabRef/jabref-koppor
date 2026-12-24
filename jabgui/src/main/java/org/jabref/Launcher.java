@@ -23,7 +23,7 @@ import org.jabref.logic.net.ssl.TrustStoreManager;
 import org.jabref.logic.preferences.CliPreferences;
 import org.jabref.logic.remote.RemotePreferences;
 import org.jabref.logic.remote.client.RemoteClient;
-import org.jabref.logic.search.sqlbased.PostgreServer;
+import org.jabref.logic.search.sqlbased.PostgresServer;
 import org.jabref.logic.util.BuildInfo;
 import org.jabref.logic.util.Directories;
 import org.jabref.migrations.PreferencesMigrations;
@@ -92,17 +92,33 @@ public class Launcher {
 
             PreferencesMigrations.runMigrations(preferences);
 
-            PostgreServer postgreServer = new PostgreServer();
-            Injector.setModelOrService(PostgreServer.class, postgreServer);
+            if (preferences.getSearchPreferences().shouldUsePostgresSearch()) {
+                PostgresServer postgresServer = new PostgresServer();
+                Injector.setModelOrService(PostgresServer.class, postgresServer);
+            }
 
             CSLStyleLoader.loadInternalStyles();
+            loadKeyringPreferences(preferences);
 
             JabRefGUI.setup(uiCommands, preferences);
             JabRefGUI.launch(JabRefGUI.class, args);
         } catch (Throwable throwable) {
+            if (LOGGER == null) {
+                // initLogging itself failed; fall back to an unconfigured logger so the cause is not hidden by a NullPointerException
+                LOGGER = LoggerFactory.getLogger(Launcher.class);
+            }
             LOGGER.error("Could not launch JabRef", throwable);
             throw throwable;
         }
+    }
+
+    /// Initializes the credential-backed preference groups on the launcher thread after migrations.
+    /// The first JavaFX consumers then read the cached preferences, even when the keyring required user interaction.
+    private static void loadKeyringPreferences(CliPreferences preferences) {
+        preferences.getProxyPreferences();
+        preferences.getGitPreferences();
+        preferences.getImporterPreferences();
+        preferences.getCiteDrivePreferences();
     }
 
     /// This needs to be called as early as possible. After the first log write, it
@@ -123,7 +139,7 @@ public class Launcher {
                 handler.setFilter(cssFilter);
             }
             java.util.logging.Logger.getLogger("javafx.css").setFilter(cssFilter);
-        } catch (Throwable ex) {
+        } catch (Throwable _) {
             // If anything goes wrong, do not fail startup because of logging
         }
 

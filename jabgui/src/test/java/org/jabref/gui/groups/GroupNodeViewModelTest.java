@@ -2,34 +2,65 @@ package org.jabref.gui.groups;
 
 import java.util.Arrays;
 import java.util.EnumSet;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.IntStream;
 
+import javafx.beans.InvalidationListener;
+import javafx.beans.binding.BooleanBinding;
+import javafx.beans.binding.IntegerBinding;
+import javafx.beans.property.SimpleBooleanProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
+import javafx.scene.Node;
 
 import org.jabref.gui.StateManager;
+import org.jabref.gui.icon.JabRefSvgIcon;
 import org.jabref.gui.preferences.GuiPreferences;
+import org.jabref.gui.testutils.JavaFxExtension;
+import org.jabref.gui.undo.HeadlessGuiUndoManager;
 import org.jabref.gui.util.CustomLocalDragboard;
 import org.jabref.gui.util.DroppingMouseLocation;
+import org.jabref.logic.search.NoOpSearchBackend;
+import org.jabref.logic.search.SearchContext;
+import org.jabref.logic.search.inmemory.InMemorySearchBackend;
+import org.jabref.logic.util.BackgroundTask;
 import org.jabref.logic.util.CurrentThreadTaskExecutor;
 import org.jabref.logic.util.TaskExecutor;
 import org.jabref.model.database.BibDatabaseContext;
 import org.jabref.model.entry.BibEntry;
+import org.jabref.model.entry.BibEntryPreferences;
 import org.jabref.model.entry.field.StandardField;
 import org.jabref.model.groups.AbstractGroup;
+import org.jabref.model.groups.AllEntriesGroup;
 import org.jabref.model.groups.AutomaticKeywordGroup;
 import org.jabref.model.groups.ExplicitGroup;
 import org.jabref.model.groups.GroupHierarchyType;
 import org.jabref.model.groups.GroupTreeNode;
+import org.jabref.model.groups.SearchGroup;
 import org.jabref.model.groups.WordKeywordGroup;
+import org.jabref.model.search.SearchFlags;
+import org.jabref.model.search.event.IndexAddedOrUpdatedEvent;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+@ExtendWith(JavaFxExtension.class)
 class GroupNodeViewModelTest {
 
     private StateManager stateManager;
@@ -41,7 +72,9 @@ class GroupNodeViewModelTest {
     @BeforeEach
     void setUp() {
         stateManager = mock(StateManager.class);
+        when(stateManager.getUndoManager(any())).thenReturn(new HeadlessGuiUndoManager());
         when(stateManager.getSelectedEntries()).thenReturn(FXCollections.emptyObservableList());
+        when(stateManager.getSelectedGroups(any())).thenReturn(FXCollections.observableArrayList());
         databaseContext = new BibDatabaseContext();
         taskExecutor = new CurrentThreadTaskExecutor();
         preferences = mock(GuiPreferences.class);
@@ -49,9 +82,16 @@ class GroupNodeViewModelTest {
                 EnumSet.noneOf(GroupViewMode.class),
                 true,
                 true,
+                false,
                 GroupHierarchyType.INDEPENDENT,
                 false
         ));
+        SearchContext searchContext = new SearchContext(
+                new SimpleBooleanProperty(false),
+                NoOpSearchBackend::new,
+                () -> new InMemorySearchBackend(databaseContext, new BibEntryPreferences(','))
+        );
+        when(stateManager.getSearchContext(any())).thenReturn(searchContext);
 
         viewModel = getViewModelForGroup(
                 new WordKeywordGroup("Test group", GroupHierarchyType.INDEPENDENT, StandardField.TITLE, "search", true, ',', false));
@@ -177,6 +217,191 @@ class GroupNodeViewModelTest {
         assertEquals(groupName, entry.getField(StandardField.GROUPS).get());
     }
 
+    @Test
+    void addingSelectedEntriesToGroupMarksThemAsMatched() {
+        BibEntry entry = new BibEntry();
+        databaseContext.getDatabase().insertEntry(entry);
+        when(stateManager.getSelectedEntries()).thenReturn(FXCollections.observableArrayList(entry));
+        GroupNodeViewModel model = getViewModelForGroup(new ExplicitGroup("group", GroupHierarchyType.INDEPENDENT, ','));
+        assertFalse(model.allSelectedEntriesMatchedProperty().get());
+
+        JavaFxExtension.invokeAndWait(() -> model.addEntriesToGroup(List.of(entry)));
+        JavaFxExtension.awaitEvents();
+
+        assertTrue(model.anySelectedEntriesMatchedProperty().get());
+        assertTrue(model.allSelectedEntriesMatchedProperty().get());
+    }
+
+    @Test
+    void editingGroupsFieldOfSelectedEntryUpdatesMatchStatus() {
+        BibEntry entry = new BibEntry();
+        databaseContext.getDatabase().insertEntry(entry);
+        when(stateManager.getSelectedEntries()).thenReturn(FXCollections.observableArrayList(entry));
+        GroupNodeViewModel model = getViewModelForGroup(new ExplicitGroup("group", GroupHierarchyType.INDEPENDENT, ','));
+        assertFalse(model.anySelectedEntriesMatchedProperty().get());
+
+        JavaFxExtension.invokeAndWait(() -> entry.setField(StandardField.GROUPS, "group"));
+        JavaFxExtension.awaitEvents();
+
+        assertTrue(model.anySelectedEntriesMatchedProperty().get());
+        assertTrue(model.allSelectedEntriesMatchedProperty().get());
+    }
+
+    @Test
+    void editingManySelectedEntriesAtOnceReevaluatesMatchStatusOnce() {
+        List<BibEntry> entries = IntStream.range(0, 20).mapToObj(_ -> new BibEntry()).toList();
+        databaseContext.getDatabase().insertEntries(entries);
+        when(stateManager.getSelectedEntries()).thenReturn(FXCollections.observableArrayList(entries));
+        GroupNodeViewModel model = getViewModelForGroup(new ExplicitGroup("group", GroupHierarchyType.INDEPENDENT, ','));
+        AtomicInteger evaluations = countEvaluations(model.allSelectedEntriesMatchedProperty());
+
+        JavaFxExtension.invokeAndWait(() -> entries.forEach(entry -> entry.setField(StandardField.GROUPS, "group")));
+        JavaFxExtension.awaitEvents();
+
+        assertEquals(1, evaluations.get());
+        assertTrue(model.allSelectedEntriesMatchedProperty().get());
+    }
+
+    @Test
+    void editingUnselectedEntryDoesNotReevaluateMatchStatus() {
+        BibEntry selectedEntry = new BibEntry();
+        BibEntry unselectedEntry = new BibEntry();
+        databaseContext.getDatabase().insertEntries(selectedEntry, unselectedEntry);
+        when(stateManager.getSelectedEntries()).thenReturn(FXCollections.observableArrayList(selectedEntry));
+        GroupNodeViewModel model = getViewModelForGroup(new ExplicitGroup("group", GroupHierarchyType.INDEPENDENT, ','));
+        AtomicInteger evaluations = countEvaluations(model.allSelectedEntriesMatchedProperty());
+
+        JavaFxExtension.invokeAndWait(() -> unselectedEntry.setField(StandardField.GROUPS, "group"));
+        JavaFxExtension.awaitEvents();
+
+        assertEquals(0, evaluations.get());
+    }
+
+    @Test
+    void checkingWhetherAnEditAffectsTheSelectionIsSharedByChildGroups() {
+        BibEntry selectedEntry = new BibEntry();
+        BibEntry unselectedEntry = new BibEntry();
+        databaseContext.getDatabase().insertEntries(selectedEntry, unselectedEntry);
+        ObservableList<BibEntry> selection = spy(FXCollections.observableArrayList(selectedEntry));
+        when(stateManager.getSelectedEntries()).thenReturn(selection);
+        GroupTreeNode root = new GroupTreeNode(new AllEntriesGroup("All entries"));
+        root.addSubgroup(new ExplicitGroup("first", GroupHierarchyType.INDEPENDENT, ','));
+        root.addSubgroup(new ExplicitGroup("second", GroupHierarchyType.INDEPENDENT, ','));
+        GroupNodeViewModel rootViewModel = getViewModelForGroup(root);
+
+        JavaFxExtension.invokeAndWait(() -> {
+            rootViewModel.getChildren().forEach(child -> child.allSelectedEntriesMatchedProperty().get());
+            unselectedEntry.setField(StandardField.GROUPS, "first");
+        });
+        JavaFxExtension.awaitEvents();
+
+        // Two initial evaluations plus the single check shared by the tree.
+        verify(selection, times(3)).stream();
+
+        JavaFxExtension.invokeAndWait(() -> selectedEntry.setField(StandardField.GROUPS, "first, second"));
+        JavaFxExtension.awaitEvents();
+
+        assertEquals(List.of(true, true), rootViewModel.getChildren().stream()
+                                                       .map(child -> child.allSelectedEntriesMatchedProperty().get())
+                                                       .toList());
+        rootViewModel.dispose();
+    }
+
+    @Test
+    void searchGroupHighlightUpdatesWhenItsIndexChanges() {
+        BibEntry entry = new BibEntry().withField(StandardField.AUTHOR, "Bob");
+        databaseContext.getDatabase().insertEntry(entry);
+        when(stateManager.getSelectedEntries()).thenReturn(FXCollections.observableArrayList(entry));
+        SearchGroup group = new SearchGroup("Search", GroupHierarchyType.INDEPENDENT, "author=Alice", EnumSet.noneOf(SearchFlags.class));
+        GroupNodeViewModel model = getViewModelForGroup(group);
+        assertFalse(model.allSelectedEntriesMatchedProperty().get());
+
+        JavaFxExtension.invokeAndWait(() -> entry.setField(StandardField.AUTHOR, "Alice"));
+        JavaFxExtension.awaitEvents();
+        assertFalse(model.allSelectedEntriesMatchedProperty().get());
+
+        JavaFxExtension.invokeAndWait(() -> databaseContext.getDatabase().postEvent(new IndexAddedOrUpdatedEvent(List.of(entry))));
+        JavaFxExtension.awaitEvents();
+        assertTrue(model.allSelectedEntriesMatchedProperty().get());
+        model.dispose();
+    }
+
+    /// Counts how often the binding is evaluated after an invalidation, as the hit count cell of the group panel does
+    private static AtomicInteger countEvaluations(BooleanBinding binding) {
+        AtomicInteger evaluations = new AtomicInteger();
+        binding.get();
+        binding.addListener((InvalidationListener) _ -> {
+            evaluations.incrementAndGet();
+            binding.get();
+        });
+        return evaluations;
+    }
+
+    @Test
+    void groupContainingOnlySomeSelectedEntriesIsMatchedByAnyButNotAll() {
+        BibEntry entryInGroup = new BibEntry().withField(StandardField.GROUPS, "group");
+        BibEntry entryOutsideGroup = new BibEntry();
+        databaseContext.getDatabase().insertEntries(entryInGroup, entryOutsideGroup);
+        when(stateManager.getSelectedEntries()).thenReturn(FXCollections.observableArrayList(entryInGroup, entryOutsideGroup));
+
+        GroupNodeViewModel model = getViewModelForGroup(new ExplicitGroup("group", GroupHierarchyType.INDEPENDENT, ','));
+
+        assertTrue(model.anySelectedEntriesMatchedProperty().get());
+        assertFalse(model.allSelectedEntriesMatchedProperty().get());
+    }
+
+    @Test
+    void getIconPrefersJabRefSvgIcon() {
+        ExplicitGroup group = new ExplicitGroup("group", GroupHierarchyType.INDEPENDENT, ',');
+        group.setIconName("bibtex_library");
+
+        GroupNodeViewModel model = getViewModelForGroup(group);
+        Node graphicNode = model.getIcon().getGraphicNode();
+
+        assertEquals("BIBTEX_LIBRARY", model.getIcon().name());
+        assertEquals(JabRefSvgIcon.class, graphicNode.getClass());
+    }
+
+    @Test
+    void getIconResolvesPersistedLowerCaseJabRefIconName() {
+        ExplicitGroup group = new ExplicitGroup("group", GroupHierarchyType.INDEPENDENT, ',');
+        group.setIconName("close");
+
+        GroupNodeViewModel model = getViewModelForGroup(group);
+
+        assertEquals("CLOSE_CIRCLE", model.getIcon().name());
+    }
+
+    @Test
+    void getIconResolvesLegacyPersistedIkonliName() {
+        ExplicitGroup group = new ExplicitGroup("group", GroupHierarchyType.INDEPENDENT, ',');
+        group.setIconName("close_circle");
+
+        GroupNodeViewModel model = getViewModelForGroup(group);
+
+        assertEquals("CLOSE_CIRCLE", model.getIcon().name());
+    }
+
+    @Test
+    void getIconResolvesPersistedProviderIkonliName() {
+        ExplicitGroup group = new ExplicitGroup("group", GroupHierarchyType.INDEPENDENT, ',');
+        group.setIconName("TRENDING_UP");
+
+        GroupNodeViewModel model = getViewModelForGroup(group);
+
+        assertEquals("TRENDING_UP", model.getIcon().name());
+    }
+
+    @Test
+    void getIconResolvesPersistedProviderIkonliDescription() {
+        ExplicitGroup group = new ExplicitGroup("group", GroupHierarchyType.INDEPENDENT, ',');
+        group.setIconName("mdi2m-math-integral-box");
+
+        GroupNodeViewModel model = getViewModelForGroup(group);
+
+        assertEquals("MATH_INTEGRAL_BOX", model.getIcon().name());
+    }
+
     private GroupNodeViewModel getViewModelForGroup(AbstractGroup group) {
         return new GroupNodeViewModel(databaseContext, stateManager, taskExecutor, group, new CustomLocalDragboard(), preferences);
     }
@@ -201,9 +426,31 @@ class GroupNodeViewModelTest {
         );
 
         GroupNodeViewModel vm = getViewModelForGroup(autoRoot);
+        vm.ensureMatchedEntriesLoaded();
 
         // INCLUDING: automatic root sums direct matches and those of its children -> expect 2.
         assertEquals(2, vm.getHits().getValue().intValue());
+    }
+
+    @Test
+    void hierarchicalCountEvaluatesEachGroupOncePerEntry() {
+        BibEntry entry = new BibEntry();
+        databaseContext.getDatabase().insertEntry(entry);
+        AbstractGroup parentGroup = mock(AbstractGroup.class);
+        when(parentGroup.getName()).thenReturn("Parent");
+        when(parentGroup.getHierarchicalContext()).thenReturn(GroupHierarchyType.INCLUDING);
+        AbstractGroup childGroup = mock(AbstractGroup.class);
+        when(childGroup.getName()).thenReturn("Child");
+        when(childGroup.getHierarchicalContext()).thenReturn(GroupHierarchyType.INDEPENDENT);
+
+        GroupTreeNode root = new GroupTreeNode(parentGroup);
+        root.addChild(new GroupTreeNode(childGroup));
+        GroupNodeViewModel vm = getViewModelForGroup(root);
+
+        vm.ensureMatchedEntriesLoaded();
+
+        verify(parentGroup, times(1)).contains(entry);
+        verify(childGroup, times(1)).contains(entry);
     }
 
     @Test
@@ -220,8 +467,179 @@ class GroupNodeViewModelTest {
         );
 
         GroupNodeViewModel vm = getViewModelForGroup(autoRoot);
+        vm.ensureMatchedEntriesLoaded();
 
         // INDEPENDENT: automatic root has no direct matches -> expect 0.
         assertEquals(0, vm.getHits().getValue().intValue());
+    }
+
+    @Test
+    void hitsAreRecomputedWhenGroupCountIsReenabledAfterSkippedRefresh() {
+        databaseContext.getDatabase().insertEntry(new BibEntry().withField(StandardField.TITLE, "search"));
+        GroupNodeViewModel vm = getViewModelForGroup(
+                new WordKeywordGroup("Test group", GroupHierarchyType.INDEPENDENT, StandardField.TITLE, "search", true, ',', false));
+        vm.ensureMatchedEntriesLoaded();
+        assertEquals(1, vm.getHits().getValue().intValue());
+
+        // A refresh arriving while counts are disabled is skipped, but must invalidate the cache
+        preferences.getGroupsPreferences().setDisplayGroupCount(false);
+        vm.updateMatchedEntries();
+        assertEquals(0, vm.getHits().getValue().intValue());
+
+        // Re-enabling counts (what GroupTreeView's number cell does) recomputes instead of showing the stale cache
+        preferences.getGroupsPreferences().setDisplayGroupCount(true);
+        vm.ensureMatchedEntriesLoaded();
+        assertEquals(1, vm.getHits().getValue().intValue());
+    }
+
+    @Test
+    void allEntriesCountUsesDatabaseEntryCountWithoutSchedulingFullLibraryMatching() {
+        TaskExecutor recordingTaskExecutor = mock(TaskExecutor.class);
+        GroupNodeViewModel allEntriesViewModel = new GroupNodeViewModel(
+                databaseContext,
+                stateManager,
+                recordingTaskExecutor,
+                new AllEntriesGroup("All entries"),
+                new CustomLocalDragboard(),
+                preferences);
+
+        databaseContext.getDatabase().insertEntries(List.of(new BibEntry(), new BibEntry()));
+        allEntriesViewModel.ensureMatchedEntriesLoaded();
+
+        assertEquals(2, allEntriesViewModel.getHits().getValue().intValue());
+        verify(recordingTaskExecutor, never()).schedule(any(BackgroundTask.class), anyLong(), any(TimeUnit.class));
+
+        databaseContext.getDatabase().insertEntry(new BibEntry());
+
+        assertEquals(3, allEntriesViewModel.getHits().getValue().intValue());
+    }
+
+    @Test
+    void hitsAreUpdatedWhenMatchingEntryIsRemoved() {
+        BibEntry firstEntry = new BibEntry().withField(StandardField.TITLE, "search");
+        BibEntry secondEntry = new BibEntry().withField(StandardField.TITLE, "search");
+        databaseContext.getDatabase().insertEntries(firstEntry, secondEntry);
+
+        GroupNodeViewModel vm = getViewModelForGroup(
+                new WordKeywordGroup("Test group", GroupHierarchyType.INDEPENDENT, StandardField.TITLE, "search", true, ',', false));
+        vm.ensureMatchedEntriesLoaded();
+        assertEquals(2, vm.getHits().getValue().intValue());
+
+        databaseContext.getDatabase().removeEntry(firstEntry);
+
+        assertEquals(1, vm.getHits().getValue().intValue());
+    }
+
+    @Test
+    void hitsAreUpdatedWhenManyMatchingEntriesAreRemoved() {
+        List<BibEntry> entriesToRemove = IntStream.range(0, 11)
+                                                  .mapToObj(_ -> new BibEntry().withField(StandardField.TITLE, "search"))
+                                                  .toList();
+        BibEntry remainingEntry = new BibEntry().withField(StandardField.TITLE, "search");
+        databaseContext.getDatabase().insertEntries(entriesToRemove);
+        databaseContext.getDatabase().insertEntry(remainingEntry);
+
+        viewModel.ensureMatchedEntriesLoaded();
+        assertEquals(12, viewModel.getHits().getValue().intValue());
+
+        databaseContext.getDatabase().removeEntries(entriesToRemove);
+
+        assertEquals(1, viewModel.getHits().getValue().intValue());
+    }
+
+    @Test
+    void clearingManyEntriesSchedulesGroupRefresh() {
+        TaskExecutor recordingTaskExecutor = mock(TaskExecutor.class);
+        new GroupNodeViewModel(
+                databaseContext,
+                stateManager,
+                recordingTaskExecutor,
+                new WordKeywordGroup("Test group", GroupHierarchyType.INDEPENDENT, StandardField.TITLE, "search", true, ',', false),
+                new CustomLocalDragboard(),
+                preferences);
+        List<BibEntry> entriesToRemove = IntStream.range(0, 11)
+                                                  .mapToObj(_ -> new BibEntry().withField(StandardField.TITLE, "search"))
+                                                  .toList();
+        databaseContext.getDatabase().insertEntries(entriesToRemove);
+
+        databaseContext.getDatabase().removeEntries(entriesToRemove);
+
+        verify(recordingTaskExecutor).schedule(any(BackgroundTask.class), eq(0L), eq(TimeUnit.MILLISECONDS));
+    }
+
+    @Test
+    void refreshingMatchedEntriesHandlesReentrantDatabaseChange() {
+        BibEntry firstEntry = new BibEntry().withField(StandardField.TITLE, "search");
+        BibEntry secondEntry = new BibEntry().withField(StandardField.TITLE, "search");
+        databaseContext.getDatabase().insertEntries(firstEntry, secondEntry);
+
+        GroupNodeViewModel vm = getViewModelForGroup(
+                new WordKeywordGroup("Test group", GroupHierarchyType.INDEPENDENT, StandardField.TITLE, "search", true, ',', false));
+        vm.ensureMatchedEntriesLoaded();
+        IntegerBinding hits = vm.getHits();
+        assertEquals(2, hits.getValue().intValue());
+
+        hits.addListener(_ -> databaseContext.getDatabase().removeEntry(secondEntry));
+
+        vm.updateMatchedEntries();
+
+        assertEquals(2, hits.getValue().intValue());
+    }
+
+    @Test
+    void parentIncludingGroupMatchesAutomaticChildSubgroups() {
+        databaseContext.getDatabase().insertEntry(new BibEntry().withField(StandardField.KEYWORDS, "A > B"));
+        databaseContext.getDatabase().insertEntry(new BibEntry().withField(StandardField.KEYWORDS, "A > C"));
+
+        ExplicitGroup parentGroup = new ExplicitGroup("Parent", GroupHierarchyType.INCLUDING, ',');
+        GroupTreeNode parentNode = new GroupTreeNode(parentGroup);
+        AutomaticKeywordGroup autoGroup = new AutomaticKeywordGroup(
+                "Keywords",
+                GroupHierarchyType.INCLUDING,
+                StandardField.KEYWORDS,
+                ',',
+                '>'
+        );
+        parentNode.addChild(new GroupTreeNode(autoGroup));
+
+        GroupNodeViewModel parentVm = getViewModelForGroup(parentNode);
+        parentVm.ensureMatchedEntriesLoaded();
+
+        assertEquals(2, parentVm.getHits().getValue().intValue());
+    }
+
+    @Test
+    void findGroupNodeViewModelReturnsExactInstanceByIdentityWithDuplicateGroups() {
+        ExplicitGroup parentGroup = new ExplicitGroup("Parent", GroupHierarchyType.INDEPENDENT, ',');
+        GroupTreeNode parentNode = new GroupTreeNode(parentGroup);
+
+        WordKeywordGroup duplicateGroup1 = new WordKeywordGroup("Duplicate", GroupHierarchyType.INDEPENDENT, StandardField.KEYWORDS, "tag", true, ',', false);
+        WordKeywordGroup duplicateGroup2 = new WordKeywordGroup("Duplicate", GroupHierarchyType.INDEPENDENT, StandardField.KEYWORDS, "tag", true, ',', false);
+
+        GroupTreeNode childNode1 = parentNode.addSubgroup(duplicateGroup1);
+        GroupTreeNode childNode2 = parentNode.addSubgroup(duplicateGroup2);
+
+        GroupNodeViewModel parentVm = getViewModelForGroup(parentNode);
+
+        GroupNodeViewModel foundVm1 = parentVm.findGroupNodeViewModel(childNode1).orElseThrow();
+        GroupNodeViewModel foundVm2 = parentVm.findGroupNodeViewModel(childNode2).orElseThrow();
+
+        assertEquals(childNode1, foundVm1.getGroupNode());
+        assertEquals(childNode2, foundVm2.getGroupNode());
+        assertTrue(foundVm1.getGroupNode() == childNode1);
+        assertTrue(foundVm2.getGroupNode() == childNode2);
+    }
+
+    @Test
+    void disposingCancelsSearchIndexTasksAndPreventsUpdates() {
+        SearchGroup searchGroup = new SearchGroup("Search", GroupHierarchyType.INDEPENDENT, "author=Alice", EnumSet.noneOf(SearchFlags.class));
+        GroupNodeViewModel searchVm = getViewModelForGroup(searchGroup);
+
+        searchVm.dispose();
+
+        BibEntry entry = new BibEntry().withField(StandardField.AUTHOR, "Alice");
+        databaseContext.getDatabase().postEvent(new IndexAddedOrUpdatedEvent(List.of(entry)));
+
+        assertEquals(0, searchVm.getHits().getValue().intValue());
     }
 }

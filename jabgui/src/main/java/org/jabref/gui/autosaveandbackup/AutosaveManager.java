@@ -4,6 +4,7 @@ import java.util.HashSet;
 import java.util.Set;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.jabref.logic.util.CoarseChangeFilter;
 import org.jabref.model.database.BibDatabaseContext;
@@ -15,8 +16,8 @@ import com.google.common.eventbus.Subscribe;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/// Saves the given {@link BibDatabaseContext} on every {@link BibDatabaseContextChangedEvent} by posting a new {@link AutosaveEvent}.
-/// An intelligent {@link ScheduledThreadPoolExecutor} prevents a high load while saving and rejects all redundant save tasks.
+/// Saves the given [BibDatabaseContext] on every [BibDatabaseContextChangedEvent] by posting a new [AutosaveEvent].
+/// An intelligent [ScheduledThreadPoolExecutor] prevents a high load while saving and rejects all redundant save tasks.
 /// The scheduled action is stored and canceled if a newer save action is proposed.
 public class AutosaveManager {
 
@@ -31,19 +32,23 @@ public class AutosaveManager {
     private final EventBus eventBus;
     private final ScheduledThreadPoolExecutor executor;
     private final CoarseChangeFilter coarseChangeFilter;
-    private boolean needsSave = false;
+    private final AtomicBoolean needsSave = new AtomicBoolean(false);
 
     private AutosaveManager(BibDatabaseContext bibDatabaseContext, CoarseChangeFilter coarseChangeFilter) {
+        this(bibDatabaseContext, coarseChangeFilter, new ScheduledThreadPoolExecutor(2));
+    }
+
+    AutosaveManager(BibDatabaseContext bibDatabaseContext, CoarseChangeFilter coarseChangeFilter, ScheduledThreadPoolExecutor executor) {
         this.bibDatabaseContext = bibDatabaseContext;
         this.coarseChangeFilter = coarseChangeFilter;
         this.eventBus = new EventBus();
 
-        this.executor = new ScheduledThreadPoolExecutor(2);
+        this.executor = executor;
         this.executor.scheduleAtFixedRate(
                 () -> {
-                    if (needsSave) {
+                    if (shouldSaveNow()) {
+                        // Not while holding the lock: the save waits for the JavaFX thread, which calls shutdown
                         eventBus.post(new AutosaveEvent());
-                        needsSave = false;
                     }
                 },
                 DELAY_BETWEEN_AUTOSAVE_ATTEMPTS_IN_SECONDS,
@@ -51,37 +56,63 @@ public class AutosaveManager {
                 TimeUnit.SECONDS);
     }
 
+    /// Every change counts, including the keystrokes the filter marks as minor: the filter exists to spare listeners
+    /// expensive work per keystroke, but a flag is cheap and the timer throttles the saves anyway. Ignoring minor
+    /// changes would leave a field the user only types in unsaved until the user moves to another field.
     @Subscribe
     public void listen(@SuppressWarnings("unused") BibDatabaseContextChangedEvent event) {
-        if (!event.isFilteredOut()) {
-            this.needsSave = true;
-        }
+        needsSave.set(true);
     }
 
-    private void shutdown() {
+    boolean isSavePending() {
+        return needsSave.get();
+    }
+
+    /// Serialized with [#shutdown]. A shutdown right after this returned `true` cannot stop the event anymore; the
+    /// listener refuses to save a library whose tab is being closed.
+    private synchronized boolean shouldSaveNow() {
+        // Clear before posting, so a change arriving while the save runs is not lost
+        return !executor.isShutdown() && needsSave.getAndSet(false);
+    }
+
+    /// Neither waits for a running save nor interrupts it: the save may itself be waiting for the calling JavaFX thread.
+    // [impl->req~jabgui.autosaveandbackup.autosave-shutdown~1]
+    synchronized void shutdown() {
+        executor.shutdown();
+        needsSave.set(false);
         try {
             coarseChangeFilter.unregisterListener(this);
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException _) {
             // ignore exception if the listener was not registered before
         }
         runningInstances.remove(this);
     }
 
-    /// Starts the Autosaver which is associated with the given {@link BibDatabaseContext}.
+    /// Starts the Autosaver which is associated with the given [BibDatabaseContext].
+    /// [impl->req~jabgui.autosaveandbackup.autosave-listens~1]
     ///
-    /// @param bibDatabaseContext Associated {@link BibDatabaseContext}
+    /// @param bibDatabaseContext Associated [BibDatabaseContext]
     public static AutosaveManager start(BibDatabaseContext bibDatabaseContext, CoarseChangeFilter coarseChangeFilter) {
         AutosaveManager autosaveManager = new AutosaveManager(bibDatabaseContext, coarseChangeFilter);
+        coarseChangeFilter.registerListener(autosaveManager);
         runningInstances.add(autosaveManager);
         return autosaveManager;
     }
 
-    /// Shuts down the Autosaver which is associated with the given {@link BibDatabaseContext}.
+    /// Shuts down the Autosaver which is associated with the given [BibDatabaseContext].
     ///
-    /// @param bibDatabaseContext Associated {@link BibDatabaseContext}
+    /// @param bibDatabaseContext Associated [BibDatabaseContext]
     public static void shutdown(BibDatabaseContext bibDatabaseContext) {
         runningInstances.stream().filter(instance -> instance.bibDatabaseContext == bibDatabaseContext).findAny()
                         .ifPresent(AutosaveManager::shutdown);
+    }
+
+    /// Saves the library at the next occasion, although it did not change since the last attempt.
+    ///
+    /// @param bibDatabaseContext Associated [BibDatabaseContext]
+    public static void requestSave(BibDatabaseContext bibDatabaseContext) {
+        runningInstances.stream().filter(instance -> instance.bibDatabaseContext == bibDatabaseContext).findAny()
+                        .ifPresent(instance -> instance.needsSave.set(true));
     }
 
     public void registerListener(Object listener) {

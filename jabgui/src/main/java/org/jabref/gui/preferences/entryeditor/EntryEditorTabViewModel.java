@@ -1,22 +1,24 @@
 package org.jabref.gui.preferences.entryeditor;
 
 import java.nio.file.Path;
-import java.util.LinkedHashMap;
-import java.util.Map;
-import java.util.Set;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
 
 import javafx.beans.property.BooleanProperty;
+import javafx.beans.property.ListProperty;
 import javafx.beans.property.ObjectProperty;
+import javafx.beans.property.ReadOnlyListProperty;
 import javafx.beans.property.SimpleBooleanProperty;
+import javafx.beans.property.SimpleListProperty;
 import javafx.beans.property.SimpleObjectProperty;
-import javafx.beans.property.SimpleStringProperty;
-import javafx.beans.property.StringProperty;
+import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
 
 import org.jabref.gui.DialogService;
 import org.jabref.gui.entryeditor.EntryEditorPreferences;
-import org.jabref.gui.preferences.GuiPreferences;
+import org.jabref.gui.entryeditor.EntryEditorTabModel;
 import org.jabref.gui.preferences.PreferenceTabViewModel;
-import org.jabref.logic.citationkeypattern.CitationKeyGenerator;
 import org.jabref.logic.importer.fetcher.MrDlibPreferences;
 import org.jabref.logic.importer.fetcher.citation.CitationCountFetcherType;
 import org.jabref.logic.journals.AbbreviationPreferences;
@@ -26,8 +28,7 @@ import org.jabref.logic.util.BackgroundTask;
 import org.jabref.logic.util.Directories;
 import org.jabref.logic.util.TaskExecutor;
 import org.jabref.logic.util.URLUtil;
-import org.jabref.model.entry.field.Field;
-import org.jabref.model.entry.field.FieldFactory;
+import org.jabref.logic.util.strings.StringUtil;
 
 import com.tobiasdiez.easybind.EasyBind;
 import org.slf4j.Logger;
@@ -39,137 +40,152 @@ public class EntryEditorTabViewModel implements PreferenceTabViewModel {
 
     private final BooleanProperty openOnNewEntryProperty = new SimpleBooleanProperty();
     private final BooleanProperty defaultSourceProperty = new SimpleBooleanProperty();
-    private final BooleanProperty enableRelatedArticlesTabProperty = new SimpleBooleanProperty();
-    private final BooleanProperty enableAiSummaryTabProperty = new SimpleBooleanProperty();
-    private final BooleanProperty enableAiChatTabProperty = new SimpleBooleanProperty();
     private final BooleanProperty acceptRecommendationsProperty = new SimpleBooleanProperty();
-    private final BooleanProperty enableLatexCitationsTabProperty = new SimpleBooleanProperty();
-    private final BooleanProperty smartFileAnnotationsTabProperty = new SimpleBooleanProperty();
     private final BooleanProperty enableValidationProperty = new SimpleBooleanProperty();
     private final BooleanProperty allowIntegerEditionProperty = new SimpleBooleanProperty();
     private final BooleanProperty journalPopupProperty = new SimpleBooleanProperty();
     private final BooleanProperty autoLinkEnabledProperty = new SimpleBooleanProperty();
-    private final BooleanProperty enableSciteTabProperty = new SimpleBooleanProperty();
     private final BooleanProperty enableMscKeywordDescriptionsProperty = new SimpleBooleanProperty();
-
-    private final BooleanProperty showUserCommentsProperty = new SimpleBooleanProperty();
     private final ObjectProperty<CitationCountFetcherType> citationCountFetcherTypeProperty = new SimpleObjectProperty<>();
+    private final ListProperty<CitationCountFetcherType> citationCountFetcherTypes =
+            new SimpleListProperty<>(FXCollections.observableArrayList(CitationCountFetcherType.values()));
 
-    private final StringProperty fieldsProperty = new SimpleStringProperty();
+    /// Working copy of tab configurations — not the live preferences list.
+    /// Written to preferences only in [#storeSettings()]. Excludes the Preview tab (see [#setValues()]).
+    private final ObservableList<EditorTabViewModel> tabs = FXCollections.observableArrayList();
 
     private final DialogService dialogService;
-    private final GuiPreferences preferences;
     private final EntryEditorPreferences entryEditorPreferences;
     private final MrDlibPreferences mrDlibPreferences;
     private final AbbreviationPreferences abbreviationPreferences;
     private final TaskExecutor taskExecutor;
     private boolean mscKeywordDescriptionsInitialized;
 
-    public EntryEditorTabViewModel(DialogService dialogService, GuiPreferences preferences, TaskExecutor taskExecutor) {
+    public EntryEditorTabViewModel(DialogService dialogService,
+                                   EntryEditorPreferences entryEditorPreferences,
+                                   MrDlibPreferences mrDlibPreferences,
+                                   AbbreviationPreferences abbreviationPreferences,
+                                   TaskExecutor taskExecutor) {
         this.dialogService = dialogService;
-        this.preferences = preferences;
-        this.entryEditorPreferences = preferences.getEntryEditorPreferences();
-        this.mrDlibPreferences = preferences.getMrDlibPreferences();
-        this.abbreviationPreferences = preferences.getAbbreviationPreferences();
+        this.entryEditorPreferences = entryEditorPreferences;
+        this.mrDlibPreferences = mrDlibPreferences;
+        this.abbreviationPreferences = abbreviationPreferences;
         this.taskExecutor = taskExecutor;
+
         EasyBind.subscribe(enableMscKeywordDescriptionsProperty, this::onMscKeywordDescriptionsChanged);
     }
 
     @Override
     public void setValues() {
-        // ToDo: Include CustomizeGeneralFieldsDialog in PreferencesDialog
-        //       Therefore yet unused: entryEditorPreferences.getEntryEditorTabList();
+        // The Preview tab is configured via the "show preview as a separate tab" preference, not here,
+        // so it is omitted from the configurable tab list (its model visibility bit is unused).
+        tabs.setAll(entryEditorPreferences.getTabModels().stream()
+                                          .filter(model -> !model.isPreview())
+                                          .map(EditorTabViewModel::fromModel)
+                                          .toList());
 
         openOnNewEntryProperty.setValue(entryEditorPreferences.shouldOpenOnNewEntry());
         defaultSourceProperty.setValue(entryEditorPreferences.showSourceTabByDefault());
-        enableRelatedArticlesTabProperty.setValue(entryEditorPreferences.shouldShowRecommendationsTab());
-        enableAiSummaryTabProperty.setValue(entryEditorPreferences.shouldShowAiSummaryTab());
-        enableAiChatTabProperty.setValue(entryEditorPreferences.shouldShowAiChatTab());
         acceptRecommendationsProperty.setValue(mrDlibPreferences.shouldAcceptRecommendations());
-        enableLatexCitationsTabProperty.setValue(entryEditorPreferences.shouldShowLatexCitationsTab());
-        smartFileAnnotationsTabProperty.setValue(entryEditorPreferences.shouldShowFileAnnotationsTab());
         enableValidationProperty.setValue(entryEditorPreferences.shouldEnableValidation());
         allowIntegerEditionProperty.setValue(entryEditorPreferences.shouldAllowIntegerEditionBibtex());
         journalPopupProperty.setValue(entryEditorPreferences.shouldEnableJournalPopup() == EntryEditorPreferences.JournalPopupEnabled.ENABLED);
         autoLinkEnabledProperty.setValue(entryEditorPreferences.autoLinkFilesEnabled());
-        enableSciteTabProperty.setValue(entryEditorPreferences.shouldShowSciteTab());
         enableMscKeywordDescriptionsProperty.setValue(abbreviationPreferences.shouldEnableMscKeywordDescriptions());
-        showUserCommentsProperty.setValue(entryEditorPreferences.shouldShowUserCommentsFields());
         citationCountFetcherTypeProperty.setValue(entryEditorPreferences.getCitationCountFetcherType());
-
-        setFields(entryEditorPreferences.getEntryEditorTabs());
         mscKeywordDescriptionsInitialized = true;
     }
 
+    /// Restores the default tab set: every built-in tab visible in default order, no custom tabs.
     public void resetToDefaults() {
-        setFields(EntryEditorPreferences.getDefaultEntryEditorTabs());
+        tabs.setAll(EntryEditorPreferences.getDefault().getTabModels().stream()
+                                          .filter(model -> !model.isPreview())
+                                          .map(EditorTabViewModel::fromModel)
+                                          .toList());
     }
 
-    private void setFields(Map<String, Set<Field>> tabNamesAndFields) {
-        StringBuilder sb = new StringBuilder();
-
-        // Fill with customized vars
-        for (Map.Entry<String, Set<Field>> tab : tabNamesAndFields.entrySet()) {
-            sb.append(tab.getKey());
-            sb.append(':');
-            sb.append(FieldFactory.serializeFieldsList(tab.getValue()));
-            sb.append('\n');
+    /// Adds a custom tab with the given name, or returns the existing tab when one with that name
+    /// (custom or built-in, compared case-insensitively) is already present. Empty for a blank name.
+    public Optional<EditorTabViewModel> addCustomTab(String name) {
+        if (StringUtil.isBlank(name)) {
+            return Optional.empty();
         }
-        fieldsProperty.set(sb.toString());
+        String trimmed = name.trim();
+        Optional<EditorTabViewModel> existing = tabs.stream()
+                                                    .filter(tab -> tab.getDisplayName().equalsIgnoreCase(trimmed))
+                                                    .findFirst();
+        if (existing.isPresent()) {
+            return existing;
+        }
+        EditorTabViewModel tab = EditorTabViewModel.newCustomTab(trimmed);
+        tabs.add(tab);
+        return Optional.of(tab);
+    }
+
+    public void removeTab(EditorTabViewModel tab) {
+        if (tab.isCustom()) {
+            tabs.remove(tab);
+        }
+    }
+
+    /// Adds a field pattern to the given custom tab; `false` if the pattern is blank or already on that tab.
+    public boolean addFieldPattern(EditorTabViewModel tab, String pattern) {
+        if (StringUtil.isBlank(pattern)) {
+            return false;
+        }
+        String trimmed = pattern.trim();
+        if (containsIgnoreCase(tab.getFieldPatterns(), trimmed)) {
+            return false;
+        }
+        tab.getFieldPatterns().add(trimmed);
+        return true;
+    }
+
+    public void removeFieldPattern(EditorTabViewModel tab, String pattern) {
+        tab.getFieldPatterns().remove(pattern);
+    }
+
+    /// `true` if the pattern occurs on more than one tab (duplicates within one tab are prevented on add) —
+    /// the fields table shows a warning sign on such rows. Literal comparison only; overlap between a regex
+    /// pattern and the field names it captures is not detected.
+    public boolean isFieldPatternDuplicated(String pattern) {
+        return tabs.stream()
+                   .filter(tab -> containsIgnoreCase(tab.getFieldPatterns(), pattern))
+                   .count() > 1;
+    }
+
+    private static boolean containsIgnoreCase(List<String> patterns, String pattern) {
+        return patterns.stream().anyMatch(existing -> existing.equalsIgnoreCase(pattern));
     }
 
     @Override
     public void storeSettings() {
-        // entryEditorPreferences.setEntryEditorTabList();
         entryEditorPreferences.setShouldOpenOnNewEntry(openOnNewEntryProperty.getValue());
-        entryEditorPreferences.setShouldShowRecommendationsTab(enableRelatedArticlesTabProperty.getValue());
-        entryEditorPreferences.setShouldShowAiSummaryTab(enableAiSummaryTabProperty.getValue());
-        entryEditorPreferences.setShouldShowAiChatTab(enableAiChatTabProperty.getValue());
-        mrDlibPreferences.setAcceptRecommendations(acceptRecommendationsProperty.getValue());
-        entryEditorPreferences.setShouldShowLatexCitationsTab(enableLatexCitationsTabProperty.getValue());
-        entryEditorPreferences.setShouldShowFileAnnotationsTab(smartFileAnnotationsTabProperty.getValue());
         entryEditorPreferences.setShowSourceTabByDefault(defaultSourceProperty.getValue());
         entryEditorPreferences.setEnableValidation(enableValidationProperty.getValue());
         entryEditorPreferences.setAllowIntegerEditionBibtex(allowIntegerEditionProperty.getValue());
         entryEditorPreferences.setEnableJournalPopup(journalPopupProperty.getValue()
                                                      ? EntryEditorPreferences.JournalPopupEnabled.ENABLED
                                                      : EntryEditorPreferences.JournalPopupEnabled.DISABLED);
-        // entryEditorPreferences.setDividerPosition();
         entryEditorPreferences.setAutoLinkFilesEnabled(autoLinkEnabledProperty.getValue());
-        entryEditorPreferences.setShouldShowSciteTab(enableSciteTabProperty.getValue());
-        abbreviationPreferences.setShouldEnableMscKeywordDescriptions(enableMscKeywordDescriptionsProperty.getValue());
-        entryEditorPreferences.setShowUserCommentsFields(showUserCommentsProperty.getValue());
+        mrDlibPreferences.setAcceptRecommendations(acceptRecommendationsProperty.getValue());
         entryEditorPreferences.setCitationCountFetcherType(citationCountFetcherTypeProperty.getValue());
+        abbreviationPreferences.setShouldEnableMscKeywordDescriptions(enableMscKeywordDescriptionsProperty.getValue());
 
-        Map<String, Set<Field>> customTabsMap = new LinkedHashMap<>();
-        String[] lines = fieldsProperty.get().split("\n");
+        // Replace the tab list wholesale from the working copy: the Preview tab (filtered out in
+        // setValues()) stays in front, everything else takes the working copy's order and content.
+        List<EntryEditorTabModel> newModels = new ArrayList<>();
+        entryEditorPreferences.getTabModels().stream()
+                              .filter(EntryEditorTabModel::isPreview)
+                              .forEach(newModels::add);
+        tabs.stream().map(EditorTabViewModel::toModel).forEach(newModels::add);
+        entryEditorPreferences.getTabModels().setAll(newModels);
+    }
 
-        for (String line : lines) {
-            String[] parts = line.split(":");
-            if (parts.length != 2) {
-                dialogService.showInformationDialogAndWait(
-                        Localization.lang("Error"),
-                        Localization.lang("Each line must be of the following form: 'tab:field1;field2;...;fieldN'."));
-                return;
-            }
+    // region Properties
 
-            // Use literal string of unwanted characters specified below as opposed to exporting characters
-            // from preferences because the list of allowable characters in this particular differs
-            // i.e. ';' character is allowed in this window, but it's on the list of unwanted chars in preferences
-            String unwantedChars = "#{}()~,^&-\"'`ʹ\\";
-            String testString = CitationKeyGenerator.cleanKey(parts[1], unwantedChars);
-            if (!testString.equals(parts[1])) {
-                dialogService.showInformationDialogAndWait(
-                        Localization.lang("Error"),
-                        Localization.lang("Field names are not allowed to contain white spaces or certain characters (%0).",
-                                "# { } ( ) ~ , ^ & - \" ' ` ʹ \\"));
-                return;
-            }
-
-            customTabsMap.put(parts[0], FieldFactory.parseFieldList(parts[1]));
-        }
-
-        entryEditorPreferences.setEntryEditorTabList(customTabsMap);
+    public ObservableList<EditorTabViewModel> getTabs() {
+        return tabs;
     }
 
     public BooleanProperty openOnNewEntryProperty() {
@@ -180,28 +196,8 @@ public class EntryEditorTabViewModel implements PreferenceTabViewModel {
         return defaultSourceProperty;
     }
 
-    public BooleanProperty enableRelatedArticlesTabProperty() {
-        return enableRelatedArticlesTabProperty;
-    }
-
-    public BooleanProperty enableAiSummaryTabProperty() {
-        return enableAiSummaryTabProperty;
-    }
-
-    public BooleanProperty enableAiChatTabProperty() {
-        return enableAiChatTabProperty;
-    }
-
     public BooleanProperty acceptRecommendationsProperty() {
         return acceptRecommendationsProperty;
-    }
-
-    public BooleanProperty enableLatexCitationsTabProperty() {
-        return enableLatexCitationsTabProperty;
-    }
-
-    public BooleanProperty smartFileAnnotationsTabProperty() {
-        return smartFileAnnotationsTabProperty;
     }
 
     public BooleanProperty enableValidationProperty() {
@@ -209,36 +205,30 @@ public class EntryEditorTabViewModel implements PreferenceTabViewModel {
     }
 
     public BooleanProperty allowIntegerEditionProperty() {
-        return this.allowIntegerEditionProperty;
+        return allowIntegerEditionProperty;
     }
 
     public BooleanProperty journalPopupProperty() {
         return journalPopupProperty;
     }
 
-    public StringProperty fieldsProperty() {
-        return fieldsProperty;
-    }
-
     public BooleanProperty autoLinkFilesEnabledProperty() {
         return autoLinkEnabledProperty;
-    }
-
-    public BooleanProperty enableSciteTabProperty() {
-        return enableSciteTabProperty;
     }
 
     public BooleanProperty enableMscKeywordDescriptionsProperty() {
         return enableMscKeywordDescriptionsProperty;
     }
 
-    public BooleanProperty showUserCommentsProperty() {
-        return this.showUserCommentsProperty;
-    }
-
     public ObjectProperty<CitationCountFetcherType> citationCountFetcherTypeProperty() {
         return citationCountFetcherTypeProperty;
     }
+
+    public ReadOnlyListProperty<CitationCountFetcherType> citationCountFetcherTypes() {
+        return citationCountFetcherTypes;
+    }
+
+    // endregion
 
     private void onMscKeywordDescriptionsChanged(Boolean newValue) {
         if (!mscKeywordDescriptionsInitialized) {
