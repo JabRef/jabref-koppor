@@ -16,6 +16,7 @@ Note that this project **does not** adhere to [Semantic Versioning](https://semv
 ### Changed
 
 - We changed the BibTeX source tab to highlight search matches faster in large libraries. [#18068](https://github.com/JabRef/jabref/pull/18068)
+- The main window is now laid out in docks: the side pane shows groups, web search and OpenOffice/LibreOffice as tabs on the left (drag a tab to reorder, close it with its X), and the entry editor opens on the right instead of below the entry table. Checkboxes are drawn as filled boxes without a border. [JabRef/jabref-koppor#766](https://github.com/JabRef/jabref-koppor/pull/766)
 
 ### Fixed
 
