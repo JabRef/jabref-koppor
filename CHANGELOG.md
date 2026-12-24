@@ -11,6 +11,8 @@ Note that this project **does not** adhere to [Semantic Versioning](https://semv
 
 ### Added
 
+- Extracting references from a PDF now recognizes bibliographies typeset with biblatex, including alphabetic labels such as `[AL26]`. [#775](https://github.com/JabRef/jabref-koppor/pull/775)
+
 - We added BibTeX syntax highlighting when reviewing backup and external library changes. [#18172](https://github.com/JabRef/jabref/pull/18172)
 
 ### Changed
