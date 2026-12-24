@@ -13,7 +13,7 @@ It supports you in every step of your research work.
 
 ### Collect
 
-- Search across many online scientific catalogues like CiteSeer, CrossRef, Google Scholar, IEEEXplore, INSPIRE-HEP, Medline PubMed, MathSciNet, Springer, arXiv, and zbMATH
+- Search across many online scientific catalogues like CrossRef, Google Scholar, IEEEXplore, INSPIRE-HEP, Medline PubMed, MathSciNet, Springer, arXiv, and zbMATH
 - Import options for over 15 reference formats
 - Easily retrieve and link full-text articles
 - Fetch complete bibliographic information based on ISBN, DOI, PubMed-ID and arXiv-ID
@@ -48,9 +48,22 @@ It supports you in every step of your research work.
 ## Installation
 
 Fresh development builds are available at [builds.jabref.org](https://builds.jabref.org/main/).
-The [latest stable release is available at FossHub](https://downloads.jabref.org/).
+The [latest stable release is available at GitHub](https://downloads.jabref.org/).
 
 Please see our [Installation Guide](https://docs.jabref.org/installation).
+
+## JabKit
+
+JabRef offers a CLI application.
+
+You can run it using JBang.
+We provide details at [`.jbang/README.md`](.jbang/README.md).
+
+You can also run JabKit using docker:
+
+```terminal
+docker run ghcr.io/jabref/jabkit:edge --help
+```
 
 ## Bug Reports, Suggestions, Other Feedback
 
@@ -59,7 +72,7 @@ Please see our [Installation Guide](https://docs.jabref.org/installation).
 
 We are thankful for any bug reports or other feedback.
 If you have ideas for new features you want to be included in JabRef, tell us in [the feature section](http://discourse.jabref.org/c/features) of our forum!
-If you need support in using JabRef, please read [the documentation](https://docs.jabref.org/) first, the [frequently asked questions (FAQ)](https://docs.jabref.org/faq) and also have a look at our [community forum](https://discourse.jabref.org/c/help/7).
+If you need support in using JabRef, please read the [user documentation](https://docs.jabref.org/), especially the [frequently asked questions (FAQ)](https://docs.jabref.org/faq) and also take a look at our [community forum](https://discourse.jabref.org/c/help/7).
 You can use our [GitHub issue tracker](https://github.com/JabRef/jabref/issues) to file bug reports.
 
 An explanation of donation possibilities and usage of donations is available at our [donations page](https://donations.jabref.org).
@@ -67,7 +80,11 @@ An explanation of donation possibilities and usage of donations is available at 
 ## Contributing
 
 Want to be part of a free and open-source project that tens of thousands of researchers use every day?
-Please have a look at our [guidelines for contributing](CONTRIBUTING.md).
+Please take a look at our [guidelines for contributing](CONTRIBUTING.md).
+
+## Building from Source
+
+Please see [Building from source](https://docs.jabref.org/installation#building-from-source) for instructions on how to build JabRef from sources.
 
 ## Research and Education
 
@@ -101,14 +118,4 @@ DOI (also includes [full text](https://tug.org/TUGboat/tb44-3/tb138kopp-jabref.p
 JabRef development is powered by YourKit Java Profiler  
 [![YourKit Java Profiler](https://www.yourkit.com/images/yk_logo.svg)](https://www.yourkit.com/java/profiler/)
 
-## ProductMap File Analysis Result
-
-This section contains an analysis of ProductMap files. Each file has a link to its source.
-
-| Github File | ProductMap File URL |
-|-------------|---------------------|
-| [src/main/java/org/jabref/gui/maintable/MainTableTooltip.java](https://github.com/JabRef/jabref/blob/main/src/main/java/org/jabref/gui/maintable/MainTableTooltip.java) | [View File](https://product-map.ai/app/public?url=https://github.com/JabRef/jabref/blob/main/src/main/java/org/jabref/gui/maintable/MainTableTooltip.java ) |
-
-### ProductMap - Contact Us
-
-For any inquiries, feel free to [contact ProductMap.ai](https://product-map.ai).
+<!-- markdownlint-disable-file MD060 -->
