@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Optional;
 import org.jabref.gui.DialogService;
 import org.jabref.gui.StateManager;
+import org.jabref.gui.desktop.os.NativeDesktop;
 import org.jabref.gui.externalfiles.ImportHandler;
 import org.jabref.gui.preferences.GuiPreferences;
 import org.jabref.logic.FilePreferences;
@@ -57,7 +58,8 @@ class ImportEntriesViewModelTest {
                 new BibEntryTypesManager(),
                 new DummyFileUpdateMonitor(),
                 Optional.empty(),
-                Optional.empty());
+                Optional.empty(),
+                mock(NativeDesktop.class));
         viewModel.selectedDbProperty().set(database);
         assertEquals(!choice, viewModel.shouldDownloadLinkedFiles());
 
@@ -104,7 +106,8 @@ class ImportEntriesViewModelTest {
                 new BibEntryTypesManager(),
                 new DummyFileUpdateMonitor(),
                 Optional.empty(),
-                Optional.empty());
+                Optional.empty(),
+                mock(NativeDesktop.class));
         viewModel.selectedDbProperty().set(database);
 
         // DOI searches have no SearchBasedFetcher, so the source must be selected explicitly.

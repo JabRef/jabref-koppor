@@ -102,14 +102,14 @@ public final class MergeEntriesHelper {
                             "Union-merging groups: {} + {} -> {}", libraryValue.orElse(""), fetcherValue.get(), merged);
                     entryFromLibrary.setField(field, merged);
                     compoundEdit.addEdit(
-                            new UndoableFieldChange(entryFromLibrary, field, libraryValue.orElse(null), merged));
+                            new UndoableFieldChange(entryFromLibrary, field, libraryValue.orElse(""), merged));
                     anyFieldsChanged = true;
                 }
             } else if (fetcherValue.isPresent() && shouldUpdateField(field, fetcherValue.get(), libraryValue)) {
-                LOGGER.debug("Updating field {}: {} -> {}", field, libraryValue.orElse(null), fetcherValue.get());
+                LOGGER.debug("Updating field {}: {} -> {}", field, libraryValue.orElse(""), fetcherValue.get());
                 entryFromLibrary.setField(field, fetcherValue.get());
-                compoundEdit.addEdit(new UndoableFieldChange(
-                        entryFromLibrary, field, libraryValue.orElse(null), fetcherValue.get()));
+                compoundEdit.addEdit(
+                        new UndoableFieldChange(entryFromLibrary, field, libraryValue.orElse(""), fetcherValue.get()));
                 anyFieldsChanged = true;
             }
         }
@@ -132,7 +132,7 @@ public final class MergeEntriesHelper {
             if (value.isPresent()) {
                 LOGGER.debug("Removing obsolete field {} with value {}", field, value.get());
                 entryFromLibrary.clearField(field);
-                compoundEdit.addEdit(new UndoableFieldChange(entryFromLibrary, field, value.get(), null));
+                compoundEdit.addEdit(new UndoableFieldChange(entryFromLibrary, field, value.get(), ""));
                 anyFieldsRemoved = true;
             }
         }

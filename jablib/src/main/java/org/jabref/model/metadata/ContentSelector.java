@@ -5,6 +5,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import org.jabref.model.entry.field.Field;
+import org.jspecify.annotations.Nullable;
 
 public class ContentSelector {
 
@@ -21,7 +22,7 @@ public class ContentSelector {
     }
 
     @Override
-    public boolean equals(Object o) {
+    public boolean equals(@Nullable Object o) {
         if (this == o) {
             return true;
         }

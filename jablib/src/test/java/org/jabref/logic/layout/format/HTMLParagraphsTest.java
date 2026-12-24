@@ -22,6 +22,8 @@ class HTMLParagraphsTest {
         return Stream.of(
                 Arguments.of("", ""),
                 Arguments.of("<p>\nHello\n</p>", "Hello"),
+                Arguments.of("<p>\nPrice is $5\n</p>\n<p>\nNext\n</p>", "Price is $5\n\nNext"),
+                Arguments.of("<p>\nPath C:\\docs\n</p>\n<p>\nNext\n</p>", "Path C:\\docs\n\nNext"),
                 Arguments.of("<p>\nHello\nWorld\n</p>", "Hello\nWorld"),
                 Arguments.of(
                         "<p>\nHello World\n</p>\n<p>\nWhat a lovely day\n</p>",

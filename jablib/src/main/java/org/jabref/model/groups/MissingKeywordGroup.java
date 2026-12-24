@@ -3,7 +3,7 @@ package org.jabref.model.groups;
 import java.util.Objects;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.field.Field;
-import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 /// Matches entries that have no keyword in a given field.
 ///
@@ -11,7 +11,6 @@ import org.jspecify.annotations.NullMarked;
 /// so that entries without a value (e.g., without a ranking) can still be found.
 /// The field is split the same way as in [AutomaticKeywordGroup], so a field consisting only of delimiters counts as
 /// empty.
-@NullMarked
 public class MissingKeywordGroup extends KeywordGroup {
 
     /// Not localized, because group names are serialized. The user interface localizes the displayed name.
@@ -40,7 +39,7 @@ public class MissingKeywordGroup extends KeywordGroup {
     }
 
     @Override
-    public boolean equals(Object o) {
+    public boolean equals(@Nullable Object o) {
         if (this == o) {
             return true;
         }

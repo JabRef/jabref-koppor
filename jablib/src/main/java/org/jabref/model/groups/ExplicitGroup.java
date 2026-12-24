@@ -5,6 +5,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import org.jabref.model.entry.field.StandardField;
+import org.jspecify.annotations.Nullable;
 
 /// This group contains entries, which were manually assigned to it.
 /// Assignments are stored in the [StandardField#GROUPS] field.
@@ -39,7 +40,7 @@ public class ExplicitGroup extends WordKeywordGroup {
     }
 
     @Override
-    public boolean equals(Object o) {
+    public boolean equals(@Nullable Object o) {
         if (this == o) {
             return true;
         }

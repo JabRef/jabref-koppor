@@ -9,7 +9,6 @@ import java.util.function.Predicate;
 import java.util.stream.Stream;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
-import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 /// Represents a node in a tree.
@@ -117,7 +116,7 @@ public abstract class TreeNode<T extends TreeNode<T>> {
     /// @return an integer giving the index of the node in this node's child list
     /// or an empty Optional if the specified node is a not a child of this node
     /// @throws NullPointerException if childNode is null
-    public Optional<Integer> getIndexOfChild(@NonNull T childNode) {
+    public Optional<Integer> getIndexOfChild(T childNode) {
         int index = children.indexOf(childNode);
         if (index == -1) {
             return Optional.empty();
@@ -153,7 +152,7 @@ public abstract class TreeNode<T extends TreeNode<T>> {
     /// @throws NullPointerException           if target is null
     /// @throws ArrayIndexOutOfBoundsException if targetIndex is out of bounds
     /// @throws UnsupportedOperationException  if target is an descendant of this node
-    public void moveTo(@NonNull T target) {
+    public void moveTo(T target) {
         Optional<T> oldParent = getParent();
         if (oldParent.isPresent() && (oldParent.get() == target)) {
             this.moveTo(target, target.getNumberOfChildren() - 1);
@@ -266,7 +265,7 @@ public abstract class TreeNode<T extends TreeNode<T>> {
     /// @return true if anotherNode is a descendant of this node
     /// @throws NullPointerException if anotherNode is null
     /// @see #isNodeDescendant
-    public boolean isAncestorOf(@NonNull T anotherNode) {
+    public boolean isAncestorOf(T anotherNode) {
         if (anotherNode == this) {
             return true;
         } else {
@@ -337,7 +336,7 @@ public abstract class TreeNode<T extends TreeNode<T>> {
     /// @param anotherNode node to test as descendant of this node
     /// @return true if this node is an ancestor of anotherNode
     /// @see #isAncestorOf
-    public boolean isNodeDescendant(@NonNull T anotherNode) {
+    public boolean isNodeDescendant(T anotherNode) {
         return this.isAncestorOf(anotherNode);
     }
 
@@ -360,7 +359,7 @@ public abstract class TreeNode<T extends TreeNode<T>> {
     /// Removes the given child from this node's child list, giving it an empty parent.
     ///
     /// @param child a child of this node to remove
-    public void removeChild(@NonNull T child) {
+    public void removeChild(T child) {
         children.remove(child);
         child.setParent(null);
 
@@ -399,7 +398,7 @@ public abstract class TreeNode<T extends TreeNode<T>> {
     /// @param index the position where the node should be added
     /// @return the child node
     /// @throws IndexOutOfBoundsException if the index is out of range
-    public T addChild(@NonNull T child, int index) {
+    public T addChild(T child, int index) {
         if (child.getParent().isPresent()) {
             throw new UnsupportedOperationException("Cannot add a node which already has a parent, use moveTo instead");
         }
@@ -435,7 +434,7 @@ public abstract class TreeNode<T extends TreeNode<T>> {
     /// @param comparator the comparator used to compare the child nodes
     /// @param recursive  if true the whole subtree is sorted
     /// @throws NullPointerException if the comparator is null
-    public void sortChildren(@NonNull Comparator<? super T> comparator, boolean recursive) {
+    public void sortChildren(Comparator<? super T> comparator, boolean recursive) {
         if (this.isLeaf()) {
             return; // nothing to sort
         }
@@ -470,7 +469,7 @@ public abstract class TreeNode<T extends TreeNode<T>> {
     /// @throws NullPointerException           if target is null
     /// @throws ArrayIndexOutOfBoundsException if targetIndex is out of bounds
     /// @throws UnsupportedOperationException  if target is an descendant of this node
-    public void moveTo(@NonNull T target, int targetIndex) {
+    public void moveTo(T target, int targetIndex) {
         // Check that the target node is not an ancestor of this node, because this would create loops in the tree
         if (this.isAncestorOf(target)) {
             throw new UnsupportedOperationException("the target cannot be a descendant of this node");
@@ -521,7 +520,7 @@ public abstract class TreeNode<T extends TreeNode<T>> {
     protected void notifyAboutDescendantChange(T source) {
         onDescendantChanged.accept(source);
 
-        if (!isRoot()) {
+        if (parent != null) {
             parent.notifyAboutDescendantChange(source);
         }
     }

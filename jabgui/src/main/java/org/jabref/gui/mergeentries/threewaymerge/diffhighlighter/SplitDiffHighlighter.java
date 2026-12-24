@@ -3,15 +3,13 @@ package org.jabref.gui.mergeentries.threewaymerge.diffhighlighter;
 import com.github.difflib.DiffUtils;
 import com.github.difflib.patch.AbstractDelta;
 import java.util.List;
-import org.fxmisc.richtext.StyleClassedTextArea;
 import org.jabref.gui.mergeentries.threewaymerge.DiffMethod;
 
 /// A diff highlighter in which changes are split between source and target text view.
 /// They are represented by an addition in the target text view and deletion in the source text view.
 public final class SplitDiffHighlighter extends DiffHighlighter {
 
-    public SplitDiffHighlighter(
-            StyleClassedTextArea sourceTextview, StyleClassedTextArea targetTextview, DiffMethod diffMethod) {
+    public SplitDiffHighlighter(DiffTextArea sourceTextview, DiffTextArea targetTextview, DiffMethod diffMethod) {
         super(sourceTextview, targetTextview, diffMethod);
     }
 
@@ -50,25 +48,25 @@ public final class SplitDiffHighlighter extends DiffHighlighter {
             int affectedTargetTokensPositionInText = getPositionInText(affectedTargetTokensPosition, targetTokens);
             switch (delta.getType()) {
                 case CHANGE -> {
-                    sourceTextview.setStyleClass(
+                    sourceTextview.highlight(
                             affectedSourceTokensPositionInText,
                             affectedSourceTokensPositionInText + joinedSourceTokensLength,
-                            "deletion");
-                    targetTextview.setStyleClass(
+                            DiffTextArea.DELETION);
+                    targetTextview.highlight(
                             affectedTargetTokensPositionInText,
                             affectedTargetTokensPositionInText + joinedTargetTokensLength,
-                            "updated");
+                            DiffTextArea.UPDATED);
                 }
                 case DELETE ->
-                    sourceTextview.setStyleClass(
+                    sourceTextview.highlight(
                             affectedSourceTokensPositionInText,
                             affectedSourceTokensPositionInText + joinedSourceTokensLength,
-                            "deletion");
+                            DiffTextArea.DELETION);
                 case INSERT ->
-                    targetTextview.setStyleClass(
+                    targetTextview.highlight(
                             affectedTargetTokensPositionInText,
                             affectedTargetTokensPositionInText + joinedTargetTokensLength,
-                            "addition");
+                            DiffTextArea.ADDITION);
             }
         }
     }

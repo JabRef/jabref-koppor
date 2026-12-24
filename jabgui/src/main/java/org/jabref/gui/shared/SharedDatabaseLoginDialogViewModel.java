@@ -28,12 +28,14 @@ import javafx.collections.ObservableList;
 import javafx.scene.control.Alert.AlertType;
 import javafx.scene.control.ButtonBar.ButtonData;
 import javafx.scene.control.ButtonType;
+import javafx.stage.Window;
 import org.jabref.gui.AbstractViewModel;
 import org.jabref.gui.DialogService;
 import org.jabref.gui.LibraryTab;
 import org.jabref.gui.LibraryTabContainer;
 import org.jabref.gui.StateManager;
 import org.jabref.gui.clipboard.ClipBoardManager;
+import org.jabref.gui.desktop.os.NativeDesktop;
 import org.jabref.gui.exporter.SaveDatabaseAction;
 import org.jabref.gui.help.HelpAction;
 import org.jabref.gui.preferences.GuiPreferences;
@@ -87,6 +89,7 @@ public class SharedDatabaseLoginDialogViewModel extends AbstractViewModel {
     private final LibraryTabContainer tabContainer;
     private final DialogService dialogService;
     private final GuiPreferences preferences;
+    private final NativeDesktop nativeDesktop;
     private final AiService aiService;
     /// The connection used last; the other stored connections are reached through it
     private final SharedDatabasePreferences sharedDatabasePreferences;
@@ -125,10 +128,12 @@ public class SharedDatabaseLoginDialogViewModel extends AbstractViewModel {
             ClipBoardManager clipBoardManager,
             TaskExecutor taskExecutor,
             JournalAbbreviationRepository journalAbbreviationRepository,
-            GitHandlerRegistry gitHandlerRegistry) {
+            GitHandlerRegistry gitHandlerRegistry,
+            NativeDesktop nativeDesktop) {
         this.tabContainer = tabContainer;
         this.dialogService = dialogService;
         this.preferences = preferences;
+        this.nativeDesktop = nativeDesktop;
         this.sharedDatabasePreferences = sharedDatabasePreferences;
         this.keyringAvailable = keyringAvailability.getAsBoolean();
         this.aiService = aiService;
@@ -302,7 +307,8 @@ public class SharedDatabaseLoginDialogViewModel extends AbstractViewModel {
                 fileUpdateMonitor,
                 clipBoardManager,
                 taskExecutor,
-                gitHandlerRegistry);
+                gitHandlerRegistry,
+                nativeDesktop);
         SharedDatabaseUIManager.findOpenTab(tabContainer, connectionProperties)
                 .ifPresentOrElse(
                         alreadyOpen -> {
@@ -457,11 +463,8 @@ public class SharedDatabaseLoginDialogViewModel extends AbstractViewModel {
                     openHelp);
 
             result.filter(btn -> btn.equals(openHelp))
-                    .ifPresent(_ -> new HelpAction(
-                                    HelpFile.SQL_DATABASE_MIGRATION,
-                                    dialogService,
-                                    preferences.getExternalApplicationsPreferences())
-                            .execute());
+                    .ifPresent(_ ->
+                            new HelpAction(HelpFile.SQL_DATABASE_MIGRATION, dialogService, nativeDesktop).execute());
             result.filter(ButtonType.OK::equals)
                     .ifPresent(_ -> openSharedDatabase(
                             connectionProperties,
@@ -697,13 +700,13 @@ public class SharedDatabaseLoginDialogViewModel extends AbstractViewModel {
     @NullMarked
     public record SavedConnection(String id, String label) {}
 
-    public void showSaveDbToFileDialog() {
+    public void showSaveDbToFileDialog(Window owner) {
         FileDialogConfiguration fileDialogConfiguration = new FileDialogConfiguration.Builder()
                 .addExtensionFilter(StandardFileType.BIBTEX_DB)
                 .withDefaultExtension(StandardFileType.BIBTEX_DB)
                 .withInitialDirectory(preferences.getFilePreferences().getWorkingDirectory())
                 .build();
-        Optional<Path> exportPath = dialogService.showFileSaveDialog(fileDialogConfiguration);
+        Optional<Path> exportPath = dialogService.showFileSaveDialog(fileDialogConfiguration, owner);
         exportPath.ifPresent(path -> folder.setValue(path.toString()));
     }
 

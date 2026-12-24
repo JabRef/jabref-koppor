@@ -51,9 +51,9 @@ public class EditExternalFileTypeEntryDialog extends BaseDialog<Void> {
     @Inject
     private DialogService dialogService;
 
-    private final FileDialogConfiguration fileDialogConfiguration = new FileDialogConfiguration.Builder()
-            .withInitialDirectory(NativeDesktop.get().getApplicationDirectory())
-            .build();
+    @Inject
+    private NativeDesktop nativeDesktop;
+
     private final ExternalFileTypeItemViewModel item;
 
     private final ObservableList<ExternalFileTypeItemViewModel> fileTypes;
@@ -111,8 +111,12 @@ public class EditExternalFileTypeEntryDialog extends BaseDialog<Void> {
 
     @FXML
     private void openFileChooser(ActionEvent event) {
+        FileDialogConfiguration fileDialogConfiguration = new FileDialogConfiguration.Builder()
+                .withInitialDirectory(nativeDesktop.getApplicationDirectory())
+                .build();
         dialogService
-                .showFileOpenDialog(fileDialogConfiguration)
+                .showFileOpenDialog(
+                        fileDialogConfiguration, this.getDialogPane().getScene().getWindow())
                 .ifPresent(path -> viewModel
                         .selectedApplicationProperty()
                         .setValue(path.toAbsolutePath().toString()));

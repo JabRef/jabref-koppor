@@ -6,6 +6,7 @@ import javafx.collections.WeakMapChangeListener;
 import org.jabref.gui.DialogService;
 import org.jabref.gui.StateManager;
 import org.jabref.gui.autocompleter.SuggestionProvider;
+import org.jabref.gui.desktop.os.NativeDesktop;
 import org.jabref.gui.preferences.GuiPreferences;
 import org.jabref.logic.integrity.FieldCheckers;
 import org.jabref.logic.undo.UndoManager;
@@ -39,7 +40,8 @@ public class EprintIdentifierEditorViewModel extends BaseIdentifierEditorViewMod
             TaskExecutor taskExecutor,
             GuiPreferences preferences,
             UndoManager undoManager,
-            StateManager stateManager) {
+            StateManager stateManager,
+            NativeDesktop nativeDesktop) {
         super(
                 StandardField.EPRINT,
                 suggestionProvider,
@@ -48,7 +50,8 @@ public class EprintIdentifierEditorViewModel extends BaseIdentifierEditorViewMod
                 taskExecutor,
                 preferences,
                 undoManager,
-                stateManager);
+                stateManager,
+                nativeDesktop);
         EasyBind.subscribe(
                 identifier,
                 newIdentifier -> newIdentifier.ifPresent(id -> {

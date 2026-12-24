@@ -19,8 +19,13 @@ public record BstVMContext(
         Map<String, BstFunctions.BstFunction> functions,
         Deque<Object> stack,
         BibDatabase bibDatabase,
-        Optional<Path> path) {
+        Optional<Path> path,
+        String preamble) {
     public BstVMContext(List<BstEntry> entries, BibDatabase bibDatabase, @Nullable Path path) {
+        this(entries, bibDatabase, path, bibDatabase.getPreamble().orElse(""));
+    }
+
+    public BstVMContext(List<BstEntry> entries, BibDatabase bibDatabase, @Nullable Path path, String preamble) {
         // LinkedList instead of ArrayDeque, because we (currently) need null support
         this(
                 entries,
@@ -29,6 +34,7 @@ public record BstVMContext(
                 new HashMap<>(),
                 new LinkedList<>(),
                 bibDatabase,
-                Optional.ofNullable(path));
+                Optional.ofNullable(path),
+                preamble);
     }
 }

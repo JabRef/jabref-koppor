@@ -5,6 +5,7 @@ import java.util.Optional;
 import org.jabref.gui.DialogService;
 import org.jabref.gui.StateManager;
 import org.jabref.gui.autocompleter.SuggestionProvider;
+import org.jabref.gui.desktop.os.NativeDesktop;
 import org.jabref.gui.preferences.GuiPreferences;
 import org.jabref.logic.browserext.BrowserExtensionBridgeClient;
 import org.jabref.logic.integrity.FieldCheckers;
@@ -32,7 +33,8 @@ public class MathSciNetIdentifierEditorViewModel extends BaseIdentifierEditorVie
             TaskExecutor taskExecutor,
             GuiPreferences preferences,
             UndoManager undoManager,
-            StateManager stateManager) {
+            StateManager stateManager,
+            NativeDesktop nativeDesktop) {
         super(
                 StandardField.MR_NUMBER,
                 suggestionProvider,
@@ -41,7 +43,8 @@ public class MathSciNetIdentifierEditorViewModel extends BaseIdentifierEditorVie
                 taskExecutor,
                 preferences,
                 undoManager,
-                stateManager);
+                stateManager,
+                nativeDesktop);
         configure(false, false, false, true);
     }
 

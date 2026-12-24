@@ -2,15 +2,10 @@ package org.jabref.model.undo;
 
 import java.util.Objects;
 import org.jabref.model.database.BibDatabase;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-/// A change of the library preamble. A `null` value means no preamble is set.
-@NullMarked
-public record UndoablePreambleChange(
-        BibDatabase database,
-        @Nullable String before,
-        @Nullable String after) implements BibChange {
+/// A change of the library preamble. An empty string means no preamble is set.
+public record UndoablePreambleChange(BibDatabase database, String before, String after) implements BibChange {
 
     @Override
     public UndoablePreambleChange inverted() {
@@ -19,8 +14,8 @@ public record UndoablePreambleChange(
 
     @Override
     public ApplyResult apply() {
-        String current = database.getPreamble().orElse(null);
-        if (!Objects.equals(current, before)) {
+        String current = database.getPreamble().orElse("");
+        if (!current.equals(before)) {
             return ApplyResult.of(this, "the preamble holds '%s', not the recorded '%s'".formatted(current, before));
         }
         database.setPreamble(after);
@@ -28,7 +23,7 @@ public record UndoablePreambleChange(
     }
 
     @Override
-    public boolean equals(Object object) {
+    public boolean equals(@Nullable Object object) {
         return (object instanceof UndoablePreambleChange other)
                 && ChangeIdentity.same(database, other.database)
                 && Objects.equals(before, other.before)

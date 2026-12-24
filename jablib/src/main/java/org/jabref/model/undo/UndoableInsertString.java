@@ -3,10 +3,9 @@ package org.jabref.model.undo;
 import java.util.Objects;
 import org.jabref.model.database.BibDatabase;
 import org.jabref.model.entry.BibtexString;
-import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 /// Insertion of a BibTeX string definition.
-@NullMarked
 public record UndoableInsertString(BibDatabase database, BibtexString string) implements BibChange {
 
     @Override
@@ -24,7 +23,7 @@ public record UndoableInsertString(BibDatabase database, BibtexString string) im
     }
 
     @Override
-    public boolean equals(Object object) {
+    public boolean equals(@Nullable Object object) {
         return (object instanceof UndoableInsertString other)
                 && ChangeIdentity.same(database, other.database)
                 && ChangeIdentity.same(string, other.string);

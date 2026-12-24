@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Optional;
 import org.jabref.gui.DialogService;
 import org.jabref.gui.autocompleter.EmptySuggestionProvider;
+import org.jabref.gui.desktop.os.NativeDesktop;
 import org.jabref.gui.preferences.GuiPreferences;
 import org.jabref.logic.FilePreferences;
 import org.jabref.logic.integrity.FieldCheckers;
@@ -51,7 +52,8 @@ class LinkedFilesEditorViewModelTest {
                 new CurrentThreadTaskExecutor(),
                 mock(FieldCheckers.class),
                 preferences,
-                undoManager);
+                undoManager,
+                mock(NativeDesktop.class));
 
         viewModel.entry = new BibEntry()
                 .withCitationKey("test")
@@ -73,7 +75,8 @@ class LinkedFilesEditorViewModelTest {
                 new CurrentThreadTaskExecutor(),
                 mock(FieldCheckers.class),
                 preferences,
-                undoManager);
+                undoManager,
+                mock(NativeDesktop.class));
         viewModel.bindToEntry(entry);
 
         assertTrue(viewModel.getFiles().isEmpty(), "Initial files list should be empty");

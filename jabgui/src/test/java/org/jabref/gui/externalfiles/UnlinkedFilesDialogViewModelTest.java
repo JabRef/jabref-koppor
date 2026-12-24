@@ -14,6 +14,7 @@ import javafx.beans.property.SimpleListProperty;
 import javafx.collections.FXCollections;
 import javafx.scene.control.TreeItem;
 import org.jabref.gui.StateManager;
+import org.jabref.gui.desktop.os.NativeDesktop;
 import org.jabref.gui.preferences.GuiPreferences;
 import org.jabref.gui.util.FileNodeViewModel;
 import org.jabref.logic.FilePreferences;
@@ -86,7 +87,8 @@ public class UnlinkedFilesDialogViewModelTest {
         // Mock the state manager to provide an active database
         when(stateManager.getActiveDatabase()).thenReturn(Optional.of(bibDatabaseContext));
 
-        viewModel = new UnlinkedFilesDialogViewModel(null, null, null, guiPreferences, stateManager, taskExecutor);
+        viewModel = new UnlinkedFilesDialogViewModel(
+                null, null, null, guiPreferences, stateManager, taskExecutor, mock(NativeDesktop.class));
     }
 
     @Test

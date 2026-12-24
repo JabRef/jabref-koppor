@@ -33,7 +33,8 @@ public class DoiIdentifierEditorViewModel extends BaseIdentifierEditorViewModel<
             TaskExecutor taskExecutor,
             GuiPreferences preferences,
             UndoManager undoManager,
-            StateManager stateManager) {
+            StateManager stateManager,
+            NativeDesktop nativeDesktop) {
         super(
                 StandardField.DOI,
                 suggestionProvider,
@@ -42,7 +43,8 @@ public class DoiIdentifierEditorViewModel extends BaseIdentifierEditorViewModel<
                 taskExecutor,
                 preferences,
                 undoManager,
-                stateManager);
+                stateManager,
+                nativeDesktop);
         this.shortenDOIFormatter = new ShortenDOIFormatter();
         configure(true, true, true);
     }
@@ -80,14 +82,15 @@ public class DoiIdentifierEditorViewModel extends BaseIdentifierEditorViewModel<
                                         preferences,
                                         dialogService,
                                         undoManager,
-                                        stateManager)
+                                        stateManager,
+                                        nativeDesktop)
                                 .fetchAndMerge(entry, field),
                         () -> dialogService.notify(Localization.lang("No library selected")));
     }
 
     @Override
     public void openExternalLink() {
-        identifier.get().map(DOI::asString).ifPresent(s -> NativeDesktop.openCustomDoi(s, preferences, dialogService));
+        identifier.get().map(DOI::asString).ifPresent(s -> nativeDesktop.openCustomDoi(s, dialogService));
     }
 
     @Override

@@ -121,7 +121,7 @@ public class EntryTab extends AbstractPreferenceTabView<EntryTabViewModel> {
         new ActionFactory()
                 .configureIconButton(
                         StandardActions.HELP,
-                        new HelpAction(HelpFile.OWNER, dialogService, preferences.getExternalApplicationsPreferences()),
+                        new HelpAction(HelpFile.OWNER, dialogService, nativeDesktop),
                         markOwnerHelp);
 
         HBox row = new HBox(GAP, markOwner, markOwnerName, markOwnerOverwrite, markOwnerHelp);

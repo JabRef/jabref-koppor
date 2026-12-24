@@ -12,6 +12,7 @@ import javafx.scene.layout.GridPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.text.Text;
 import org.jabref.gui.DialogService;
+import org.jabref.gui.desktop.os.NativeDesktop;
 import org.jabref.gui.preferences.GuiPreferences;
 import org.jabref.gui.util.URLs;
 import org.jabref.logic.ai.AiNamingUtils;
@@ -37,6 +38,9 @@ public class AiPrivacyNoticeView extends ScrollPane {
     @Inject
     private AiService aiService;
 
+    @Inject
+    private NativeDesktop nativeDesktop;
+
     private AiPrivacyNoticeViewModel viewModel;
 
     public AiPrivacyNoticeView() {
@@ -47,7 +51,7 @@ public class AiPrivacyNoticeView extends ScrollPane {
     private void initialize() {
         viewModel = new AiPrivacyNoticeViewModel(
                 preferences.getAiPreferences(),
-                preferences.getExternalApplicationsPreferences(),
+                nativeDesktop,
                 preferences.getEntryEditorPreferences(),
                 preferences.getGroupsPreferences(),
                 dialogService,

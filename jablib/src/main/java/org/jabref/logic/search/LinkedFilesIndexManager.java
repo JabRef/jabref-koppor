@@ -1,6 +1,5 @@
 package org.jabref.logic.search;
 
-import com.google.common.base.Strings;
 import java.io.IOException;
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
@@ -140,11 +139,11 @@ public class LinkedFilesIndexManager {
                 if (existing != null && existing.generation() > generation) {
                     return existing;
                 }
-                String oldValue = Strings.nullToEmpty(event.getOldValue());
+                String oldValue = event.getOldValue();
                 if (existing != null && existing.generation() == generation) {
                     oldValue = existing.oldValue();
                 }
-                return new FileDelta(generation, oldValue, Strings.nullToEmpty(event.getNewValue()));
+                return new FileDelta(generation, oldValue, event.getNewValue());
             });
             indexUpdateThrottler.schedule(() -> updatePendingFileChange(generation, entry, entryId));
         }

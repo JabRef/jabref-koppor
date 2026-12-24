@@ -24,6 +24,7 @@ import org.jabref.gui.LibraryTab;
 import org.jabref.gui.StateManager;
 import org.jabref.gui.autosaveandbackup.AutosaveManager;
 import org.jabref.gui.autosaveandbackup.BackupManager;
+import org.jabref.gui.desktop.os.NativeDesktop;
 import org.jabref.gui.git.GitAutoSync;
 import org.jabref.gui.git.GitPullScheduler;
 import org.jabref.gui.maintable.BibEntryTableViewModel;
@@ -66,6 +67,7 @@ public class SaveDatabaseAction {
     private final LibraryTab libraryTab;
     private final DialogService dialogService;
     private final GuiPreferences preferences;
+    private final NativeDesktop nativeDesktop;
     private final BibEntryTypesManager entryTypesManager;
     private final StateManager stateManager;
     private final JournalAbbreviationRepository journalAbbreviationRepository;
@@ -100,7 +102,8 @@ public class SaveDatabaseAction {
                 stateManager,
                 journalAbbreviationRepository,
                 Injector.instantiateModelOrService(GitHandlerRegistry.class),
-                Injector.instantiateModelOrService(TaskExecutor.class));
+                Injector.instantiateModelOrService(TaskExecutor.class),
+                Injector.instantiateModelOrService(NativeDesktop.class));
     }
 
     public SaveDatabaseAction(
@@ -111,7 +114,8 @@ public class SaveDatabaseAction {
             StateManager stateManager,
             JournalAbbreviationRepository journalAbbreviationRepository,
             GitHandlerRegistry gitHandlerRegistry,
-            TaskExecutor taskExecutor) {
+            TaskExecutor taskExecutor,
+            NativeDesktop nativeDesktop) {
         this.libraryTab = libraryTab;
         this.dialogService = dialogService;
         this.preferences = preferences;
@@ -120,6 +124,7 @@ public class SaveDatabaseAction {
         this.journalAbbreviationRepository = journalAbbreviationRepository;
         this.gitHandlerRegistry = gitHandlerRegistry;
         this.taskExecutor = taskExecutor;
+        this.nativeDesktop = nativeDesktop;
     }
 
     public SaveResult save() {
@@ -303,6 +308,11 @@ public class SaveDatabaseAction {
         }
 
         synchronized (libraryTab) {
+            if (mode == SaveDatabaseMode.SILENT && libraryTab.isClosingOrClosed()) {
+                // The user may discard the changes, or has already done so
+                LOGGER.debug("Not autosaving {}, because its tab is being closed", targetPath);
+                return SaveResult.FAILURE;
+            }
             if (libraryTab.isSaving()) {
                 // Another thread is already writing this library; that save is still in flight.
                 return SaveResult.ALREADY_SAVING;
@@ -365,8 +375,8 @@ public class SaveDatabaseAction {
         if (!databaseContext.getMetaData().isGitAutoCommit()) {
             return;
         }
-        GitAutoSync gitAutoSync =
-                new GitAutoSync(dialogService, gitHandlerRegistry, taskExecutor, preferences, stateManager);
+        GitAutoSync gitAutoSync = new GitAutoSync(
+                dialogService, gitHandlerRegistry, taskExecutor, preferences, stateManager, nativeDesktop);
         if (databaseContext.getMetaData().isGitAutoPush()) {
             gitAutoSync.commitAndPush(targetPath, databaseContext);
         } else {

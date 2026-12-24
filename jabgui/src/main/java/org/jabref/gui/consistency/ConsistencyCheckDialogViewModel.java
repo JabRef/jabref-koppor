@@ -34,6 +34,7 @@ import javafx.collections.FXCollections;
 import javafx.collections.ListChangeListener;
 import javafx.collections.ObservableList;
 import javafx.collections.transformation.FilteredList;
+import javafx.stage.Window;
 import org.jabref.gui.AbstractViewModel;
 import org.jabref.gui.DialogService;
 import org.jabref.gui.preferences.GuiPreferences;
@@ -199,13 +200,13 @@ public class ConsistencyCheckDialogViewModel extends AbstractViewModel {
         }
     }
 
-    public void browseAuxFile() {
+    public void browseAuxFile(Window owner) {
         FileDialogConfiguration configuration = new FileDialogConfiguration.Builder()
                 .withInitialDirectory(preferences.getFilePreferences().getWorkingDirectory())
                 .addExtensionFilter(StandardFileType.AUX)
                 .withDefaultExtension(StandardFileType.AUX)
                 .build();
-        dialogService.showFileOpenDialog(configuration).ifPresent(this::loadAuxFile);
+        dialogService.showFileOpenDialog(configuration, owner).ifPresent(this::loadAuxFile);
     }
 
     // [impl->req~ux.consistency.aux-entry-selection~2]
@@ -316,13 +317,13 @@ public class ConsistencyCheckDialogViewModel extends AbstractViewModel {
     }
 
     // [impl->req~ux.consistency.bst-field-columns~2]
-    public void browseBstFile() {
+    public void browseBstFile(Window owner) {
         FileDialogConfiguration fileDialogConfiguration = new FileDialogConfiguration.Builder()
                 .withInitialDirectory(preferences.getFilePreferences().getWorkingDirectory())
                 .addExtensionFilter(StandardFileType.BST)
                 .withDefaultExtension(StandardFileType.BST)
                 .build();
-        dialogService.showFileOpenDialog(fileDialogConfiguration).ifPresent(this::loadBstFile);
+        dialogService.showFileOpenDialog(fileDialogConfiguration, owner).ifPresent(this::loadBstFile);
     }
 
     /// Reads the fields of the given style and restricts the columns to them
@@ -373,13 +374,13 @@ public class ConsistencyCheckDialogViewModel extends AbstractViewModel {
         return result;
     }
 
-    protected void startExportAsTxt() {
+    protected void startExportAsTxt(Window owner) {
         FileDialogConfiguration fileDialogConfiguration = new FileDialogConfiguration.Builder()
                 .withInitialDirectory(preferences.getFilePreferences().getWorkingDirectory())
                 .addExtensionFilter(StandardFileType.TXT)
                 .withDefaultExtension(StandardFileType.TXT)
                 .build();
-        Optional<Path> exportPath = dialogService.showFileSaveDialog(fileDialogConfiguration);
+        Optional<Path> exportPath = dialogService.showFileSaveDialog(fileDialogConfiguration, owner);
 
         if (exportPath.isEmpty()) {
             return;
@@ -398,13 +399,13 @@ public class ConsistencyCheckDialogViewModel extends AbstractViewModel {
                 .executeWith(taskExecutor);
     }
 
-    protected void startExportAsCsv() {
+    protected void startExportAsCsv(Window owner) {
         FileDialogConfiguration fileDialogConfiguration = new FileDialogConfiguration.Builder()
                 .withInitialDirectory(preferences.getFilePreferences().getWorkingDirectory())
                 .addExtensionFilter(StandardFileType.CSV)
                 .withDefaultExtension(StandardFileType.CSV)
                 .build();
-        Optional<Path> exportPath = dialogService.showFileSaveDialog(fileDialogConfiguration);
+        Optional<Path> exportPath = dialogService.showFileSaveDialog(fileDialogConfiguration, owner);
 
         if (exportPath.isEmpty()) {
             return;

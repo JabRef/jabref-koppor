@@ -268,10 +268,17 @@ public class GroupTreeViewModel extends AbstractViewModel {
             Optional<AbstractGroup> newGroup = dialogService.showCustomDialogAndWait(
                     new GroupDialogView(database, parent.getGroupNode(), null, groupDialogHeader));
 
+            if (currentDatabase.filter(active -> active == database).isEmpty()) {
+                return;
+            }
+
+            // A context menu can still refer to the old "All entries" node after the tree is rebuilt.
+            GroupNodeViewModel currentParent = parent.isAllEntriesGroup() ? rootGroup.get() : parent;
             newGroup.ifPresent(group -> recordTreeChange(Localization.lang("Add group"), _ -> {
-                GroupTreeNode newSubgroup = parent.addSubgroup(group);
+                GroupTreeNode newSubgroup = currentParent.addSubgroup(group);
                 // [impl->req~ux.groups.create-explicit-from-selection~1]
-                GroupNodeViewModel newViewModel = parent.findGroupNodeViewModel(newSubgroup)
+                GroupNodeViewModel newViewModel = currentParent
+                        .findGroupNodeViewModel(newSubgroup)
                         .orElseGet(() -> new GroupNodeViewModel(
                                 database, stateManager, taskExecutor, newSubgroup, localDragboard, preferences));
                 selectedGroups.setAll(newViewModel);
@@ -551,8 +558,8 @@ public class GroupTreeViewModel extends AbstractViewModel {
                         keepAssignments,
                         removeAssignments,
                         cancel);
-                boolean removePreviousAssignments = (oldGroup.getGroupNode().getGroup() instanceof ExplicitGroup)
-                        && (group instanceof ExplicitGroup);
+                // [impl->req~groups.edit.remove-obsolete-explicit-assignments~1]
+                boolean removePreviousAssignments = oldGroupDef instanceof ExplicitGroup;
 
                 int groupsWithSameName = 0;
                 Optional<GroupTreeNode> databaseRootGroup =
@@ -687,7 +694,9 @@ public class GroupTreeViewModel extends AbstractViewModel {
     public void removeSubgroups(GroupNodeViewModel group) {
         boolean confirmation = dialogService.showConfirmationDialogAndWait(
                 Localization.lang("Remove subgroups"),
-                Localization.lang("Remove all subgroups of \"%0\"?", group.getDisplayName()));
+                Localization.lang("Remove all subgroups of \"%0\"?", group.getDisplayName()),
+                // [impl->req~ui.dialogs.confirmation.naming~1]
+                Localization.lang("Remove"));
         if (confirmation) {
             recordTreeChange(Localization.lang("Remove subgroups"), edit -> {
                 for (GroupNodeViewModel child : group.getChildren()) {

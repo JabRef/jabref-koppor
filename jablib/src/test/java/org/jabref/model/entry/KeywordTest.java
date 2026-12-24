@@ -11,6 +11,17 @@ import org.junit.jupiter.api.Test;
 class KeywordTest {
 
     @Test
+    void latexFreeStringFollowsChangesToKeywordChain() {
+        Keyword keyword = Keyword.of(List.of("{D}üsseldorf", "{K}öln"));
+
+        assertEquals("Düsseldorf > Köln", keyword.toLatexFreeString());
+
+        keyword.removeChild();
+
+        assertEquals("Düsseldorf", keyword.toLatexFreeString());
+    }
+
+    @Test
     void getPathFromRootAsStringForSimpleChain() {
         Keyword keywordChain = Keyword.of(List.of("A", "B", "C"));
         assertEquals("A > B", keywordChain.getChild().get().getPathFromRootAsString('>'));

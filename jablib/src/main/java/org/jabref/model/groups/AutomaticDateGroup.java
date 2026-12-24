@@ -5,6 +5,7 @@ import java.util.Objects;
 import java.util.Set;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.field.Field;
+import org.jspecify.annotations.Nullable;
 
 public class AutomaticDateGroup extends AutomaticGroup {
 
@@ -76,7 +77,7 @@ public class AutomaticDateGroup extends AutomaticGroup {
     }
 
     @Override
-    public boolean equals(Object o) {
+    public boolean equals(@Nullable Object o) {
         if (this == o) {
             return true;
         }

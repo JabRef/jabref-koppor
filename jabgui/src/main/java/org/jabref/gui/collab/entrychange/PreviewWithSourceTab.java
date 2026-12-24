@@ -1,10 +1,12 @@
 package org.jabref.gui.collab.entrychange;
 
+import com.airhacks.afterburner.injection.Injector;
+import io.github.kusoroadeolu.veneer.BibTeXSyntaxHighlighter;
 import java.io.IOException;
 import java.io.StringWriter;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
-import org.fxmisc.richtext.CodeArea;
+import org.jabref.gui.bibtexhighlighter.BibTeXCodeArea;
 import org.jabref.gui.preferences.GuiPreferences;
 import org.jabref.gui.preview.PreviewViewer;
 import org.jabref.logic.bibtex.BibEntryWriter;
@@ -44,10 +46,9 @@ public class PreviewWithSourceTab {
         previewViewer.setLayout(preferences.getPreviewPreferences().getSelectedPreviewLayout());
         previewViewer.setEntry(entry);
 
-        CodeArea codeArea = new CodeArea();
+        BibTeXCodeArea codeArea = new BibTeXCodeArea(Injector.instantiateModelOrService(BibTeXSyntaxHighlighter.class));
         codeArea.setId("bibtex-code-area");
         codeArea.getStyleClass().addAll("source-preview-code-area", "padding-4");
-        codeArea.setWrapText(true);
         codeArea.setDisable(true);
 
         TabPane tabPanePreviewCode = new TabPane();

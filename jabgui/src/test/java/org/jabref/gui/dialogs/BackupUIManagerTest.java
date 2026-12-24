@@ -2,6 +2,7 @@ package org.jabref.gui.dialogs;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -9,6 +10,7 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -23,6 +25,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import javafx.application.Platform;
 import javafx.collections.FXCollections;
+import javafx.scene.control.Hyperlink;
 import javafx.scene.layout.StackPane;
 import org.controlsfx.control.HyperlinkLabel;
 import org.jabref.gui.DialogService;
@@ -33,8 +36,9 @@ import org.jabref.gui.StateManager;
 import org.jabref.gui.backup.BackupResolverDialog;
 import org.jabref.gui.clipboard.ClipBoardManager;
 import org.jabref.gui.collab.DatabaseChange;
+import org.jabref.gui.collab.DatabaseChangeList;
 import org.jabref.gui.collab.DatabaseChangesResolverDialog;
-import org.jabref.gui.frame.ExternalApplicationsPreferences;
+import org.jabref.gui.desktop.os.NativeDesktop;
 import org.jabref.gui.preferences.GuiPreferences;
 import org.jabref.gui.preview.PreviewPreferences;
 import org.jabref.gui.testutils.JavaFxTest;
@@ -43,7 +47,9 @@ import org.jabref.logic.journals.JournalAbbreviationRepository;
 import org.jabref.logic.l10n.Language;
 import org.jabref.logic.l10n.Localization;
 import org.jabref.logic.layout.LayoutFormatterPreferences;
+import org.jabref.logic.preview.CustomizedPreviewStyle;
 import org.jabref.logic.preview.TextBasedPreviewLayout;
+import org.jabref.logic.undo.UndoStep;
 import org.jabref.logic.util.BackupFileType;
 import org.jabref.logic.util.TaskExecutor;
 import org.jabref.logic.util.io.BackupFileUtil;
@@ -74,7 +80,6 @@ class BackupUIManagerTest extends JavaFxTest {
         Localization.setLanguage(Language.ENGLISH);
         dialogService = mock(DialogService.class);
         preferences = mock(GuiPreferences.class, Answers.RETURNS_DEEP_STUBS);
-        when(preferences.getExternalApplicationsPreferences()).thenReturn(mock(ExternalApplicationsPreferences.class));
     }
 
     @AfterEach
@@ -103,8 +108,10 @@ class BackupUIManagerTest extends JavaFxTest {
                 tabContainer,
                 originalFile,
                 preferences,
+                mock(BibEntryTypesManager.class),
                 mock(FileUpdateMonitor.class),
-                new JabRefGuiStateManager()));
+                new JabRefGuiStateManager(),
+                mock(NativeDesktop.class)));
 
         verify(dialogService)
                 .showErrorDialogAndWait(
@@ -113,32 +120,60 @@ class BackupUIManagerTest extends JavaFxTest {
                         any(DirectoryNotEmptyException.class));
     }
 
+    // [utest->req~jabgui.autosaveandbackup.reveal-reviewed-file~1]
+    @Test
+    void reviewBackupRevealsComparedFileWhenOnlyAnEntryWasAdded(@TempDir Path tempDir) throws IOException {
+        Path backupDir = tempDir.resolve("backups");
+        acceptAllChangesWhenReviewingBackup(backupDir);
+        NativeDesktop nativeDesktop = mock(NativeDesktop.class);
+        Injector.setModelOrService(NativeDesktop.class, nativeDesktop);
+
+        Path originalFile = tempDir.resolve("library.bib");
+        Files.writeString(originalFile, "@Article{original, title = {Original}}\n");
+        Path backupFile = BackupFileUtil.getPathForNewBackupFileAndCreateDirectory(
+                originalFile, BackupFileType.BACKUP, backupDir);
+        Files.writeString(backupFile, Files.readString(originalFile) + "@Article{added, title = {Added}}\n");
+        LibraryTabContainer tabContainer = mock(LibraryTabContainer.class);
+        when(tabContainer.getLibraryTabs()).thenReturn(FXCollections.emptyObservableList());
+        doAnswer(invocation -> {
+                    DatabaseChangesResolverDialog dialog = invocation.getArgument(0);
+                    assertEquals(1, dialog.getResolvedChanges().size());
+                    dialog.show();
+                    try {
+                        Hyperlink link = assertInstanceOf(
+                                Hyperlink.class, dialog.getDialogPane().lookup(".hyperlink"));
+                        assertEquals(backupFile.toString(), link.getTooltip().getText());
+                        link.fire();
+                        dialog.getResolvedChanges().forEach(DatabaseChange::accept);
+                    } finally {
+                        dialog.close();
+                    }
+                    return Optional.of(true);
+                })
+                .when(dialogService)
+                .showCustomDialogAndWait(any(DatabaseChangesResolverDialog.class));
+
+        BackupUIManager.showRestoreBackupDialog(
+                dialogService,
+                tabContainer,
+                originalFile,
+                preferences,
+                mock(BibEntryTypesManager.class),
+                mock(FileUpdateMonitor.class),
+                new JabRefGuiStateManager(),
+                nativeDesktop);
+
+        verify(nativeDesktop).revealFileInSystemFileBrowser(backupFile);
+    }
+
     /// The review runs while the library is still being opened, so no tab exists for it yet and the active tab may be
     /// absent altogether (welcome tab, startup). The review must not depend on it. The backup adds groups to a library
     /// without groups, which produces a metadata change and a group change; accepting both has to install the groups.
+    // [utest->req~ux.library-comparison.background~1]
     @Test
     void reviewBackupAcceptingAllChangesWorksWithoutAnActiveTab(@TempDir Path tempDir) throws IOException {
         Path backupDir = tempDir.resolve("backups");
-        when(preferences.getFilePreferences().getBackupDirectory()).thenReturn(backupDir);
-        when(dialogService.showCustomDialogAndWait(any(BackupResolverDialog.class)))
-                .thenReturn(Optional.of(BackupResolverDialog.REVIEW_BACKUP));
-        when(dialogService.showCustomDialogAndWait(any(DatabaseChangesResolverDialog.class)))
-                .thenAnswer(invocation -> {
-                    DatabaseChangesResolverDialog dialog = invocation.getArgument(0);
-                    dialog.getResolvedChanges().forEach(DatabaseChange::accept);
-                    return Optional.of(true);
-                });
-        // Sealed, so deep stubs cannot mock it
-        PreviewPreferences previewPreferences = preferences.getPreviewPreferences();
-        doReturn(new TextBasedPreviewLayout(
-                        "", mock(LayoutFormatterPreferences.class), mock(JournalAbbreviationRepository.class)))
-                .when(previewPreferences)
-                .getSelectedPreviewLayout();
-        Injector.setModelOrService(DialogService.class, dialogService);
-        Injector.setModelOrService(GuiPreferences.class, preferences);
-        Injector.setModelOrService(BibEntryTypesManager.class, new BibEntryTypesManager());
-        Injector.setModelOrService(TaskExecutor.class, mock(TaskExecutor.class));
-        Injector.setModelOrService(ClipBoardManager.class, mock(ClipBoardManager.class));
+        acceptAllChangesWhenReviewingBackup(backupDir);
 
         Path originalFile = tempDir.resolve("library.bib");
         Files.writeString(originalFile, "@Article{original, title = {Original}}");
@@ -162,13 +197,23 @@ class BackupUIManagerTest extends JavaFxTest {
         when(tabContainer.getLibraryTabs()).thenReturn(FXCollections.emptyObservableList());
 
         // Called off the JavaFX thread, as the library loading task does
-        Optional<ParserResult> result = BackupUIManager.showRestoreBackupDialog(
-                dialogService,
-                tabContainer,
-                originalFile,
-                preferences,
-                mock(FileUpdateMonitor.class),
-                new JabRefGuiStateManager());
+        Optional<ParserResult> result;
+        try (var comparison = mockStatic(DatabaseChangeList.class, invocation -> {
+            assertFalse(Platform.isFxApplicationThread());
+            return invocation.callRealMethod();
+        })) {
+            result = BackupUIManager.showRestoreBackupDialog(
+                    dialogService,
+                    tabContainer,
+                    originalFile,
+                    preferences,
+                    mock(BibEntryTypesManager.class),
+                    mock(FileUpdateMonitor.class),
+                    new JabRefGuiStateManager(),
+                    mock(NativeDesktop.class));
+
+            comparison.verify(() -> DatabaseChangeList.compareAndGetChanges(any(), any(), any(), any()));
+        }
 
         BibDatabaseContext restored = result.orElseThrow().getDatabaseContext();
         assertEquals(2, restored.getDatabase().getEntryCount());
@@ -177,6 +222,67 @@ class BackupUIManagerTest extends JavaFxTest {
                 restored.getMetaData().getGroups().orElseThrow().getChildren().stream()
                         .map(GroupTreeNode::getName)
                         .toList());
+    }
+
+    /// Accepted changes make the library differ from the file on disk. Once loading finished, the tab installs the
+    /// context of the returned result, and that context's journal drives both the modified marker and undo. If the
+    /// merge is recorded on a journal the tab never sees, the restored library looks saved and closes without asking.
+    /// [utest->req~jabgui.autosaveandbackup.accepted-backup-changes-undoable~1]
+    @Test
+    void loadedLibraryCanUndoAcceptedBackupChanges(@TempDir Path tempDir) throws IOException {
+        Path backupDir = tempDir.resolve("backups");
+        acceptAllChangesWhenReviewingBackup(backupDir);
+
+        Path originalFile = tempDir.resolve("library.bib");
+        Files.writeString(originalFile, "@Article{original, title = {Original}}");
+        Path backupFile = BackupFileUtil.getPathForNewBackupFileAndCreateDirectory(
+                originalFile, BackupFileType.BACKUP, backupDir);
+        Files.writeString(backupFile, "@Article{original, title = {Restored}}");
+        StateManager stateManager = new JabRefGuiStateManager();
+        LibraryTabContainer tabContainer = mock(LibraryTabContainer.class);
+        when(tabContainer.getLibraryTabs()).thenReturn(FXCollections.emptyObservableList());
+
+        Optional<ParserResult> result = BackupUIManager.showRestoreBackupDialog(
+                dialogService,
+                tabContainer,
+                originalFile,
+                preferences,
+                mock(BibEntryTypesManager.class),
+                mock(FileUpdateMonitor.class),
+                stateManager,
+                mock(NativeDesktop.class));
+
+        // The same call LibraryTab makes when it installs the loaded library
+        BibDatabaseContext loaded = result.orElseThrow().getDatabaseContext();
+        assertEquals(
+                Optional.of(Localization.lang("Merged external changes")),
+                stateManager.getUndoManager(loaded).undo().map(UndoStep::name));
+    }
+
+    private void acceptAllChangesWhenReviewingBackup(Path backupDir) {
+        when(preferences.getFilePreferences().getBackupDirectory()).thenReturn(backupDir);
+        when(dialogService.showCustomDialogAndWait(any(BackupResolverDialog.class)))
+                .thenReturn(Optional.of(BackupResolverDialog.REVIEW_BACKUP));
+        when(dialogService.showCustomDialogAndWait(any(DatabaseChangesResolverDialog.class)))
+                .thenAnswer(invocation -> {
+                    DatabaseChangesResolverDialog dialog = invocation.getArgument(0);
+                    dialog.getResolvedChanges().forEach(DatabaseChange::accept);
+                    return Optional.of(true);
+                });
+        // Sealed, so deep stubs cannot mock it
+        PreviewPreferences previewPreferences = preferences.getPreviewPreferences();
+        doReturn(TextBasedPreviewLayout.fromStyle(
+                        new CustomizedPreviewStyle("id", "name", ""),
+                        mock(LayoutFormatterPreferences.class),
+                        mock(JournalAbbreviationRepository.class)))
+                .when(previewPreferences)
+                .getSelectedPreviewLayout();
+        Injector.setModelOrService(DialogService.class, dialogService);
+        Injector.setModelOrService(GuiPreferences.class, preferences);
+        Injector.setModelOrService(BibEntryTypesManager.class, new BibEntryTypesManager());
+        Injector.setModelOrService(TaskExecutor.class, mock(TaskExecutor.class));
+        Injector.setModelOrService(ClipBoardManager.class, mock(ClipBoardManager.class));
+        Injector.setModelOrService(NativeDesktop.class, mock(NativeDesktop.class));
     }
 
     @Test
@@ -203,8 +309,10 @@ class BackupUIManagerTest extends JavaFxTest {
                 tabContainer,
                 originalFile,
                 preferences,
+                mock(BibEntryTypesManager.class),
                 mock(FileUpdateMonitor.class),
-                new JabRefGuiStateManager()));
+                new JabRefGuiStateManager(),
+                mock(NativeDesktop.class)));
 
         InOrder inOrder = inOrder(tabContainer, dialogService);
         inOrder.verify(tabContainer).showLibraryTab(affectedTab);
@@ -237,14 +345,23 @@ class BackupUIManagerTest extends JavaFxTest {
                                 tabContainer,
                                 innerFile,
                                 preferences,
+                                mock(BibEntryTypesManager.class),
                                 mock(FileUpdateMonitor.class),
-                                stateManager);
+                                stateManager,
+                                mock(NativeDesktop.class));
                     }
                     return Optional.of(BackupResolverDialog.IGNORE_BACKUP);
                 });
 
         interact(() -> BackupUIManager.showRestoreBackupDialog(
-                dialogService, tabContainer, outerFile, preferences, mock(FileUpdateMonitor.class), stateManager));
+                dialogService,
+                tabContainer,
+                outerFile,
+                preferences,
+                mock(BibEntryTypesManager.class),
+                mock(FileUpdateMonitor.class),
+                stateManager,
+                mock(NativeDesktop.class)));
 
         InOrder order = inOrder(tabContainer, dialogService);
         order.verify(tabContainer).showLibraryTab(outerTab);
@@ -292,7 +409,14 @@ class BackupUIManagerTest extends JavaFxTest {
                 });
 
         interact(() -> BackupUIManager.showRestoreBackupDialog(
-                dialogService, tabContainer, originalFile, preferences, mock(FileUpdateMonitor.class), stateManager));
+                dialogService,
+                tabContainer,
+                originalFile,
+                preferences,
+                mock(BibEntryTypesManager.class),
+                mock(FileUpdateMonitor.class),
+                stateManager,
+                mock(NativeDesktop.class)));
 
         assertEquals(affectedTab, selectionDuringDialog.get());
         interact(() -> tabContainer.showLibraryTab(otherTab));
@@ -318,7 +442,7 @@ class BackupUIManagerTest extends JavaFxTest {
         AtomicReference<@Nullable String> dialogContent = new AtomicReference<>();
         interact(() -> {
             BackupResolverDialog dialog = new BackupResolverDialog(
-                    originalFile, backupFile.getParent(), mock(ExternalApplicationsPreferences.class));
+                    originalFile, backupFile.getParent(), mock(NativeDesktop.class), dialogService);
             StackPane content = (StackPane) dialog.getDialogPane().getContent();
             HyperlinkLabel hyperlink = (HyperlinkLabel) content.getChildren().getFirst();
             dialogContent.set(hyperlink.getText());
@@ -390,8 +514,10 @@ class BackupUIManagerTest extends JavaFxTest {
                 });
 
         PreviewPreferences previewPreferences = preferences.getPreviewPreferences();
-        doReturn(new TextBasedPreviewLayout(
-                        "", mock(LayoutFormatterPreferences.class), mock(JournalAbbreviationRepository.class)))
+        doReturn(TextBasedPreviewLayout.fromStyle(
+                        new CustomizedPreviewStyle("id", "name", ""),
+                        mock(LayoutFormatterPreferences.class),
+                        mock(JournalAbbreviationRepository.class)))
                 .when(previewPreferences)
                 .getSelectedPreviewLayout();
         Injector.setModelOrService(DialogService.class, dialogService);
@@ -399,6 +525,7 @@ class BackupUIManagerTest extends JavaFxTest {
         Injector.setModelOrService(BibEntryTypesManager.class, new BibEntryTypesManager());
         Injector.setModelOrService(TaskExecutor.class, mock(TaskExecutor.class));
         Injector.setModelOrService(ClipBoardManager.class, mock(ClipBoardManager.class));
+        Injector.setModelOrService(NativeDesktop.class, mock(NativeDesktop.class));
 
         Path originalFile = tempDir.resolve("library.bib");
         Files.writeString(originalFile, "@Article{original, title = {Original}}");
@@ -419,8 +546,10 @@ class BackupUIManagerTest extends JavaFxTest {
                 tabContainer,
                 originalFile,
                 preferences,
+                mock(BibEntryTypesManager.class),
                 mock(FileUpdateMonitor.class),
-                new JabRefGuiStateManager());
+                new JabRefGuiStateManager(),
+                mock(NativeDesktop.class));
 
         assertTrue(result.orElseThrow().getChangedOnMigration());
     }
@@ -443,8 +572,10 @@ class BackupUIManagerTest extends JavaFxTest {
                 });
 
         PreviewPreferences previewPreferences = preferences.getPreviewPreferences();
-        doReturn(new TextBasedPreviewLayout(
-                        "", mock(LayoutFormatterPreferences.class), mock(JournalAbbreviationRepository.class)))
+        doReturn(TextBasedPreviewLayout.fromStyle(
+                        new CustomizedPreviewStyle("id", "name", ""),
+                        mock(LayoutFormatterPreferences.class),
+                        mock(JournalAbbreviationRepository.class)))
                 .when(previewPreferences)
                 .getSelectedPreviewLayout();
         Injector.setModelOrService(DialogService.class, dialogService);
@@ -452,6 +583,7 @@ class BackupUIManagerTest extends JavaFxTest {
         Injector.setModelOrService(BibEntryTypesManager.class, new BibEntryTypesManager());
         Injector.setModelOrService(TaskExecutor.class, mock(TaskExecutor.class));
         Injector.setModelOrService(ClipBoardManager.class, mock(ClipBoardManager.class));
+        Injector.setModelOrService(NativeDesktop.class, mock(NativeDesktop.class));
 
         Path originalFile = tempDir.resolve("library.bib");
         Files.writeString(originalFile, "@Article{original, title = {Original}}");
@@ -472,8 +604,10 @@ class BackupUIManagerTest extends JavaFxTest {
                 tabContainer,
                 originalFile,
                 preferences,
+                mock(BibEntryTypesManager.class),
                 mock(FileUpdateMonitor.class),
-                new JabRefGuiStateManager());
+                new JabRefGuiStateManager(),
+                mock(NativeDesktop.class));
 
         assertFalse(result.orElseThrow().getChangedOnMigration());
     }

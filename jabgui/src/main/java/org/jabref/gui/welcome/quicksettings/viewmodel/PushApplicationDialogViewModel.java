@@ -17,6 +17,7 @@ import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.StringProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableSet;
+import javafx.stage.Window;
 import org.jabref.gui.AbstractViewModel;
 import org.jabref.gui.DialogService;
 import org.jabref.gui.preferences.GuiPreferences;
@@ -125,11 +126,11 @@ public class PushApplicationDialogViewModel extends AbstractViewModel {
         selectedApplicationProperty.set(application);
     }
 
-    public void browseForApplication() {
+    public void browseForApplication(Window owner) {
         FileDialogConfiguration fileConfig = new FileDialogConfiguration.Builder()
                 .withInitialDirectory(preferences.getFilePreferences().getWorkingDirectory())
                 .build();
-        dialogService.showFileOpenDialog(fileConfig).ifPresent(selectedFile -> setPath(selectedFile.toString()));
+        dialogService.showFileOpenDialog(fileConfig, owner).ifPresent(selectedFile -> setPath(selectedFile.toString()));
     }
 
     public boolean isValidConfiguration() {

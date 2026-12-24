@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.same;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -34,6 +35,7 @@ import javafx.scene.control.TableView;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.input.PickResult;
+import javafx.stage.Window;
 import org.jabref.gui.DialogService;
 import org.jabref.gui.JabRefGuiStateManager;
 import org.jabref.gui.LibraryTab;
@@ -80,9 +82,31 @@ import org.mockito.ArgumentCaptor;
 class ConsistencyCheckDialogViewModelTest {
 
     private final BibEntryTypesManager entryTypesManager = new BibEntryTypesManager();
+    private final Window owner = mock(Window.class);
     private final DialogService dialogService = mock(DialogService.class);
     private final GuiPreferences preferences = mock(GuiPreferences.class);
     private final TaskExecutor taskExecutor = mock(TaskExecutor.class);
+
+    @ParameterizedTest
+    @EnumSource(
+            value = StandardFileType.class,
+            names = {"AUX", "BST"})
+    void filePickersUseCallingDialogAsOwner(StandardFileType fileType, @TempDir Path directory) {
+        FilePreferences filePreferences = mock(FilePreferences.class);
+        when(preferences.getFilePreferences()).thenReturn(filePreferences);
+        when(filePreferences.getWorkingDirectory()).thenReturn(directory);
+        when(dialogService.showFileOpenDialog(any(FileDialogConfiguration.class), same(owner)))
+                .thenReturn(Optional.empty());
+        ConsistencyCheckDialogViewModel viewModel = createViewModelForEntriesHavingOnlyAuthor();
+
+        switch (fileType) {
+            case AUX -> viewModel.browseAuxFile(owner);
+            case BST -> viewModel.browseBstFile(owner);
+            default -> throw new AssertionError("Unexpected file type: " + fileType);
+        }
+
+        verify(dialogService).showFileOpenDialog(any(FileDialogConfiguration.class), same(owner));
+    }
 
     @Test
     void columnsContainMissingRequiredFields() {
@@ -640,11 +664,11 @@ class ConsistencyCheckDialogViewModelTest {
         FilePreferences filePreferences = mock(FilePreferences.class);
         when(preferences.getFilePreferences()).thenReturn(filePreferences);
         when(filePreferences.getWorkingDirectory()).thenReturn(exportPath.getParent());
-        when(dialogService.showFileSaveDialog(any(FileDialogConfiguration.class)))
+        when(dialogService.showFileSaveDialog(any(FileDialogConfiguration.class), same(owner)))
                 .thenReturn(Optional.of(exportPath));
         switch (fileType) {
-            case CSV -> viewModel.startExportAsCsv();
-            case TXT -> viewModel.startExportAsTxt();
+            case CSV -> viewModel.startExportAsCsv(owner);
+            case TXT -> viewModel.startExportAsTxt(owner);
             default -> throw new AssertionError("Unexpected file type: " + fileType);
         }
         ArgumentCaptor<BackgroundTask<?>> taskCaptor = ArgumentCaptor.captor();

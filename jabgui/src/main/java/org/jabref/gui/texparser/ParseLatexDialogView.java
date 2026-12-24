@@ -122,7 +122,7 @@ public class ParseLatexDialogView extends BaseDialog<Void> {
 
     @FXML
     private void browseButtonClicked() {
-        viewModel.browseButtonClicked();
+        viewModel.browseButtonClicked(getDialogPane().getScene().getWindow());
     }
 
     @FXML

@@ -218,7 +218,8 @@ public class ExportService {
             temporaryOutput = Files.createTempFile("jabkit-", "." + extension);
             JournalAbbreviationRepository abbreviationRepository =
                     Injector.instantiateModelOrService(JournalAbbreviationRepository.class);
-            exporter.export(databaseContext, temporaryOutput, entries, fileDirForDatabase, abbreviationRepository);
+            exporter.exportToStandardOutput(
+                    databaseContext, temporaryOutput, entries, fileDirForDatabase, abbreviationRepository);
             Files.copy(temporaryOutput, System.out);
             System.out.flush();
         } catch (IOException | SaveException | ParserConfigurationException | TransformerException ex) {

@@ -10,6 +10,7 @@ import javafx.scene.layout.RowConstraints;
 import javafx.scene.layout.VBox;
 import javafx.stage.Screen;
 import org.jabref.gui.StateManager;
+import org.jabref.gui.desktop.os.NativeDesktop;
 import org.jabref.gui.mergeentries.threewaymerge.fieldsmerger.FieldMergerFactory;
 import org.jabref.gui.mergeentries.threewaymerge.toolbar.ThreeWayMergeToolbar;
 import org.jabref.gui.preferences.GuiPreferences;
@@ -40,6 +41,7 @@ public class ThreeWayMergeView extends VBox {
     private final List<FieldRowView> fieldRows = new ArrayList<>();
 
     private final GuiPreferences preferences;
+    private final NativeDesktop nativeDesktop;
     private StateManager stateManager;
 
     private final FieldMergerFactory fieldMergerFactory;
@@ -51,8 +53,10 @@ public class ThreeWayMergeView extends VBox {
             String leftHeader,
             String rightHeader,
             GuiPreferences preferences,
-            StateManager stateManager) {
+            StateManager stateManager,
+            NativeDesktop nativeDesktop) {
         this.preferences = preferences;
+        this.nativeDesktop = nativeDesktop;
         this.stateManager = stateManager;
 
         viewModel = new ThreeWayMergeViewModel(
@@ -85,8 +89,19 @@ public class ThreeWayMergeView extends VBox {
     }
 
     public ThreeWayMergeView(
-            BibEntry leftEntry, BibEntry rightEntry, GuiPreferences preferences, StateManager stateManager) {
-        this(leftEntry, rightEntry, LEFT_DEFAULT_HEADER, RIGHT_DEFAULT_HEADER, preferences, stateManager);
+            BibEntry leftEntry,
+            BibEntry rightEntry,
+            GuiPreferences preferences,
+            StateManager stateManager,
+            NativeDesktop nativeDesktop) {
+        this(
+                leftEntry,
+                rightEntry,
+                LEFT_DEFAULT_HEADER,
+                RIGHT_DEFAULT_HEADER,
+                preferences,
+                stateManager,
+                nativeDesktop);
     }
 
     private void initializeToolbar() {
@@ -185,6 +200,7 @@ public class ThreeWayMergeView extends VBox {
                     getMergedEntry(),
                     fieldMergerFactory,
                     preferences,
+                    nativeDesktop,
                     stateManager,
                     fieldIndex);
         } else {
@@ -195,6 +211,7 @@ public class ThreeWayMergeView extends VBox {
                     getMergedEntry(),
                     fieldMergerFactory,
                     preferences,
+                    nativeDesktop,
                     stateManager,
                     fieldIndex);
         }

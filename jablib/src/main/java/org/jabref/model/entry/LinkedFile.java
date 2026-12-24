@@ -23,7 +23,6 @@ import org.jabref.logic.util.FileType;
 import org.jabref.logic.util.io.FileUtil;
 import org.jabref.logic.util.strings.StringUtil;
 import org.jabref.model.database.BibDatabaseContext;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
 /// Represents the link to an external file (e.g. associated PDF file).
@@ -31,7 +30,6 @@ import org.jspecify.annotations.Nullable;
 /// The conversion from String ([org.jabref.model.entry.field.StandardField.FILE]) is done at
 /// [org.jabref.logic.importer.util.FileFieldParser#parse(String)]
 @AllowedToUseLogic("Uses FileUtil from logic")
-@NullMarked
 public class LinkedFile implements Serializable {
 
     private static final String REGEX_URL =

@@ -2,10 +2,9 @@ package org.jabref.model.undo;
 
 import java.util.Objects;
 import org.jabref.model.entry.BibtexString;
-import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 /// A change of a BibTeX string's name or content.
-@NullMarked
 public record UndoableStringChange(BibtexString string, Part part, String before, String after) implements BibChange {
 
     public enum Part {
@@ -36,7 +35,7 @@ public record UndoableStringChange(BibtexString string, Part part, String before
     }
 
     @Override
-    public boolean equals(Object object) {
+    public boolean equals(@Nullable Object object) {
         return (object instanceof UndoableStringChange other)
                 && ChangeIdentity.same(string, other.string)
                 && (part == other.part)

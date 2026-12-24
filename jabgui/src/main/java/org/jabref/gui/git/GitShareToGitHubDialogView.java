@@ -58,6 +58,9 @@ public class GitShareToGitHubDialogView extends BaseDialog<Void> {
     @Inject
     private GuiPreferences preferences;
 
+    @Inject
+    private NativeDesktop nativeDesktop;
+
     private final ControlsFxVisualizer visualizer = new ControlsFxVisualizer();
 
     public GitShareToGitHubDialogView() {
@@ -89,8 +92,7 @@ public class GitShareToGitHubDialogView extends BaseDialog<Void> {
                 "Create an empty repository on GitHub, then copy the HTTPS URL (ends with .git). Click to open"
                         + " GitHub."));
         Tooltip.install(repoHelpIcon, repoHelpTooltip);
-        repoHelpIcon.setOnMouseClicked(_ -> NativeDesktop.openBrowserShowPopup(
-                GITHUB_NEW_REPO_URL, dialogService, preferences.getExternalApplicationsPreferences()));
+        repoHelpIcon.setOnMouseClicked(_ -> nativeDesktop.openBrowserShowPopup(GITHUB_NEW_REPO_URL, dialogService));
 
         repositoryUrl.textProperty().bindBidirectional(viewModel.repositoryUrlProperty());
 
@@ -126,7 +128,8 @@ public class GitShareToGitHubDialogView extends BaseDialog<Void> {
                         stateManager,
                         taskExecutor,
                         gitHandlerRegistry,
-                        tab::isModified));
+                        tab::isModified,
+                        nativeDesktop));
         close();
     }
 

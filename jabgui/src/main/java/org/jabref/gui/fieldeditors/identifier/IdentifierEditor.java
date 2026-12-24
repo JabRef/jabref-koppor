@@ -19,6 +19,7 @@ import javafx.scene.layout.HBox;
 import org.jabref.gui.DialogService;
 import org.jabref.gui.StateManager;
 import org.jabref.gui.autocompleter.SuggestionProvider;
+import org.jabref.gui.desktop.os.NativeDesktop;
 import org.jabref.gui.fieldeditors.EditorTextField;
 import org.jabref.gui.fieldeditors.EditorValidator;
 import org.jabref.gui.fieldeditors.FieldEditorFX;
@@ -64,6 +65,9 @@ public class IdentifierEditor extends HBox implements FieldEditorFX {
     @Inject
     private StateManager stateManager;
 
+    @Inject
+    private NativeDesktop nativeDesktop;
+
     private Optional<BibEntry> entry = Optional.empty();
 
     public IdentifierEditor(
@@ -85,7 +89,8 @@ public class IdentifierEditor extends HBox implements FieldEditorFX {
                         taskExecutor,
                         preferences,
                         undoManager,
-                        stateManager);
+                        stateManager,
+                        nativeDesktop);
             case ISBN ->
                 this.viewModel = new ISBNIdentifierEditorViewModel(
                         suggestionProvider,
@@ -94,7 +99,8 @@ public class IdentifierEditor extends HBox implements FieldEditorFX {
                         taskExecutor,
                         preferences,
                         undoManager,
-                        stateManager);
+                        stateManager,
+                        nativeDesktop);
             case ISSN ->
                 this.viewModel = new ISSNIdentifierEditorViewModel(
                         suggestionProvider,
@@ -103,7 +109,8 @@ public class IdentifierEditor extends HBox implements FieldEditorFX {
                         taskExecutor,
                         preferences,
                         undoManager,
-                        stateManager);
+                        stateManager,
+                        nativeDesktop);
             case EPRINT ->
                 this.viewModel = new EprintIdentifierEditorViewModel(
                         suggestionProvider,
@@ -112,7 +119,8 @@ public class IdentifierEditor extends HBox implements FieldEditorFX {
                         taskExecutor,
                         preferences,
                         undoManager,
-                        stateManager);
+                        stateManager,
+                        nativeDesktop);
             case MR_NUMBER ->
                 this.viewModel = new MathSciNetIdentifierEditorViewModel(
                         suggestionProvider,
@@ -121,7 +129,8 @@ public class IdentifierEditor extends HBox implements FieldEditorFX {
                         taskExecutor,
                         preferences,
                         undoManager,
-                        stateManager);
+                        stateManager,
+                        nativeDesktop);
 
             // TODO: Add support for PMID
             case null, default -> {

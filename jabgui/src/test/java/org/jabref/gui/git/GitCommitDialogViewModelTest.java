@@ -1,6 +1,8 @@
 package org.jabref.gui.git;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -8,29 +10,40 @@ import static org.mockito.Mockito.when;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import javafx.application.Platform;
 import org.eclipse.jgit.api.Git;
 import org.eclipse.jgit.internal.storage.file.WindowCache;
 import org.eclipse.jgit.lib.RepositoryCache;
 import org.eclipse.jgit.storage.file.WindowCacheConfig;
 import org.jabref.gui.DialogService;
 import org.jabref.gui.StateManager;
+import org.jabref.gui.collab.entrychange.EntryChange;
+import org.jabref.gui.testutils.JavaFxExtension;
+import org.jabref.gui.util.UiTaskExecutor;
 import org.jabref.logic.git.preferences.GitPreferences;
 import org.jabref.logic.git.util.GitHandlerRegistry;
 import org.jabref.logic.importer.ImportFormatPreferences;
 import org.jabref.logic.l10n.Localization;
 import org.jabref.logic.util.CurrentThreadTaskExecutor;
 import org.jabref.model.database.BibDatabaseContext;
+import org.jabref.model.entry.BibEntryTypesManager;
+import org.jabref.model.entry.field.StandardField;
 import org.jabref.model.util.DummyFileUpdateMonitor;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.parallel.Execution;
 import org.junit.jupiter.api.parallel.ExecutionMode;
 import org.junit.jupiter.api.parallel.ResourceLock;
 import org.mockito.Answers;
 
+@ExtendWith(JavaFxExtension.class)
 @NullMarked
 @Execution(ExecutionMode.SAME_THREAD)
 @ResourceLock("git")
@@ -60,6 +73,7 @@ class GitCommitDialogViewModelTest {
                 new CurrentThreadTaskExecutor(),
                 gitHandlerRegistry,
                 importFormatPreferences,
+                mock(BibEntryTypesManager.class),
                 new DummyFileUpdateMonitor());
     }
 
@@ -144,6 +158,33 @@ class GitCommitDialogViewModelTest {
         viewModel.commit(() -> {});
 
         assertEquals("My own message", lastCommitMessage(tempDir));
+    }
+
+    // [utest->req~ux.library-comparison.background~1]
+    @Test
+    void diffTaskPreparesChangesBeforeSuccessCallback(@TempDir Path tempDir) throws Exception {
+        Path libraryFile = commitLibrary(tempDir, "@article{Smith2024, author={Smith}, title={Git basics}}\n");
+        Files.writeString(libraryFile, "@article{Smith2024, author={Smith, John}, title={Git basics}}\n");
+        CompletableFuture<GitCommitDialogViewModel.DiffPreview> completed = new CompletableFuture<>();
+        var task = viewModel
+                .diffTask()
+                .onSuccess(preview -> {
+                    assertTrue(Platform.isFxApplicationThread());
+                    completed.complete(preview);
+                })
+                .onFailure(completed::completeExceptionally);
+
+        try (var executor = Executors.newSingleThreadExecutor()) {
+            executor.submit(() -> {
+                assertFalse(Platform.isFxApplicationThread());
+                UiTaskExecutor.getJavaFXTask(task).run();
+            });
+            var preview = completed.get(10, TimeUnit.SECONDS);
+            assertEquals(1, preview.changes().size());
+            EntryChange change = (EntryChange) preview.changes().getFirst();
+            assertEquals(Optional.of("Smith"), change.getOldEntry().getField(StandardField.AUTHOR));
+            assertEquals(Optional.of("Smith, John"), change.getNewEntry().getField(StandardField.AUTHOR));
+        }
     }
 
     private String lastCommitMessage(Path tempDir) throws Exception {

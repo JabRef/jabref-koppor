@@ -59,12 +59,14 @@ import org.jabref.logic.layout.format.Iso690NamesAuthors;
 import org.jabref.logic.layout.format.JournalAbbreviator;
 import org.jabref.logic.layout.format.LastPage;
 import org.jabref.logic.layout.format.LatexToUnicodeFormatter;
+import org.jabref.logic.layout.format.MarkdownEscaper;
 import org.jabref.logic.layout.format.MarkdownFormatter;
 import org.jabref.logic.layout.format.NameFormatter;
 import org.jabref.logic.layout.format.NoSpaceBetweenAbbreviations;
 import org.jabref.logic.layout.format.NonSpaceWhitespaceRemover;
 import org.jabref.logic.layout.format.NotFoundFormatter;
 import org.jabref.logic.layout.format.Number;
+import org.jabref.logic.layout.format.OOPreFormatter;
 import org.jabref.logic.layout.format.Ordinal;
 import org.jabref.logic.layout.format.RTFChars;
 import org.jabref.logic.layout.format.RemoveBrackets;
@@ -82,7 +84,6 @@ import org.jabref.logic.layout.format.ToUpperCase;
 import org.jabref.logic.layout.format.WrapContent;
 import org.jabref.logic.layout.format.WrapFileLinks;
 import org.jabref.logic.layout.format.XMLChars;
-import org.jabref.logic.openoffice.style.OOPreFormatter;
 import org.jabref.logic.util.strings.StringUtil;
 import org.jabref.model.database.BibDatabase;
 import org.jabref.model.database.BibDatabaseContext;
@@ -368,9 +369,7 @@ class LayoutEntry {
                 throw new UnsupportedOperationException("field and group ends not allowed in begin or end layout");
 
             case LayoutHelper.IS_OPTION_FIELD:
-                String field = Optional.ofNullable(databaseContext.getDatabase())
-                        .map(db -> db.resolveForStrings(text))
-                        .orElse(text);
+                String field = databaseContext.getDatabase().resolveForStrings(text);
                 if (option != null) {
                     for (LayoutFormatter anOption : option) {
                         field = anOption.format(field);
@@ -480,6 +479,8 @@ class LayoutEntry {
             case "RemoveWhitespace" -> new NonSpaceWhitespaceRemover();
             case "RisKeywords" -> new RisKeywords();
             case "RisMonth" -> new RisMonth();
+            case "RisPdfLinks" ->
+                new FileLink(fileDirForDatabase, preferences.getMainFileDirectory())::formatRisPdfLinks;
             case "RTFChars" -> new RTFChars();
             case "ToLowerCase" -> new ToLowerCase();
             case "ToUpperCase" -> new ToUpperCase();
@@ -494,6 +495,7 @@ class LayoutEntry {
             case "WrapContent" -> new WrapContent();
             case "WrapFileLinks" -> new WrapFileLinks(fileDirForDatabase, preferences.getMainFileDirectory());
             case "Markdown" -> new MarkdownFormatter();
+            case "MarkdownEscaper" -> new MarkdownEscaper();
             case "CSLType" -> new CSLType();
             case "ShortMonth" -> new ShortMonthFormatter();
             case "ReplaceWithEscapedDoubleQuotes" -> new ReplaceWithEscapedDoubleQuotes();

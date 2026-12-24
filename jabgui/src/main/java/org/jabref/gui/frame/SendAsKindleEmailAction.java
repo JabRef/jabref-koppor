@@ -3,6 +3,7 @@ package org.jabref.gui.frame;
 import org.jabref.gui.DialogService;
 import org.jabref.gui.StateManager;
 import org.jabref.gui.actions.ActionHelper;
+import org.jabref.gui.desktop.os.NativeDesktop;
 import org.jabref.gui.preferences.GuiPreferences;
 import org.jabref.logic.l10n.Localization;
 import org.jabref.logic.util.TaskExecutor;
@@ -16,8 +17,9 @@ public class SendAsKindleEmailAction extends SendAsEMailAction {
             DialogService dialogService,
             GuiPreferences preferences,
             StateManager stateManager,
-            TaskExecutor taskExecutor) {
-        super(dialogService, preferences, stateManager, taskExecutor);
+            TaskExecutor taskExecutor,
+            NativeDesktop nativeDesktop) {
+        super(dialogService, preferences, stateManager, taskExecutor, nativeDesktop);
         this.preferences = preferences;
         this.executable.bind(ActionHelper.needsEntriesSelected(stateManager)
                 .and(ActionHelper.hasLinkedFileForSelectedEntries(stateManager)));

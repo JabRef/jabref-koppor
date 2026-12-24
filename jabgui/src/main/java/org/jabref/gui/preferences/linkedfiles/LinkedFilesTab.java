@@ -1,7 +1,7 @@
 package org.jabref.gui.preferences.linkedfiles;
 
+import javafx.beans.property.SimpleBooleanProperty;
 import org.jabref.gui.actions.StandardActions;
-import org.jabref.gui.desktop.os.NativeDesktop;
 import org.jabref.gui.preferences.AbstractPreferenceTabView;
 import org.jabref.gui.walkthrough.declarative.WalkthroughNodeIds;
 import org.jabref.logic.help.HelpFile;
@@ -31,7 +31,10 @@ public class LinkedFilesTab extends AbstractPreferenceTabView<LinkedFilesTabView
                                                         radio.setId(WalkthroughNodeIds.MAIN_FILE_DIRECTORY_RADIO))
                                                 .attachField(
                                                         viewModel.mainFileDirectoryProperty(),
-                                                        path -> path.browse(viewModel::mainFileDirBrowse)
+                                                        path -> path.browse(() ->
+                                                                        viewModel.mainFileDirBrowse(this.getContent()
+                                                                                .getScene()
+                                                                                .getWindow()))
                                                                 .disableWhen(
                                                                         viewModel.useBibLocationAsPrimaryProperty())
                                                                 .validate(viewModel.mainFileDirValidationStatus())))
@@ -96,11 +99,10 @@ public class LinkedFilesTab extends AbstractPreferenceTabView<LinkedFilesTabView
                                 .checkbox(
                                         Localization.lang("Move deleted files to trash (instead of deleting them)"),
                                         viewModel.moveToTrashProperty(),
-                                        trash -> {
-                                            if (!NativeDesktop.get().moveToTrashSupported()) {
-                                                trash.disable();
-                                            }
-                                        })
+                                        // Hidden instead of disabled: a disabled checkbox would still show the
+                                        // preference's default "checked"
+                                        trash -> trash.visibleWhen(
+                                                new SimpleBooleanProperty(nativeDesktop.moveToTrashSupported())))
                                 .checkbox(
                                         Localization.lang(
                                                 "Update linked file paths during entry transfer if the files are"

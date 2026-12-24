@@ -2,7 +2,7 @@
 //JAVA 21+
 //RUNTIME_OPTIONS --enable-native-access=ALL-UNNAMED
 //DEPS org.kohsuke:github-api:2.0-rc.7
-//DEPS org.eclipse.jgit:org.eclipse.jgit.pgm:7.8.1.202611041320-r
+//DEPS org.eclipse.jgit:org.eclipse.jgit.pgm:8.0.0.202612020050-r
 
 import java.io.File;
 import java.util.List;

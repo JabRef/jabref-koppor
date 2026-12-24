@@ -2,10 +2,12 @@ package org.jabref.logic.layout.format;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import org.jabref.latexconv.LatexConv;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class LatexToUnicodeFormatterTest {
 
@@ -14,6 +16,25 @@ class LatexToUnicodeFormatterTest {
     @Test
     void plainFormat() {
         assertEquals("aaa", formatter.format("aaa"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "{NASA} report 42",
+                "The {NASA} report",
+                "e{B}{a}y report",
+                "{N{A}SA} report",
+                "{Unclosed group",
+                "A { B } report",
+                " A  B ",
+                "A\\{B\\} report",
+                "A---B",
+                "D{\\\"{u}}sseldorf",
+                "Go\u0308del"
+            })
+    void simpleTextOptimizationPreservesConverterOutput(String input) {
+        assertEquals(LatexConv.toUnicode(input), formatter.format(input));
     }
 
     @Test

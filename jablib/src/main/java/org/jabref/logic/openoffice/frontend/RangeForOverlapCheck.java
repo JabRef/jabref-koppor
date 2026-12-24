@@ -1,7 +1,7 @@
 package org.jabref.logic.openoffice.frontend;
 
 import com.sun.star.text.XTextRange;
-import org.jabref.model.openoffice.rangesort.RangeHolder;
+import org.jabref.logic.openoffice.rangesort.RangeHolder;
 
 /// Describe a protected range for overlap checking and reporting.
 ///

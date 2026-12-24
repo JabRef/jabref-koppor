@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import com.nimbusds.oauth2.sdk.token.RefreshToken;
+import java.net.URI;
 import java.util.Optional;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
@@ -12,6 +13,24 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 @NullMarked
 class CiteDrivePreferencesTest {
+
+    @Test
+    void defaultAddressesUseProductionServer() {
+        // [utest->req~citedrive.production-defaults~1]
+        CiteDrivePreferences preferences = CiteDrivePreferences.getDefault();
+
+        assertEquals("https://api.citedrive.com/", preferences.getApiBaseUrl());
+        assertEquals("https://app.citedrive.com/", preferences.getAppBaseUrl());
+        assertEquals(URI.create("https://app.citedrive.com/jabref/export"), preferences.getExportPage());
+    }
+
+    @Test
+    void exportPageUsesConfiguredWebAddress() {
+        CiteDrivePreferences preferences = CiteDrivePreferences.getDefault();
+        preferences.setAppBaseUrl("https://app.example/");
+
+        assertEquals(URI.create("https://app.example/jabref/export"), preferences.getExportPage());
+    }
 
     @ParameterizedTest
     @CsvSource({

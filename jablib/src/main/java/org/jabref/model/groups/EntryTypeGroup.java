@@ -3,6 +3,7 @@ package org.jabref.model.groups;
 import java.util.Objects;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.types.EntryType;
+import org.jspecify.annotations.Nullable;
 
 public class EntryTypeGroup extends AbstractGroup {
 
@@ -18,7 +19,7 @@ public class EntryTypeGroup extends AbstractGroup {
     }
 
     @Override
-    public boolean equals(Object o) {
+    public boolean equals(@Nullable Object o) {
         if (this == o) {
             return true;
         }

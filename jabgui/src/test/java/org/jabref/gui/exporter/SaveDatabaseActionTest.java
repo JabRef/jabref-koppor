@@ -28,6 +28,7 @@ import javafx.scene.control.DialogPane;
 import org.jabref.gui.DialogService;
 import org.jabref.gui.LibraryTab;
 import org.jabref.gui.StateManager;
+import org.jabref.gui.desktop.os.NativeDesktop;
 import org.jabref.gui.preferences.GuiPreferences;
 import org.jabref.gui.testutils.JavaFxExtension;
 import org.jabref.gui.undo.GuiUndoManager;
@@ -59,6 +60,7 @@ import org.jabref.model.entry.field.Field;
 import org.jabref.model.entry.field.StandardField;
 import org.jabref.model.metadata.MetaData;
 import org.jabref.model.metadata.SaveOrder;
+import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -203,7 +205,8 @@ class SaveDatabaseActionTest {
                 stateManager,
                 mock(JournalAbbreviationRepository.class),
                 new GitHandlerRegistry(mock(GitPreferences.class)),
-                new CurrentThreadTaskExecutor());
+                new CurrentThreadTaskExecutor(),
+                mock(NativeDesktop.class));
     }
 
     @Test
@@ -288,7 +291,8 @@ class SaveDatabaseActionTest {
         AtomicBoolean failSaveMutation = new AtomicBoolean();
         BibEntry entry = new BibEntry() {
             @Override
-            public Optional<FieldChange> setField(Field field, @Nullable String value, EntriesEventSource eventSource) {
+            public @NonNull Optional<FieldChange> setField(
+                    @NonNull Field field, @Nullable String value, @NonNull EntriesEventSource eventSource) {
                 if (failSaveMutation.get() && eventSource == EntriesEventSource.SAVE_ACTION) {
                     throw new IllegalArgumentException("expected failure");
                 }

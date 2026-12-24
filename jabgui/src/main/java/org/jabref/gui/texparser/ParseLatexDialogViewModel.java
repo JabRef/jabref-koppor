@@ -23,6 +23,7 @@ import javafx.beans.property.StringProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.scene.control.TreeItem;
+import javafx.stage.Window;
 import org.jabref.gui.AbstractViewModel;
 import org.jabref.gui.DialogService;
 import org.jabref.gui.util.DirectoryDialogConfiguration;
@@ -115,15 +116,17 @@ public class ParseLatexDialogViewModel extends AbstractViewModel {
         return successfulSearch;
     }
 
-    public void browseButtonClicked() {
+    public void browseButtonClicked(Window owner) {
         DirectoryDialogConfiguration directoryDialogConfiguration = new DirectoryDialogConfiguration.Builder()
                 .withInitialDirectory(Path.of(latexFileDirectory.get()))
                 .build();
 
-        dialogService.showDirectorySelectionDialog(directoryDialogConfiguration).ifPresent(selectedDirectory -> {
-            latexFileDirectory.set(selectedDirectory.toAbsolutePath().toString());
-            preferences.getFilePreferences().setWorkingDirectory(selectedDirectory.toAbsolutePath());
-        });
+        dialogService
+                .showDirectorySelectionDialog(directoryDialogConfiguration, owner)
+                .ifPresent(selectedDirectory -> {
+                    latexFileDirectory.set(selectedDirectory.toAbsolutePath().toString());
+                    preferences.getFilePreferences().setWorkingDirectory(selectedDirectory.toAbsolutePath());
+                });
     }
 
     /// Run a recursive search in a background task.

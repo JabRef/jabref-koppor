@@ -527,8 +527,13 @@ public class JabRefDialogService implements DialogService {
 
     @Override
     public Optional<Path> showFileSaveDialog(FileDialogConfiguration fileDialogConfiguration) {
+        return showFileSaveDialog(fileDialogConfiguration, mainWindow);
+    }
+
+    @Override
+    public Optional<Path> showFileSaveDialog(FileDialogConfiguration fileDialogConfiguration, Window owner) {
         FileChooser chooser = getConfiguredFileChooser(fileDialogConfiguration);
-        File file = chooser.showSaveDialog(mainWindow);
+        File file = chooser.showSaveDialog(owner);
         Optional.ofNullable(chooser.getSelectedExtensionFilter())
                 .ifPresent(fileDialogConfiguration::setSelectedExtensionFilter);
         return Optional.ofNullable(file).map(File::toPath);
@@ -550,8 +555,14 @@ public class JabRefDialogService implements DialogService {
 
     @Override
     public Optional<Path> showDirectorySelectionDialog(DirectoryDialogConfiguration directoryDialogConfiguration) {
+        return showDirectorySelectionDialog(directoryDialogConfiguration, mainWindow);
+    }
+
+    @Override
+    public Optional<Path> showDirectorySelectionDialog(
+            DirectoryDialogConfiguration directoryDialogConfiguration, Window owner) {
         DirectoryChooser chooser = getConfiguredDirectoryChooser(directoryDialogConfiguration);
-        File file = chooser.showDialog(mainWindow);
+        File file = chooser.showDialog(owner);
         return Optional.ofNullable(file).map(File::toPath);
     }
 
@@ -586,8 +597,15 @@ public class JabRefDialogService implements DialogService {
 
     @Override
     public Optional<Path> showFileOpenFromArchiveDialog(Path archivePath) throws IOException {
+        return showFileOpenFromArchiveDialog(archivePath, mainWindow);
+    }
+
+    @Override
+    public Optional<Path> showFileOpenFromArchiveDialog(Path archivePath, Window owner) throws IOException {
         try (FileSystem zipFile = FileSystems.newFileSystem(archivePath, (ClassLoader) null)) {
-            return new ZipFileChooser(zipFile).showAndWait();
+            ZipFileChooser chooser = new ZipFileChooser(zipFile);
+            chooser.initOwner(owner);
+            return chooser.showAndWait();
         } catch (NoClassDefFoundError exc) {
             throw new IOException("Could not instantiate ZIP-archive reader.", exc);
         }

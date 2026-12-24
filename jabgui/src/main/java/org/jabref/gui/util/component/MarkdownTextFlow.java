@@ -61,8 +61,8 @@ import javafx.scene.text.Text;
 import javafx.scene.text.TextAlignment;
 import org.jabref.gui.DialogService;
 import org.jabref.gui.clipboard.ClipBoardManager;
+import org.jabref.gui.desktop.os.NativeDesktop;
 import org.jabref.gui.edit.OpenBrowserAction;
-import org.jabref.gui.preferences.GuiPreferences;
 import org.jabref.gui.util.SelectableTextFlow;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.NullMarked;
@@ -167,7 +167,7 @@ public class MarkdownTextFlow extends SelectableTextFlow {
         new OpenBrowserAction(
                         url,
                         Injector.instantiateModelOrService(DialogService.class),
-                        Injector.instantiateModelOrService(GuiPreferences.class).getExternalApplicationsPreferences())
+                        Injector.instantiateModelOrService(NativeDesktop.class))
                 .execute();
     }
 

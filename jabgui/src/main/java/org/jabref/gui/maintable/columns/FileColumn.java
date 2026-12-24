@@ -8,6 +8,7 @@ import javafx.scene.control.MenuItem;
 import javafx.scene.control.Tooltip;
 import javafx.scene.input.MouseButton;
 import org.jabref.gui.DialogService;
+import org.jabref.gui.desktop.os.NativeDesktop;
 import org.jabref.gui.externalfiletype.ExternalFileType;
 import org.jabref.gui.externalfiletype.ExternalFileTypes;
 import org.jabref.gui.fieldeditors.LinkedFileViewModel;
@@ -32,6 +33,7 @@ public class FileColumn extends MainTableColumn<List<LinkedFile>> {
     private final BibDatabaseContext database;
     private final GuiPreferences preferences;
     private final TaskExecutor taskExecutor;
+    private final NativeDesktop nativeDesktop;
 
     /// Creates a joined column for all the linked files.
     public FileColumn(
@@ -39,18 +41,21 @@ public class FileColumn extends MainTableColumn<List<LinkedFile>> {
             @NonNull BibDatabaseContext database,
             DialogService dialogService,
             GuiPreferences preferences,
-            TaskExecutor taskExecutor) {
+            TaskExecutor taskExecutor,
+            NativeDesktop nativeDesktop) {
         super(model);
         this.database = database;
         this.dialogService = dialogService;
         this.preferences = preferences;
         this.taskExecutor = taskExecutor;
+        this.nativeDesktop = nativeDesktop;
 
         setCommonSettings();
 
         Node headerGraphic = IconTheme.JabRefIcons.FILE.getGraphicNode();
         Tooltip.install(headerGraphic, new Tooltip(Localization.lang("Linked files")));
         this.setGraphic(headerGraphic);
+        MainTableColumnFactory.bindExactWidth(this, headerGraphic);
 
         new ValueTableCellFactory<BibEntryTableViewModel, List<LinkedFile>>()
                 .withGraphic(this::createFileIcon)
@@ -65,7 +70,8 @@ public class FileColumn extends MainTableColumn<List<LinkedFile>> {
                                 database,
                                 taskExecutor,
                                 dialogService,
-                                preferences);
+                                preferences,
+                                nativeDesktop);
                         linkedFileViewModel.open();
                     }
                 })
@@ -79,20 +85,24 @@ public class FileColumn extends MainTableColumn<List<LinkedFile>> {
             DialogService dialogService,
             GuiPreferences preferences,
             String fileType,
-            TaskExecutor taskExecutor) {
+            TaskExecutor taskExecutor,
+            NativeDesktop nativeDesktop) {
         super(model);
         this.database = database;
         this.dialogService = dialogService;
         this.preferences = preferences;
         this.taskExecutor = taskExecutor;
+        this.nativeDesktop = nativeDesktop;
 
         setCommonSettings();
 
-        this.setGraphic(
-                ExternalFileTypes.getExternalFileTypeByName(fileType, preferences.getExternalApplicationsPreferences())
-                        .map(ExternalFileType::getIcon)
-                        .orElse(IconTheme.JabRefIcons.FILE)
-                        .getGraphicNode());
+        Node headerGraphic = ExternalFileTypes.getExternalFileTypeByName(
+                        fileType, preferences.getExternalApplicationsPreferences())
+                .map(ExternalFileType::getIcon)
+                .orElse(IconTheme.JabRefIcons.FILE)
+                .getGraphicNode();
+        this.setGraphic(headerGraphic);
+        MainTableColumnFactory.bindExactWidth(this, headerGraphic);
 
         new ValueTableCellFactory<BibEntryTableViewModel, List<LinkedFile>>()
                 .withGraphic((entry, linkedFiles) -> createFileIcon(
@@ -114,7 +124,8 @@ public class FileColumn extends MainTableColumn<List<LinkedFile>> {
                                     database,
                                     taskExecutor,
                                     dialogService,
-                                    preferences);
+                                    preferences,
+                                    nativeDesktop);
                             linkedFileViewModel.open();
                         } else if (filteredFiles.size() > 1) {
                             // Multiple files - show context menu to choose file
@@ -126,7 +137,8 @@ public class FileColumn extends MainTableColumn<List<LinkedFile>> {
                                         database,
                                         taskExecutor,
                                         dialogService,
-                                        preferences);
+                                        preferences,
+                                        nativeDesktop);
                                 MenuItem menuItem = new MenuItem(
                                         linkedFileViewModel.getTruncatedDescriptionAndLink(),
                                         linkedFileViewModel.getTypeIcon().getGraphicNode());
@@ -169,7 +181,7 @@ public class FileColumn extends MainTableColumn<List<LinkedFile>> {
 
         for (LinkedFile linkedFile : linkedFiles) {
             LinkedFileViewModel linkedFileViewModel = new LinkedFileViewModel(
-                    linkedFile, entry.getEntry(), database, taskExecutor, dialogService, preferences);
+                    linkedFile, entry.getEntry(), database, taskExecutor, dialogService, preferences, nativeDesktop);
 
             MenuItem menuItem = new MenuItem(
                     linkedFileViewModel.getTruncatedDescriptionAndLink(),

@@ -9,6 +9,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 import org.jabref.gui.DialogService;
 import org.jabref.gui.StateManager;
+import org.jabref.gui.desktop.os.NativeDesktop;
 import org.jabref.gui.preferences.GuiPreferences;
 import org.jabref.logic.git.GitHandler;
 import org.jabref.logic.git.util.GitHandlerRegistry;
@@ -75,7 +76,8 @@ public class GitPullScheduler {
             StateManager stateManager,
             TaskExecutor taskExecutor,
             GitHandlerRegistry gitHandlerRegistry,
-            BooleanSupplier hasUnsavedChanges) {
+            BooleanSupplier hasUnsavedChanges,
+            NativeDesktop nativeDesktop) {
 
         Optional<Path> databasePath = bibDatabaseContext.getDatabasePath();
         if (databasePath.isEmpty()
@@ -93,8 +95,8 @@ public class GitPullScheduler {
             return;
         }
 
-        GitAutoSync gitAutoSync =
-                new GitAutoSync(dialogService, gitHandlerRegistry, taskExecutor, preferences, stateManager);
+        GitAutoSync gitAutoSync = new GitAutoSync(
+                dialogService, gitHandlerRegistry, taskExecutor, preferences, stateManager, nativeDesktop);
         RUNNING_INSTANCES.add(
                 new GitPullScheduler(bibDatabaseContext, gitAutoSync, hasUnsavedChanges, intervalInMinutes));
     }

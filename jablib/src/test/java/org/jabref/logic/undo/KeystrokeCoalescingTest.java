@@ -34,8 +34,7 @@ class KeystrokeCoalescingTest {
         for (int length = 1; length <= text.length(); length++) {
             String value = text.substring(0, length);
             journal.applyEdit(
-                    new UndoableFieldChange(entry, field, entry.getField(field).orElse(null), value),
-                    EditSource.TYPING);
+                    new UndoableFieldChange(entry, field, entry.getField(field).orElse(""), value), EditSource.TYPING);
         }
     }
 
@@ -143,13 +142,35 @@ class KeystrokeCoalescingTest {
         assertFalse(journal.hasChanged(), "the library reports itself changed although it is not");
     }
 
+    /// Typing into an empty field and deleting it all again leaves the field as absent as it was.
+    // [utest->req~logic.undo.absent-field-is-empty~1]
+    @Test
+    void typingAndClearingAnEmptyFieldIsNoStepAtAll() {
+        type("R");
+        journal.applyEdit(new UndoableFieldChange(entry, StandardField.TITLE, "R", ""), EditSource.TYPING);
+
+        assertEquals(Optional.empty(), title());
+        assertFalse(journal.canUndo(), "a step that does nothing is on the stack");
+    }
+
+    // [utest->req~logic.undo.absent-field-is-empty~1]
+    @Test
+    void undoRestoresAClearedField() {
+        entry.setField(StandardField.TITLE, "R");
+        journal.applyEdit(new UndoableFieldChange(entry, StandardField.TITLE, "R", ""), EditSource.TYPING);
+
+        journal.undo();
+
+        assertEquals(Optional.of("R"), title());
+    }
+
     /// A command's step is a whole user action: it neither continues what was being typed nor
     /// invites the next keystroke to continue it.
     @Test
     void aRecordedBlockIsNeverContinued() {
         type("Rela");
         journal.addEdit(
-                "Cleanup", edit -> edit.applyEdit(new UndoableFieldChange(entry, StandardField.YEAR, null, "1905")));
+                "Cleanup", edit -> edit.applyEdit(new UndoableFieldChange(entry, StandardField.YEAR, "", "1905")));
         type("tivity");
 
         journal.undo();
@@ -215,7 +236,7 @@ class KeystrokeCoalescingTest {
     void withoutThePolicyEveryKeystrokeIsAStep() {
         JabRefUndoManager plain = new JabRefUndoManager(CoalescingPolicy.NONE);
 
-        plain.applyEdit(new UndoableFieldChange(entry, StandardField.TITLE, null, "R"), EditSource.TYPING);
+        plain.applyEdit(new UndoableFieldChange(entry, StandardField.TITLE, "", "R"), EditSource.TYPING);
         plain.applyEdit(new UndoableFieldChange(entry, StandardField.TITLE, "R", "Re"), EditSource.TYPING);
 
         plain.undo();

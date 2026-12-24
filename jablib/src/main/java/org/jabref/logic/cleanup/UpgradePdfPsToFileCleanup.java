@@ -28,7 +28,7 @@ public class UpgradePdfPsToFileCleanup implements CleanupJob {
         List<FieldChange> changes = new ArrayList<>();
 
         // If there are already links in the file field, keep those on top:
-        String oldFileContent = entry.getField(StandardField.FILE).orElse(null);
+        String oldFileContent = entry.getField(StandardField.FILE).orElse("");
 
         List<LinkedFile> fileList = new ArrayList<>(entry.getFiles());
         int oldItemCount = fileList.size();
@@ -42,7 +42,7 @@ public class UpgradePdfPsToFileCleanup implements CleanupJob {
                 fileList.add(flEntry);
 
                 entry.clearField(field.getKey());
-                changes.add(new FieldChange(entry, field.getKey(), fieldContent, null));
+                changes.add(new FieldChange(entry, field.getKey(), fieldContent, ""));
             });
         }
 

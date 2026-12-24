@@ -9,7 +9,6 @@ import org.jabref.architecture.AllowedToUseLogic;
 import org.jabref.logic.util.URLUtil;
 import org.jabref.model.entry.field.Field;
 import org.jabref.model.entry.field.StandardField;
-import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -24,7 +23,7 @@ public class IacrEprint implements Identifier {
 
     private final String iacrEprint;
 
-    IacrEprint(@NonNull String iacrEprint) {
+    IacrEprint(String iacrEprint) {
         String trimmedId = iacrEprint.trim();
 
         if (matchesExcepted(trimmedId)) {

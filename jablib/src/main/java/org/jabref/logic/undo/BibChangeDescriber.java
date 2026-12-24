@@ -13,6 +13,7 @@ import org.jabref.model.undo.UndoableMetaDataChange;
 import org.jabref.model.undo.UndoablePreambleChange;
 import org.jabref.model.undo.UndoableRemoveEntries;
 import org.jabref.model.undo.UndoableRemoveString;
+import org.jabref.model.undo.UndoableReplaceEntry;
 import org.jabref.model.undo.UndoableReplaceStrings;
 import org.jabref.model.undo.UndoableStringChange;
 import org.jspecify.annotations.NullMarked;
@@ -43,6 +44,7 @@ public class BibChangeDescriber {
                 insert.entries().size() == 1 ? Localization.lang("Insert entry") : Localization.lang("Insert entries");
             case UndoableRemoveEntries remove ->
                 remove.entries().size() == 1 ? Localization.lang("Remove entry") : Localization.lang("Remove entries");
+            case UndoableReplaceEntry _ -> Localization.lang("Replace entry");
             case UndoableGroupTreeChange _ -> Localization.lang("Edit groups");
             case UndoableMetaDataChange _ -> Localization.lang("Change library settings");
             case UndoablePreambleChange _ -> Localization.lang("Change preamble");

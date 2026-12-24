@@ -28,6 +28,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
+import java.util.concurrent.CompletionStage;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -59,7 +60,7 @@ public class CiteDriveOAuthService {
     private final RemotePreferences remotePreferences;
     private final CiteDrivePreferences citeDrivePreferences;
     private final OAuthSessionRegistry sessionRegistry;
-    private final Consumer<URI> authorizationPageOpener;
+    private final Consumer<AuthorizationPage> authorizationPageOpener;
     private final BooleanSupplier callbackServerEnabler;
 
     /// @param authorizationPageOpener shows the CiteDrive login page to the user (in the browser)
@@ -68,7 +69,7 @@ public class CiteDriveOAuthService {
             RemotePreferences remotePreferences,
             CiteDrivePreferences citeDrivePreferences,
             OAuthSessionRegistry sessionRegistry,
-            Consumer<URI> authorizationPageOpener,
+            Consumer<AuthorizationPage> authorizationPageOpener,
             BooleanSupplier callbackServerEnabler) {
         this(
                 remotePreferences,
@@ -86,7 +87,7 @@ public class CiteDriveOAuthService {
             RemotePreferences remotePreferences,
             CiteDrivePreferences citeDrivePreferences,
             OAuthSessionRegistry sessionRegistry,
-            Consumer<URI> authorizationPageOpener,
+            Consumer<AuthorizationPage> authorizationPageOpener,
             BooleanSupplier callbackServerEnabler,
             URI authEndpoint,
             URI tokenEndpoint) {
@@ -106,7 +107,7 @@ public class CiteDriveOAuthService {
             RemotePreferences remotePreferences,
             CiteDrivePreferences citeDrivePreferences,
             OAuthSessionRegistry sessionRegistry,
-            Consumer<URI> authorizationPageOpener,
+            Consumer<AuthorizationPage> authorizationPageOpener,
             BooleanSupplier callbackServerEnabler,
             TokenRequestSender tokenRequestSender) {
         this(
@@ -124,7 +125,7 @@ public class CiteDriveOAuthService {
             RemotePreferences remotePreferences,
             CiteDrivePreferences citeDrivePreferences,
             OAuthSessionRegistry sessionRegistry,
-            Consumer<URI> authorizationPageOpener,
+            Consumer<AuthorizationPage> authorizationPageOpener,
             BooleanSupplier callbackServerEnabler,
             Supplier<URI> authEndpoint,
             Supplier<URI> tokenEndpoint,
@@ -138,6 +139,11 @@ public class CiteDriveOAuthService {
         this.tokenEndpoint = tokenEndpoint;
         this.tokenRequestSender = tokenRequestSender;
     }
+
+    /// The CiteDrive login page of one login attempt
+    ///
+    /// @param finished completes when this attempt succeeded, failed, or timed out; other attempts may still be pending
+    public record AuthorizationPage(URI uri, CompletionStage<?> finished) {}
 
     /// Lets the user log in in the browser. Also stores the refresh token.
     ///
@@ -174,9 +180,10 @@ public class CiteDriveOAuthService {
                 .codeChallenge(codeVerifier, CodeChallengeMethod.S256)
                 .build()
                 .toURI();
-        authorizationPageOpener.accept(authUrl);
-
-        return codeFuture.thenApplyAsync(code -> exchangeCodeForToken(code, codeVerifier, configuration));
+        CompletableFuture<Optional<AuthorizedSession>> session =
+                codeFuture.thenApplyAsync(code -> exchangeCodeForToken(code, codeVerifier, configuration));
+        authorizationPageOpener.accept(new AuthorizationPage(authUrl, session));
+        return session;
     }
 
     private URI getCallBackUri() {

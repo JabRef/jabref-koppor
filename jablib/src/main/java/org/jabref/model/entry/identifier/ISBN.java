@@ -13,7 +13,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.jabref.model.entry.field.Field;
 import org.jabref.model.entry.field.StandardField;
-import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
 public class ISBN implements Identifier {
 
@@ -56,7 +56,7 @@ public class ISBN implements Identifier {
 
     private final String isbnString;
 
-    public ISBN(@NonNull String isbnString) {
+    public ISBN(String isbnString) {
         this.isbnString = isbnString.trim().replace("-", "");
     }
 
@@ -218,7 +218,7 @@ public class ISBN implements Identifier {
     }
 
     @Override
-    public boolean equals(Object o) {
+    public boolean equals(@Nullable Object o) {
         if (this == o) {
             return true;
         }

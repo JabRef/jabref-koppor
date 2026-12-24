@@ -2,20 +2,17 @@ package org.jabref.gui.mergeentries.threewaymerge.diffhighlighter;
 
 import java.util.Arrays;
 import java.util.List;
-import org.fxmisc.richtext.StyleClassedTextArea;
 import org.jabref.gui.mergeentries.threewaymerge.DiffMethod;
 import org.jspecify.annotations.NonNull;
 
 public abstract sealed class DiffHighlighter permits SplitDiffHighlighter, UnifiedDiffHighlighter {
-    protected final StyleClassedTextArea sourceTextview;
-    protected final StyleClassedTextArea targetTextview;
+    protected final DiffTextArea sourceTextview;
+    protected final DiffTextArea targetTextview;
 
     protected DiffMethod diffMethod;
 
     public DiffHighlighter(
-            @NonNull StyleClassedTextArea sourceTextview,
-            @NonNull StyleClassedTextArea targetTextview,
-            DiffMethod diffMethod) {
+            @NonNull DiffTextArea sourceTextview, @NonNull DiffTextArea targetTextview, DiffMethod diffMethod) {
         this.sourceTextview = sourceTextview;
         this.targetTextview = targetTextview;
         this.diffMethod = diffMethod;

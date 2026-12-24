@@ -13,7 +13,12 @@ import org.junit.jupiter.params.provider.CsvSource;
 class RFCTest {
 
     @ParameterizedTest
-    @CsvSource({"rfc7276, rfc7276", "rfc7276, https://www.rfc-editor.org/rfc/rfc7276.html"})
+    @CsvSource({
+        "rfc7276, rfc7276",
+        "rfc7276, RFC7276",
+        "rfc7276, https://www.rfc-editor.org/rfc/rfc7276.html",
+        "rfc7276, rfc-editor.org/rfc/rfc7276"
+    })
     void parseValidRfcIdAndUrl(String expected, String input) {
         Optional<RFC> rfc = RFC.parse(input);
         assertTrue(rfc.isPresent());

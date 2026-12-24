@@ -9,7 +9,6 @@ import org.jabref.logic.l10n.Localization;
 import org.jabref.model.database.BibDatabaseContext;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.field.InternalField;
-import org.jspecify.annotations.NonNull;
 
 public class CitationKeyDeviationChecker implements EntryChecker {
 
@@ -17,8 +16,7 @@ public class CitationKeyDeviationChecker implements EntryChecker {
     private final CitationKeyPatternPreferences citationKeyPatternPreferences;
 
     public CitationKeyDeviationChecker(
-            @NonNull BibDatabaseContext bibDatabaseContext,
-            @NonNull CitationKeyPatternPreferences citationKeyPatternPreferences) {
+            BibDatabaseContext bibDatabaseContext, CitationKeyPatternPreferences citationKeyPatternPreferences) {
         this.bibDatabaseContext = bibDatabaseContext;
         this.citationKeyPatternPreferences = citationKeyPatternPreferences;
     }

@@ -2,6 +2,7 @@ package org.jabref.model.entry.field;
 
 import java.util.EnumSet;
 import java.util.Objects;
+import org.jspecify.annotations.Nullable;
 
 public class UserSpecificCommentField implements Field {
     private static final EnumSet<FieldProperty> PROPERTIES =
@@ -28,7 +29,7 @@ public class UserSpecificCommentField implements Field {
     }
 
     @Override
-    public boolean equals(Object o) {
+    public boolean equals(@Nullable Object o) {
         if (this == o) {
             return true;
         }

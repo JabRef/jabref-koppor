@@ -43,6 +43,7 @@ import org.jabref.architecture.AllowedToUseClassGetResource;
 import org.jabref.gui.DialogService;
 import org.jabref.gui.StateManager;
 import org.jabref.gui.clipboard.ClipBoardManager;
+import org.jabref.gui.desktop.os.NativeDesktop;
 import org.jabref.gui.fieldeditors.FieldNameLabel;
 import org.jabref.gui.fieldeditors.LinkedFilesEditor;
 import org.jabref.gui.keyboard.KeyBinding;
@@ -61,6 +62,7 @@ import org.jabref.logic.l10n.Language;
 import org.jabref.logic.l10n.Localization;
 import org.jabref.logic.layout.LayoutFormatterPreferences;
 import org.jabref.logic.os.OS;
+import org.jabref.logic.preview.CustomizedPreviewStyle;
 import org.jabref.logic.preview.PreviewLayout;
 import org.jabref.logic.preview.TextBasedPreviewLayout;
 import org.jabref.logic.undo.JabRefUndoManager;
@@ -135,8 +137,10 @@ class CitationEntryReviewDialogTest extends JavaFxTest {
                 .thenReturn(new AutoLinkPreferences(AutoLinkPreferences.CitationKeyDependency.START, "", false, ';'));
 
         previewPreferences = mock(PreviewPreferences.class);
-        PreviewLayout previewLayout = new TextBasedPreviewLayout(
-                "", mock(LayoutFormatterPreferences.class), mock(JournalAbbreviationRepository.class));
+        PreviewLayout previewLayout = TextBasedPreviewLayout.fromStyle(
+                new CustomizedPreviewStyle("id", "name", ""),
+                mock(LayoutFormatterPreferences.class),
+                mock(JournalAbbreviationRepository.class));
         doReturn(previewLayout).when(previewPreferences).getSelectedPreviewLayout();
         when(preferences.getPreviewPreferences()).thenReturn(previewPreferences);
 
@@ -210,7 +214,8 @@ class CitationEntryReviewDialogTest extends JavaFxTest {
                 preferences,
                 stateManager,
                 dialogService,
-                taskExecutor);
+                taskExecutor,
+                mock(NativeDesktop.class));
     }
 
     private static ButtonType findButtonType(CitationEntryReviewDialog dialog, ButtonBar.ButtonData buttonData) {
@@ -430,8 +435,10 @@ class CitationEntryReviewDialogTest extends JavaFxTest {
 
     @Test
     void preview_showsTheEntry_whenTheDialogIsBuilt() {
-        doReturn(new TextBasedPreviewLayout(
-                        "\\title", mock(LayoutFormatterPreferences.class), mock(JournalAbbreviationRepository.class)))
+        doReturn(TextBasedPreviewLayout.fromStyle(
+                        new CustomizedPreviewStyle("id", "name", "\\title"),
+                        mock(LayoutFormatterPreferences.class),
+                        mock(JournalAbbreviationRepository.class)))
                 .when(previewPreferences)
                 .getSelectedPreviewLayout();
 

@@ -56,6 +56,7 @@ public class FulltextSearchResultsTab extends EntryEditorTab {
     private final DialogService dialogService;
     private final ActionFactory actionFactory;
     private final TaskExecutor taskExecutor;
+    private final NativeDesktop nativeDesktop;
     private final TextFlow content;
 
     private BibEntry entry;
@@ -75,12 +76,14 @@ public class FulltextSearchResultsTab extends EntryEditorTab {
             StateManager stateManager,
             GuiPreferences preferences,
             DialogService dialogService,
-            TaskExecutor taskExecutor) {
+            TaskExecutor taskExecutor,
+            NativeDesktop nativeDesktop) {
         this.stateManager = stateManager;
         this.preferences = preferences;
         this.dialogService = dialogService;
         this.actionFactory = new ActionFactory();
         this.taskExecutor = taskExecutor;
+        this.nativeDesktop = nativeDesktop;
 
         this.contentVisibility = Bindings.createBooleanBinding(
                 () -> stateManager
@@ -215,7 +218,7 @@ public class FulltextSearchResultsTab extends EntryEditorTab {
         fileLinkText.setOnMouseClicked(event -> {
             if (MouseButton.PRIMARY == event.getButton()) {
                 try {
-                    NativeDesktop.openBrowser(resolvedPath.toUri(), preferences.getExternalApplicationsPreferences());
+                    nativeDesktop.openBrowser(resolvedPath.toUri());
                 } catch (IOException e) {
                     LOGGER.error("Cannot open {}.", resolvedPath, e);
                 }
@@ -252,13 +255,14 @@ public class FulltextSearchResultsTab extends EntryEditorTab {
                 .getItems()
                 .add(actionFactory.createMenuItem(
                         StandardActions.OPEN_FOLDER,
-                        new OpenFolderAction(dialogService, stateManager, preferences, entry, file, taskExecutor)));
+                        new OpenFolderAction(
+                                dialogService, stateManager, preferences, entry, file, taskExecutor, nativeDesktop)));
         fileContextMenu
                 .getItems()
                 .add(actionFactory.createMenuItem(
                         StandardActions.OPEN_EXTERNAL_FILE,
                         new OpenSingleExternalFileAction(
-                                dialogService, preferences, entry, file, taskExecutor, stateManager)));
+                                dialogService, preferences, entry, file, taskExecutor, stateManager, nativeDesktop)));
         return fileContextMenu;
     }
 

@@ -16,6 +16,7 @@ import org.jabref.gui.actions.StandardActions;
 import org.jabref.gui.ai.ClearEmbeddingsAction;
 import org.jabref.gui.auximport.NewSubLibraryAction;
 import org.jabref.gui.citationkeypattern.GenerateCitationKeyAction;
+import org.jabref.gui.citedrive.CiteDriveImportAction;
 import org.jabref.gui.citedrive.CiteDriveLoginAction;
 import org.jabref.gui.citedrive.CiteDrivePushAction;
 import org.jabref.gui.cleanup.CleanupAction;
@@ -23,6 +24,7 @@ import org.jabref.gui.clipboard.ClipBoardManager;
 import org.jabref.gui.collab.MergeLibraryAction;
 import org.jabref.gui.consistency.ConsistencyCheckAction;
 import org.jabref.gui.copyfiles.CopyFilesAction;
+import org.jabref.gui.desktop.os.NativeDesktop;
 import org.jabref.gui.documentviewer.ShowDocumentViewerAction;
 import org.jabref.gui.duplicationFinder.DuplicateSearch;
 import org.jabref.gui.edit.EditAction;
@@ -115,6 +117,7 @@ public class MainMenu extends MenuBar {
     private final GitHandlerRegistry gitHandlerRegistry;
     private final JournalAbbreviationRepository journalAbbreviationRepository;
     private final OAuthSessionRegistry oAuthSessionRegistry;
+    private final NativeDesktop nativeDesktop;
 
     public MainMenu(
             JabRefFrame frame,
@@ -134,7 +137,8 @@ public class MainMenu extends MenuBar {
             PreviewControls previewControls,
             GitHandlerRegistry gitHandlerRegistry,
             JournalAbbreviationRepository journalAbbreviationRepository,
-            OAuthSessionRegistry oAuthSessionRegistry) {
+            OAuthSessionRegistry oAuthSessionRegistry,
+            NativeDesktop nativeDesktop) {
         this.frame = frame;
         this.fileHistoryMenu = fileHistoryMenu;
         this.sidePane = sidePane;
@@ -153,6 +157,7 @@ public class MainMenu extends MenuBar {
         this.gitHandlerRegistry = gitHandlerRegistry;
         this.journalAbbreviationRepository = journalAbbreviationRepository;
         this.oAuthSessionRegistry = oAuthSessionRegistry;
+        this.nativeDesktop = nativeDesktop;
 
         createMenu();
     }
@@ -208,7 +213,14 @@ public class MainMenu extends MenuBar {
                         new SeparatorMenuItem(),
                         factory.createMenuItem(
                                 StandardActions.MERGE_LIBRARY,
-                                new MergeLibraryAction(dialogService, stateManager, preferences, taskExecutor, frame)),
+                                new MergeLibraryAction(
+                                        dialogService,
+                                        stateManager,
+                                        preferences,
+                                        entryTypesManager,
+                                        taskExecutor,
+                                        frame,
+                                        nativeDesktop)),
                         factory.createSubMenu(
                                 StandardActions.IMPORT,
                                 factory.createMenuItem(
@@ -241,7 +253,8 @@ public class MainMenu extends MenuBar {
                                                 dialogService,
                                                 preferences,
                                                 abbreviationRepository,
-                                                taskExecutor)),
+                                                taskExecutor,
+                                                nativeDesktop)),
                                 factory.createMenuItem(
                                         StandardActions.EXPORT_SELECTED,
                                         new ExportCommand(
@@ -250,7 +263,8 @@ public class MainMenu extends MenuBar {
                                                 dialogService,
                                                 preferences,
                                                 abbreviationRepository,
-                                                taskExecutor)),
+                                                taskExecutor,
+                                                nativeDesktop)),
                                 factory.createMenuItem(
                                         StandardActions.SAVE_SELECTED_AS_PLAIN_BIBTEX,
                                         new SaveAction(
@@ -276,7 +290,8 @@ public class MainMenu extends MenuBar {
                                                 entryTypesManager,
                                                 journalAbbreviationRepository,
                                                 taskExecutor,
-                                                gitHandlerRegistry)),
+                                                gitHandlerRegistry,
+                                                nativeDesktop)),
                                 factory.createMenuItem(
                                         StandardActions.GIT_PULL,
                                         new GitPullAction(
@@ -284,7 +299,8 @@ public class MainMenu extends MenuBar {
                                                 stateManager,
                                                 preferences,
                                                 taskExecutor,
-                                                gitHandlerRegistry)),
+                                                gitHandlerRegistry,
+                                                nativeDesktop)),
                                 factory.createMenuItem(
                                         StandardActions.GIT_PUSH,
                                         new GitPushAction(
@@ -307,7 +323,7 @@ public class MainMenu extends MenuBar {
 
                         new SeparatorMenuItem(),
                         factory.createMenuItem(
-                                StandardActions.SHOW_PREFS, new ShowPreferencesAction(frame, dialogService)),
+                                StandardActions.PREFERENCES_SHOW, new ShowPreferencesAction(frame, dialogService)),
                         new SeparatorMenuItem(),
                         factory.createMenuItem(StandardActions.QUIT, new JabRefFrame.CloseAction(frame)));
 
@@ -449,11 +465,11 @@ public class MainMenu extends MenuBar {
                                 new JabRefFrame.OpenDatabaseFolder(
                                         dialogService,
                                         stateManager,
-                                        preferences,
+                                        nativeDesktop,
                                         () -> stateManager.getActiveDatabase().orElse(null))),
                         factory.createMenuItem(
                                 StandardActions.OPEN_CONSOLE,
-                                new OpenConsoleAction(stateManager, preferences, dialogService)),
+                                new OpenConsoleAction(stateManager, preferences, dialogService, nativeDesktop)),
                         new SeparatorMenuItem(),
                         factory.createMenuItem(
                                 StandardActions.LIBRARY_PROPERTIES, new LibraryPropertiesAction(stateManager)));
@@ -468,10 +484,11 @@ public class MainMenu extends MenuBar {
                                         stateManager,
                                         preferences,
                                         entryTypesManager,
-                                        taskExecutor)),
+                                        taskExecutor,
+                                        nativeDesktop)),
                         factory.createMenuItem(
                                 StandardActions.MERGE_ENTRIES,
-                                new MergeEntriesAction(dialogService, stateManager, preferences)),
+                                new MergeEntriesAction(dialogService, stateManager, preferences, nativeDesktop)),
                         factory.createMenuItem(
                                 StandardActions.CHECK_INTEGRITY,
                                 new IntegrityCheckAction(
@@ -520,7 +537,7 @@ public class MainMenu extends MenuBar {
                         factory.createMenuItem(
                                 StandardActions.MERGE_WITH_FETCHED_ENTRY,
                                 new MergeWithFetchedEntryAction(
-                                        dialogService, stateManager, taskExecutor, preferences)),
+                                        dialogService, stateManager, taskExecutor, preferences, nativeDesktop)),
                         factory.createMenuItem(
                                 StandardActions.BATCH_MERGE_WITH_FETCHED_ENTRY,
                                 new BatchEntryMergeWithFetchedDataAction(
@@ -537,7 +554,11 @@ public class MainMenu extends MenuBar {
                         factory.createMenuItem(
                                 StandardActions.DOWNLOAD_FULL_TEXT,
                                 new DownloadFullTextAction(
-                                        dialogService, stateManager, preferences, (UiTaskExecutor) taskExecutor)),
+                                        dialogService,
+                                        stateManager,
+                                        preferences,
+                                        (UiTaskExecutor) taskExecutor,
+                                        nativeDesktop)),
                         factory.createMenuItem(
                                 StandardActions.FIND_UNLINKED_FILES, new FindUnlinkedFilesAction(stateManager))
                         // endregion
@@ -670,97 +691,57 @@ public class MainMenu extends MenuBar {
                                 new OpenEntryEditorAction(frame::getCurrentLibraryTab, stateManager)),
                         factory.createMenuItem(
                                 StandardActions.OPEN_CONSOLE,
-                                new OpenConsoleAction(stateManager, preferences, dialogService)));
+                                new OpenConsoleAction(stateManager, preferences, dialogService, nativeDesktop)));
 
         help.getItems()
                 .addAll(
                         factory.createMenuItem(
-                                StandardActions.HELP,
-                                new HelpAction(
-                                        HelpFile.CONTENTS,
-                                        dialogService,
-                                        preferences.getExternalApplicationsPreferences())),
+                                StandardActions.HELP, new HelpAction(HelpFile.CONTENTS, dialogService, nativeDesktop)),
                         factory.createMenuItem(
                                 StandardActions.OPEN_FORUM,
-                                new OpenBrowserAction(
-                                        URLs.FORUM_URL,
-                                        dialogService,
-                                        preferences.getExternalApplicationsPreferences())),
+                                new OpenBrowserAction(URLs.FORUM_URL, dialogService, nativeDesktop)),
                         new SeparatorMenuItem(),
                         factory.createMenuItem(StandardActions.ERROR_CONSOLE, new ErrorConsoleAction()),
                         new SeparatorMenuItem(),
                         factory.createMenuItem(
                                 StandardActions.DONATE,
-                                new OpenBrowserAction(
-                                        URLs.DONATION_URL,
-                                        dialogService,
-                                        preferences.getExternalApplicationsPreferences())),
+                                new OpenBrowserAction(URLs.DONATION_URL, dialogService, nativeDesktop)),
                         factory.createMenuItem(
                                 StandardActions.CONTRIBUTE,
-                                new OpenBrowserAction(
-                                        URLs.CONTRIBUTE_URL,
-                                        dialogService,
-                                        preferences.getExternalApplicationsPreferences())),
+                                new OpenBrowserAction(URLs.CONTRIBUTE_URL, dialogService, nativeDesktop)),
                         factory.createMenuItem(
                                 StandardActions.SEARCH_FOR_UPDATES,
-                                new SearchForUpdateAction(preferences, dialogService, taskExecutor)),
+                                new SearchForUpdateAction(preferences, dialogService, taskExecutor, nativeDesktop)),
                         factory.createSubMenu(
                                 StandardActions.WEB_MENU,
                                 factory.createMenuItem(
                                         StandardActions.OPEN_WEBPAGE,
-                                        new OpenBrowserAction(
-                                                URLs.WEBPAGE_URL,
-                                                dialogService,
-                                                preferences.getExternalApplicationsPreferences())),
+                                        new OpenBrowserAction(URLs.WEBPAGE_URL, dialogService, nativeDesktop)),
                                 factory.createMenuItem(
                                         StandardActions.OPEN_PRIVACY_POLICY,
-                                        new OpenBrowserAction(
-                                                URLs.PRIVACY_POLICY_URL,
-                                                dialogService,
-                                                preferences.getExternalApplicationsPreferences())),
+                                        new OpenBrowserAction(URLs.PRIVACY_POLICY_URL, dialogService, nativeDesktop)),
                                 factory.createMenuItem(
                                         StandardActions.OPEN_BLOG,
-                                        new OpenBrowserAction(
-                                                URLs.BLOG_URL,
-                                                dialogService,
-                                                preferences.getExternalApplicationsPreferences())),
+                                        new OpenBrowserAction(URLs.BLOG_URL, dialogService, nativeDesktop)),
                                 factory.createMenuItem(
                                         StandardActions.OPEN_LINKEDIN,
-                                        new OpenBrowserAction(
-                                                URLs.LINKEDIN_URL,
-                                                dialogService,
-                                                preferences.getExternalApplicationsPreferences())),
+                                        new OpenBrowserAction(URLs.LINKEDIN_URL, dialogService, nativeDesktop)),
                                 factory.createMenuItem(
                                         StandardActions.OPEN_FACEBOOK,
-                                        new OpenBrowserAction(
-                                                URLs.FACEBOOK_URL,
-                                                dialogService,
-                                                preferences.getExternalApplicationsPreferences())),
+                                        new OpenBrowserAction(URLs.FACEBOOK_URL, dialogService, nativeDesktop)),
                                 factory.createMenuItem(
                                         StandardActions.OPEN_MASTODON,
-                                        new OpenBrowserAction(
-                                                URLs.MASTODON_URL,
-                                                dialogService,
-                                                preferences.getExternalApplicationsPreferences())),
+                                        new OpenBrowserAction(URLs.MASTODON_URL, dialogService, nativeDesktop)),
                                 factory.createMenuItem(
                                         StandardActions.OPEN_GITHUB,
-                                        new OpenBrowserAction(
-                                                URLs.GITHUB_URL,
-                                                dialogService,
-                                                preferences.getExternalApplicationsPreferences())),
+                                        new OpenBrowserAction(URLs.GITHUB_URL, dialogService, nativeDesktop)),
                                 new SeparatorMenuItem(),
                                 factory.createMenuItem(
                                         StandardActions.OPEN_DEV_VERSION_LINK,
-                                        new OpenBrowserAction(
-                                                URLs.DEV_VERSION_LINK_URL,
-                                                dialogService,
-                                                preferences.getExternalApplicationsPreferences())),
+                                        new OpenBrowserAction(URLs.DEV_VERSION_LINK_URL, dialogService, nativeDesktop)),
                                 factory.createMenuItem(
                                         StandardActions.OPEN_CHANGELOG,
-                                        new OpenBrowserAction(
-                                                URLs.CHANGELOG_URL,
-                                                dialogService,
-                                                preferences.getExternalApplicationsPreferences()))),
+                                        new OpenBrowserAction(URLs.CHANGELOG_URL, dialogService, nativeDesktop))),
                         new SeparatorMenuItem(),
                         factory.createMenuItem(StandardActions.OPEN_WELCOME_TAB, new SimpleCommand() {
                             @Override
@@ -785,10 +766,16 @@ public class MainMenu extends MenuBar {
                         factory.createMenuItem(
                                 StandardActions.SEND_AS_EMAIL,
                                 new SendAsStandardEmailAction(
-                                        dialogService, preferences, stateManager, entryTypesManager, taskExecutor)),
+                                        dialogService,
+                                        preferences,
+                                        stateManager,
+                                        entryTypesManager,
+                                        taskExecutor,
+                                        nativeDesktop)),
                         factory.createMenuItem(
                                 StandardActions.SEND_TO_KINDLE,
-                                new SendAsKindleEmailAction(dialogService, preferences, stateManager, taskExecutor)));
+                                new SendAsKindleEmailAction(
+                                        dialogService, preferences, stateManager, taskExecutor, nativeDesktop)));
 
         return sendMenu;
     }
@@ -798,11 +785,21 @@ public class MainMenu extends MenuBar {
         Menu citeDrive = factory.createSubMenu(
                 StandardActions.CITE_DRIVE,
                 factory.createMenuItem(
+                        StandardActions.CITE_DRIVE_IMPORT,
+                        new CiteDriveImportAction(dialogService, nativeDesktop, preferences)),
+                factory.createMenuItem(
                         StandardActions.CITE_DRIVE_PUSH,
-                        new CiteDrivePushAction(dialogService, stateManager, preferences, oAuthSessionRegistry)),
+                        new CiteDrivePushAction(
+                                dialogService,
+                                stateManager,
+                                preferences,
+                                oAuthSessionRegistry,
+                                nativeDesktop,
+                                clipBoardManager)),
                 factory.createMenuItem(
                         StandardActions.CITE_DRIVE_LOGIN,
-                        new CiteDriveLoginAction(dialogService, preferences, oAuthSessionRegistry)));
+                        new CiteDriveLoginAction(
+                                dialogService, preferences, oAuthSessionRegistry, nativeDesktop, clipBoardManager)));
         citeDrive.visibleProperty().bind(preferences.getCiteDrivePreferences().enabledProperty());
         return citeDrive;
     }

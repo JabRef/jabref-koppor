@@ -6,13 +6,12 @@ import org.jabref.logic.l10n.Localization;
 import org.jabref.model.database.BibDatabase;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.field.InternalField;
-import org.jspecify.annotations.NonNull;
 
 public class CitationKeyDuplicationChecker implements EntryChecker {
 
     private final BibDatabase database;
 
-    public CitationKeyDuplicationChecker(@NonNull BibDatabase database) {
+    public CitationKeyDuplicationChecker(BibDatabase database) {
         this.database = database;
     }
 

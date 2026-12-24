@@ -29,7 +29,8 @@ public class ProtectedTermsTab extends AbstractPreferenceTabView<ProtectedTermsT
                 dialogService,
                 preferences.getExternalApplicationsPreferences(),
                 preferences.getFilePreferences(),
-                preferences.getProtectedTermsPreferences());
+                preferences.getProtectedTermsPreferences(),
+                nativeDesktop);
         buildView();
     }
 
@@ -46,7 +47,8 @@ public class ProtectedTermsTab extends AbstractPreferenceTabView<ProtectedTermsT
                         ControlHelper.labelledIconButton(
                                 IconTheme.JabRefIcons.OPEN_LIST,
                                 Localization.lang("Add protected terms file"),
-                                viewModel::addFile),
+                                () -> viewModel.addFile(
+                                        this.getContent().getScene().getWindow())),
                         ControlHelper.labelledIconButton(
                                 IconTheme.JabRefIcons.ADD_NOBOX,
                                 Localization.lang("New protected terms file"),

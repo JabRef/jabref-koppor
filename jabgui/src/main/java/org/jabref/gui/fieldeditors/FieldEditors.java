@@ -1,8 +1,10 @@
 package org.jabref.gui.fieldeditors;
 
+import com.airhacks.afterburner.injection.Injector;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Set;
+import org.jabref.gui.StateManager;
 import org.jabref.gui.autocompleter.ContentSelectorSuggestionProvider;
 import org.jabref.gui.autocompleter.SuggestionProvider;
 import org.jabref.gui.autocompleter.SuggestionProviders;
@@ -56,12 +58,8 @@ public class FieldEditors {
         final SuggestionProvider<?> suggestionProvider =
                 getSuggestionProvider(field, suggestionProviders, databaseContext.getMetaData());
 
-        final FieldCheckers fieldCheckers = new FieldCheckers(
-                databaseContext,
-                preferences.getFilePreferences(),
-                journalAbbreviationRepository,
-                preferences.getEntryEditorPreferences().shouldAllowIntegerEditionBibtex(),
-                preferences.getCitationKeyPatternPreferences().getUnwantedCharacters());
+        final FieldCheckers fieldCheckers =
+                createFieldCheckers(databaseContext, journalAbbreviationRepository, preferences);
 
         boolean isMultiLine = FieldFactory.isMultiLineField(
                 field, preferences.getFieldPreferences().getNonWrappableFields());
@@ -106,7 +104,8 @@ public class FieldEditors {
                     fieldCheckers,
                     preferences.getBibEntryPreferences(),
                     databaseContext,
-                    undoManager);
+                    undoManager,
+                    Injector.instantiateModelOrService(StateManager.class).getLocalDragboard());
         } else if (field == StandardField.FILE) {
             return new LinkedFilesEditor(field, databaseContext, suggestionProvider, fieldCheckers, undoManager);
         } else if (fieldProperties.contains(FieldProperty.YES_NO)) {
@@ -181,7 +180,19 @@ public class FieldEditors {
         }
     }
 
-    private static SuggestionProvider<?> getSuggestionProvider(
+    public static FieldCheckers createFieldCheckers(
+            BibDatabaseContext databaseContext,
+            JournalAbbreviationRepository journalAbbreviationRepository,
+            GuiPreferences preferences) {
+        return new FieldCheckers(
+                databaseContext,
+                preferences.getFilePreferences(),
+                journalAbbreviationRepository,
+                preferences.getEntryEditorPreferences().shouldAllowIntegerEditionBibtex(),
+                preferences.getCitationKeyPatternPreferences().getUnwantedCharacters());
+    }
+
+    public static SuggestionProvider<?> getSuggestionProvider(
             Field field, SuggestionProviders suggestionProviders, MetaData metaData) {
         SuggestionProvider<?> suggestionProvider = suggestionProviders.getForField(field);
 

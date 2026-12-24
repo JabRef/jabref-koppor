@@ -6,7 +6,6 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.jabref.model.entry.field.Field;
 import org.jabref.model.entry.field.StandardField;
-import org.jspecify.annotations.NonNull;
 
 public class ISSN implements Identifier {
 
@@ -15,7 +14,7 @@ public class ISSN implements Identifier {
 
     private final String issnString;
 
-    public ISSN(@NonNull String issnString) {
+    public ISSN(String issnString) {
         this.issnString = issnString.trim();
     }
 

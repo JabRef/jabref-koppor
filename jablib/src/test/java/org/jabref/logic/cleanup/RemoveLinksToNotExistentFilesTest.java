@@ -164,7 +164,7 @@ class RemoveLinksToNotExistentFilesTest {
         // There is only one linked file in entry
         entry.setField(StandardField.FILE, FileFieldWriter.getStringRepresentation(fileField));
         FieldChange expectedChange =
-                new FieldChange(entry, StandardField.FILE, FileFieldWriter.getStringRepresentation(fileField), null);
+                new FieldChange(entry, StandardField.FILE, FileFieldWriter.getStringRepresentation(fileField), "");
         BibEntry expectedEntry = new BibEntry(StandardEntryType.Article)
                 .withField(StandardField.AUTHOR, "Shatakshi Sharma and Bhim Singh and Sukumar Mishra")
                 .withField(StandardField.DATE, "April 2020")

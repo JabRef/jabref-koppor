@@ -17,7 +17,7 @@ import org.jabref.model.entry.field.InternalField;
 import org.jabref.model.entry.types.EntryType;
 import org.jabref.model.entry.types.EntryTypeFactory;
 import org.jabref.model.util.ListUtil;
-import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
 /// Matches entries if a given field contains a specified word.
 @AllowedToUseLogic("Uses StringUtil temporarily")
@@ -68,7 +68,7 @@ public class WordKeywordGroup extends KeywordGroup implements GroupEntryChanger 
     }
 
     @Override
-    public List<FieldChange> add(@NonNull Collection<BibEntry> entriesToAdd) {
+    public List<FieldChange> add(Collection<BibEntry> entriesToAdd) {
         List<FieldChange> changes = new ArrayList<>();
         for (BibEntry entry : new ArrayList<>(entriesToAdd)) {
             if (!contains(entry)) {
@@ -83,7 +83,7 @@ public class WordKeywordGroup extends KeywordGroup implements GroupEntryChanger 
     }
 
     @Override
-    public List<FieldChange> remove(@NonNull List<BibEntry> entriesToRemove) {
+    public List<FieldChange> remove(List<BibEntry> entriesToRemove) {
         List<FieldChange> changes = new ArrayList<>();
         for (BibEntry entry : new ArrayList<>(entriesToRemove)) {
             if (contains(entry)) {
@@ -98,7 +98,7 @@ public class WordKeywordGroup extends KeywordGroup implements GroupEntryChanger 
     }
 
     @Override
-    public boolean equals(Object o) {
+    public boolean equals(@Nullable Object o) {
         if (this == o) {
             return true;
         }
@@ -107,7 +107,11 @@ public class WordKeywordGroup extends KeywordGroup implements GroupEntryChanger 
         }
         return Objects.equals(getName(), other.getName())
                 && Objects.equals(getHierarchicalContext(), other.getHierarchicalContext())
-                && Objects.equals(searchField, other.searchField)
+                && hasSameAssignmentRule(other);
+    }
+
+    boolean hasSameAssignmentRule(WordKeywordGroup other) {
+        return Objects.equals(searchField, other.searchField)
                 && Objects.equals(searchExpression, other.searchExpression)
                 && Objects.equals(caseSensitive, other.caseSensitive)
                 && Objects.equals(keywordSeparator, other.keywordSeparator)

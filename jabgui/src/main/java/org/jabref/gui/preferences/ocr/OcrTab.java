@@ -63,7 +63,9 @@ public class OcrTab extends AbstractPreferenceTabView<OcrTabViewModel> {
                 Localization.lang("Auto-detect the engine's path"),
                 viewModel::autoDetectEnginePath);
         Button browseButton = ControlHelper.narrowIconButton(
-                IconTheme.JabRefIcons.FOLDER, Localization.lang("Browse engine path"), viewModel::browseEnginePath);
+                IconTheme.JabRefIcons.FOLDER,
+                Localization.lang("Browse engine path"),
+                () -> viewModel.browseEnginePath(this.getContent().getScene().getWindow()));
 
         HBox row = new HBox(
                 8.0, new Label(Localization.lang("Engine path")), ocrEnginePath, browseButton, autoDetectButton);

@@ -2,6 +2,7 @@ package org.jabref.model.groups;
 
 import java.util.Objects;
 import org.jabref.model.entry.field.Field;
+import org.jspecify.annotations.Nullable;
 
 /// Matches entries based on a search phrase relative to the content in a specified field.
 public abstract class KeywordGroup extends AbstractGroup {
@@ -39,7 +40,7 @@ public abstract class KeywordGroup extends AbstractGroup {
     }
 
     @Override
-    public boolean equals(Object o) {
+    public boolean equals(@Nullable Object o) {
         if (this == o) {
             return true;
         }

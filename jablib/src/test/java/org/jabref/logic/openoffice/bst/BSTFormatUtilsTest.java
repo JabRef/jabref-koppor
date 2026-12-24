@@ -2,8 +2,10 @@ package org.jabref.logic.openoffice.bst;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTimeout;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Duration;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -41,6 +43,57 @@ class BSTFormatUtilsTest {
     @Test
     void normalizeBibItemLabelReplacesStandaloneEtalcharMacro() {
         assertEquals("TLY+21", BSTFormatUtils.normalizeBibItemLabel("TLY\\etalchar{+}21"));
+    }
+
+    @ParameterizedTest
+    @MethodSource
+    void stripBibliographyStructure(String bibItemLatex, String expected) {
+        assertEquals(expected, BSTFormatUtils.stripBibliographyStructure(bibItemLatex));
+    }
+
+    static Stream<Arguments> stripBibliographyStructure() {
+        return Stream.of(
+                Arguments.of("Text.\n\\end{thebibliography}", "Text.\n"),
+                Arguments.of("""
+                    1--11\\relax
+                    \\mciteBstWouldAddEndPuncttrue
+                    \\mciteSetBstMidEndSepPunct{\\mcitedefaultmidpunct}
+                    {\\mcitedefaultendpunct}{\\mcitedefaultseppunct}\\relax
+                    \\EndOfBibitem
+                    \\end{mcitethebibliography}\
+                    """, "1--11.\n"),
+                Arguments.of("""
+                    1--11\\relax
+                    \\mciteBstWouldAddEndPuncttrue
+                    \\mciteSetBstMidEndSepPunct{\\mcitedefaultmidpunct}
+                    {;}{\\mcitedefaultseppunct}\\relax
+                    \\EndOfBibitem\
+                    """, "1--11;"));
+    }
+
+    @Test
+    void stripBibliographyStructureHandlesLongWhitespaceQuickly() {
+        String longWhitespace = " ".repeat(100_000) + "x";
+
+        String result =
+                assertTimeout(Duration.ofSeconds(2), () -> BSTFormatUtils.stripBibliographyStructure(longWhitespace));
+
+        assertEquals(longWhitespace, result);
+    }
+
+    @ParameterizedTest
+    @MethodSource
+    void normalizeBibItemLabelPreservesDisambiguationAndUnsupportedCommands(String label, String expected) {
+        assertEquals(expected, BSTFormatUtils.normalizeBibItemLabel(label));
+    }
+
+    static Stream<Arguments> normalizeBibItemLabelPreservesDisambiguationAndUnsupportedCommands() {
+        return Stream.of(
+                Arguments.of("ABC20a", "ABC20a"),
+                Arguments.of("{ABC}20b", "{ABC}20b"),
+                Arguments.of("TLY{\\etalchar{+}}21a", "TLY+21a"),
+                Arguments.of("TLY\\etalchar{+}21b", "TLY+21b"),
+                Arguments.of("\\protect\\astroncite{Tan et al.}{2021}", "\\protect\\astroncite{Tan et al.}{2021}"));
     }
 
     @Test

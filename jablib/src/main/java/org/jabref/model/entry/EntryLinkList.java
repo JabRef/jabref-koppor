@@ -3,20 +3,18 @@ package org.jabref.model.entry;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
-import org.jabref.architecture.AllowedToUseLogic;
-import org.jabref.logic.util.strings.StringUtil;
 import org.jabref.model.database.BibDatabase;
+import org.jspecify.annotations.Nullable;
 
-@AllowedToUseLogic("Uses StringUtil temporarily")
 public class EntryLinkList {
 
     public static final String SEPARATOR = ",";
 
     private EntryLinkList() {}
 
-    public static List<ParsedEntryLink> parse(String fieldValue, BibDatabase database) {
+    public static List<ParsedEntryLink> parse(@Nullable String fieldValue, BibDatabase database) {
         List<ParsedEntryLink> result = new ArrayList<>();
-        if (!StringUtil.isNullOrEmpty(fieldValue)) {
+        if ((fieldValue != null) && !fieldValue.isEmpty()) {
             String[] entries = fieldValue.split(SEPARATOR);
             for (String entry : entries) {
                 result.add(new ParsedEntryLink(entry, database));

@@ -22,6 +22,7 @@ import javafx.collections.ListChangeListener;
 import javafx.collections.ObservableList;
 import org.jabref.gui.DialogService;
 import org.jabref.gui.autocompleter.SuggestionProvider;
+import org.jabref.gui.desktop.os.NativeDesktop;
 import org.jabref.gui.externalfiles.AutoSetFileLinksUtil;
 import org.jabref.gui.externalfiletype.ExternalFileType;
 import org.jabref.gui.externalfiletype.ExternalFileTypes;
@@ -61,6 +62,7 @@ public class LinkedFilesEditorViewModel extends AbstractEditorViewModel {
     private final BibDatabaseContext databaseContext;
     private final TaskExecutor taskExecutor;
     private final GuiPreferences preferences;
+    private final NativeDesktop nativeDesktop;
 
     public LinkedFilesEditorViewModel(
             Field field,
@@ -70,7 +72,8 @@ public class LinkedFilesEditorViewModel extends AbstractEditorViewModel {
             TaskExecutor taskExecutor,
             FieldCheckers fieldCheckers,
             GuiPreferences preferences,
-            UndoManager undoManager) {
+            UndoManager undoManager,
+            NativeDesktop nativeDesktop) {
 
         super(field, suggestionProvider, fieldCheckers, undoManager);
 
@@ -78,6 +81,7 @@ public class LinkedFilesEditorViewModel extends AbstractEditorViewModel {
         this.databaseContext = databaseContext;
         this.taskExecutor = taskExecutor;
         this.preferences = preferences;
+        this.nativeDesktop = nativeDesktop;
 
         BindingsHelper.bindContentBidirectional(
                 files, text, LinkedFilesEditorViewModel::getStringRepresentation, this::parseToFileViewModel);
@@ -144,7 +148,7 @@ public class LinkedFilesEditorViewModel extends AbstractEditorViewModel {
     private List<LinkedFileViewModel> parseToFileViewModel(String stringValue) {
         return FileFieldParser.parse(stringValue).stream()
                 .map(linkedFile -> new LinkedFileViewModel(
-                        linkedFile, entry, databaseContext, taskExecutor, dialogService, preferences))
+                        linkedFile, entry, databaseContext, taskExecutor, dialogService, preferences, nativeDesktop))
                 .collect(Collectors.toList());
     }
 
@@ -157,8 +161,8 @@ public class LinkedFilesEditorViewModel extends AbstractEditorViewModel {
     }
 
     public void addNewLinkedFile(LinkedFile linkedFile) {
-        files.add(
-                new LinkedFileViewModel(linkedFile, entry, databaseContext, taskExecutor, dialogService, preferences));
+        files.add(new LinkedFileViewModel(
+                linkedFile, entry, databaseContext, taskExecutor, dialogService, preferences, nativeDesktop));
     }
 
     /// For the linked-file context menu, whose actions record into this library's journal.
@@ -198,7 +202,7 @@ public class LinkedFilesEditorViewModel extends AbstractEditorViewModel {
             Collection<LinkedFile> linkedFiles = util.findAssociatedNotLinkedFiles(entry);
             for (LinkedFile linkedFile : linkedFiles) {
                 LinkedFileViewModel newLinkedFile = new LinkedFileViewModel(
-                        linkedFile, entry, databaseContext, taskExecutor, dialogService, preferences);
+                        linkedFile, entry, databaseContext, taskExecutor, dialogService, preferences, nativeDesktop);
                 newLinkedFile.markAsAutomaticallyFound();
                 result.add(newLinkedFile);
             }
@@ -257,7 +261,13 @@ public class LinkedFilesEditorViewModel extends AbstractEditorViewModel {
 
     private void addFromURLAndDownload(URL url, Map<String, String> headers) {
         LinkedFileViewModel onlineFile = new LinkedFileViewModel(
-                new LinkedFile(url, ""), entry, databaseContext, taskExecutor, dialogService, preferences);
+                new LinkedFile(url, ""),
+                entry,
+                databaseContext,
+                taskExecutor,
+                dialogService,
+                preferences,
+                nativeDesktop);
         files.add(onlineFile);
         onlineFile.download(true, headers, undoManager);
     }

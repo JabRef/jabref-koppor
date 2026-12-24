@@ -5,6 +5,7 @@ import java.util.Objects;
 import org.jabref.architecture.AllowedToUseLogic;
 import org.jabref.logic.util.strings.StringUtil;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
 /// Can be created using [org.jabref.model.entry.types.EntryTypeFactory#parse]
 @AllowedToUseLogic("Uses StringUtil temporarily")
@@ -31,7 +32,7 @@ public class UnknownEntryType implements EntryType {
     }
 
     @Override
-    public boolean equals(Object o) {
+    public boolean equals(@Nullable Object o) {
         if (this == o) {
             return true;
         }

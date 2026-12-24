@@ -20,7 +20,6 @@ import org.apache.xmpbox.XMPMetadata;
 import org.apache.xmpbox.schema.DublinCoreSchema;
 import org.apache.xmpbox.xml.XmpSerializer;
 import org.jabref.logic.exporter.AtomicFileOutputStream;
-import org.jabref.logic.formatter.casechanger.UnprotectTermsFormatter;
 import org.jabref.model.database.BibDatabase;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.field.Field;
@@ -41,7 +40,6 @@ public class XmpUtilWriter {
 
     private static final XmpUtilShared XMP_UTIL_SHARED = new XmpUtilShared();
 
-    private final UnprotectTermsFormatter unprotectTermsFormatter = new UnprotectTermsFormatter();
     private final XmpPreferences xmpPreferences;
 
     public XmpUtilWriter(XmpPreferences xmpPreferences) {
@@ -208,14 +206,13 @@ public class XmpUtilWriter {
             }
 
             // LaTeX content is removed from the string for "standard" fields in the PDF
-            String value =
-                    unprotectTermsFormatter.format(resolvedEntry.getField(field).orElse(""));
+            String value = resolvedEntry.getField(field).orElseThrow();
 
             switch (field) {
-                case StandardField.AUTHOR -> di.setAuthor(value);
-                case StandardField.TITLE -> di.setTitle(value);
-                case StandardField.KEYWORDS -> di.setKeywords(value);
-                case StandardField.ABSTRACT -> di.setSubject(value);
+                case StandardField.AUTHOR -> di.setAuthor(XmpUtilShared.toPlainText(value));
+                case StandardField.TITLE -> di.setTitle(XmpUtilShared.toPlainText(value));
+                case StandardField.KEYWORDS -> di.setKeywords(XmpUtilShared.toPlainText(value));
+                case StandardField.ABSTRACT -> di.setSubject(XmpUtilShared.toPlainText(value));
                 case StandardField.FILE -> {
                     // do not write file field
                 }

@@ -10,6 +10,7 @@ import org.jabref.model.undo.UndoableRemoveEntries;
 
 public final class EntryDelete extends DatabaseChange {
     private final BibEntry deletedEntry;
+    private final BibEntry deletedEntrySnapshot;
 
     public EntryDelete(
             BibEntry deletedEntry,
@@ -17,10 +18,17 @@ public final class EntryDelete extends DatabaseChange {
             DatabaseChangeResolverFactory databaseChangeResolverFactory) {
         super(databaseContext, databaseChangeResolverFactory);
         this.deletedEntry = deletedEntry;
+        this.deletedEntrySnapshot = new BibEntry(deletedEntry);
         setChangeName(deletedEntry
                 .getCitationKey()
                 .map(key -> Localization.lang("Deleted entry '%0'", key))
                 .orElse(Localization.lang("Deleted entry")));
+    }
+
+    // [impl->req~ux.external-library-changes.refused-changes~1]
+    @Override
+    protected boolean isOutdated() {
+        return !isInLibraryWithContent(deletedEntry, deletedEntrySnapshot);
     }
 
     @Override

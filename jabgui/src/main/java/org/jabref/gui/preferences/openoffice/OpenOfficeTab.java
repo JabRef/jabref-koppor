@@ -56,7 +56,9 @@ public class OpenOfficeTab extends AbstractPreferenceTabView<OpenOfficeTabViewMo
         HBox.setHgrow(pandocPath, Priority.ALWAYS);
 
         Button browseButton = ControlHelper.narrowIconButton(
-                IconTheme.JabRefIcons.FOLDER, Localization.lang("Browse pandoc path"), viewModel::browsePandocPath);
+                IconTheme.JabRefIcons.FOLDER,
+                Localization.lang("Browse pandoc path"),
+                () -> viewModel.browsePandocPath(this.getContent().getScene().getWindow()));
 
         Button autoDetectButton = ControlHelper.narrowIconButton(
                 IconTheme.JabRefIcons.SEARCH,

@@ -6,6 +6,7 @@ import de.saxsys.mvvmfx.utils.validation.ValidationStatus;
 import de.saxsys.mvvmfx.utils.validation.Validator;
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Optional;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.SimpleBooleanProperty;
@@ -15,6 +16,8 @@ import org.eclipse.jgit.api.errors.GitAPIException;
 import org.jabref.gui.AbstractViewModel;
 import org.jabref.gui.DialogService;
 import org.jabref.gui.StateManager;
+import org.jabref.gui.collab.DatabaseChange;
+import org.jabref.gui.collab.DatabaseChangeList;
 import org.jabref.logic.JabRefException;
 import org.jabref.logic.git.GitHandler;
 import org.jabref.logic.git.GitSyncService;
@@ -31,6 +34,7 @@ import org.jabref.logic.util.BackgroundTask;
 import org.jabref.logic.util.TaskExecutor;
 import org.jabref.logic.util.strings.StringUtil;
 import org.jabref.model.database.BibDatabaseContext;
+import org.jabref.model.entry.BibEntryTypesManager;
 import org.jabref.model.util.FileUpdateMonitor;
 import org.jspecify.annotations.NullMarked;
 import org.slf4j.Logger;
@@ -46,6 +50,7 @@ public class GitCommitDialogViewModel extends AbstractViewModel {
     private final TaskExecutor taskExecutor;
     private final GitHandlerRegistry gitHandlerRegistry;
     private final ImportFormatPreferences importFormatPreferences;
+    private final BibEntryTypesManager entryTypesManager;
     private final FileUpdateMonitor fileUpdateMonitor;
 
     private final StringProperty commitMessage = new SimpleStringProperty("");
@@ -59,12 +64,14 @@ public class GitCommitDialogViewModel extends AbstractViewModel {
             TaskExecutor taskExecutor,
             GitHandlerRegistry gitHandlerRegistry,
             ImportFormatPreferences importFormatPreferences,
+            BibEntryTypesManager entryTypesManager,
             FileUpdateMonitor fileUpdateMonitor) {
         this.stateManager = stateManager;
         this.dialogService = dialogService;
         this.taskExecutor = taskExecutor;
         this.gitHandlerRegistry = gitHandlerRegistry;
         this.importFormatPreferences = importFormatPreferences;
+        this.entryTypesManager = entryTypesManager;
         this.fileUpdateMonitor = fileUpdateMonitor;
 
         this.commitMessageValidator = new FunctionBasedValidator<>(
@@ -132,8 +139,14 @@ public class GitCommitDialogViewModel extends AbstractViewModel {
         return StringUtil.isBlank(message) ? Localization.lang("Update references") : message;
     }
 
-    public BackgroundTask<DiffDatabases> diffTask() {
-        return BackgroundTask.wrap(this::computeDiffDatabases);
+    // [impl->req~ux.library-comparison.background~1]
+    public BackgroundTask<DiffPreview> diffTask() {
+        return BackgroundTask.wrap(() -> {
+            DiffDatabases databases = computeDiffDatabases();
+            List<DatabaseChange> changes = DatabaseChangeList.compareAndGetChanges(
+                    databases.headDatabase(), databases.workingTreeDatabase(), entryTypesManager, null);
+            return new DiffPreview(databases, changes);
+        });
     }
 
     private DiffDatabases computeDiffDatabases() throws JabRefException, IOException {
@@ -147,6 +160,8 @@ public class GitCommitDialogViewModel extends AbstractViewModel {
                 trackedFile.bibFilePath(), importFormatPreferences, fileUpdateMonitor);
         return new DiffDatabases(headDatabase, workingTreeDatabase);
     }
+
+    public record DiffPreview(DiffDatabases databases, List<DatabaseChange> changes) {}
 
     public record DiffDatabases(BibDatabaseContext headDatabase, BibDatabaseContext workingTreeDatabase) {}
 
@@ -303,7 +318,8 @@ public class GitCommitDialogViewModel extends AbstractViewModel {
 
     private Optional<String> generateCommitMessage() throws JabRefException, IOException {
         DiffDatabases diffDatabases = computeDiffDatabases();
-        return GitCommitMessageGenerator.generate(diffDatabases.headDatabase(), diffDatabases.workingTreeDatabase());
+        return GitCommitMessageGenerator.generate(
+                diffDatabases.headDatabase(), diffDatabases.workingTreeDatabase(), entryTypesManager);
     }
 
     /// Set the generated git commit messages

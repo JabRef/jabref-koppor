@@ -3,15 +3,13 @@ package org.jabref.gui.git;
 import com.airhacks.afterburner.views.ViewLoader;
 import de.saxsys.mvvmfx.utils.validation.visualization.ControlsFxVisualizer;
 import jakarta.inject.Inject;
-import java.util.List;
 import javafx.application.Platform;
 import javafx.fxml.FXML;
+import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.TextArea;
 import org.jabref.gui.DialogService;
 import org.jabref.gui.StateManager;
-import org.jabref.gui.collab.DatabaseChange;
-import org.jabref.gui.collab.DatabaseChangeList;
 import org.jabref.gui.preferences.GuiPreferences;
 import org.jabref.gui.util.BaseDialog;
 import org.jabref.gui.util.ControlHelper;
@@ -19,6 +17,7 @@ import org.jabref.gui.util.IconValidationDecorator;
 import org.jabref.logic.git.util.GitHandlerRegistry;
 import org.jabref.logic.l10n.Localization;
 import org.jabref.logic.util.TaskExecutor;
+import org.jabref.model.entry.BibEntryTypesManager;
 import org.jabref.model.util.FileUpdateMonitor;
 
 public class GitCommitDialogView extends BaseDialog<Void> {
@@ -53,6 +52,9 @@ public class GitCommitDialogView extends BaseDialog<Void> {
     private GuiPreferences preferences;
 
     @Inject
+    private BibEntryTypesManager entryTypesManager;
+
+    @Inject
     private FileUpdateMonitor fileUpdateMonitor;
 
     private final ControlsFxVisualizer visualizer = new ControlsFxVisualizer();
@@ -71,6 +73,7 @@ public class GitCommitDialogView extends BaseDialog<Void> {
                 taskExecutor,
                 gitHandlerRegistry,
                 preferences.getImportFormatPreferences(),
+                entryTypesManager,
                 fileUpdateMonitor);
 
         commitMessage.textProperty().bindBidirectional(viewModel.commitMessageProperty());
@@ -98,19 +101,25 @@ public class GitCommitDialogView extends BaseDialog<Void> {
     // [impl->req~git.commit.preview-current-library~1]
     @FXML
     private void showDiff() {
-        viewModel
+        var task = viewModel
                 .diffTask()
                 .onSuccess(this::openDiffDialog)
-                .onFailure(ex ->
-                        dialogService.showErrorDialogAndWait(Localization.lang("Git diff failed"), ex.getMessage(), ex))
-                .executeWith(taskExecutor);
+                .onFailure(ex -> dialogService.showErrorDialogAndWait(
+                        Localization.lang("Git diff failed"), ex.getMessage(), ex));
+        ControlHelper.executeWithProgress(
+                (Button) getDialogPane().lookupButton(showDiffButtonType),
+                Localization.lang("Calculating differences..."),
+                task,
+                taskExecutor);
     }
 
-    private void openDiffDialog(GitCommitDialogViewModel.DiffDatabases diffDatabases) {
-        List<DatabaseChange> changes = DatabaseChangeList.compareAndGetChanges(
-                diffDatabases.headDatabase(), diffDatabases.workingTreeDatabase(), null);
-
-        dialogService.showCustomDialogAndWait(
-                new GitDiffDialogView(changes, diffDatabases.headDatabase(), diffDatabases.workingTreeDatabase()));
+    private void openDiffDialog(GitCommitDialogViewModel.DiffPreview preview) {
+        if (!isShowing()) {
+            return;
+        }
+        dialogService.showCustomDialogAndWait(new GitDiffDialogView(
+                preview.changes(),
+                preview.databases().headDatabase(),
+                preview.databases().workingTreeDatabase()));
     }
 }

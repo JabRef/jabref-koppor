@@ -3,6 +3,7 @@ package org.jabref.gui.exporter;
 import java.nio.file.Path;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.StringProperty;
+import javafx.stage.Window;
 import org.jabref.gui.AbstractViewModel;
 import org.jabref.gui.DialogService;
 import org.jabref.gui.util.FileDialogConfiguration;
@@ -68,7 +69,7 @@ public class CreateModifyExporterDialogViewModel extends AbstractViewModel {
         return new ExporterViewModel(format);
     }
 
-    public void browse() {
+    public void browse(Window owner) {
         String fileDir = layoutFile.getValue().isEmpty()
                 ? preferences.getExportPreferences().getExportWorkingDirectory().toString()
                 : layoutFile.getValue();
@@ -79,7 +80,7 @@ public class CreateModifyExporterDialogViewModel extends AbstractViewModel {
                 .withInitialDirectory(fileDir)
                 .build();
         dialogService
-                .showFileOpenDialog(fileDialogConfiguration)
+                .showFileOpenDialog(fileDialogConfiguration, owner)
                 .ifPresent(f -> layoutFile.set(f.toAbsolutePath().toString()));
     }
 

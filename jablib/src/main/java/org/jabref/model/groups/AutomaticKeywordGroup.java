@@ -9,6 +9,7 @@ import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.Keyword;
 import org.jabref.model.entry.KeywordList;
 import org.jabref.model.entry.field.Field;
+import org.jspecify.annotations.Nullable;
 
 @AllowedToUseLogic("Uses StringUtil temporarily")
 public class AutomaticKeywordGroup extends AutomaticGroup {
@@ -53,7 +54,7 @@ public class AutomaticKeywordGroup extends AutomaticGroup {
     }
 
     @Override
-    public boolean equals(Object o) {
+    public boolean equals(@Nullable Object o) {
         if (this == o) {
             return true;
         }

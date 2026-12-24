@@ -23,7 +23,11 @@ import org.jabref.model.database.BibDatabase;
 import org.jabref.model.database.BibDatabaseContext;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.BibEntryPreferences;
+import org.jabref.model.entry.field.StandardField;
 import org.jabref.model.groups.AbstractGroup;
+import org.jabref.model.groups.AutomaticDateGroup;
+import org.jabref.model.groups.AutomaticPersonsGroup;
+import org.jabref.model.groups.DateGranularity;
 import org.jabref.model.groups.ExplicitGroup;
 import org.jabref.model.groups.GroupHierarchyType;
 import org.jabref.model.metadata.MetaData;
@@ -175,5 +179,26 @@ class GroupDialogViewModelTest {
 
         assertInstanceOf(ExplicitGroup.class, resultingGroup);
         assertTrue(resultingGroup.containsAll(List.of(firstEntry, secondEntry)));
+    }
+
+    @Test
+    void changingAnExistingGroupToADateGroupUsesTheDateDefaults() {
+        AbstractGroup personsGroup =
+                new AutomaticPersonsGroup("Group", GroupHierarchyType.INDEPENDENT, StandardField.AUTHOR);
+        viewModel = new GroupDialogViewModel(
+                dialogService,
+                bibDatabaseContext,
+                preferences,
+                personsGroup,
+                null,
+                new DummyFileUpdateMonitor(),
+                stateManager);
+        viewModel.typeAutoProperty().set(false);
+        viewModel.dateRadioButtonSelectedProperty().set(true);
+
+        assertEquals(
+                new AutomaticDateGroup(
+                        "Group", GroupHierarchyType.INDEPENDENT, StandardField.DATE, DateGranularity.YEAR),
+                viewModel.resultConverter(ButtonType.OK));
     }
 }

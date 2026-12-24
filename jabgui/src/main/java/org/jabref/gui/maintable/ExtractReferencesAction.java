@@ -173,7 +173,7 @@ public class ExtractReferencesAction extends SimpleCommand {
                 .applyEdit(new UndoableFieldChange(
                         currentEntry,
                         StandardField.CITES,
-                        currentEntry.getField(StandardField.CITES).orElse(null),
+                        currentEntry.getField(StandardField.CITES).orElse(""),
                         cites)));
     }
 

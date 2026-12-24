@@ -14,6 +14,8 @@ import org.jabref.gui.DialogService;
 import org.jabref.gui.keyboard.KeyBinding;
 import org.jabref.gui.keyboard.KeyBindingRepository;
 import org.jabref.gui.preferences.GuiPreferences;
+import org.jabref.gui.preferences.keybindings.presets.BashKeyBindingPreset;
+import org.jabref.gui.preferences.keybindings.presets.MacOsKeyBindingPreset;
 import org.jabref.logic.preferences.CliPreferences;
 import org.jabref.support.DisabledOnCIServer;
 import org.junit.jupiter.api.Test;
@@ -21,6 +23,22 @@ import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 
 class KeyBindingViewModelTest {
+
+    @Test
+    void macOsPresetClearsBashBindingsAndPreservesConflictingCustomShortcut() {
+        KeyBindingRepository repository = new KeyBindingRepository();
+        repository.put(KeyBinding.CLEANUP, "ctrl+A");
+        KeyBindingsTabViewModel viewModel = new KeyBindingsTabViewModel(repository, mock(DialogService.class));
+
+        viewModel.loadPreset(new BashKeyBindingPreset());
+        viewModel.loadPreset(new MacOsKeyBindingPreset());
+
+        assertEquals(Optional.of("ctrl+A"), viewModel.getKeyBindingRepository().get(KeyBinding.CLEANUP));
+        assertEquals(Optional.of(""), viewModel.getKeyBindingRepository().get(KeyBinding.EDITOR_BEGINNING));
+        assertEquals(Optional.of(""), viewModel.getKeyBindingRepository().get(KeyBinding.EDITOR_WORD_FORWARD));
+        assertEquals(
+                Optional.of("ctrl+T"), viewModel.getKeyBindingRepository().get(KeyBinding.EDITOR_TRANSPOSE_CHARACTERS));
+    }
 
     @Test
     @DisabledOnCIServer("locally runs fine")
@@ -92,14 +110,15 @@ class KeyBindingViewModelTest {
                 new KeyBindingViewModel(viewModel.getKeyBindingRepository(), binding, binding.getDefaultKeyBinding());
         viewModel.selectedKeyBindingProperty().set(Optional.of(selectedVM));
 
-        KeyEvent event = new KeyEvent(KeyEvent.KEY_PRESSED, "L", "L", KeyCode.L, true, false, false, true);
+        // Shift+Shortcut+J is not used by any default binding, so the duplicate warning does not interfere
+        KeyEvent event = new KeyEvent(KeyEvent.KEY_PRESSED, "J", "J", KeyCode.J, true, false, false, true);
 
         viewModel.setNewBindingForCurrent(event);
 
         viewModel.storeSettings();
 
         Optional<String> saved = liveRepo.get(binding);
-        assertEquals(Optional.of("shortcut+shift+L"), saved);
+        assertEquals(Optional.of("shortcut+shift+J"), saved);
     }
 
     @Test
@@ -115,15 +134,16 @@ class KeyBindingViewModelTest {
                 new KeyBindingViewModel(viewModel.getKeyBindingRepository(), binding, binding.getDefaultKeyBinding());
         viewModel.selectedKeyBindingProperty().set(Optional.of(selectedVM));
 
-        // Control (distinct from Shortcut/Cmd on macOS) held with 'A', no other modifiers
-        KeyEvent event = new KeyEvent(KeyEvent.KEY_PRESSED, "A", "A", KeyCode.A, false, true, false, false);
+        // Control (distinct from Shortcut/Cmd on macOS) held with 'J', no other modifiers.
+        // 'J' is used, because Control plus most other letters are default macOS text-editing shortcuts
+        KeyEvent event = new KeyEvent(KeyEvent.KEY_PRESSED, "J", "J", KeyCode.J, false, true, false, false);
 
         viewModel.setNewBindingForCurrent(event);
 
         viewModel.storeSettings();
 
         Optional<String> saved = liveRepo.get(binding);
-        assertEquals(Optional.of("ctrl+A"), saved);
+        assertEquals(Optional.of("ctrl+J"), saved);
     }
 
     @Test

@@ -3,12 +3,15 @@ package org.jabref.model.groups;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.jabref.model.FieldChange;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.field.StandardField;
@@ -202,6 +205,35 @@ public class GroupTreeNodeTest {
         node.setGroup(newGroup, true, true, entries);
 
         assertEquals(newGroup, node.getGroup());
+    }
+
+    @Test
+    void setGroupNotifiesParentAboutDescendantChange() {
+        GroupTreeNode root = GroupTreeNode.fromGroup(new ExplicitGroup("Root", GroupHierarchyType.INDEPENDENT, ','));
+        GroupTreeNode child = root.addSubgroup(new ExplicitGroup("OldGroup", GroupHierarchyType.INDEPENDENT, ','));
+
+        AtomicInteger descendantChanges = new AtomicInteger();
+        root.subscribeToDescendantChanged(_ -> descendantChanges.incrementAndGet());
+
+        child.setGroup(new ExplicitGroup("NewGroup", GroupHierarchyType.INDEPENDENT, ','));
+        assertEquals(1, descendantChanges.get());
+    }
+
+    @Test
+    // [utest->req~groups.edit.preserve-unchanged-assignments~1]
+    void setGroupChangesColorAndIconWithoutScanningEntries() {
+        ExplicitGroup original = new ExplicitGroup("Books", GroupHierarchyType.INDEPENDENT, ',');
+        GroupTreeNode node = GroupTreeNode.fromGroup(original);
+        AbstractGroup replacement = original.deepCopy();
+        replacement.setColor("#445566");
+        replacement.setIconName("book");
+        BibEntry member = new BibEntry().withField(StandardField.GROUPS, "Books, Other");
+        List<BibEntry> libraryEntries = spy(new ArrayList<>(List.of(member)));
+
+        assertEquals(List.of(), node.setGroup(replacement, true, true, libraryEntries));
+        assertEquals(replacement, node.getGroup());
+        assertEquals(Optional.of("Books, Other"), member.getField(StandardField.GROUPS));
+        verifyNoInteractions(libraryEntries);
     }
 
     @Test

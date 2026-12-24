@@ -1,7 +1,7 @@
 ///usr/bin/env jbang "$0" "$@" ; exit $?
 //JAVA 21+
 //RUNTIME_OPTIONS --enable-native-access=ALL-UNNAMED
-//DEPS org.eclipse.jgit:org.eclipse.jgit.pgm:7.8.1.202611041320-r
+//DEPS org.eclipse.jgit:org.eclipse.jgit.pgm:8.0.0.202612020050-r
 
 import java.nio.file.Files;
 import java.nio.file.Path;

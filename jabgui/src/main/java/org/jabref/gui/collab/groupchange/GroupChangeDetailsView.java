@@ -3,13 +3,12 @@ package org.jabref.gui.collab.groupchange;
 import java.util.Optional;
 import javafx.geometry.Orientation;
 import javafx.scene.control.Label;
-import javafx.scene.control.ScrollPane;
 import javafx.scene.control.SplitPane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
-import org.fxmisc.richtext.StyleClassedTextArea;
 import org.jabref.gui.collab.DatabaseChangeDetailsView;
 import org.jabref.gui.mergeentries.threewaymerge.diffhighlighter.DiffHighlighter;
+import org.jabref.gui.mergeentries.threewaymerge.diffhighlighter.DiffTextArea;
 import org.jabref.gui.mergeentries.threewaymerge.diffhighlighter.SplitDiffHighlighter;
 import org.jabref.gui.theme.StyleClasses;
 import org.jabref.logic.l10n.Localization;
@@ -41,8 +40,8 @@ public final class GroupChangeDetailsView extends DatabaseChangeDetailsView {
         label.setWrapText(true);
 
         SplitPane diffPane = createGroupDiffSplitPane(
-                Optional.ofNullable(groupChange.getGroupDiff().getOriginalGroupRoot()),
-                Optional.ofNullable(groupChange.getGroupDiff().getNewGroupRoot()),
+                groupChange.getGroupDiff().originalGroupRoot(),
+                groupChange.getGroupDiff().newGroupRoot(),
                 leftLabelText,
                 rightLabelText,
                 diffMethod);
@@ -60,8 +59,8 @@ public final class GroupChangeDetailsView extends DatabaseChangeDetailsView {
             String leftLabelText,
             String rightLabelText,
             DiffHighlighter.BasicDiffMethod diffMethod) {
-        StyleClassedTextArea jabrefTextArea = createConfiguredTextArea();
-        StyleClassedTextArea diskTextArea = createConfiguredTextArea();
+        DiffTextArea jabrefTextArea = createConfiguredTextArea();
+        DiffTextArea diskTextArea = createConfiguredTextArea();
 
         String jabRefContent = originalGroups
                 .map(GroupChangeDetailsView::convertGroupTreeToString)
@@ -69,28 +68,25 @@ public final class GroupChangeDetailsView extends DatabaseChangeDetailsView {
         String diskContent =
                 newGroups.map(GroupChangeDetailsView::convertGroupTreeToString).orElse("");
 
-        jabrefTextArea.replaceText(jabRefContent);
-        diskTextArea.replaceText(diskContent);
+        jabrefTextArea.setText(jabRefContent);
+        diskTextArea.setText(diskContent);
 
         if (originalGroups.isEmpty()) {
-            diskTextArea.setStyleClass(0, diskContent.length(), "addition");
+            diskTextArea.highlight(0, diskTextArea.getText().length(), DiffTextArea.ADDITION);
         } else {
             SplitDiffHighlighter highlighter = new SplitDiffHighlighter(jabrefTextArea, diskTextArea, diffMethod);
             highlighter.highlight();
         }
-
-        ScrollPane leftScrollPane = createScrollPane(jabrefTextArea);
-        ScrollPane rightScrollPane = createScrollPane(diskTextArea);
 
         Label inJabRef = new Label(leftLabelText);
         inJabRef.getStyleClass().addAll(StyleClasses.CHANGE_VIEW_HEADER);
         Label onDisk = new Label(rightLabelText);
         onDisk.getStyleClass().addAll(StyleClasses.CHANGE_VIEW_HEADER);
 
-        VBox leftContainer = new VBox(4, inJabRef, leftScrollPane);
-        VBox rightContainer = new VBox(4, onDisk, rightScrollPane);
-        VBox.setVgrow(leftScrollPane, Priority.ALWAYS);
-        VBox.setVgrow(rightScrollPane, Priority.ALWAYS);
+        VBox leftContainer = new VBox(4, inJabRef, jabrefTextArea);
+        VBox rightContainer = new VBox(4, onDisk, diskTextArea);
+        VBox.setVgrow(jabrefTextArea, Priority.ALWAYS);
+        VBox.setVgrow(diskTextArea, Priority.ALWAYS);
 
         SplitPane splitPane = new SplitPane(leftContainer, rightContainer);
         splitPane.setOrientation(Orientation.HORIZONTAL);
@@ -105,29 +101,12 @@ public final class GroupChangeDetailsView extends DatabaseChangeDetailsView {
         return new SplitPane(resultContainer);
     }
 
-    /// Creates a configured scroll pane for a text area.
-    ///
-    /// @param textArea The text area to wrap in a scroll pane
-    /// @return Configured ScrollPane
-    private static ScrollPane createScrollPane(StyleClassedTextArea textArea) {
-        ScrollPane scrollPane = new ScrollPane(textArea);
-        scrollPane.setFitToWidth(true);
-        scrollPane.setFitToHeight(true);
-        scrollPane.setHbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
-        scrollPane.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
-        scrollPane.getStyleClass().add("lib-change-scroll-pane");
-        return scrollPane;
-    }
-
     /// Creates a configured text area for displaying diff content.
     ///
-    /// @return Configured StyleClassedTextArea
-    private static StyleClassedTextArea createConfiguredTextArea() {
-        StyleClassedTextArea textArea = new StyleClassedTextArea();
-        textArea.setEditable(false);
-        textArea.setWrapText(false);
-        textArea.setAutoHeight(true);
-        textArea.getStyleClass().addAll("lib-change-text-area");
+    /// @return Configured DiffTextArea
+    private static DiffTextArea createConfiguredTextArea() {
+        DiffTextArea textArea = new DiffTextArea();
+        textArea.getStyleClass().add("lib-change-text-area");
         return textArea;
     }
 

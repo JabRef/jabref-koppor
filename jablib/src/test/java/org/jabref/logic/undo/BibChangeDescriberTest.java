@@ -27,6 +27,7 @@ import org.jabref.model.undo.UndoableMetaDataChange;
 import org.jabref.model.undo.UndoablePreambleChange;
 import org.jabref.model.undo.UndoableRemoveEntries;
 import org.jabref.model.undo.UndoableRemoveString;
+import org.jabref.model.undo.UndoableReplaceEntry;
 import org.jabref.model.undo.UndoableStringChange;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
@@ -62,6 +63,7 @@ class BibChangeDescriberTest {
                 Arguments.of(
                         "Remove entries",
                         new UndoableRemoveEntries(database, List.of(entry, entry()), EntriesEventSource.LOCAL)),
+                Arguments.of("Replace entry", new UndoableReplaceEntry(database, entry, entry())),
                 Arguments.of(
                         "Edit groups",
                         new UndoableGroupTreeChange(
@@ -72,7 +74,7 @@ class BibChangeDescriberTest {
                 Arguments.of(
                         "Change library settings",
                         new UndoableMetaDataChange(new BibDatabaseContext(), new MetaData(), new MetaData())),
-                Arguments.of("Change preamble", new UndoablePreambleChange(database, null, "preamble")),
+                Arguments.of("Change preamble", new UndoablePreambleChange(database, "", "preamble")),
                 Arguments.of(
                         "Change string name",
                         new UndoableStringChange(string, UndoableStringChange.Part.CONTENT, "content", "other")),

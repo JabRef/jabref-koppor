@@ -9,6 +9,7 @@ import javafx.beans.property.ObjectProperty;
 import org.jabref.logic.ai.chatting.ChatModel;
 import org.jabref.logic.ai.preferences.AiPreferences;
 import org.jabref.logic.bibtex.FieldPreferences;
+import org.jabref.logic.bibtex.comparator.BibEntryByPublicationDateComparator;
 import org.jabref.logic.citation.repository.BibEntryCitationsAndReferencesRepository;
 import org.jabref.logic.citation.repository.BibEntryCitationsAndReferencesRepositoryShell;
 import org.jabref.logic.citationkeypattern.CitationKeyPatternPreferences;
@@ -108,7 +109,7 @@ public class SearchCitationsRelationsService {
             }
             relationsRepository.addReferences(referencing, referencedBy);
         }
-        return relationsRepository.getReferences(referencing);
+        return sortNewestFirst(relationsRepository.getReferences(referencing));
     }
 
     /// If the store was empty and nothing was fetch in any case (empty fetch, or error) then yes => empty list
@@ -131,7 +132,7 @@ public class SearchCitationsRelationsService {
             }
             relationsRepository.addCitations(cited, citedBy);
         }
-        return relationsRepository.getCitations(cited);
+        return sortNewestFirst(relationsRepository.getCitations(cited));
     }
 
     public int getCitationCount(BibEntry citationCounted, Optional<String> actualFieldValue) throws FetcherException {
@@ -163,5 +164,14 @@ public class SearchCitationsRelationsService {
 
     public Optional<URI> getCitationsApiUri(BibEntry entry) {
         return citationFetcher.getCitationsApiUri(entry);
+    }
+
+    /// Returns a new unmodifiable list, newest first. Entries without a usable date go last.
+    /// `Stream.sorted` is stable for ordered streams, so equal dates keep their input order.
+    // [impl->req~entry-editor.citations.publication-date-sorting~1]
+    private static List<BibEntry> sortNewestFirst(List<BibEntry> entries) {
+        return entries.stream()
+                .sorted(BibEntryByPublicationDateComparator.newestFirst())
+                .toList();
     }
 }

@@ -6,6 +6,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 import javafx.beans.property.SimpleMapProperty;
@@ -16,10 +17,12 @@ import org.jabref.logic.os.OS;
 import org.jabref.logic.push.CitationCommandString;
 import org.jabref.logic.push.PushToApplicationPreferences;
 import org.jabref.model.entry.BibEntry;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Answers;
 
+@NullMarked
 class PushToTeXworksTest {
 
     private static final String TEXWORKS_CLIENT_PATH = "/usr/bin/texworks";
@@ -71,7 +74,7 @@ class PushToTeXworksTest {
 
     /// Check for the actual command and path with path is run.
     @Test
-    void pushEntries() {
+    void pushEntries() throws IOException {
         ProcessBuilder processBuilder = mock(ProcessBuilder.class);
 
         String testKey = "TestKey";

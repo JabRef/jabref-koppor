@@ -64,7 +64,7 @@ public class GuiPushToApplicationSettings {
                 .withInitialDirectory(filePreferences.getWorkingDirectory())
                 .build();
         browse.setOnAction(_ -> dialogService
-                .showFileOpenDialog(fileDialogConfiguration)
+                .showFileOpenDialog(fileDialogConfiguration, browse.getScene().getWindow())
                 .ifPresent(f -> path.setText(f.toAbsolutePath().toString())));
         settingsPane.add(browse, 2, 0);
 

@@ -3,6 +3,7 @@ package org.jabref.logic.util.io;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -58,6 +59,13 @@ public class FileNameUniqueness {
     public static boolean isDuplicatedFile(
             @NonNull Path directory, @NonNull Path fileName, @NonNull Consumer<String> messageOnDeletion)
             throws IOException {
+        return deleteDuplicateAndGetOriginal(directory, fileName, messageOnDeletion)
+                .isPresent();
+    }
+
+    /// Deletes a duplicate download and returns the surviving file, if one exists.
+    public static Optional<Path> deleteDuplicateAndGetOriginal(
+            Path directory, Path fileName, Consumer<String> messageOnDeletion) throws IOException {
         String extensionSuffix = FileUtil.getFileExtension(fileName).orElse("");
         extensionSuffix = extensionSuffix.isEmpty() ? extensionSuffix : "." + extensionSuffix;
         String newFilename = FileUtil.getBaseName(fileName) + extensionSuffix;
@@ -66,7 +74,7 @@ public class FileNameUniqueness {
         String originalFileName = fileNameWithoutDuplicated + extensionSuffix;
 
         if (newFilename.equals(originalFileName)) {
-            return false;
+            return Optional.empty();
         }
 
         Path originalFile = directory.resolve(originalFileName);
@@ -86,18 +94,18 @@ public class FileNameUniqueness {
                             originalFileName,
                             fileName);
                 }
-                return true;
+                return Optional.of(originalFile);
             }
 
             originalFileName = fileNameWithoutDuplicated + " (" + counter + ")" + extensionSuffix;
             counter++;
 
             if (newFilename.equals(originalFileName)) {
-                return false;
+                return Optional.empty();
             }
             originalFile = directory.resolve(originalFileName);
         }
-        return false;
+        return Optional.empty();
     }
 
     /// This is the opposite function of getNonOverWritingFileName

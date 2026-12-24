@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import org.jabref.logic.util.strings.NormalizeUtils;
 
 /// Parser for the LTWA (List of Title Word Abbreviations) CSV file.
 /// Converts CSV data into a list of LtwaEntry objects.

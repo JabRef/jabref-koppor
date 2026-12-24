@@ -35,6 +35,7 @@ public class NormalizePagesFormatter extends Formatter {
 
     private static final Pattern EM_EN_DASH_PATTERN = Pattern.compile("\u2013|\u2014");
     private static final Pattern DASHES_DETECT_PATTERN = Pattern.compile("[ ]*-+[ ]*");
+    private static final Pattern PAGE_PREFIX_PATTERN = Pattern.compile("^pp?\\.");
 
     private final Formatter unprotectTermsFormatter = new UnprotectTermsFormatter();
 
@@ -56,8 +57,7 @@ public class NormalizePagesFormatter extends Formatter {
 
         value = value.trim();
 
-        // Remove pages prefix
-        value = value.replace("pp.", "").replace("p.", "").trim();
+        value = PAGE_PREFIX_PATTERN.matcher(value).replaceFirst("").trim();
 
         // replace em and en dashes by --
         value = EM_EN_DASH_PATTERN.matcher(value).replaceAll("--");

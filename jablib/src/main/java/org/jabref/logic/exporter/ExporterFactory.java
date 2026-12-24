@@ -91,6 +91,7 @@ public class ExporterFactory {
                 StandardFileType.MARKDOWN,
                 layoutPreferences,
                 saveOrder));
+        exporters.add(new MarkdownPublicationExporter(layoutPreferences, preferences.getFilePreferences()));
         exporters.add(new TemplateExporter(
                 "Harvard RTF", "harvard", "harvard", "harvard", StandardFileType.RTF, layoutPreferences, saveOrder));
         exporters.add(new TemplateExporter(
@@ -115,6 +116,8 @@ public class ExporterFactory {
                 saveOrder));
         exporters.add(
                 new TemplateExporter("CSV", "csv", "csv", "csv", StandardFileType.CSV, layoutPreferences, saveOrder));
+        // The built-in RIS layouts write the publication date and serial numbers.
+        // [impl->req~ris.publication-date~1,req~ris.serial-numbers~1]
         exporters.add(new TemplateExporter(
                 "RIS",
                 "ris",

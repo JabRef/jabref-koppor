@@ -9,12 +9,13 @@ import org.jabref.logic.util.strings.StringUtil;
 import org.jabref.model.database.BibDatabaseContext;
 import org.jabref.model.database.BibDatabaseMode;
 import org.jabref.model.entry.AuthorList;
-import org.jspecify.annotations.Nullable;
 
 public class PersonNamesChecker implements ValueChecker {
 
     // Unicode-aware to stay consistent with AuthorListParser, which splits tokens on Character.isWhitespace
     private static final Pattern WHITESPACE = Pattern.compile("\\s+", Pattern.UNICODE_CHARACTER_CLASS);
+
+    private static final Pattern OTHERS_SUFFIX = Pattern.compile("(?i)(?<= and )others$");
 
     private final BibDatabaseMode bibMode;
 
@@ -23,7 +24,7 @@ public class PersonNamesChecker implements ValueChecker {
     }
 
     @Override
-    public Optional<String> checkValue(@Nullable String value) {
+    public Optional<String> checkValue(String value) {
         if (StringUtil.isBlank(value)) {
             return Optional.empty();
         }
@@ -39,7 +40,11 @@ public class PersonNamesChecker implements ValueChecker {
         }
 
         // Check format with brackets first to support protected institutional authors
-        if (isStandardFormat(normalizedValue)) {
+        if ((bibMode == BibDatabaseMode.BIBLATEX
+                        && AuthorList.parse(normalizedValue)
+                                .matchesExtendedNameFormat(
+                                        OTHERS_SUFFIX.matcher(normalizedValue).replaceFirst("others")))
+                || isStandardFormat(normalizedValue)) {
             return Optional.empty();
         }
 

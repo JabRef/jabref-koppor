@@ -8,6 +8,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
@@ -31,6 +32,7 @@ import javafx.collections.FXCollections;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.DialogPane;
 import org.jabref.gui.DialogService;
+import org.jabref.gui.desktop.os.NativeDesktop;
 import org.jabref.gui.externalfiletype.ExternalFileType;
 import org.jabref.gui.externalfiletype.ExternalFileTypes;
 import org.jabref.gui.externalfiletype.StandardExternalFileType;
@@ -47,6 +49,8 @@ import org.jabref.logic.xmp.XmpPreferences;
 import org.jabref.model.database.BibDatabaseContext;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.LinkedFile;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -58,6 +62,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 // Need to run on JavaFX thread since {@link org.jabref.gui.linkedfile.DeleteFileAction.execute} creates a DialogPane
 @ExtendWith(JavaFxExtension.class)
+@NullMarked
 class LinkedFileViewModelTest {
 
     private Path tempFile;
@@ -70,8 +75,9 @@ class LinkedFileViewModelTest {
             mock(ExternalApplicationsPreferences.class);
     private final FilePreferences filePreferences = mock(FilePreferences.class);
     private final GuiPreferences preferences = mock(GuiPreferences.class);
+    private final NativeDesktop nativeDesktop = mock(NativeDesktop.class);
     private CookieManager cookieManager;
-    private HttpServer httpServer;
+    private @Nullable HttpServer httpServer;
 
     @BeforeEach
     void setUp(@TempDir Path tempFolder) throws IOException {
@@ -133,8 +139,8 @@ class LinkedFileViewModelTest {
         linkedFile = spy(new LinkedFile("", Path.of("nonexistent file"), ""));
         doReturn(Optional.empty()).when(linkedFile).findIn(any(BibDatabaseContext.class), any(FilePreferences.class));
 
-        LinkedFileViewModel viewModel =
-                new LinkedFileViewModel(linkedFile, entry, databaseContext, taskExecutor, dialogService, preferences);
+        LinkedFileViewModel viewModel = new LinkedFileViewModel(
+                linkedFile, entry, databaseContext, taskExecutor, dialogService, preferences, nativeDesktop);
         boolean removed = viewModel.delete();
 
         assertTrue(removed);
@@ -155,8 +161,8 @@ class LinkedFileViewModelTest {
                         any(ButtonType.class)))
                 .thenAnswer(invocation -> Optional.of(invocation.getArgument(2))); // first vararg - remove button
 
-        LinkedFileViewModel viewModel =
-                new LinkedFileViewModel(linkedFile, entry, databaseContext, taskExecutor, dialogService, preferences);
+        LinkedFileViewModel viewModel = new LinkedFileViewModel(
+                linkedFile, entry, databaseContext, taskExecutor, dialogService, preferences, nativeDesktop);
         boolean removed = viewModel.delete();
 
         assertTrue(removed);
@@ -174,12 +180,34 @@ class LinkedFileViewModelTest {
                         any(ButtonType.class)))
                 .thenAnswer(invocation -> Optional.of(invocation.getArgument(3))); // second vararg - delete button
 
-        LinkedFileViewModel viewModel =
-                new LinkedFileViewModel(linkedFile, entry, databaseContext, taskExecutor, dialogService, preferences);
+        LinkedFileViewModel viewModel = new LinkedFileViewModel(
+                linkedFile, entry, databaseContext, taskExecutor, dialogService, preferences, nativeDesktop);
         boolean removed = viewModel.delete();
 
         assertTrue(removed);
         assertFalse(Files.exists(tempFile));
+    }
+
+    @Test
+    void deleteWhenTrashRefusesTheFileReturnsFalseAndKeepsFile() throws IOException {
+        linkedFile = new LinkedFile("", tempFile, "");
+        when(filePreferences.moveToTrash()).thenReturn(true);
+        when(nativeDesktop.moveToTrashSupported()).thenReturn(true);
+        doThrow(new IOException("refused")).when(nativeDesktop).moveToTrash(any(Path.class));
+        when(dialogService.showCustomDialogAndWait(
+                        anyString(),
+                        any(DialogPane.class),
+                        any(ButtonType.class),
+                        any(ButtonType.class),
+                        any(ButtonType.class)))
+                .thenAnswer(invocation -> Optional.of(invocation.getArgument(3))); // second vararg - trash button
+
+        LinkedFileViewModel viewModel = new LinkedFileViewModel(
+                linkedFile, entry, databaseContext, taskExecutor, dialogService, preferences, nativeDesktop);
+        boolean removed = viewModel.delete();
+
+        assertFalse(removed);
+        assertTrue(Files.exists(tempFile));
     }
 
     @Test
@@ -193,8 +221,8 @@ class LinkedFileViewModelTest {
                         any(ButtonType.class)))
                 .thenAnswer(invocation -> Optional.of(invocation.getArgument(3))); // second vararg - delete button
 
-        LinkedFileViewModel viewModel =
-                new LinkedFileViewModel(linkedFile, entry, databaseContext, taskExecutor, dialogService, preferences);
+        LinkedFileViewModel viewModel = new LinkedFileViewModel(
+                linkedFile, entry, databaseContext, taskExecutor, dialogService, preferences, nativeDesktop);
         boolean removed = viewModel.delete();
 
         assertTrue(removed);
@@ -211,8 +239,8 @@ class LinkedFileViewModelTest {
                         any(ButtonType.class)))
                 .thenAnswer(invocation -> Optional.of(invocation.getArgument(4))); // third vararg - cancel button
 
-        LinkedFileViewModel viewModel =
-                new LinkedFileViewModel(linkedFile, entry, databaseContext, taskExecutor, dialogService, preferences);
+        LinkedFileViewModel viewModel = new LinkedFileViewModel(
+                linkedFile, entry, databaseContext, taskExecutor, dialogService, preferences, nativeDesktop);
         boolean removed = viewModel.delete();
 
         assertFalse(removed);
@@ -234,7 +262,13 @@ class LinkedFileViewModelTest {
         linkedFile = new LinkedFile(url, fileType);
 
         LinkedFileViewModel viewModel = new LinkedFileViewModel(
-                linkedFile, entry, databaseContext, new CurrentThreadTaskExecutor(), dialogService, preferences);
+                linkedFile,
+                entry,
+                databaseContext,
+                new CurrentThreadTaskExecutor(),
+                dialogService,
+                preferences,
+                nativeDesktop);
 
         viewModel.download(keepHtmlLink, new JabRefUndoManager());
 
@@ -249,8 +283,8 @@ class LinkedFileViewModelTest {
         when(filePreferences.getFileDirectoryPattern()).thenReturn("");
         when(databaseContext.getFirstExistingFileDir(filePreferences)).thenReturn(Optional.of(Path.of("/home")));
 
-        LinkedFileViewModel viewModel =
-                new LinkedFileViewModel(linkedFile, entry, databaseContext, taskExecutor, dialogService, preferences);
+        LinkedFileViewModel viewModel = new LinkedFileViewModel(
+                linkedFile, entry, databaseContext, taskExecutor, dialogService, preferences, nativeDesktop);
         assertFalse(viewModel.isGeneratedPathSameAsOriginal());
     }
 
@@ -262,8 +296,8 @@ class LinkedFileViewModelTest {
         when(filePreferences.getFileDirectoryPattern()).thenReturn("");
         when(databaseContext.getFirstExistingFileDir(filePreferences)).thenReturn(Optional.of(tempFile.getParent()));
 
-        LinkedFileViewModel viewModel =
-                new LinkedFileViewModel(linkedFile, entry, databaseContext, taskExecutor, dialogService, preferences);
+        LinkedFileViewModel viewModel = new LinkedFileViewModel(
+                linkedFile, entry, databaseContext, taskExecutor, dialogService, preferences, nativeDesktop);
         assertTrue(viewModel.isGeneratedPathSameAsOriginal());
     }
 
@@ -276,8 +310,8 @@ class LinkedFileViewModelTest {
         when(filePreferences.getFileDirectoryPattern()).thenReturn("[entrytype]");
         when(databaseContext.getFirstExistingFileDir(filePreferences)).thenReturn(Optional.of(tempFile.getParent()));
 
-        LinkedFileViewModel viewModel =
-                new LinkedFileViewModel(linkedFile, entry, databaseContext, taskExecutor, dialogService, preferences);
+        LinkedFileViewModel viewModel = new LinkedFileViewModel(
+                linkedFile, entry, databaseContext, taskExecutor, dialogService, preferences, nativeDesktop);
         assertFalse(viewModel.isGeneratedPathSameAsOriginal());
     }
 
@@ -293,8 +327,8 @@ class LinkedFileViewModelTest {
         LinkedFileHandler fileHandler = new LinkedFileHandler(linkedFile, entry, databaseContext, filePreferences);
         fileHandler.moveToDefaultDirectory();
 
-        LinkedFileViewModel viewModel =
-                new LinkedFileViewModel(linkedFile, entry, databaseContext, taskExecutor, dialogService, preferences);
+        LinkedFileViewModel viewModel = new LinkedFileViewModel(
+                linkedFile, entry, databaseContext, taskExecutor, dialogService, preferences, nativeDesktop);
         assertTrue(viewModel.isGeneratedPathSameAsOriginal());
     }
 
@@ -320,7 +354,13 @@ class LinkedFileViewModelTest {
         databaseContext.setDatabasePath(tempFile);
 
         LinkedFileViewModel viewModel = new LinkedFileViewModel(
-                linkedFile, entry, databaseContext, new CurrentThreadTaskExecutor(), dialogService, preferences);
+                linkedFile,
+                entry,
+                databaseContext,
+                new CurrentThreadTaskExecutor(),
+                dialogService,
+                preferences,
+                nativeDesktop);
 
         viewModel.download(keepHtml, new JabRefUndoManager());
 

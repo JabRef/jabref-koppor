@@ -8,6 +8,7 @@ import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.StringProperty;
+import javafx.stage.Window;
 import org.jabref.gui.DialogService;
 import org.jabref.gui.preferences.PreferenceTabViewModel;
 import org.jabref.gui.util.FileDialogConfiguration;
@@ -48,26 +49,20 @@ public class OpenOfficeTabViewModel implements PreferenceTabViewModel {
         zoteroCompatibilityModeDisabled = Bindings.createBooleanBinding(
                 () -> !(openOfficePreferences.getCurrentStyle() instanceof CitationStyle),
                 openOfficePreferences.currentStyleProperty());
-        zoteroCompatibilityModeDisabled.addListener((_, _, disabled) -> {
-            if (disabled) {
-                zoteroCompatibilityMode.set(false);
-            }
-        });
     }
 
     @Override
     public void setValues() {
         pandocPath.set(openOfficePreferences.getPandocPath());
-        boolean compatibilityMode =
-                openOfficePreferences.getZoteroCompatibilityMode() && !zoteroCompatibilityModeDisabled.get();
-        zoteroCompatibilityMode.set(compatibilityMode);
+        zoteroCompatibilityMode.set(openOfficePreferences.getZoteroCompatibilityMode());
     }
 
     @Override
     public void storeSettings() {
         openOfficePreferences.setPandocPath(pandocPath.get());
-        boolean compatibilityMode = zoteroCompatibilityMode.get() && !zoteroCompatibilityModeDisabled.get();
-        openOfficePreferences.setZoteroCompatibilityMode(compatibilityMode);
+        if (!zoteroCompatibilityModeDisabled.get()) {
+            openOfficePreferences.setZoteroCompatibilityMode(zoteroCompatibilityMode.get());
+        }
     }
 
     public StringProperty pandocPathProperty() {
@@ -82,10 +77,12 @@ public class OpenOfficeTabViewModel implements PreferenceTabViewModel {
         return zoteroCompatibilityModeDisabled;
     }
 
-    public void browsePandocPath() {
-        Optional<Path> selectedPath = dialogService.showFileOpenDialog(new FileDialogConfiguration.Builder()
-                .withInitialDirectory(filePreferences.getWorkingDirectory())
-                .build());
+    public void browsePandocPath(Window owner) {
+        Optional<Path> selectedPath = dialogService.showFileOpenDialog(
+                new FileDialogConfiguration.Builder()
+                        .withInitialDirectory(filePreferences.getWorkingDirectory())
+                        .build(),
+                owner);
 
         selectedPath.ifPresent(path -> pandocPath.set(path.toString()));
     }

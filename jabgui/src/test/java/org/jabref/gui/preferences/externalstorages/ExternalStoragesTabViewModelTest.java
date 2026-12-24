@@ -1,8 +1,11 @@
 package org.jabref.gui.preferences.externalstorages;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import org.jabref.logic.net.CiteDrivePreferences;
+import org.jabref.logic.preferences.CliPreferences;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.parallel.ResourceLock;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -15,7 +18,9 @@ class ExternalStoragesTabViewModelTest {
     @ParameterizedTest
     @ValueSource(strings = {"http://api.example/", "http://127.0.0.1:8080/"})
     void rejectsUnencryptedApiAddress(String address) {
-        ExternalStoragesTabViewModel viewModel = new ExternalStoragesTabViewModel(CiteDrivePreferences.getDefault());
+        CliPreferences preferences = mock(CliPreferences.class);
+        when(preferences.getCiteDrivePreferences()).thenReturn(CiteDrivePreferences.getDefault());
+        ExternalStoragesTabViewModel viewModel = new ExternalStoragesTabViewModel(preferences);
         viewModel.setValues();
 
         viewModel.citeDriveApiBaseUrlProperty().set(address);

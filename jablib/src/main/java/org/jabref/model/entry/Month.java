@@ -3,10 +3,10 @@ package org.jabref.model.entry;
 import java.util.Optional;
 import org.jabref.architecture.AllowedToUseLogic;
 import org.jabref.logic.bibtex.FieldWriter;
-import org.jabref.logic.util.strings.StringUtil;
+import org.jspecify.annotations.Nullable;
 
 /// Represents a Month of the Year.
-@AllowedToUseLogic("Uses StringUtil temporarily")
+@AllowedToUseLogic("Uses FieldWriter")
 public enum Month {
     JANUARY("January", "jan", 1),
     FEBRUARY("February", "feb", 2),
@@ -67,8 +67,8 @@ public enum Month {
     ///
     /// @param value the given value
     /// @return the corresponding Month instance
-    public static Optional<Month> parse(String value) {
-        if (StringUtil.isBlank(value)) {
+    public static Optional<Month> parse(@Nullable String value) {
+        if ((value == null) || value.isBlank()) {
             return Optional.empty();
         }
 
@@ -173,7 +173,7 @@ public enum Month {
     ///
     /// @param value the string value to check
     /// @return true if the value matches the strict format criteria
-    public static boolean isStrictFormat(String value) {
+    public static boolean isStrictFormat(@Nullable String value) {
         if (value == null) {
             return false;
         }

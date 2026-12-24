@@ -20,6 +20,7 @@ import javafx.beans.property.StringProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ListChangeListener;
 import javafx.stage.FileChooser;
+import javafx.stage.Window;
 import kong.unirest.core.UnirestException;
 import org.jabref.gui.DialogService;
 import org.jabref.gui.preferences.PreferenceTabViewModel;
@@ -33,7 +34,8 @@ import org.jabref.logic.net.URLDownload;
 import org.jabref.logic.net.ssl.SSLCertificate;
 import org.jabref.logic.net.ssl.SSLPreferences;
 import org.jabref.logic.net.ssl.TrustStoreManager;
-import org.jabref.logic.os.OS;
+import org.jabref.logic.preferences.CliPreferences;
+import org.jabref.logic.preferences.CliPreferences.CredentialPersistence;
 import org.jabref.logic.util.StandardFileType;
 import org.jabref.logic.util.strings.StringUtil;
 
@@ -46,7 +48,7 @@ public class NetworkTabViewModel implements PreferenceTabViewModel {
     private final StringProperty proxyUsernameProperty = new SimpleStringProperty("");
     private final StringProperty proxyPasswordProperty = new SimpleStringProperty("");
     private final BooleanProperty proxyPersistPasswordProperty = new SimpleBooleanProperty();
-    private final BooleanProperty passwordPersistAvailable = new SimpleBooleanProperty();
+    private final ReadOnlyBooleanProperty passwordPersistAvailable;
     private final ListProperty<CustomCertificateViewModel> customCertificateListProperty =
             new SimpleListProperty<>(FXCollections.observableArrayList());
 
@@ -66,15 +68,20 @@ public class NetworkTabViewModel implements PreferenceTabViewModel {
 
     private final AtomicBoolean sslCertificatesChanged = new AtomicBoolean(false);
 
+    private final CliPreferences preferences;
+
     public NetworkTabViewModel(
             DialogService dialogService,
-            ProxyPreferences proxyPreferences,
+            CliPreferences preferences,
             InternalPreferences internalPreferences,
             SSLPreferences sslPreferences,
-            FilePreferences filePreferences) {
+            FilePreferences filePreferences,
+            ReadOnlyBooleanProperty keyringAvailable) {
         this.dialogService = dialogService;
         this.filePreferences = filePreferences;
-        this.proxyPreferences = proxyPreferences;
+        this.preferences = preferences;
+        this.passwordPersistAvailable = keyringAvailable;
+        this.proxyPreferences = preferences.getProxyPreferences();
         this.internalPreferences = internalPreferences;
 
         backupProxyPreferences = new ProxyPreferences(
@@ -141,7 +148,6 @@ public class NetworkTabViewModel implements PreferenceTabViewModel {
         proxyUsernameProperty.setValue(proxyPreferences.getUsername());
         proxyPasswordProperty.setValue(proxyPreferences.getPassword());
         proxyPersistPasswordProperty.setValue(proxyPreferences.shouldPersistPassword());
-        passwordPersistAvailable.setValue(OS.isKeyringAvailable());
     }
 
     private void setSSLValues() {
@@ -175,12 +181,16 @@ public class NetworkTabViewModel implements PreferenceTabViewModel {
         proxyPreferences.setPort(proxyPortProperty.getValue().trim());
         proxyPreferences.setUseAuthentication(proxyUseAuthenticationProperty.getValue());
         proxyPreferences.setUsername(proxyUsernameProperty.getValue().trim());
-        proxyPreferences.setPersistPassword(
-                proxyPersistPasswordProperty.getValue()); // Set before the password to actually persist
-        proxyPreferences.setPassword(proxyPasswordProperty.getValue());
         ProxyRegisterer.register(proxyPreferences);
 
         trustStoreManager.flush();
+    }
+
+    @Override
+    public Optional<CliPreferences.CredentialSave> prepareCredentialSave() {
+        return preferences.prepareProxyPasswordSave(
+                proxyPasswordProperty.get(),
+                proxyPersistPasswordProperty.get() ? CredentialPersistence.SAVE : CredentialPersistence.SESSION_ONLY);
     }
 
     private Optional<Integer> getPortAsInt(String value) {
@@ -317,7 +327,7 @@ public class NetworkTabViewModel implements PreferenceTabViewModel {
         return customCertificateListProperty;
     }
 
-    public void addCertificateFile() {
+    public void addCertificateFile(Window owner) {
         FileDialogConfiguration fileDialogConfiguration = new FileDialogConfiguration.Builder()
                 .addExtensionFilter(
                         new FileChooser.ExtensionFilter(Localization.lang("SSL certificate file"), "*.crt", "*.cer"))
@@ -326,7 +336,7 @@ public class NetworkTabViewModel implements PreferenceTabViewModel {
                 .build();
 
         dialogService
-                .showFileOpenDialog(fileDialogConfiguration)
+                .showFileOpenDialog(fileDialogConfiguration, owner)
                 .ifPresent(certPath -> SSLCertificate.fromPath(certPath).ifPresent(sslCertificate -> {
                     if (!trustStoreManager.certificateExists(formatCustomAlias(sslCertificate.getSHA256Thumbprint()))) {
                         customCertificateListProperty.add(CustomCertificateViewModel.fromSSLCertificate(sslCertificate)

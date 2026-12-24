@@ -19,6 +19,7 @@ import javafx.beans.property.SimpleObjectProperty;
 import javafx.beans.value.ChangeListener;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
+import javafx.stage.Window;
 import org.jabref.gui.AbstractViewModel;
 import org.jabref.gui.DialogService;
 import org.jabref.gui.util.BindingsHelper;
@@ -206,7 +207,7 @@ public class AiChatStatusViewModel extends AbstractViewModel {
         });
     }
 
-    public void exportMarkdown() {
+    public void exportMarkdown(Window owner) {
         List<ChatMessage> messages = chatHistory.get();
 
         if (messages == null || messages.isEmpty()) {
@@ -220,7 +221,7 @@ public class AiChatStatusViewModel extends AbstractViewModel {
                 .withInitialDirectory(Directories.getUserDirectory())
                 .build();
 
-        dialogService.showFileSaveDialog(fileDialogConfiguration).ifPresent(path -> {
+        dialogService.showFileSaveDialog(fileDialogConfiguration, owner).ifPresent(path -> {
             try {
                 AiChatMarkdownExporter exporter = new AiChatMarkdownExporter(
                         entryTypesManager, fieldPreferences, aiPreferences.getMarkdownChatExportTemplate());
@@ -236,7 +237,7 @@ public class AiChatStatusViewModel extends AbstractViewModel {
         });
     }
 
-    public void exportJson() {
+    public void exportJson(Window owner) {
         List<ChatMessage> messages = chatHistory.get();
 
         if (messages == null || messages.isEmpty()) {
@@ -250,7 +251,7 @@ public class AiChatStatusViewModel extends AbstractViewModel {
                 .withInitialDirectory(Directories.getUserDirectory())
                 .build();
 
-        dialogService.showFileSaveDialog(fileDialogConfiguration).ifPresent(path -> {
+        dialogService.showFileSaveDialog(fileDialogConfiguration, owner).ifPresent(path -> {
             try {
                 AiChatJsonExporter exporter = new AiChatJsonExporter(entryTypesManager, fieldPreferences);
                 String content = exporter.export(

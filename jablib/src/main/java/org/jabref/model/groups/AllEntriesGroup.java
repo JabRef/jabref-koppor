@@ -2,6 +2,7 @@ package org.jabref.model.groups;
 
 import java.util.Objects;
 import org.jabref.model.entry.BibEntry;
+import org.jspecify.annotations.Nullable;
 
 /// This group contains all entries. Always. At any time!
 public class AllEntriesGroup extends AbstractGroup {
@@ -16,7 +17,7 @@ public class AllEntriesGroup extends AbstractGroup {
     }
 
     @Override
-    public boolean equals(Object o) {
+    public boolean equals(@Nullable Object o) {
         return o instanceof AllEntriesGroup aeg && Objects.equals(aeg.getName(), getName());
     }
 

@@ -31,6 +31,7 @@ public class ErrorConsoleViewModel extends AbstractViewModel {
 
     private final DialogService dialogService;
     private final GuiPreferences preferences;
+    private final NativeDesktop nativeDesktop;
     private final ClipBoardManager clipBoardManager;
     private final BuildInfo buildInfo;
     private final ListProperty<LogEventViewModel> allMessagesData;
@@ -39,9 +40,11 @@ public class ErrorConsoleViewModel extends AbstractViewModel {
             @NonNull DialogService dialogService,
             @NonNull GuiPreferences preferences,
             @NonNull ClipBoardManager clipBoardManager,
-            @NonNull BuildInfo buildInfo) {
+            @NonNull BuildInfo buildInfo,
+            @NonNull NativeDesktop nativeDesktop) {
         this.dialogService = dialogService;
         this.preferences = preferences;
+        this.nativeDesktop = nativeDesktop;
         this.clipBoardManager = clipBoardManager;
         this.buildInfo = buildInfo;
         ObservableList<LogEventViewModel> eventViewModels =
@@ -125,7 +128,7 @@ public class ErrorConsoleViewModel extends AbstractViewModel {
                     .setHost("github.com")
                     .setPath("/JabRef/jabref/issues/new")
                     .setParameter("body", issueBody);
-            NativeDesktop.openBrowser(uriBuilder.build().toString(), preferences.getExternalApplicationsPreferences());
+            nativeDesktop.openBrowser(uriBuilder.build().toString());
         } catch (IOException | URISyntaxException e) {
             LOGGER.error("Problem opening url", e);
         }

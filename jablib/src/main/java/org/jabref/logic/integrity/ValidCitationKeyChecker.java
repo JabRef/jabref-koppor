@@ -3,8 +3,6 @@ package org.jabref.logic.integrity;
 import java.util.Optional;
 import org.jabref.logic.citationkeypattern.CitationKeyGenerator;
 import org.jabref.logic.l10n.Localization;
-import org.jabref.logic.util.strings.StringUtil;
-import org.jspecify.annotations.Nullable;
 
 /// Makes sure the key is legal
 public class ValidCitationKeyChecker implements ValueChecker {
@@ -15,8 +13,8 @@ public class ValidCitationKeyChecker implements ValueChecker {
     }
 
     @Override
-    public Optional<String> checkValue(@Nullable String value) {
-        if (StringUtil.isNullOrEmpty(value)) {
+    public Optional<String> checkValue(String value) {
+        if (value.isEmpty()) {
             return Optional.of(Localization.lang("empty citation key"));
         }
 

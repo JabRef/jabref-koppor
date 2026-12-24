@@ -1,12 +1,12 @@
 package org.jabref.logic.shared.notifications;
 
+import com.google.common.base.Strings;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
-import java.util.Optional;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.event.FieldChangedEvent;
 import org.jspecify.annotations.NullMarked;
@@ -64,15 +64,16 @@ public class Notifier {
         // Content is only sent if the entry's current state still matches the event: a change that
         // did not reach the database (e.g. a refused update overwritten by the following pull, or a
         // type change, which is not readable via getField) must not be propagated as content.
-        if (!bibEntry.getField(event.getField()).equals(Optional.ofNullable(event.getNewValue()))) {
+        if (!bibEntry.getField(event.getField()).orElse("").equals(event.getNewValue())) {
             return withoutContent();
         }
+        // Receivers expect an absent value to be missing from the payload, not to be empty
         FieldChange payload = new FieldChange(
                 processorId,
                 bibEntry.getSharedBibEntryData().getSharedIdAsString(),
                 event.getField().getName(),
-                event.getOldValue(),
-                event.getNewValue(),
+                Strings.emptyToNull(event.getOldValue()),
+                Strings.emptyToNull(event.getNewValue()),
                 bibEntry.getSharedBibEntryData().getVersion());
         if (gson.toJson(payload).getBytes(StandardCharsets.UTF_8).length > MAX_PAYLOAD_BYTES) {
             // TODO: use a table for exchanging oversized values

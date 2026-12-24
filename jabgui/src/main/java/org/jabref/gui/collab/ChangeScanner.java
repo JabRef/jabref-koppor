@@ -5,11 +5,13 @@ import java.nio.file.Path;
 import java.util.List;
 import org.jabref.gui.DialogService;
 import org.jabref.gui.StateManager;
+import org.jabref.gui.desktop.os.NativeDesktop;
 import org.jabref.gui.preferences.GuiPreferences;
 import org.jabref.logic.importer.ImportFormatPreferences;
 import org.jabref.logic.importer.OpenDatabase;
 import org.jabref.logic.importer.ParserResult;
 import org.jabref.model.database.BibDatabaseContext;
+import org.jabref.model.entry.BibEntryTypesManager;
 import org.jabref.model.util.DummyFileUpdateMonitor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -19,6 +21,7 @@ public class ChangeScanner {
     private static final Logger LOGGER = LoggerFactory.getLogger(ChangeScanner.class);
     private final BibDatabaseContext database;
     private final GuiPreferences preferences;
+    private final BibEntryTypesManager entryTypesManager;
 
     private final DatabaseChangeResolverFactory databaseChangeResolverFactory;
 
@@ -26,11 +29,14 @@ public class ChangeScanner {
             BibDatabaseContext database,
             DialogService dialogService,
             GuiPreferences preferences,
-            StateManager stateManager) {
+            BibEntryTypesManager entryTypesManager,
+            StateManager stateManager,
+            NativeDesktop nativeDesktop) {
         this.database = database;
         this.preferences = preferences;
+        this.entryTypesManager = entryTypesManager;
         this.databaseChangeResolverFactory =
-                new DatabaseChangeResolverFactory(dialogService, database, preferences, stateManager);
+                new DatabaseChangeResolverFactory(dialogService, database, preferences, stateManager, nativeDesktop);
     }
 
     public List<DatabaseChange> scanForChanges() {
@@ -56,6 +62,7 @@ public class ChangeScanner {
         }
 
         BibDatabaseContext databaseOnDisk = result.getDatabaseContext();
-        return DatabaseChangeList.compareAndGetChanges(database, databaseOnDisk, databaseChangeResolverFactory);
+        return DatabaseChangeList.compareAndGetChanges(
+                database, databaseOnDisk, entryTypesManager, databaseChangeResolverFactory);
     }
 }

@@ -523,7 +523,7 @@ public class AllFieldsTab extends FieldsEditorTab {
             stateManager
                     .getUndoManager(bibDatabaseContext)
                     .applyEdit(new UndoableFieldChange(
-                            entry, field, entry.getField(field).orElse(null), null));
+                            entry, field, entry.getField(field).orElse(""), ""));
         }
         rebuildPanel(bibDatabaseContext, entry);
     }

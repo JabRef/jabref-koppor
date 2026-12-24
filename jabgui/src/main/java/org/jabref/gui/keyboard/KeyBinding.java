@@ -8,11 +8,14 @@ import org.jabref.logic.os.OS;
 /// enum in order and returns the first match.
 /// Use `shortcut` for OS independent mapping of `ctrl` on Windows and `cmd`(meta)` on macOS
 /// See also the description at [javafx.scene.input.KeyCombination]
+// [impl->req~macos.text-editing-shortcuts~1]
 public enum KeyBinding {
-    EDITOR_DELETE("Delete", Localization.lang("Delete text"), "", KeyBindingCategory.EDITOR),
+    EDITOR_DELETE("Delete", Localization.lang("Delete text"), "", "ctrl+D", KeyBindingCategory.EDITOR),
     // DELETE BACKWARDS = Rubout
-    EDITOR_BACKWARD("Move caret left", Localization.lang("Move caret left"), "", KeyBindingCategory.EDITOR),
-    EDITOR_FORWARD("Move caret right", Localization.lang("Move caret right"), "", KeyBindingCategory.EDITOR),
+    EDITOR_BACKWARD("Move caret left", Localization.lang("Move caret left"), "", "ctrl+B", KeyBindingCategory.EDITOR),
+    EDITOR_FORWARD("Move caret right", Localization.lang("Move caret right"), "", "ctrl+F", KeyBindingCategory.EDITOR),
+    // Word/document navigation and backward word deletion use native control shortcuts; Option+letter
+    // bindings are left empty because those keys can insert characters on macOS keyboard layouts.
     EDITOR_WORD_BACKWARD(
             "Move caret to previous word",
             Localization.lang("Move caret to previous word"),
@@ -24,8 +27,14 @@ public enum KeyBinding {
             "Move caret to beginning of line",
             Localization.lang("Move caret to beginning of line"),
             "",
+            "ctrl+A",
             KeyBindingCategory.EDITOR),
-    EDITOR_END("Move caret to  of line", Localization.lang("Move caret to end of line"), "", KeyBindingCategory.EDITOR),
+    EDITOR_END(
+            "Move caret to  of line",
+            Localization.lang("Move caret to end of line"),
+            "",
+            "ctrl+E",
+            KeyBindingCategory.EDITOR),
     EDITOR_BEGINNING_DOC(
             "Move caret to beginning of text",
             Localization.lang("Move the caret to the beginning of text"),
@@ -36,8 +45,8 @@ public enum KeyBinding {
             Localization.lang("Move the caret to the end of text"),
             "",
             KeyBindingCategory.EDITOR),
-    EDITOR_UP("Move caret up", Localization.lang("Move the caret up"), "", KeyBindingCategory.EDITOR),
-    EDITOR_DOWN("Move caret down", Localization.lang("Move the caret down"), "", KeyBindingCategory.EDITOR),
+    EDITOR_UP("Move caret up", Localization.lang("Move the caret up"), "", "ctrl+P", KeyBindingCategory.EDITOR),
+    EDITOR_DOWN("Move caret down", Localization.lang("Move the caret down"), "", "ctrl+N", KeyBindingCategory.EDITOR),
     EDITOR_CAPITALIZE("Capitalize word", Localization.lang("Capitalize current word"), "", KeyBindingCategory.EDITOR),
     EDITOR_LOWERCASE("Lowercase word", Localization.lang("Make current word lowercase"), "", KeyBindingCategory.EDITOR),
     EDITOR_UPPERCASE("Uppercase word", Localization.lang("Make current word uppercase"), "", KeyBindingCategory.EDITOR),
@@ -45,6 +54,7 @@ public enum KeyBinding {
             "Remove all characters caret to end of line",
             Localization.lang("Remove line after caret"),
             "",
+            "ctrl+K",
             KeyBindingCategory.EDITOR),
     EDITOR_KILL_WORD(
             "Remove characters until next word",
@@ -56,6 +66,20 @@ public enum KeyBinding {
             Localization.lang("Remove the current word backwards"),
             "",
             KeyBindingCategory.EDITOR),
+    EDITOR_CENTER_CARET(
+            "Center caret in visible area",
+            Localization.lang("Center caret in visible area"),
+            "",
+            "ctrl+L",
+            KeyBindingCategory.EDITOR),
+    EDITOR_INSERT_LINE_AFTER(
+            "Insert line after caret",
+            Localization.lang("Insert line after caret"),
+            "",
+            "ctrl+O",
+            KeyBindingCategory.EDITOR),
+    EDITOR_TRANSPOSE_CHARACTERS(
+            "Transpose characters", Localization.lang("Transpose characters"), "", "ctrl+T", KeyBindingCategory.EDITOR),
 
     AUTOGENERATE_CITATION_KEYS(
             "Autogenerate citation keys",
@@ -308,9 +332,9 @@ public enum KeyBinding {
             "F6",
             KeyBindingCategory.TOOLS),
     CLEAR_SEARCH("Clear search", Localization.lang("Clear search"), "Esc", KeyBindingCategory.SEARCH),
-    CLEAR_READ_STATUS("Clear read status", Localization.lang("Clear read status"), "", KeyBindingCategory.EDIT),
-    READ("Set read status to read", Localization.lang("Set read status to read"), "", KeyBindingCategory.EDIT),
-    SKIMMED("Set read status to skimmed", Localization.lang("Set read status to skimmed"), "", KeyBindingCategory.EDIT),
+    CLEAR_READ_STATUS("Clear read status", Localization.lang("Mark as unread"), "", KeyBindingCategory.EDIT),
+    READ("Set read status to read", Localization.lang("Mark as read"), "", KeyBindingCategory.EDIT),
+    SKIMMED("Set read status to skimmed", Localization.lang("Mark as skimmed"), "", KeyBindingCategory.EDIT),
     GROUP_RENAME("Rename group", Localization.lang("Rename group"), "F2", KeyBindingCategory.EDIT),
     MERGE_WITH_FETCHED_ENTRY(
             "Get bibliographic data from %0, \"DOI/ISBN/...\"",
@@ -380,8 +404,8 @@ public enum KeyBinding {
         return Optional.empty();
     }
 
-    /// @return The default key binding on macOS, where `alt` plus a letter would insert a special character
-    String getDefaultMacKeyBinding() {
+    /// @return The default key binding on macOS, or an empty string if unassigned
+    public String getDefaultMacKeyBinding() {
         return defaultMacBinding;
     }
 

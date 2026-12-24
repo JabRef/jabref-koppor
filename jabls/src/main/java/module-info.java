@@ -19,6 +19,7 @@ module org.jabref.jabls {
     requires transitive org.jabref.jablib;
     requires tools.jackson.core;
     requires tools.jackson.databind;
+    requires tools.jackson.dataformat.yaml;
     requires com.google.common;
     requires transitive com.google.gson;
     requires org.slf4j;

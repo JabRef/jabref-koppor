@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.Objects;
 import org.jabref.model.entry.field.Field;
 import org.jabref.model.entry.field.FieldFactory;
-import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -30,7 +30,7 @@ public class SaveOrder {
         this.sortCriteria = sortCriteria;
     }
 
-    private SaveOrder(@NonNull List<String> data) {
+    private SaveOrder(List<String> data) {
         if (data.isEmpty()) {
             throw new IllegalArgumentException();
         }
@@ -75,7 +75,7 @@ public class SaveOrder {
     }
 
     @Override
-    public boolean equals(Object o) {
+    public boolean equals(@Nullable Object o) {
         if (this == o) {
             return true;
         }
@@ -121,7 +121,7 @@ public class SaveOrder {
         }
 
         @Override
-        public @NonNull String toString() {
+        public String toString() {
             return "SortCriterion{field='" + field + '\'' + ", descending=" + descending + '}';
         }
     }

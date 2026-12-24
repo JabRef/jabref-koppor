@@ -79,7 +79,7 @@ public class FieldFormatterCleanup implements CleanupJob {
                     entry.clearField(fieldKey);
                 }
             });
-            appliedValue = null;
+            appliedValue = "";
         } else {
             mutationScheduler.accept(() -> {
                 if (entry.getField(fieldKey)

@@ -10,21 +10,18 @@ import javafx.scene.Cursor;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.ContentDisplay;
-import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Toggle;
 import javafx.scene.control.ToggleGroup;
 import javafx.scene.input.MouseEvent;
-import javafx.scene.input.ScrollEvent;
 import javafx.scene.layout.Background;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.paint.Color;
-import org.fxmisc.flowless.VirtualizedScrollPane;
-import org.fxmisc.richtext.StyleClassedTextArea;
 import org.jabref.gui.StateManager;
 import org.jabref.gui.actions.ActionFactory;
+import org.jabref.gui.desktop.os.NativeDesktop;
 import org.jabref.gui.icon.IconTheme;
-import org.jabref.gui.preferences.GuiPreferences;
+import org.jabref.gui.mergeentries.threewaymerge.diffhighlighter.DiffTextArea;
 import org.jabref.logic.l10n.Localization;
 import org.jabref.logic.util.URLUtil;
 import org.jabref.logic.util.strings.StringUtil;
@@ -43,23 +40,22 @@ public class FieldValueCell extends ThreeWayMergeCell implements Toggle {
 
     private static final PseudoClass SELECTED_PSEUDO_CLASS = PseudoClass.getPseudoClass("selected");
 
-    private final GuiPreferences preferences;
+    private final NativeDesktop nativeDesktop;
     private final StateManager stateManager;
 
     private final ActionFactory factory;
 
-    private final StyleClassedTextArea label = new StyleClassedTextArea();
-    private final VirtualizedScrollPane<StyleClassedTextArea> scrollPane = new VirtualizedScrollPane<>(label);
-    HBox labelBox = new HBox(scrollPane);
+    private final DiffTextArea label = new DiffTextArea();
+    private final HBox labelBox = new HBox(label);
 
     private final HBox selectionBox = new HBox();
     private final HBox actionsContainer = new HBox();
     private final FieldValueCellViewModel viewModel;
 
-    public FieldValueCell(String text, int rowIndex, GuiPreferences preferences, StateManager stateManager) {
+    public FieldValueCell(String text, int rowIndex, NativeDesktop nativeDesktop, StateManager stateManager) {
         super(text, rowIndex);
 
-        this.preferences = preferences;
+        this.nativeDesktop = nativeDesktop;
         this.stateManager = stateManager;
         this.factory = new ActionFactory();
         this.viewModel = new FieldValueCellViewModel(text);
@@ -76,7 +72,6 @@ public class FieldValueCell extends ThreeWayMergeCell implements Toggle {
 
     private void initialize() {
         getStyleClass().add(DEFAULT_STYLE_CLASS);
-        initializeScrollPane();
         initializeLabel();
         initializeSelectionBox();
         initializeActions();
@@ -91,23 +86,15 @@ public class FieldValueCell extends ThreeWayMergeCell implements Toggle {
     }
 
     private void initializeLabel() {
-        label.setEditable(false);
         label.setBackground(Background.fill(Color.TRANSPARENT));
-        EasyBind.subscribe(textProperty(), label::replaceText);
-        label.setAutoHeight(true);
+        EasyBind.subscribe(textProperty(), label::setText);
+        label.setUseContentHeight(true);
         label.setWrapText(true);
         label.setCursor(Cursor.HAND);
 
-        // Workarounds
         preventTextSelectionViaMouseEvents();
 
-        label.prefHeightProperty().bind(label.totalHeightEstimateProperty().orElseConst(-1d));
-
-        // Fix text area consuming scroll events before they reach the outer scrollable
-        label.addEventFilter(ScrollEvent.SCROLL, e -> {
-            e.consume();
-            FieldValueCell.this.fireEvent(e.copyFor(e.getSource(), FieldValueCell.this));
-        });
+        HBox.setHgrow(label, Priority.ALWAYS);
     }
 
     private void initializeActions() {
@@ -144,8 +131,7 @@ public class FieldValueCell extends ThreeWayMergeCell implements Toggle {
         openLinkIcon.getStyleClass().add("action-icon");
 
         Button openLinkButton = factory.createIconButton(
-                () -> Localization.lang("Open Link"),
-                new OpenExternalLinkAction(getText(), preferences.getExternalApplicationsPreferences()));
+                () -> Localization.lang("Open Link"), new OpenExternalLinkAction(getText(), nativeDesktop));
         openLinkButton.setGraphic(openLinkIcon);
         openLinkButton.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
         openLinkButton.setMaxHeight(Double.MAX_VALUE);
@@ -157,11 +143,6 @@ public class FieldValueCell extends ThreeWayMergeCell implements Toggle {
                         input -> StringUtil.isNotBlank(input) && (URLUtil.isURL(input) || DOI.isValid(input))));
 
         return openLinkButton;
-    }
-
-    private void initializeScrollPane() {
-        HBox.setHgrow(scrollPane, Priority.ALWAYS);
-        scrollPane.setVbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
     }
 
     private void preventTextSelectionViaMouseEvents() {
@@ -208,7 +189,7 @@ public class FieldValueCell extends ThreeWayMergeCell implements Toggle {
         return viewModel.selectedProperty();
     }
 
-    public StyleClassedTextArea getStyleClassedLabel() {
+    public DiffTextArea getDiffTextArea() {
         return label;
     }
 }
