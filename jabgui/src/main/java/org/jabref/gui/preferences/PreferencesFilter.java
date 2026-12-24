@@ -5,9 +5,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.jabref.logic.preferences.CliPreferences;
+
+import org.jspecify.annotations.NonNull;
 
 public class PreferencesFilter {
 
@@ -34,7 +37,7 @@ public class PreferencesFilter {
     }
 
     public enum PreferenceType {
-        BOOLEAN, INTEGER, STRING
+        BOOLEAN, INTEGER, DOUBLE, STRING, LIST, SET, MAP
     }
 
     public static class PreferenceOption implements Comparable<PreferenceOption> {
@@ -44,9 +47,11 @@ public class PreferencesFilter {
         private final Optional<Object> defaultValue;
         private final PreferenceType type;
 
-        public PreferenceOption(String key, Object value, Object defaultValue) {
-            this.key = Objects.requireNonNull(key);
-            this.value = Objects.requireNonNull(value);
+        public PreferenceOption(@NonNull String key,
+                                @NonNull Object value,
+                                Object defaultValue) {
+            this.key = key;
+            this.value = value;
             this.defaultValue = Optional.ofNullable(defaultValue);
             this.type = Objects.requireNonNull(getType(value));
 
@@ -56,13 +61,23 @@ public class PreferencesFilter {
         }
 
         private PreferenceType getType(Object value) {
-            if (value instanceof Boolean) {
-                return PreferenceType.BOOLEAN;
-            } else if (value instanceof Integer) {
-                return PreferenceType.INTEGER;
-            } else {
-                return PreferenceType.STRING;
-            }
+            return switch (value) {
+                case Boolean _ ->
+                        PreferenceType.BOOLEAN;
+                case Integer _ ->
+                        PreferenceType.INTEGER;
+                case Double _ ->
+                        PreferenceType.DOUBLE;
+                case Map<?, ?> _ ->
+                        PreferenceType.MAP;
+                case Set<?> _ ->
+                        PreferenceType.SET;
+                case List<?> _ ->
+                        PreferenceType.LIST;
+                case null,
+                     default ->
+                        PreferenceType.STRING;
+            };
         }
 
         public boolean isUnchanged() {

@@ -1,6 +1,7 @@
 package org.jabref.logic.exporter;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.stream.Stream;
@@ -25,21 +26,30 @@ import org.jabref.model.entry.Month;
 import org.jabref.model.entry.field.StandardField;
 import org.jabref.model.entry.types.StandardEntryType;
 
+import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.api.parallel.Execution;
+import org.junit.jupiter.api.parallel.ExecutionMode;
+import org.junit.jupiter.api.parallel.ResourceLock;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Answers;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+@Execution(ExecutionMode.SAME_THREAD)
+@ResourceLock("exporter")
 class EmbeddedBibFilePdfExporterTest {
 
     @TempDir static Path tempDir;
@@ -99,9 +109,7 @@ class EmbeddedBibFilePdfExporterTest {
         vapnik2000.setField(StandardField.OWNER, "Ich");
     }
 
-    /**
-     * Create a temporary PDF-file with a single empty page.
-     */
+    /// Create a temporary PDF-file with a single empty page.
     @BeforeEach
     void setUp() throws IOException {
         abbreviationRepository = mock(JournalAbbreviationRepository.class);
@@ -208,5 +216,33 @@ class EmbeddedBibFilePdfExporterTest {
         List<BibEntry> importedEntries = importer.importDatabase(path).getDatabase().getEntries();
 
         assertEquals(expectedEntries, importedEntries);
+    }
+
+    @Test
+    void exportLeavesLoadablePdfAndNoTempFiles() throws IOException {
+        Path pdfFile = tempDir.resolve("existing.pdf").toAbsolutePath();
+
+        exporter.export(databaseContext, pdfFile, List.of(olly2018));
+
+        try (PDDocument document = Loader.loadPDF(pdfFile.toFile())) {
+            assertEquals(1, document.getNumberOfPages());
+        }
+        try (Stream<Path> files = Files.list(tempDir)) {
+            assertEquals(List.of(), files.filter(file -> file.getFileName().toString().endsWith(".tmp")).toList());
+        }
+    }
+
+    @Test
+    void failedExportLeavesOriginalUntouchedAndNoTempFiles() throws IOException {
+        Path corruptPdf = tempDir.resolve("corrupt.pdf");
+        Files.writeString(corruptPdf, "not a pdf");
+        byte[] originalBytes = Files.readAllBytes(corruptPdf);
+
+        assertThrows(IOException.class, () -> exporter.export(databaseContext, corruptPdf, List.of(olly2018)));
+
+        assertArrayEquals(originalBytes, Files.readAllBytes(corruptPdf));
+        try (Stream<Path> files = Files.list(tempDir)) {
+            assertEquals(List.of(), files.filter(file -> file.getFileName().toString().endsWith(".tmp")).toList());
+        }
     }
 }

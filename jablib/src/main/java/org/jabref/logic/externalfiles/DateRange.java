@@ -12,13 +12,13 @@ public enum DateRange {
     private final String dateRange;
 
     DateRange(String dateRange) {
-       this.dateRange = dateRange;
+        this.dateRange = dateRange;
     }
 
     public static DateRange parse(String name) {
         try {
             return DateRange.valueOf(name);
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException _) {
             return ALL_TIME;
         }
     }

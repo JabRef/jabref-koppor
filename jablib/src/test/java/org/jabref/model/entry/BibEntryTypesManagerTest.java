@@ -15,6 +15,7 @@ import org.jabref.model.entry.field.FieldPriority;
 import org.jabref.model.entry.field.StandardField;
 import org.jabref.model.entry.types.BiblatexAPAEntryTypeDefinitions;
 import org.jabref.model.entry.types.BiblatexEntryTypeDefinitions;
+import org.jabref.model.entry.types.BiblatexNonStandardEntryTypeDefinitions;
 import org.jabref.model.entry.types.BiblatexSoftwareEntryTypeDefinitions;
 import org.jabref.model.entry.types.BibtexEntryTypeDefinitions;
 import org.jabref.model.entry.types.EntryType;
@@ -26,6 +27,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -79,8 +81,36 @@ class BibEntryTypesManagerTest {
         TreeSet<BibEntryType> defaultTypes = new TreeSet<>(BiblatexEntryTypeDefinitions.ALL);
         defaultTypes.addAll(BiblatexSoftwareEntryTypeDefinitions.ALL);
         defaultTypes.addAll(BiblatexAPAEntryTypeDefinitions.ALL);
+        defaultTypes.addAll(BiblatexNonStandardEntryTypeDefinitions.ALL);
 
         assertEquals(defaultTypes, entryTypesManager.getAllTypes(BibDatabaseMode.BIBLATEX));
+    }
+
+    @Test
+    void nonStandardTypesNotInBibtexMode() {
+        Set<EntryType> nonStandardTypes = BiblatexNonStandardEntryTypeDefinitions.ALL.stream()
+                                                                                     .map(BibEntryType::getType)
+                                                                                     .collect(Collectors.toSet());
+
+        Set<EntryType> bibtexTypes = entryTypesManager.getAllTypes(BibDatabaseMode.BIBTEX).stream()
+                                                      .map(BibEntryType::getType)
+                                                      .collect(Collectors.toSet());
+
+        for (EntryType nonStandardType : nonStandardTypes) {
+            assertFalse(bibtexTypes.contains(nonStandardType),
+                    "Non-standard type " + nonStandardType.getName() + " should not be in BibTeX mode");
+        }
+    }
+
+    @Test
+    void nonStandardTypesCanBeEnrichedInBiblatexMode() {
+        for (BibEntryType nonStandardType : BiblatexNonStandardEntryTypeDefinitions.ALL) {
+            Optional<BibEntryType> enriched = entryTypesManager.enrich(nonStandardType.getType(), BibDatabaseMode.BIBLATEX);
+
+            assertTrue(enriched.isPresent(),
+                    "Type " + nonStandardType.getType().getName() + " should be enrichable in BibLaTeX mode");
+            assertEquals(nonStandardType.getType(), enriched.get().getType());
+        }
     }
 
     @ParameterizedTest
@@ -102,6 +132,28 @@ class BibEntryTypesManagerTest {
     void registeredBibEntryTypeIsContainedInListOfCustomizedEntryTypes(BibDatabaseMode mode) {
         entryTypesManager.addCustomOrModifiedType(newCustomType, mode);
         assertEquals(List.of(newCustomType), entryTypesManager.getAllCustomTypes(mode));
+    }
+
+    @ParameterizedTest
+    @EnumSource(BibDatabaseMode.class)
+    void replaceCustomOrModifiedTypesTakesTypesOfSource(BibDatabaseMode mode) {
+        entryTypesManager.addCustomOrModifiedType(overwrittenStandardType, mode);
+        BibEntryTypesManager source = new BibEntryTypesManager();
+        source.addCustomOrModifiedType(newCustomType, mode);
+
+        entryTypesManager.replaceCustomOrModifiedTypes(source);
+
+        assertEquals(List.of(newCustomType), List.copyOf(entryTypesManager.getAllCustomizedTypes(mode)));
+    }
+
+    @ParameterizedTest
+    @EnumSource(BibDatabaseMode.class)
+    void replaceCustomOrModifiedTypesWithoutCustomizationRestoresStandardType(BibDatabaseMode mode) {
+        entryTypesManager.addCustomOrModifiedType(overwrittenStandardType, mode);
+
+        entryTypesManager.replaceCustomOrModifiedTypes(new BibEntryTypesManager());
+
+        assertEquals(Optional.of(getStandardArticleType(mode)), entryTypesManager.enrich(StandardEntryType.Article, mode));
     }
 
     @Test
@@ -172,12 +224,12 @@ class BibEntryTypesManagerTest {
     @EnumSource(BibDatabaseMode.class)
     void modifyingArticle(BibDatabaseMode mode) {
         overwrittenStandardType = new BibEntryType(
-                                                   StandardEntryType.Article,
-                                                   List.of(new BibField(StandardField.TITLE, FieldPriority.IMPORTANT),
-                                                           new BibField(StandardField.NUMBER, FieldPriority.IMPORTANT),
-                                                           new BibField(StandardField.LANGUAGEID, FieldPriority.IMPORTANT),
-                                                           new BibField(StandardField.COMMENT, FieldPriority.IMPORTANT)),
-                                                   Set.of());
+                StandardEntryType.Article,
+                List.of(new BibField(StandardField.TITLE, FieldPriority.IMPORTANT),
+                        new BibField(StandardField.NUMBER, FieldPriority.IMPORTANT),
+                        new BibField(StandardField.LANGUAGEID, FieldPriority.IMPORTANT),
+                        new BibField(StandardField.COMMENT, FieldPriority.IMPORTANT)),
+                Set.of());
 
         entryTypesManager.addCustomOrModifiedType(overwrittenStandardType, mode);
         assertEquals(List.of(overwrittenStandardType), entryTypesManager.getAllTypes(mode).stream().filter(t -> "article".equals(t.getType().getName())).collect(Collectors.toList()));
@@ -187,12 +239,12 @@ class BibEntryTypesManagerTest {
     @EnumSource(BibDatabaseMode.class)
     void modifyingArticleWithParsing(BibDatabaseMode mode) {
         overwrittenStandardType = new BibEntryType(
-                                                   StandardEntryType.Article,
-                                                   List.of(new BibField(StandardField.TITLE, FieldPriority.IMPORTANT),
-                                                           new BibField(StandardField.NUMBER, FieldPriority.IMPORTANT),
-                                                           new BibField(StandardField.LANGUAGEID, FieldPriority.IMPORTANT),
-                                                           new BibField(StandardField.COMMENT, FieldPriority.IMPORTANT)),
-                                                   Set.of());
+                StandardEntryType.Article,
+                List.of(new BibField(StandardField.TITLE, FieldPriority.IMPORTANT),
+                        new BibField(StandardField.NUMBER, FieldPriority.IMPORTANT),
+                        new BibField(StandardField.LANGUAGEID, FieldPriority.IMPORTANT),
+                        new BibField(StandardField.COMMENT, FieldPriority.IMPORTANT)),
+                Set.of());
 
         entryTypesManager.addCustomOrModifiedType(overwrittenStandardType, mode);
         String serialized = MetaDataSerializer.serializeCustomEntryTypes(overwrittenStandardType);
@@ -205,18 +257,36 @@ class BibEntryTypesManagerTest {
     @EnumSource(BibDatabaseMode.class)
     void modifyingArticleWithParsingKeepsListOrder(BibDatabaseMode mode) {
         overwrittenStandardType = new BibEntryType(
-                                                   StandardEntryType.Article,
-                                                   List.of(new BibField(StandardField.TITLE, FieldPriority.IMPORTANT),
-                                                           new BibField(StandardField.NUMBER, FieldPriority.IMPORTANT),
-                                                           new BibField(StandardField.LANGUAGEID, FieldPriority.IMPORTANT),
-                                                           new BibField(StandardField.COMMENT, FieldPriority.IMPORTANT)),
-                                                   Set.of());
+                StandardEntryType.Article,
+                List.of(new BibField(StandardField.TITLE, FieldPriority.IMPORTANT),
+                        new BibField(StandardField.NUMBER, FieldPriority.IMPORTANT),
+                        new BibField(StandardField.LANGUAGEID, FieldPriority.IMPORTANT),
+                        new BibField(StandardField.COMMENT, FieldPriority.IMPORTANT)),
+                Set.of());
 
         entryTypesManager.addCustomOrModifiedType(overwrittenStandardType, mode);
         String serialized = MetaDataSerializer.serializeCustomEntryTypes(overwrittenStandardType);
         Optional<BibEntryType> type = MetaDataParser.parseCustomEntryType(serialized);
 
         assertEquals(overwrittenStandardType.getOptionalFields(), type.get().getOptionalFields());
+    }
+
+    /// The entry types stored in the preferences are serialized and parsed back at every start. If that round trip
+    /// were lossy, JabRef would keep offering to import the very same customizations - see
+    /// <https://github.com/JabRef/jabref/issues/9930>. The types are the ones of the library attached to that issue.
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "jabref-entrytype: audio: req[author;date;editor;editortype;number;publisher;series;title;type] opt[url;urldate]",
+            "jabref-entrytype: manuscript: req[collection;library;location;shelfmark;shortcollection;shorthand;shortlibrary] opt[annotation;bookpagination;catalog;columns;contents;dating;keywords;layer;origin;owner;pages;pagetotal;pagination;scribe;support]",
+            "jabref-entrytype: review: req[author;date;journal;journaltitle;number;pages;related;relatedtype;volume;citationkey] opt[doi;url;urldate;eprint;eprinttype]"
+    })
+    void customEntryTypeSurvivesSerializationRoundTrip(String entryTypeComment) {
+        BibEntryType entryType = MetaDataParser.parseCustomEntryType(entryTypeComment).orElseThrow();
+
+        assertEquals(Optional.of(entryType),
+                MetaDataParser.parseCustomEntryType(MetaDataSerializer.serializeCustomEntryTypes(entryType)));
+        assertEquals(Optional.of(entryType),
+                MetaDataParser.parseCustomEntryType(MetaDataSerializer.serializeCustomEntryTypesV2(entryType)));
     }
 
     @Test

@@ -1,15 +1,29 @@
 package org.jabref.gui.preview;
 
+import java.io.IOException;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
+import javafx.collections.FXCollections;
 import javafx.scene.input.ClipboardContent;
 
+import org.jabref.logic.citationstyle.CitationStyleOutputFormat;
+import org.jabref.logic.journals.JournalAbbreviationRepository;
+import org.jabref.logic.layout.LayoutFormatterPreferences;
+import org.jabref.logic.layout.format.NameFormatterPreferences;
 import org.jabref.logic.os.OS;
+import org.jabref.logic.preview.CustomizedPreviewStyle;
+import org.jabref.logic.preview.PreviewLayout;
+import org.jabref.logic.preview.TextBasedPreviewLayout;
+import org.jabref.model.database.BibDatabaseContext;
+import org.jabref.model.entry.BibEntry;
 
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 class ClipboardContentGeneratorTest {
 
@@ -19,16 +33,14 @@ class ClipboardContentGeneratorTest {
                 "Smith, B.; Jones, B. &amp; Williams, J." + OS.NEWLINE +
                 "Taylor, P. (Ed.)" + OS.NEWLINE +
                 "Title of the test entry " + OS.NEWLINE +
-                "BibTeX Journal, JabRef Publishing, 2016, 34, 45-67 " + OS.NEWLINE +
-                "" + OS.NEWLINE +
+                "BibTeX Journal, JabRef Publishing, 2016, 34, 45-67 " + OS.NEWLINE + OS.NEWLINE +
                 "Abstract:  This entry describes a test scenario which may be useful in JabRef. By providing a test entry it is possible to see how certain things will look in this graphical BIB-file mananger. " + OS.NEWLINE +
                 "<br>" + OS.NEWLINE +
                 "Article (Smith2016)" + OS.NEWLINE +
                 "Smith, B.; Jones, B. &amp; Williams, J." + OS.NEWLINE +
                 "Taylor, P. (Ed.)" + OS.NEWLINE +
                 "Title of the test entry " + OS.NEWLINE +
-                "BibTeX Journal, JabRef Publishing, 2016, 34, 45-67 " + OS.NEWLINE +
-                "" + OS.NEWLINE +
+                "BibTeX Journal, JabRef Publishing, 2016, 34, 45-67 " + OS.NEWLINE + OS.NEWLINE +
                 "Abstract:  This entry describes a test scenario which may be useful in JabRef. By providing a test entry it is possible to see how certain things will look in this graphical BIB-file mananger. ";
 
         String citation = "Article (Smith2016)" + OS.NEWLINE +
@@ -138,4 +150,42 @@ class ClipboardContentGeneratorTest {
         Object actual = htmlTransferable.getHtml();
         assertEquals(expected, actual);
     }
+
+    @Test
+    void processCslMarkdownAsMarkdown() {
+        String citationMd = "[1]  " + OS.NEWLINE +
+                "B. Smith, B. Jones, and J. Williams, \"Title of the test entry,\" *BibTeX Journal*, vol. 34, no. 3, pp. 45--67, Jul. 2016.";
+
+        String expected = citationMd + OS.NEWLINE + citationMd + OS.NEWLINE;
+
+        ClipboardContent markdown = ClipboardContentGenerator.processMarkdown(List.of(citationMd, citationMd));
+        String actual = markdown.getString();
+
+        assertEquals(expected, actual);
+    }
+
+    @Test
+    void generateCopiesSelectedTextBasedPreviewLayout() throws IOException {
+        LayoutFormatterPreferences formatterPreferences = mock(LayoutFormatterPreferences.class);
+        JournalAbbreviationRepository journalAbbreviationRepository = mock(JournalAbbreviationRepository.class);
+        NameFormatterPreferences nameFormatterPreferences = mock(NameFormatterPreferences.class);
+        when(formatterPreferences.getNameFormatterPreferences()).thenReturn(nameFormatterPreferences);
+        when(nameFormatterPreferences.getNameFormatterKey()).thenReturn(FXCollections.observableArrayList(new ArrayList<>()));
+        TextBasedPreviewLayout first = TextBasedPreviewLayout.fromStyle(new CustomizedPreviewStyle("id1", "name1", "style1"), formatterPreferences, journalAbbreviationRepository);
+        TextBasedPreviewLayout second = TextBasedPreviewLayout.fromStyle(new CustomizedPreviewStyle("id2", "name2", "style2"), formatterPreferences, journalAbbreviationRepository);
+
+        int selectedPosition = 0;
+        List<PreviewLayout> previewLayoutList = new ArrayList<>(List.of(first, second));
+
+        PreviewPreferences preferences = new PreviewPreferences(previewLayoutList, selectedPosition, List.of(), false, false, 0, List.of(), false);
+        ClipboardContentGenerator clipboardContentGenerator = new ClipboardContentGenerator(preferences);
+        ClipboardContent content = clipboardContentGenerator.generate(List.of(new BibEntry()), CitationStyleOutputFormat.HTML, new BibDatabaseContext());
+        assertEquals("style1", content.getString());
+
+        selectedPosition = 1;
+        preferences.setLayoutCyclePosition(selectedPosition);
+        content = clipboardContentGenerator.generate(List.of(new BibEntry()), CitationStyleOutputFormat.HTML, new BibDatabaseContext());
+        assertEquals("style2", content.getString());
+    }
 }
+

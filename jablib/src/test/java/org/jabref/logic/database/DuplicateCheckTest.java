@@ -1,7 +1,10 @@
 package org.jabref.logic.database;
 
+import java.util.List;
+import java.util.Optional;
 import java.util.stream.Stream;
 
+import org.jabref.logic.util.strings.StringSimilarity;
 import org.jabref.model.database.BibDatabaseMode;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.BibEntryTypesManager;
@@ -13,8 +16,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -84,6 +89,178 @@ public class DuplicateCheckTest {
     }
 
     @Test
+    void bibtexInBookAndInCollectionForSameChapterAreDuplicates() {
+        BibEntry inBook = bibtexBookPart();
+        BibEntry inCollection = collectionContribution();
+
+        assertAll(
+                () -> assertTrue(duplicateChecker.isDuplicate(inBook, inCollection, BibDatabaseMode.BIBTEX)),
+                () -> assertTrue(duplicateChecker.isDuplicate(inCollection, inBook, BibDatabaseMode.BIBTEX)));
+    }
+
+    @Test
+    void bibtexBookPartRequiresMatchingLocatorAuthorAndBookTitle() {
+        BibEntry inBook = bibtexBookPart();
+        BibEntry differentChapter = collectionContribution().withField(StandardField.CHAPTER, "4");
+        BibEntry differentPages = collectionContribution().withField(StandardField.PAGES, "71--90");
+        BibEntry differentAuthor = collectionContribution().withField(StandardField.AUTHOR, "Elizabeth Ballard");
+        BibEntry differentBook = collectionContribution().withField(StandardField.BOOKTITLE, "Another book");
+        BibEntry noLocator = collectionContribution();
+        noLocator.clearField(StandardField.CHAPTER);
+        noLocator.clearField(StandardField.PAGES);
+
+        assertAll(
+                () -> assertFalse(duplicateChecker.isDuplicate(inBook, differentChapter, BibDatabaseMode.BIBTEX)),
+                () -> assertFalse(duplicateChecker.isDuplicate(inBook, differentPages, BibDatabaseMode.BIBTEX)),
+                () -> assertFalse(duplicateChecker.isDuplicate(inBook, differentAuthor, BibDatabaseMode.BIBTEX)),
+                () -> assertFalse(duplicateChecker.isDuplicate(inBook, differentBook, BibDatabaseMode.BIBTEX)),
+                () -> assertFalse(duplicateChecker.isDuplicate(inBook, noLocator, BibDatabaseMode.BIBTEX)));
+    }
+
+    private static BibEntry bibtexBookPart() {
+        return new BibEntry(StandardEntryType.InBook)
+                .withField(StandardField.AUTHOR, "Jane Smith")
+                .withField(StandardField.TITLE, "Handbook of Computing")
+                .withField(StandardField.CHAPTER, "3")
+                .withField(StandardField.PAGES, "51--70")
+                .withField(StandardField.PUBLISHER, "Example Press")
+                .withField(StandardField.YEAR, "2020");
+    }
+
+    private static BibEntry collectionContribution() {
+        return new BibEntry(StandardEntryType.InCollection)
+                .withField(StandardField.AUTHOR, "Jane Smith")
+                .withField(StandardField.TITLE, "Algorithms for Sorting")
+                .withField(StandardField.BOOKTITLE, "Handbook of Computing")
+                .withField(StandardField.CHAPTER, "3")
+                .withField(StandardField.PAGES, "51--70")
+                .withField(StandardField.PUBLISHER, "Example Press")
+                .withField(StandardField.YEAR, "2020");
+    }
+
+    @ParameterizedTest
+    @EnumSource(BibDatabaseMode.class)
+    void miscAndArticleUseFirstEntryDefinition(BibDatabaseMode mode) {
+        BibEntry misc = new BibEntry(StandardEntryType.Misc)
+                .withField(StandardField.AUTHOR, "Billy Bob")
+                .withField(StandardField.TITLE, "A title")
+                .withField(StandardField.JOURNAL, "First journal")
+                .withField(StandardField.JOURNALTITLE, "First journal")
+                .withField(StandardField.DATE, "2001");
+        BibEntry article = new BibEntry(StandardEntryType.Article)
+                .withField(StandardField.AUTHOR, "Billy Bob")
+                .withField(StandardField.TITLE, "A title")
+                .withField(StandardField.JOURNAL, "Second journal")
+                .withField(StandardField.JOURNALTITLE, "Second journal")
+                .withField(StandardField.DATE, "2025");
+
+        assertTrue(duplicateChecker.isDuplicate(misc, article, mode));
+        assertFalse(duplicateChecker.isDuplicate(article, misc, mode));
+    }
+
+    @ParameterizedTest
+    @EnumSource(BibDatabaseMode.class)
+    void miscAndManualUseFirstEntryDefinition(BibDatabaseMode mode) {
+        BibEntry misc = new BibEntry(StandardEntryType.Misc)
+                .withField(StandardField.AUTHOR, "Billy Bob")
+                .withField(StandardField.TITLE, "A title");
+        BibEntry manual = new BibEntry(StandardEntryType.Manual)
+                .withField(StandardField.AUTHOR, "James Joyce")
+                .withField(StandardField.TITLE, "A title");
+
+        assertFalse(duplicateChecker.isDuplicate(misc, manual, mode));
+        assertEquals(mode == BibDatabaseMode.BIBTEX, duplicateChecker.isDuplicate(manual, misc, mode));
+    }
+
+    private static Stream<Arguments> compatibleEntryTypes() {
+        return Stream.of(StandardEntryType.Conference, StandardEntryType.InBook, StandardEntryType.InCollection, StandardEntryType.InProceedings)
+                     .flatMap(first -> Stream.of(StandardEntryType.Conference, StandardEntryType.InBook, StandardEntryType.InCollection, StandardEntryType.InProceedings)
+                                             .filter(second -> first != second)
+                                             .flatMap(second -> Stream.of(BibDatabaseMode.values())
+                                                                      .map(mode -> Arguments.of(first, second, mode))));
+    }
+
+    private static Stream<Arguments> inProceedingsAndInCollection() {
+        return Stream.of(BibDatabaseMode.values())
+                     .flatMap(mode -> Stream.of(
+                             Arguments.of(StandardEntryType.InProceedings, StandardEntryType.InCollection, mode),
+                             Arguments.of(StandardEntryType.InCollection, StandardEntryType.InProceedings, mode)));
+    }
+
+    private static Stream<Arguments> inProceedingsAndInCollectionOrders() {
+        return Stream.of(
+                Arguments.of(StandardEntryType.InProceedings, StandardEntryType.InCollection),
+                Arguments.of(StandardEntryType.InCollection, StandardEntryType.InProceedings));
+    }
+
+    // [utest->req~duplicate-detection.compatible-entry-types~1]
+    @ParameterizedTest
+    @MethodSource("compatibleEntryTypes")
+    void compatibleTypesWithSamePublicationAreDuplicates(StandardEntryType first, StandardEntryType second, BibDatabaseMode mode) {
+        BibEntry one = conferencePaper(first, "A serious paper about something", "Proceedings");
+        BibEntry two = conferencePaper(second, "A serious paper about something", "Proceedings");
+
+        assertTrue(duplicateChecker.isDuplicate(one, two, mode));
+    }
+
+    // [utest->req~duplicate-detection.compatible-entry-types~1]
+    @ParameterizedTest
+    @MethodSource("inProceedingsAndInCollectionOrders")
+    void compatibleTypesRequireBothFieldDefinitionsToMatch(StandardEntryType first, StandardEntryType second) {
+        BibEntry one = conferencePaper(first, "A serious paper about something", "Proceedings")
+                .withField(StandardField.PUBLISHER, "First publisher")
+                .withField(StandardField.SERIES, "First series")
+                .withField(StandardField.VOLUME, "1")
+                .withField(StandardField.YEAR, "1993");
+        BibEntry two = conferencePaper(second, "A serious paper about something", "Proceedings")
+                .withField(StandardField.PUBLISHER, "Second publisher")
+                .withField(StandardField.SERIES, "Second series")
+                .withField(StandardField.VOLUME, "2")
+                .withField(StandardField.YEAR, "2024");
+
+        assertFalse(duplicateChecker.isDuplicate(one, two, BibDatabaseMode.BIBTEX));
+    }
+
+    @ParameterizedTest
+    @MethodSource("inProceedingsAndInCollection")
+    void abbreviatedParentTitlesAreScoredWithOtherMetadata(StandardEntryType first, StandardEntryType second, BibDatabaseMode mode) {
+        BibEntry one = conferencePaper(first, "A serious paper about something", "Proc. ICSE 2019");
+        BibEntry two = conferencePaper(second, "A serious paper about something", "Proceedings of ICSE 2019");
+
+        assertTrue(duplicateChecker.isDuplicate(one, two, mode));
+    }
+
+    @ParameterizedTest
+    @MethodSource("contributionTypesAndModes")
+    void differentContributionsWithSameIsbnAreNotDuplicates(StandardEntryType type, BibDatabaseMode mode) {
+        BibEntry one = conferencePaper(type, "Performance on a Signal", "Research proceedings")
+                .withField(StandardField.AUTHOR, "Richard Atkinson")
+                .withField(StandardField.ISBN, "978-1-4684-8585-1");
+        BibEntry two = conferencePaper(type, "Rest in Treatment", "Research proceedings")
+                .withField(StandardField.AUTHOR, "Elizabeth Ballard")
+                .withField(StandardField.ISBN, "978-1-4684-8585-1");
+
+        assertFalse(duplicateChecker.isDuplicate(one, two, mode));
+    }
+
+    private static Stream<Arguments> contributionTypesAndModes() {
+        return Stream.of(StandardEntryType.Conference, StandardEntryType.InProceedings)
+                     .flatMap(type -> Stream.of(BibDatabaseMode.values())
+                                            .map(mode -> Arguments.of(type, mode)));
+    }
+
+    private static BibEntry conferencePaper(StandardEntryType type, String title, String bookTitle) {
+        return new BibEntry(type)
+                .withField(StandardField.AUTHOR, "Single Author")
+                .withField(StandardField.TITLE, title)
+                .withField(StandardField.BOOKTITLE, bookTitle)
+                .withField(StandardField.DATE, "2019")
+                .withField(StandardField.PAGES, "1--20")
+                .withField(StandardField.PUBLISHER, "Publisher")
+                .withField(StandardField.YEAR, "2019");
+    }
+
+    @Test
     void duplicateDetectionWithDifferentAuthors() {
         BibEntry one = new BibEntry(StandardEntryType.Article).withField(StandardField.AUTHOR, "Billy Bob");
         BibEntry two = new BibEntry(StandardEntryType.Article).withField(StandardField.AUTHOR, "James Joyce");
@@ -132,7 +309,39 @@ public class DuplicateCheckTest {
                 .withField(StandardField.JOURNAL, "B");
 
         assertTrue(duplicateChecker.isDuplicate(one, two, BibDatabaseMode.BIBTEX));
-        assertEquals(0.75, DuplicateCheck.compareEntriesStrictly(one, two), 0.01);
+        assertEquals(0.83, DuplicateCheck.compareEntriesStrictly(one, two), 0.01);
+    }
+
+    @Test
+    void scoreWithDifferentEntryType() {
+        BibEntry one = new BibEntry(StandardEntryType.Misc)
+                .withField(StandardField.AUTHOR, "Billy Bob")
+                .withField(StandardField.YEAR, "2005")
+                .withField(StandardField.TITLE, "A title");
+
+        BibEntry two = new BibEntry(StandardEntryType.Article)
+                .withField(StandardField.AUTHOR, "Billy Bob")
+                .withField(StandardField.YEAR, "2005")
+                .withField(StandardField.TITLE, "A title");
+
+        assertEquals(0.8, DuplicateCheck.compareEntriesStrictly(one, two), 0.01);
+    }
+
+    @Test
+    void scoreWithDifferentUserComment() {
+        BibEntry one = new BibEntry(StandardEntryType.Article)
+                .withUserComments("Bill's favorite article")
+                .withField(StandardField.AUTHOR, "Billy Bob")
+                .withField(StandardField.YEAR, "2005")
+                .withField(StandardField.TITLE, "A title");
+
+        BibEntry two = new BibEntry(StandardEntryType.Article)
+                .withUserComments("Bill's best paper award")
+                .withField(StandardField.AUTHOR, "Billy Bob")
+                .withField(StandardField.YEAR, "2005")
+                .withField(StandardField.TITLE, "A title");
+
+        assertEquals(0.8, DuplicateCheck.compareEntriesStrictly(one, two), 0.01);
     }
 
     @Test
@@ -316,9 +525,9 @@ public class DuplicateCheckTest {
         String d2 = "Characterization of Calunus finmarchicus habitat in the North Sea";
         String d3 = "Characterization of Calanus glacialissss habitat in the South Sea";
 
-        assertEquals(1.0, DuplicateCheck.correlateByWords(d1, d2), 0.01);
-        assertEquals(0.78, DuplicateCheck.correlateByWords(d1, d3), 0.01);
-        assertEquals(0.78, DuplicateCheck.correlateByWords(d2, d3), 0.01);
+        assertEquals(1.0, StringSimilarity.correlateByWords(d1, d2), 0.01);
+        assertEquals(0.78, StringSimilarity.correlateByWords(d1, d3), 0.01);
+        assertEquals(0.78, StringSimilarity.correlateByWords(d2, d3), 0.01);
     }
 
     @Test
@@ -361,10 +570,27 @@ public class DuplicateCheckTest {
     @Test
     void twoEntriesWithSameDoiButDifferentTypesAreDuplicates() {
         simpleArticle.setField(StandardField.DOI, "10.1016/j.is.2004.02.002");
-        BibEntry duplicateWithDifferentType = (BibEntry) simpleArticle.clone();
+        BibEntry duplicateWithDifferentType = new BibEntry(simpleArticle);
         duplicateWithDifferentType.setType(StandardEntryType.InCollection);
 
         assertTrue(duplicateChecker.isDuplicate(simpleArticle, duplicateWithDifferentType, BibDatabaseMode.BIBTEX));
+    }
+
+    @Test
+    void twoEntriesWithSameDoiButDifferentCasingAreDuplicates() {
+        simpleArticle.setField(StandardField.DOI, "10.1016/j.is.2004.02.002");
+        unrelatedArticle.setField(StandardField.DOI, "10.1016/J.IS.2004.02.002");
+
+        assertTrue(duplicateChecker.isDuplicate(simpleArticle, unrelatedArticle, BibDatabaseMode.BIBTEX));
+    }
+
+    @Test
+    void twoEntriesWithSameDoiButDifferentCasingAndDifferentTypesAreDuplicates() {
+        simpleArticle.setField(StandardField.DOI, "10.1016/j.is.2004.02.002");
+        unrelatedArticle.setField(StandardField.DOI, "10.1016/J.IS.2004.02.002");
+        unrelatedArticle.setType(StandardEntryType.Misc);
+
+        assertTrue(duplicateChecker.isDuplicate(simpleArticle, unrelatedArticle, BibDatabaseMode.BIBTEX));
     }
 
     @Test
@@ -409,14 +635,14 @@ public class DuplicateCheckTest {
                                                                        final Field field,
                                                                        final String firstValue,
                                                                        final String secondValue) {
-        final BibEntry entry1 = ((BibEntry) cloneable.clone()).withField(field, firstValue);
-        final BibEntry entry2 = ((BibEntry) cloneable.clone()).withField(field, secondValue);
+        final BibEntry entry1 = new BibEntry(cloneable).withField(field, firstValue);
+        final BibEntry entry2 = new BibEntry(cloneable).withField(field, secondValue);
         assertFalse(duplicateChecker.isDuplicate(entry1, entry2, BibDatabaseMode.BIBTEX));
     }
 
     @Test
     void inbookWithoutChapterCouldBeDuplicateOfInbookWithChapter() {
-        final BibEntry inbook2 = ((BibEntry) simpleInBook.clone()).withField(StandardField.CHAPTER, "");
+        final BibEntry inbook2 = new BibEntry(simpleInBook).withField(StandardField.CHAPTER, "");
 
         assertTrue(duplicateChecker.isDuplicate(simpleInBook, inbook2, BibDatabaseMode.BIBTEX));
     }
@@ -522,9 +748,7 @@ public class DuplicateCheckTest {
         assertTrue(duplicateChecker.isDuplicate(entryOne, entryTwo, BibDatabaseMode.BIBTEX));
     }
 
-    /**
-     * Journal articles can have the same ISBN due to the journal has one unique ISBN, but hundreds of different articles.
-     */
+    /// Journal articles can have the same ISBN due to the journal has one unique ISBN, but hundreds of different articles.
     @Test
     void differentArticlesFromTheSameBookAreNotDuplicates() {
         BibEntry entryOne = new BibEntry(StandardEntryType.Article)
@@ -578,5 +802,58 @@ public class DuplicateCheckTest {
                 .withField(StandardField.ISBN, "978-1-4684-8585-1");
 
         assertFalse(duplicateChecker.isDuplicate(entryOne, entryTwo, BibDatabaseMode.BIBTEX));
+    }
+
+    @Test
+    void containsDuplicateFindsDuplicateInCollection() {
+        assertEquals(Optional.of(simpleArticle),
+                duplicateChecker.containsDuplicate(List.of(unrelatedArticle, simpleArticle), getSimpleArticle(), BibDatabaseMode.BIBTEX));
+    }
+
+    @Test
+    void containsDuplicateReturnsEmptyWhenCollectionHasNoDuplicate() {
+        assertEquals(Optional.empty(),
+                duplicateChecker.containsDuplicate(List.of(unrelatedArticle), simpleArticle, BibDatabaseMode.BIBTEX));
+    }
+
+    @Test
+    void containsDuplicateReturnsEmptyForEmptyCollection() {
+        assertEquals(Optional.empty(),
+                duplicateChecker.containsDuplicate(List.of(), simpleArticle, BibDatabaseMode.BIBTEX));
+    }
+
+    @Test
+    void duplicateDetectionWithMiscAndDifferentType() {
+        BibEntry miscEntry = new BibEntry(StandardEntryType.Misc)
+                .withField(StandardField.AUTHOR, "Albert Einstein")
+                .withField(StandardField.TITLE, "Relativity")
+                .withField(StandardField.YEAR, "1916");
+
+        BibEntry techReportEntry = new BibEntry(StandardEntryType.TechReport)
+                .withField(StandardField.AUTHOR, "Albert Einstein")
+                .withField(StandardField.TITLE, "Relativity")
+                .withField(StandardField.YEAR, "1916");
+
+        assertTrue(duplicateChecker.isDuplicate(miscEntry, techReportEntry, BibDatabaseMode.BIBTEX));
+        assertTrue(duplicateChecker.isDuplicate(techReportEntry, miscEntry, BibDatabaseMode.BIBTEX));
+    }
+
+    @Test
+    void articleAndMiscWithSameContentAreDuplicatesInBiblatexMode() {
+        BibEntry article = new BibEntry(StandardEntryType.Article)
+                .withCitationKey("Zimmermann2020b")
+                .withField(StandardField.AUTHOR, "Zimmermann, Olaf")
+                .withField(StandardField.DATE, "2020")
+                .withField(StandardField.TITLE, "Architectural Decisions --- The Making Of")
+                .withField(StandardField.URL, "https://ozimmer.ch/practices/2020/04/27/ArchitectureDecisionMaking.html");
+
+        BibEntry misc = new BibEntry(StandardEntryType.Misc)
+                .withCitationKey("Zimmermann2020c")
+                .withField(StandardField.AUTHOR, "Zimmermann, Olaf")
+                .withField(StandardField.DATE, "2020")
+                .withField(StandardField.TITLE, "Architectural Decisions --- The Making Of")
+                .withField(StandardField.URL, "https://ozimmer.ch/practices/2020/04/27/ArchitectureDecisionMaking.html");
+
+        assertTrue(duplicateChecker.isDuplicate(article, misc, BibDatabaseMode.BIBLATEX));
     }
 }

@@ -7,11 +7,13 @@ import java.nio.file.FileSystems;
 import java.nio.file.Path;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
 
+import javafx.application.Platform;
+import javafx.collections.ObservableList;
 import javafx.concurrent.Task;
-import javafx.geometry.Pos;
 import javafx.print.PrinterJob;
 import javafx.scene.Group;
 import javafx.scene.Node;
@@ -27,69 +29,87 @@ import javafx.scene.control.DialogPane;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextInputDialog;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.stage.DirectoryChooser;
 import javafx.stage.FileChooser;
-import javafx.stage.Stage;
+import javafx.stage.Modality;
 import javafx.stage.Window;
+import javafx.stage.WindowEvent;
 import javafx.util.Duration;
 import javafx.util.StringConverter;
 
-import org.jabref.gui.help.ErrorConsoleAction;
 import org.jabref.gui.icon.IconTheme;
 import org.jabref.gui.theme.ThemeManager;
 import org.jabref.gui.util.BaseDialog;
-import org.jabref.gui.util.BaseWindow;
 import org.jabref.gui.util.DirectoryDialogConfiguration;
 import org.jabref.gui.util.FileDialogConfiguration;
 import org.jabref.gui.util.UiTaskExecutor;
 import org.jabref.gui.util.ZipFileChooser;
+import org.jabref.gui.walkthrough.WalkthroughPane;
 import org.jabref.logic.importer.FetcherClientException;
 import org.jabref.logic.importer.FetcherException;
 import org.jabref.logic.importer.FetcherServerException;
 import org.jabref.logic.l10n.Localization;
 import org.jabref.model.http.SimpleHttpResponse;
 
+import com.dlsc.gemsfx.infocenter.Notification;
+import com.dlsc.gemsfx.infocenter.NotificationGroup;
 import com.tobiasdiez.easybind.EasyBind;
-import org.controlsfx.control.Notifications;
 import org.controlsfx.control.TaskProgressView;
 import org.controlsfx.control.textfield.CustomPasswordField;
 import org.controlsfx.dialog.ExceptionDialog;
 import org.controlsfx.dialog.ProgressDialog;
+import org.jspecify.annotations.NullMarked;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
- * This class provides methods to create default
- * JavaFX dialogs which will also work on top of Swing
- * windows. The created dialogs are instances of the
- * {@link FXDialog} class. The available dialogs in this class
- * are useful for displaying small information graphic dialogs
- * rather than complex windows. For more complex dialogs it is
- * advised to rather create a new sub class of {@link FXDialog}.
- */
+/// This class provides methods to create default
+/// JavaFX dialogs which will also work on top of Swing
+/// windows. The created dialogs are instances of the
+/// [FXDialog] class. The available dialogs in this class
+/// are useful for displaying small information graphic dialogs
+/// rather than complex windows. For more complex dialogs it is
+/// advised to rather create a new sub class of [FXDialog].
+@NullMarked
 public class JabRefDialogService implements DialogService {
     // Snackbar dialog maximum size
     public static final int DIALOG_SIZE_LIMIT = 300;
 
-    private static final Duration TOAST_MESSAGE_DISPLAY_TIME = Duration.millis(3000);
     private static final Logger LOGGER = LoggerFactory.getLogger(JabRefDialogService.class);
+
+    private final NotificationGroup<Object, Notification<Object>> undefinedNotifications = new NotificationGroup<>(Localization.lang("Notifications"));
+    private final NotificationGroup<Path, Notifications.FileNotification> fileNotifications = new NotificationGroup<>(Localization.lang("Files"));
+    private final NotificationGroup<Object, Notifications.UiNotification> uiNotifications = new NotificationGroup<>(Localization.lang("Preview"));
+    private final NotificationGroup<Task<?>, Notifications.TaskNotification> taskNotifications = new NotificationGroup<>(Localization.lang("Tasks"));
+    private final NotificationGroup<Object, Notifications.DonationNotification> donationNotifications = new NotificationGroup<>(Localization.lang("Support JabRef"));
+
+    private final ObservableList<Notification<?>> persistentNotifications;
 
     private final Window mainWindow;
 
     public JabRefDialogService(Window mainWindow) {
         this.mainWindow = mainWindow;
+
+        taskNotifications.setViewFactory(Notifications.TaskNotificationView::new);
+        donationNotifications.setViewFactory(Notifications.DonationNotificationView::new);
+        persistentNotifications = EasyBind.concat(fileNotifications.getNotifications());
     }
 
     private FXDialog createDialog(AlertType type, String title, String content) {
+        return createDialog(type, title, content, true);
+    }
+
+    private FXDialog createDialog(AlertType type, String title, String content, boolean editable) {
         FXDialog alert = new FXDialog(type, title, true);
         alert.setHeaderText(null);
         alert.getDialogPane().setMinHeight(Region.USE_PREF_SIZE);
         alert.setResizable(true);
 
         TextArea area = new TextArea(content);
+        area.setEditable(editable);
         area.setWrapText(true);
 
         alert.getDialogPane().setContent(area);
@@ -111,7 +131,7 @@ public class JabRefDialogService implements DialogService {
             protected Node createDetailsButton() {
                 CheckBox optOut = new CheckBox();
                 optOut.setText(optOutMessage);
-                optOut.setOnAction(e -> optOutAction.accept(optOut.isSelected()));
+                optOut.setOnAction(_ -> optOutAction.accept(optOut.isSelected()));
                 return optOut;
             }
         });
@@ -138,7 +158,7 @@ public class JabRefDialogService implements DialogService {
 
     private <T> ChoiceDialog<T> createChoiceDialog(String title, String content, String okButtonLabel, T defaultChoice, Collection<T> choices) {
         ChoiceDialog<T> choiceDialog = new ChoiceDialog<>(defaultChoice, choices);
-        ((Stage) choiceDialog.getDialogPane().getScene().getWindow()).getIcons().add(IconTheme.getJabRefImage());
+        IconTheme.applyLogo(choiceDialog);
         ButtonType okButtonType = new ButtonType(okButtonLabel, ButtonBar.ButtonData.OK_DONE);
         choiceDialog.getDialogPane().getButtonTypes().setAll(ButtonType.CANCEL, okButtonType);
         choiceDialog.setHeaderText(title);
@@ -163,9 +183,16 @@ public class JabRefDialogService implements DialogService {
         return choiceDialog.showAndWait();
     }
 
+    /// A stock JavaFX dialog, unlike a [BaseDialog], does not bring the pane a walkthrough draws into, and
+    /// the "Download from URL" walkthrough steps into the input dialog.
+    private static void addWalkthroughPane(Dialog<?> dialog) {
+        dialog.getDialogPane().getChildren().add(new WalkthroughPane());
+    }
+
     @Override
     public Optional<String> showInputDialogAndWait(String title, String content) {
         TextInputDialog inputDialog = new TextInputDialog();
+        addWalkthroughPane(inputDialog);
         inputDialog.setHeaderText(title);
         inputDialog.setContentText(content);
         inputDialog.initOwner(mainWindow);
@@ -175,6 +202,7 @@ public class JabRefDialogService implements DialogService {
     @Override
     public Optional<String> showInputDialogWithDefaultAndWait(String title, String content, String defaultValue) {
         TextInputDialog inputDialog = new TextInputDialog(defaultValue);
+        addWalkthroughPane(inputDialog);
         inputDialog.setHeaderText(title);
         inputDialog.setContentText(content);
         inputDialog.initOwner(mainWindow);
@@ -191,7 +219,7 @@ public class JabRefDialogService implements DialogService {
 
     @Override
     public void showWarningDialogAndWait(String title, String content) {
-        FXDialog alert = createDialog(AlertType.WARNING, title, content);
+        FXDialog alert = createDialog(AlertType.WARNING, title, content, false);
         alert.showAndWait();
     }
 
@@ -304,6 +332,33 @@ public class JabRefDialogService implements DialogService {
     }
 
     @Override
+    public Optional<ButtonType> showCustomButtonDialogWithTooltipsAndWait(AlertType type,
+                                                                          String title,
+                                                                          String content,
+                                                                          Map<ButtonType, String> tooltips,
+                                                                          ButtonType... buttonTypes) {
+        // Use a non-editable Label instead of raw text to prevent editing
+        FXDialog alert = createDialog(type, title, "");
+        Label contentLabel = new Label(content);
+        contentLabel.setWrapText(true);
+        alert.getDialogPane().setContent(contentLabel);
+
+        alert.getDialogPane().getButtonTypes().setAll(buttonTypes);
+
+        // Attach tooltips to buttons
+        Platform.runLater(() -> {
+            for (Map.Entry<ButtonType, String> entry : tooltips.entrySet()) {
+                Button button = (Button) alert.getDialogPane().lookupButton(entry.getKey());
+                if (button != null) {
+                    button.setTooltip(new Tooltip(entry.getValue()));
+                }
+            }
+        });
+
+        return alert.showAndWait();
+    }
+
+    @Override
     public Optional<ButtonType> showCustomDialogAndWait(String title, DialogPane contentPane,
                                                         ButtonType... buttonTypes) {
         FXDialog alert = new FXDialog(AlertType.NONE, title);
@@ -331,8 +386,7 @@ public class JabRefDialogService implements DialogService {
 
         CustomPasswordField passwordField = new CustomPasswordField();
 
-        HBox box = new HBox();
-        box.setSpacing(10);
+        HBox box = new HBox(8);
         box.getChildren().addAll(new Label(content), passwordField);
         dialog.setTitle(title);
         dialog.getDialogPane().setContent(box);
@@ -353,12 +407,12 @@ public class JabRefDialogService implements DialogService {
         progressDialog.setTitle(title);
         progressDialog.setContentText(content);
         progressDialog.setGraphic(null);
-        ((Stage) progressDialog.getDialogPane().getScene().getWindow()).getIcons().add(IconTheme.getJabRefImage());
-        progressDialog.setOnCloseRequest(evt -> task.cancel());
+        IconTheme.applyLogo(progressDialog);
+        progressDialog.setOnCloseRequest(_ -> task.cancel());
         DialogPane dialogPane = progressDialog.getDialogPane();
         dialogPane.getButtonTypes().add(ButtonType.CANCEL);
         Button cancelButton = (Button) dialogPane.lookupButton(ButtonType.CANCEL);
-        cancelButton.setOnAction(evt -> {
+        cancelButton.setOnAction(_ -> {
             task.cancel();
             progressDialog.close();
         });
@@ -383,7 +437,7 @@ public class JabRefDialogService implements DialogService {
         TaskProgressView<Task<?>> taskProgressView = new TaskProgressView<>();
         EasyBind.bindContent(taskProgressView.getTasks(), stateManager.getRunningBackgroundTasks());
         taskProgressView.setRetainTasks(false);
-        taskProgressView.setGraphicFactory(task -> ThemeManager.getDownloadIconTitleMap.getOrDefault(task.getTitle(), null));
+        taskProgressView.setGraphicFactory(task -> ThemeManager.downloadIconTitleMap.getOrDefault(task.getTitle(), null));
 
         Label message = new Label(content);
 
@@ -399,7 +453,7 @@ public class JabRefDialogService implements DialogService {
         alert.setResizable(true);
         alert.initOwner(mainWindow);
 
-        stateManager.getAnyTasksThatWillNotBeRecoveredRunning().addListener((observable, oldValue, newValue) -> {
+        stateManager.getAnyTasksThatWillNotBeRecoveredRunning().addListener((_, _, newValue) -> {
             if (!newValue) {
                 alert.setResult(ButtonType.YES);
                 alert.close();
@@ -413,48 +467,63 @@ public class JabRefDialogService implements DialogService {
     public void notify(String message) {
         // TODO: Change to a notification overview instead of event log when that is available.
         //       The event log is not that user friendly (different purpose).
-        LOGGER.info(message);
+        LOGGER.debug(message);
+        UiTaskExecutor.runInJavaFXThread(() -> notify(
+                new Notifications.UiNotification(Localization.lang("Info"), message)
+                        .withAutoClose(Duration.seconds(5))));
+    }
 
-        UiTaskExecutor.runInJavaFXThread(() ->
-            Notifications.create()
-                         .text(message)
-                         .position(Pos.BOTTOM_CENTER)
-                         .hideAfter(TOAST_MESSAGE_DISPLAY_TIME)
-                         .owner(mainWindow)
-                         .threshold(5,
-                            Notifications.create()
-                                         .title(Localization.lang("Last notification"))
-                                         .text(
-                                            "(" + Localization.lang("Check the event log to see all notifications") + ")"
-                                            + "\n\n" + message)
-                                         .onAction(e -> {
-                                            ErrorConsoleAction ec = new ErrorConsoleAction();
-                                            ec.execute();
-                                         }))
-                         .hideCloseButton()
-                         .show());
+    @Override
+    public void notify(Notification<?> notification) {
+        switch (notification) {
+            case Notifications.FileNotification fileNotification ->
+                    fileNotifications.getNotifications().add(fileNotification);
+            case Notifications.UiNotification uiNotification ->
+                    uiNotifications.getNotifications().add(uiNotification);
+            case Notifications.TaskNotification taskNotification ->
+                    taskNotifications.getNotifications().add(taskNotification);
+            case Notifications.DonationNotification donationNotification ->
+                    donationNotifications.getNotifications().add(donationNotification);
+            default ->
+                    undefinedNotifications.getNotifications().add(new Notifications.UndefinedNotification(notification.getTitle(), notification.getSummary()));
+        }
     }
 
     @Override
     public Optional<Path> showFileSaveDialog(FileDialogConfiguration fileDialogConfiguration) {
+        return showFileSaveDialog(fileDialogConfiguration, mainWindow);
+    }
+
+    @Override
+    public Optional<Path> showFileSaveDialog(FileDialogConfiguration fileDialogConfiguration, Window owner) {
         FileChooser chooser = getConfiguredFileChooser(fileDialogConfiguration);
-        File file = chooser.showSaveDialog(mainWindow);
+        File file = chooser.showSaveDialog(owner);
         Optional.ofNullable(chooser.getSelectedExtensionFilter()).ifPresent(fileDialogConfiguration::setSelectedExtensionFilter);
         return Optional.ofNullable(file).map(File::toPath);
     }
 
     @Override
     public Optional<Path> showFileOpenDialog(FileDialogConfiguration fileDialogConfiguration) {
+        return showFileOpenDialog(fileDialogConfiguration, mainWindow);
+    }
+
+    @Override
+    public Optional<Path> showFileOpenDialog(FileDialogConfiguration fileDialogConfiguration, Window owner) {
         FileChooser chooser = getConfiguredFileChooser(fileDialogConfiguration);
-        File file = chooser.showOpenDialog(mainWindow);
+        File file = chooser.showOpenDialog(owner);
         Optional.ofNullable(chooser.getSelectedExtensionFilter()).ifPresent(fileDialogConfiguration::setSelectedExtensionFilter);
         return Optional.ofNullable(file).map(File::toPath);
     }
 
     @Override
     public Optional<Path> showDirectorySelectionDialog(DirectoryDialogConfiguration directoryDialogConfiguration) {
+        return showDirectorySelectionDialog(directoryDialogConfiguration, mainWindow);
+    }
+
+    @Override
+    public Optional<Path> showDirectorySelectionDialog(DirectoryDialogConfiguration directoryDialogConfiguration, Window owner) {
         DirectoryChooser chooser = getConfiguredDirectoryChooser(directoryDialogConfiguration);
-        File file = chooser.showDialog(mainWindow);
+        File file = chooser.showDialog(owner);
         return Optional.ofNullable(file).map(File::toPath);
     }
 
@@ -462,6 +531,7 @@ public class JabRefDialogService implements DialogService {
     public List<Path> showFileOpenDialogAndGetMultipleFiles(FileDialogConfiguration fileDialogConfiguration) {
         FileChooser chooser = getConfiguredFileChooser(fileDialogConfiguration);
         List<File> files = chooser.showOpenMultipleDialog(mainWindow);
+        Optional.ofNullable(chooser.getSelectedExtensionFilter()).ifPresent(fileDialogConfiguration::setSelectedExtensionFilter);
         return files != null ? files.stream().map(File::toPath).toList() : List.of();
     }
 
@@ -487,28 +557,45 @@ public class JabRefDialogService implements DialogService {
 
     @Override
     public Optional<Path> showFileOpenFromArchiveDialog(Path archivePath) throws IOException {
+        return showFileOpenFromArchiveDialog(archivePath, mainWindow);
+    }
+
+    @Override
+    public Optional<Path> showFileOpenFromArchiveDialog(Path archivePath, Window owner) throws IOException {
         try (FileSystem zipFile = FileSystems.newFileSystem(archivePath, (ClassLoader) null)) {
-            return new ZipFileChooser(zipFile).showAndWait();
+            ZipFileChooser chooser = new ZipFileChooser(zipFile);
+            chooser.initOwner(owner);
+            return chooser.showAndWait();
         } catch (NoClassDefFoundError exc) {
             throw new IOException("Could not instantiate ZIP-archive reader.", exc);
         }
     }
 
     @Override
-    public void showCustomDialog(BaseDialog<?> aboutDialogView) {
-        if (aboutDialogView.getOwner() == null) {
-            aboutDialogView.initOwner(mainWindow);
+    public void showCustomDialog(BaseDialog<?> dialogView) {
+        if (dialogView.getOwner() == null) {
+            dialogView.initOwner(mainWindow);
         }
-        aboutDialogView.show();
+        dialogView.show();
     }
 
     @Override
-    public void showCustomWindow(BaseWindow window) {
-        if (window.getOwner() == null) {
-            window.initOwner(mainWindow);
+    public void showCustomDialogModal(BaseDialog<?> dialog) {
+        if (dialog.getOwner() == null) {
+            dialog.initOwner(mainWindow);
         }
-        window.applyStylesheets(mainWindow.getScene().getStylesheets());
-        window.show();
+
+        dialog.initModality(Modality.NONE);
+
+        // Using answer: <https://stackoverflow.com/a/36262208>.
+        Window dialogWindow = dialog.getDialogPane().getScene().getWindow();
+        // Using `addEventHandler` in case someone already used `setOnCloseRequest`.
+        dialogWindow.addEventHandler(
+                WindowEvent.WINDOW_CLOSE_REQUEST,
+                _ -> dialogWindow.hide()
+        );
+
+        dialog.show();
     }
 
     private String getContentByCode(int statusCode) {
@@ -522,5 +609,13 @@ public class JabRefDialogService implements DialogService {
             default ->
                     Localization.lang("Something is wrong on JabRef side. Please check the URL and try again.");
         };
+    }
+
+    public List<NotificationGroup<?, ? extends Notification<?>>> getNotificationGroups() {
+        return List.of(undefinedNotifications, fileNotifications, uiNotifications, taskNotifications, donationNotifications);
+    }
+
+    public ObservableList<? extends Notification<?>> getPersistentNotifications() {
+        return persistentNotifications;
     }
 }

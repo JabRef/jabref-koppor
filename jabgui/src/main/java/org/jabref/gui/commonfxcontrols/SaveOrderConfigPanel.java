@@ -1,9 +1,6 @@
 package org.jabref.gui.commonfxcontrols;
 
 import java.util.List;
-import java.util.stream.Collectors;
-
-import javax.swing.undo.UndoManager;
 
 import javafx.beans.binding.Bindings;
 import javafx.beans.property.BooleanProperty;
@@ -22,25 +19,20 @@ import javafx.scene.layout.VBox;
 
 import org.jabref.gui.icon.IconTheme;
 import org.jabref.gui.icon.JabRefIconView;
+import org.jabref.gui.theme.StyleClasses;
 import org.jabref.gui.util.FieldsUtil;
 import org.jabref.gui.util.ViewModelListCellFactory;
 import org.jabref.logic.l10n.Localization;
-import org.jabref.logic.preferences.CliPreferences;
 import org.jabref.model.entry.field.Field;
 
 import com.airhacks.afterburner.views.ViewLoader;
-import jakarta.inject.Inject;
 
 public class SaveOrderConfigPanel extends VBox {
-
     @FXML private RadioButton exportInSpecifiedOrder;
     @FXML private RadioButton exportInTableOrder;
     @FXML private RadioButton exportInOriginalOrder;
     @FXML private GridPane sortCriterionList;
     @FXML private Button addButton;
-
-    @Inject private CliPreferences preferences;
-    @Inject private UndoManager undoManager;
 
     private SaveOrderConfigPanelViewModel viewModel;
 
@@ -61,15 +53,15 @@ public class SaveOrderConfigPanel extends VBox {
         viewModel.sortCriteriaProperty().addListener((ListChangeListener<SortCriterionViewModel>) change -> {
             while (change.next()) {
                 if (change.wasReplaced()) {
-                        clearCriterionRow(change.getFrom());
-                        createCriterionRow(change.getAddedSubList().getFirst(), change.getFrom());
+                    clearCriterionRow(change.getFrom());
+                    createCriterionRow(change.getAddedSubList().getFirst(), change.getFrom());
                 } else if (change.wasAdded()) {
                     for (SortCriterionViewModel criterionViewModel : change.getAddedSubList()) {
                         int row = change.getFrom() + change.getAddedSubList().indexOf(criterionViewModel);
                         createCriterionRow(criterionViewModel, row);
                     }
                 } else if (change.wasRemoved()) {
-                    for (SortCriterionViewModel criterionViewModel : change.getRemoved()) {
+                    for (SortCriterionViewModel _ : change.getRemoved()) {
                         clearCriterionRow(change.getFrom());
                     }
                 }
@@ -94,7 +86,7 @@ public class SaveOrderConfigPanel extends VBox {
         field.setMaxWidth(Double.MAX_VALUE);
 
         new ViewModelListCellFactory<Field>()
-                .withText(item -> FieldsUtil.getNameWithType(item, preferences, undoManager))
+                .withText(FieldsUtil::getNameWithType)
                 .install(field);
         field.setConverter(FieldsUtil.FIELD_STRING_CONVERTER);
         field.itemsProperty().bindBidirectional(viewModel.sortableFieldsProperty());
@@ -106,29 +98,29 @@ public class SaveOrderConfigPanel extends VBox {
         descending.selectedProperty().bindBidirectional(criterionViewModel.descendingProperty());
         sortCriterionList.add(descending, 2, row);
 
-        HBox hBox = new HBox();
+        HBox hBox = new HBox(10);
         hBox.getChildren().addAll(createRowButtons(criterionViewModel));
         sortCriterionList.add(hBox, 3, row);
     }
 
     private List<Node> createRowButtons(SortCriterionViewModel criterionViewModel) {
         Button remove = new Button("", new JabRefIconView(IconTheme.JabRefIcons.REMOVE_NOBOX));
-        remove.getStyleClass().addAll("icon-button", "narrow");
+        remove.getStyleClass().addAll(StyleClasses.NARROW_ICON_BUTTON);
         remove.setPrefHeight(20.0);
         remove.setPrefWidth(20.0);
-        remove.setOnAction(event -> removeCriterion(criterionViewModel));
+        remove.setOnAction(_ -> removeCriterion(criterionViewModel));
 
         Button moveUp = new Button("", new JabRefIconView(IconTheme.JabRefIcons.LIST_MOVE_UP));
-        moveUp.getStyleClass().addAll("icon-button", "narrow");
+        moveUp.getStyleClass().addAll(StyleClasses.NARROW_ICON_BUTTON);
         moveUp.setPrefHeight(20.0);
         moveUp.setPrefWidth(20.0);
-        moveUp.setOnAction(event -> moveCriterionUp(criterionViewModel));
+        moveUp.setOnAction(_ -> moveCriterionUp(criterionViewModel));
 
         Button moveDown = new Button("", new JabRefIconView(IconTheme.JabRefIcons.LIST_MOVE_DOWN));
-        moveDown.getStyleClass().addAll("icon-button", "narrow");
+        moveDown.getStyleClass().addAll(StyleClasses.NARROW_ICON_BUTTON);
         moveDown.setPrefHeight(20.0);
         moveDown.setPrefWidth(20.0);
-        moveDown.setOnAction(event -> moveCriterionDown(criterionViewModel));
+        moveDown.setOnAction(_ -> moveCriterionDown(criterionViewModel));
 
         return List.of(moveUp, moveDown, remove);
     }
@@ -136,7 +128,7 @@ public class SaveOrderConfigPanel extends VBox {
     private void clearCriterionRow(int row) {
         List<Node> criterionRow = sortCriterionList.getChildren().stream()
                                                    .filter(item -> GridPane.getRowIndex(item) == row)
-                                                   .collect(Collectors.toList());
+                                                   .toList();
         sortCriterionList.getChildren().removeAll(criterionRow);
 
         sortCriterionList.getChildren().stream()

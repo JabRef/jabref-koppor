@@ -8,21 +8,20 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.IntStream;
 
-import javax.swing.undo.UndoManager;
-
 import javafx.collections.ListChangeListener;
 import javafx.collections.ObservableList;
 
 import org.jabref.gui.AbstractViewModel;
-import org.jabref.gui.ClipBoardManager;
 import org.jabref.gui.DialogService;
 import org.jabref.gui.LibraryTabContainer;
 import org.jabref.gui.StateManager;
 import org.jabref.gui.actions.SimpleCommand;
-import org.jabref.gui.entryeditor.AdaptVisibleTabs;
+import org.jabref.gui.clipboard.ClipBoardManager;
+import org.jabref.gui.desktop.os.NativeDesktop;
 import org.jabref.gui.frame.SidePanePreferences;
 import org.jabref.gui.preferences.GuiPreferences;
 import org.jabref.logic.ai.AiService;
+import org.jabref.logic.git.util.GitHandlerRegistry;
 import org.jabref.logic.journals.JournalAbbreviationRepository;
 import org.jabref.logic.util.TaskExecutor;
 import org.jabref.model.entry.BibEntryTypesManager;
@@ -39,7 +38,6 @@ public class SidePaneViewModel extends AbstractViewModel {
     private final GuiPreferences preferences;
     private final StateManager stateManager;
     private final SidePaneContentFactory sidePaneContentFactory;
-    private final AdaptVisibleTabs adaptVisibleTabs;
     private final DialogService dialogService;
 
     public SidePaneViewModel(LibraryTabContainer tabContainer,
@@ -47,16 +45,15 @@ public class SidePaneViewModel extends AbstractViewModel {
                              JournalAbbreviationRepository abbreviationRepository,
                              StateManager stateManager,
                              TaskExecutor taskExecutor,
-                             AdaptVisibleTabs adaptVisibleTabs,
                              DialogService dialogService,
                              AiService aiService,
                              FileUpdateMonitor fileUpdateMonitor,
                              BibEntryTypesManager entryTypesManager,
                              ClipBoardManager clipBoardManager,
-                             UndoManager undoManager) {
+                             GitHandlerRegistry gitHandlerRegistry,
+                             NativeDesktop nativeDesktop) {
         this.preferences = preferences;
         this.stateManager = stateManager;
-        this.adaptVisibleTabs = adaptVisibleTabs;
         this.dialogService = dialogService;
         this.sidePaneContentFactory = new SidePaneContentFactory(
                 tabContainer,
@@ -66,11 +63,11 @@ public class SidePaneViewModel extends AbstractViewModel {
                 dialogService,
                 aiService,
                 stateManager,
-                adaptVisibleTabs,
                 fileUpdateMonitor,
                 entryTypesManager,
                 clipBoardManager,
-                undoManager);
+                gitHandlerRegistry,
+                nativeDesktop);
 
         preferences.getSidePanePreferences().visiblePanes().forEach(this::show);
         getPanes().addListener((ListChangeListener<? super SidePaneType>) change -> {
@@ -88,28 +85,29 @@ public class SidePaneViewModel extends AbstractViewModel {
         SidePaneComponent sidePaneComponent = sidePaneComponentLookup.get(pane);
         if (sidePaneComponent == null) {
             sidePaneComponent = switch (pane) {
-                case GROUPS -> new GroupsSidePaneComponent(
-                        new ClosePaneAction(pane),
-                        new MoveUpAction(pane),
-                        new MoveDownAction(pane),
-                        sidePaneContentFactory,
-                        preferences.getGroupsPreferences(),
-                        dialogService);
-                case WEB_SEARCH, OPEN_OFFICE -> new SidePaneComponent(pane,
-                        new ClosePaneAction(pane),
-                        new MoveUpAction(pane),
-                        new MoveDownAction(pane),
-                        sidePaneContentFactory);
+                case GROUPS ->
+                        new GroupsSidePaneComponent(
+                                new ClosePaneAction(pane),
+                                new MoveUpAction(pane),
+                                new MoveDownAction(pane),
+                                sidePaneContentFactory,
+                                preferences.getGroupsPreferences(),
+                                dialogService);
+                case WEB_SEARCH,
+                     OPEN_OFFICE ->
+                        new SidePaneComponent(pane,
+                                new ClosePaneAction(pane),
+                                new MoveUpAction(pane),
+                                new MoveDownAction(pane),
+                                sidePaneContentFactory);
             };
             sidePaneComponentLookup.put(pane, sidePaneComponent);
         }
         return sidePaneComponent;
     }
 
-    /**
-     * Stores the current configuration of visible panes in the preferences, so that we show panes at the preferred
-     * position next time.
-     */
+    /// Stores the current configuration of visible panes in the preferences, so that we show panes at the preferred
+    /// position next time.
     private void updatePreferredPositions() {
         Map<SidePaneType, Integer> preferredPositions = new HashMap<>(preferences.getSidePanePreferences()
                                                                                  .getPreferredPositions());
@@ -166,9 +164,7 @@ public class SidePaneViewModel extends AbstractViewModel {
         observableList.sort(Comparator.comparingInt(placeholder::indexOf));
     }
 
-    /**
-     * Helper class for sorting visible side panes based on their preferred position.
-     */
+    /// Helper class for sorting visible side panes based on their preferred position.
     protected static class PreferredIndexSort implements Comparator<SidePaneType> {
 
         private final Map<SidePaneType, Integer> preferredPositions;

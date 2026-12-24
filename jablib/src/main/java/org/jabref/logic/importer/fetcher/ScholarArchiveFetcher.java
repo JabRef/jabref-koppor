@@ -5,6 +5,7 @@ import java.net.URISyntaxException;
 import java.net.URL;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.stream.IntStream;
 
@@ -19,13 +20,13 @@ import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.field.StandardField;
 import org.jabref.model.entry.types.EntryType;
 import org.jabref.model.entry.types.StandardEntryType;
+import org.jabref.model.search.query.BaseQueryNode;
 
 import jakarta.ws.rs.core.MediaType;
 import kong.unirest.core.json.JSONArray;
 import kong.unirest.core.json.JSONException;
 import kong.unirest.core.json.JSONObject;
 import org.apache.hc.core5.net.URIBuilder;
-import org.apache.lucene.queryparser.flexible.core.nodes.QueryNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -37,17 +38,29 @@ public class ScholarArchiveFetcher implements PagedSearchBasedParserFetcher {
 
     private static final String API_URL = "https://scholar.archive.org/search";
 
-    /**
-     * Gets the query URL by luceneQuery and pageNumber.
-     *
-     * @param luceneQuery the search query
-     * @param pageNumber  the number of the page indexed from 0
-     * @return URL
-     */
+    /// Gets the query URL by luceneQuery and pageNumber.
+    ///
+    /// @param queryNode  the first node from the parsed query
+    /// @param pageNumber the number of the page indexed from 0
+    /// @return URL
     @Override
-    public URL getURLForQuery(QueryNode luceneQuery, int pageNumber) throws URISyntaxException, MalformedURLException {
+    public URL getURLForQuery(BaseQueryNode queryNode, int pageNumber) throws URISyntaxException, MalformedURLException {
+        String transformedQuery = new ScholarArchiveQueryTransformer().transformSearchQuery(queryNode).orElse("");
+        return buildSearchURL(transformedQuery, pageNumber);
+    }
+
+    @Override
+    public URL getURLForRawQuery(String rawQuery, int pageNumber) throws URISyntaxException, MalformedURLException {
+        return buildSearchURL(rawQuery, pageNumber);
+    }
+
+    /// Builds the search URL for the given query string.
+    ///
+    /// The query is sent as the `q` parameter, so raw queries
+    /// bypass [ScholarArchiveQueryTransformer] and are passed unchanged to the catalog.
+    private URL buildSearchURL(String query, int pageNumber) throws URISyntaxException, MalformedURLException {
         URIBuilder uriBuilder = new URIBuilder(API_URL);
-        uriBuilder.addParameter("q", new ScholarArchiveQueryTransformer().transformLuceneQuery(luceneQuery).orElse(""));
+        uriBuilder.addParameter("q", query);
         uriBuilder.addParameter("from", String.valueOf(getPageSize() * pageNumber));
         uriBuilder.addParameter("size", String.valueOf(getPageSize()));
         uriBuilder.addParameter("format", "json");
@@ -63,11 +76,9 @@ public class ScholarArchiveFetcher implements PagedSearchBasedParserFetcher {
         return download;
     }
 
-    /**
-     * Gets the list of BibEntry by given Json response from scholar archive fetcher API
-     *
-     * @return Parser, list of BibEntry
-     */
+    /// Gets the list of BibEntry by given Json response from scholar archive fetcher API
+    ///
+    /// @return Parser, list of BibEntry
     @Override
     public Parser getParser() {
         return inputStream -> {
@@ -108,9 +119,9 @@ public class ScholarArchiveFetcher implements PagedSearchBasedParserFetcher {
             // publication type
             String type = biblio.optString("release_type");
             entry.setField(StandardField.TYPE, type);
-            if (type.toLowerCase().contains("book")) {
+            if (type.toLowerCase(Locale.ROOT).contains("book")) {
                 entryType = StandardEntryType.Book;
-            } else if (type.toLowerCase().contains("article")) {
+            } else if (type.toLowerCase(Locale.ROOT).contains("article")) {
                 entryType = StandardEntryType.Article;
             }
             entry.setType(entryType);

@@ -7,11 +7,11 @@ import java.nio.file.DirectoryStream.Filter;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Predicate;
-
-import javax.swing.undo.UndoManager;
 
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.DoubleProperty;
@@ -27,9 +27,11 @@ import javafx.collections.ObservableList;
 import javafx.scene.control.ProgressIndicator;
 import javafx.scene.control.TreeItem;
 import javafx.scene.input.TransferMode;
+import javafx.stage.Window;
 
 import org.jabref.gui.DialogService;
 import org.jabref.gui.StateManager;
+import org.jabref.gui.desktop.os.NativeDesktop;
 import org.jabref.gui.preferences.GuiPreferences;
 import org.jabref.gui.util.DirectoryDialogConfiguration;
 import org.jabref.gui.util.FileDialogConfiguration;
@@ -37,11 +39,12 @@ import org.jabref.gui.util.FileNodeViewModel;
 import org.jabref.logic.externalfiles.DateRange;
 import org.jabref.logic.externalfiles.ExternalFileSorter;
 import org.jabref.logic.l10n.Localization;
-import org.jabref.logic.preferences.CliPreferences;
+import org.jabref.logic.undo.UndoManager;
 import org.jabref.logic.util.BackgroundTask;
 import org.jabref.logic.util.StandardFileType;
 import org.jabref.logic.util.TaskExecutor;
 import org.jabref.model.database.BibDatabaseContext;
+import org.jabref.model.entry.BibEntry;
 import org.jabref.model.util.FileUpdateMonitor;
 
 import de.saxsys.mvvmfx.utils.validation.FunctionBasedValidator;
@@ -55,6 +58,7 @@ public class UnlinkedFilesDialogViewModel {
     private static final Logger LOGGER = LoggerFactory.getLogger(UnlinkedFilesDialogViewModel.class);
 
     private final ImportHandler importHandler;
+    private final Map<Path, BibEntry> fileToSelectedEntryMap = new HashMap<>();
     private final StringProperty directoryPath = new SimpleStringProperty("");
     private final ObjectProperty<FileExtensionViewModel> selectedExtension = new SimpleObjectProperty<>();
     private final ObjectProperty<DateRange> selectedDate = new SimpleObjectProperty<>();
@@ -73,9 +77,10 @@ public class UnlinkedFilesDialogViewModel {
     private final ObservableList<ExternalFileSorter> fileSortList;
 
     private final DialogService dialogService;
-    private final CliPreferences preferences;
-    private BackgroundTask<FileNodeViewModel> findUnlinkedFilesTask;
+    private final GuiPreferences preferences;
+    private BackgroundTask<UnlinkedFilesSearchResult> findUnlinkedFilesTask;
     private BackgroundTask<List<ImportFilesResultItemViewModel>> importFilesBackgroundTask;
+    private Map<Path, List<BibEntry>> relatedEntriesByFile = Map.of();
 
     private final BibDatabaseContext bibDatabase;
     private final TaskExecutor taskExecutor;
@@ -87,7 +92,8 @@ public class UnlinkedFilesDialogViewModel {
                                         FileUpdateMonitor fileUpdateMonitor,
                                         GuiPreferences preferences,
                                         StateManager stateManager,
-                                        TaskExecutor taskExecutor) {
+                                        TaskExecutor taskExecutor,
+                                        NativeDesktop nativeDesktop) {
         this.preferences = preferences;
         this.dialogService = dialogService;
         this.taskExecutor = taskExecutor;
@@ -99,7 +105,8 @@ public class UnlinkedFilesDialogViewModel {
                 undoManager,
                 stateManager,
                 dialogService,
-                taskExecutor);
+                taskExecutor,
+                nativeDesktop);
 
         this.fileFilterList = FXCollections.observableArrayList(
                 new FileExtensionViewModel(StandardFileType.ANY_FILE, preferences.getExternalApplicationsPreferences()),
@@ -126,21 +133,40 @@ public class UnlinkedFilesDialogViewModel {
         progressValueProperty.unbind();
         progressTextProperty.unbind();
 
-        findUnlinkedFilesTask = new UnlinkedFilesCrawler(directory, selectedFileFilter, selectedDateFilter, selectedSortFilter, bibDatabase, preferences.getFilePreferences())
-                .onRunning(() -> {
-                    progressValueProperty.set(ProgressIndicator.INDETERMINATE_PROGRESS);
-                    progressTextProperty.setValue(Localization.lang("Searching file system..."));
-                    progressTextProperty.bind(findUnlinkedFilesTask.messageProperty());
-                    taskActiveProperty.setValue(true);
-                    treeRootProperty.setValue(Optional.empty());
-                })
-                .onFinished(() -> {
-                    progressValueProperty.set(0);
-                    taskActiveProperty.setValue(false);
-                })
-                .onSuccess(treeRoot -> treeRootProperty.setValue(Optional.of(treeRoot)));
-
-        findUnlinkedFilesTask.executeWith(taskExecutor);
+        if (findUnlinkedFilesTask != null) {
+            findUnlinkedFilesTask.cancel();
+        }
+        UnlinkedFilesCrawler task = new UnlinkedFilesCrawler(
+                directory,
+                selectedFileFilter,
+                selectedDateFilter,
+                selectedSortFilter,
+                bibDatabase,
+                preferences.getFilePreferences(),
+                preferences.getExternalApplicationsPreferences(),
+                preferences.getAutoLinkPreferences());
+        findUnlinkedFilesTask = task;
+        task.onRunning(() -> {
+                progressValueProperty.set(ProgressIndicator.INDETERMINATE_PROGRESS);
+                progressTextProperty.setValue(Localization.lang("Searching file system..."));
+                progressTextProperty.bind(task.messageProperty());
+                taskActiveProperty.setValue(true);
+                treeRootProperty.setValue(Optional.empty());
+                relatedEntriesByFile = Map.of();
+            })
+            .onFinished(() -> {
+                progressValueProperty.set(0);
+                taskActiveProperty.setValue(false);
+            })
+            .onSuccess(searchResult -> {
+                // A search that completed before being superseded must not overwrite the newer search's state
+                if (findUnlinkedFilesTask != task) {
+                    return;
+                }
+                relatedEntriesByFile = searchResult.relatedEntriesByFile();
+                treeRootProperty.setValue(Optional.of(searchResult.treeRoot()));
+            })
+            .executeWith(taskExecutor);
     }
 
     public void startImport() {
@@ -157,8 +183,23 @@ public class UnlinkedFilesDialogViewModel {
         }
         resultList.clear();
 
+        List<Path> filesToLink = fileList.stream()
+                                         .filter(path -> getSelectedEntryForFile(path).isPresent())
+                                         .toList();
+
+        List<Path> filesToImport = fileList.stream()
+                                           .filter(path -> getSelectedEntryForFile(path).isEmpty())
+                                           .toList();
+
+        for (Path file : filesToLink) {
+            BibEntry targetEntry = fileToSelectedEntryMap.get(file);
+            importHandler.getFileLinker().linkFilesToEntry(targetEntry, List.of(file));
+            resultList.add(new ImportFilesResultItemViewModel(file, true,
+                    Localization.lang("File was linked to existing entry")));
+        }
+
         importFilesBackgroundTask = importHandler
-                .importFilesInBackground(fileList, bibDatabase, preferences.getFilePreferences(), TransferMode.LINK)
+                .importFilesInBackground(filesToImport, TransferMode.LINK)
                 .onRunning(() -> {
                     progressValueProperty.bind(importFilesBackgroundTask.workDonePercentageProperty());
                     progressTextProperty.bind(importFilesBackgroundTask.messageProperty());
@@ -173,10 +214,20 @@ public class UnlinkedFilesDialogViewModel {
         importFilesBackgroundTask.executeWith(taskExecutor);
     }
 
-    /**
-     * This starts the export of all files of all selected nodes in the file tree view.
-     */
-    public void startExport() {
+    public void setSelectedEntryForFile(Path filePath, BibEntry entry) {
+        if (entry == null) {
+            fileToSelectedEntryMap.remove(filePath);
+        } else {
+            fileToSelectedEntryMap.put(filePath, entry);
+        }
+    }
+
+    public Optional<BibEntry> getSelectedEntryForFile(Path filePath) {
+        return Optional.ofNullable(fileToSelectedEntryMap.get(filePath));
+    }
+
+    /// This starts the export of all files of all selected nodes in the file tree view.
+    public void startExport(Window owner) {
         List<Path> fileList = checkedFileListProperty
                 .stream()
                 .map(item -> item.getValue().getPath())
@@ -192,7 +243,7 @@ public class UnlinkedFilesDialogViewModel {
                 .addExtensionFilter(StandardFileType.TXT)
                 .withDefaultExtension(StandardFileType.TXT)
                 .build();
-        Optional<Path> exportPath = dialogService.showFileSaveDialog(fileDialogConfiguration);
+        Optional<Path> exportPath = dialogService.showFileSaveDialog(fileDialogConfiguration, owner);
 
         if (exportPath.isEmpty()) {
             return;
@@ -229,11 +280,11 @@ public class UnlinkedFilesDialogViewModel {
         }
     }
 
-    public void browseFileDirectory() {
+    public void browseFileDirectory(Window owner) {
         DirectoryDialogConfiguration directoryDialogConfiguration = new DirectoryDialogConfiguration.Builder()
                 .withInitialDirectory(preferences.getFilePreferences().getWorkingDirectory()).build();
 
-        dialogService.showDirectorySelectionDialog(directoryDialogConfiguration)
+        dialogService.showDirectorySelectionDialog(directoryDialogConfiguration, owner)
                      .ifPresent(selectedDirectory -> {
                          directoryPath.setValue(selectedDirectory.toAbsolutePath().toString());
                          preferences.getFilePreferences().setWorkingDirectory(selectedDirectory.toAbsolutePath());
@@ -295,5 +346,10 @@ public class UnlinkedFilesDialogViewModel {
 
     public SimpleListProperty<TreeItem<FileNodeViewModel>> checkedFileListProperty() {
         return checkedFileListProperty;
+    }
+
+    /// Returns the entries associated with a file in the most recent search.
+    public ObservableList<BibEntry> getRelatedEntriesForFiles(Path filePath) {
+        return FXCollections.observableArrayList(relatedEntriesByFile.getOrDefault(UnlinkedFilesSearchResult.normalizePath(filePath), List.of()));
     }
 }

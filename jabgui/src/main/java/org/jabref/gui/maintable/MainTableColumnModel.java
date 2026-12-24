@@ -4,8 +4,6 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Objects;
 
-import javax.swing.undo.UndoManager;
-
 import javafx.beans.property.DoubleProperty;
 import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.ReadOnlyStringWrapper;
@@ -17,23 +15,22 @@ import javafx.scene.control.TableColumn;
 
 import org.jabref.gui.util.FieldsUtil;
 import org.jabref.logic.l10n.Localization;
-import org.jabref.logic.preferences.CliPreferences;
 import org.jabref.model.entry.field.FieldFactory;
 import org.jabref.model.metadata.SaveOrder;
 
-import com.airhacks.afterburner.injection.Injector;
+import org.jspecify.annotations.NullMarked;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
- * Represents the full internal name of a column in the main table. Consists of two parts: The type of the column and a qualifier, like the
- * field name to be displayed in the column.
- */
+/// Represents the full internal name of a column in the main table. Consists of two parts: The type of the column and a qualifier, like the
+/// field name to be displayed in the column.
+@NullMarked
 public class MainTableColumnModel {
 
     public static final Character COLUMNS_QUALIFIER_DELIMITER = ':';
 
     private static final Logger LOGGER = LoggerFactory.getLogger(MainTableColumnModel.class);
+
     public enum Type {
         MATCH_CATEGORY("match_category"), // Not localized, because this column is always hidden
         INDEX("index", Localization.lang("Index")),
@@ -46,7 +43,6 @@ public class MainTableColumnModel {
         NORMALFIELD("field"),
         SPECIALFIELD("special", Localization.lang("Special")),
         LIBRARY_NAME("library", Localization.lang("Library"));
-
 
         public static final EnumSet<Type> ICON_COLUMNS = EnumSet.of(EXTRAFILE, FILES, GROUPS, GROUP_ICONS, LINKED_IDENTIFIER);
 
@@ -84,9 +80,9 @@ public class MainTableColumnModel {
         @Override
         public String toString() {
             return "Type{" +
-                   "name='" + name + '\'' +
-                   ", displayName='" + displayName + '\'' +
-                   '}';
+                    "name='" + name + '\'' +
+                    ", displayName='" + displayName + '\'' +
+                    '}';
         }
     }
 
@@ -95,24 +91,14 @@ public class MainTableColumnModel {
     private final DoubleProperty widthProperty = new SimpleDoubleProperty();
     private final ObjectProperty<TableColumn.SortType> sortTypeProperty = new SimpleObjectProperty<>();
 
-    private final CliPreferences preferences;
-    private final UndoManager undoManager;
-
-    /**
-     * This is used by the preferences dialog, to initialize available columns the user can add to the table.
-     *
-     * @param type      the {@code MainTableColumnModel.Type} of the column, e.g. "NORMALFIELD" or "EXTRAFILE"
-     * @param qualifier the stored qualifier of the column, e.g. "author/editor"
-     */
+    /// This is used by the preferences dialog, to initialize available columns the user can add to the table.
+    ///
+    /// @param type      the `MainTableColumnModel.Type` of the column, e.g. "NORMALFIELD" or "EXTRAFILE"
+    /// @param qualifier the stored qualifier of the column, e.g. "author/editor"
     public MainTableColumnModel(Type type, String qualifier) {
-        Objects.requireNonNull(type);
-        Objects.requireNonNull(qualifier);
-
         this.typeProperty.setValue(type);
         this.qualifierProperty.setValue(qualifier);
         this.sortTypeProperty.setValue(TableColumn.SortType.ASCENDING);
-        this.preferences = Injector.instantiateModelOrService(CliPreferences.class);
-        this.undoManager = Injector.instantiateModelOrService(UndoManager.class);
 
         if (Type.ICON_COLUMNS.contains(type)) {
             this.widthProperty.setValue(ColumnPreferences.ICON_COLUMN_WIDTH);
@@ -121,22 +107,18 @@ public class MainTableColumnModel {
         }
     }
 
-    /**
-     * This is used by the preferences dialog, to initialize available basic icon columns, the user can add to the table.
-     *
-     * @param type the {@code MainTableColumnModel.Type} of the column, e.g. "GROUPS" or "LINKED_IDENTIFIER"
-     */
+    /// This is used by the preferences dialog, to initialize available basic icon columns, the user can add to the table.
+    ///
+    /// @param type the `MainTableColumnModel.Type` of the column, e.g. "GROUPS" or "LINKED_IDENTIFIER"
     public MainTableColumnModel(Type type) {
         this(type, "");
     }
 
-    /**
-     * This is used by the preference migrations.
-     *
-     * @param type      the {@code MainTableColumnModel.Type} of the column, e.g. "NORMALFIELD" or "GROUPS"
-     * @param qualifier the stored qualifier of the column, e.g. "author/editor"
-     * @param width     the stored width of the column
-     */
+    /// This is used by the preference migrations.
+    ///
+    /// @param type      the `MainTableColumnModel.Type` of the column, e.g. "NORMALFIELD" or "GROUPS"
+    /// @param qualifier the stored qualifier of the column, e.g. "author/editor"
+    /// @param width     the stored width of the column
     public MainTableColumnModel(Type type, String qualifier, double width) {
         this(type, qualifier);
 
@@ -167,7 +149,7 @@ public class MainTableColumnModel {
             // In case an OrField is used, `FieldFactory.parseField` returns UnknownField, which leads to
             // "author/editor(Custom)" instead of "author/editor" in the output
 
-            return FieldsUtil.getNameWithType(FieldFactory.parseField(qualifierProperty.getValue()), preferences, undoManager);
+            return FieldsUtil.getNameWithType(FieldFactory.parseField(qualifierProperty.getValue()));
         }
     }
 
@@ -191,19 +173,39 @@ public class MainTableColumnModel {
         return sortTypeProperty;
     }
 
-    /**
-     * Returns a list of sort cirteria based on the fields the current column displays.
-     * In case it is single field, a single SortCriterion is returned.
-     * In case of multiple fields, for each field, there is a SortCriterion contained in the list.
-     *
-     * Implementation reason: We want to have SortCriterion handle a single field, because the UI allows for handling
-     * "plain" fields only.
-     */
+    /// Returns a list of sort cirteria based on the fields the current column displays.
+    /// In case it is single field, a single SortCriterion is returned.
+    /// In case of multiple fields, for each field, there is a SortCriterion contained in the list.
+    ///
+    /// Implementation reason: We want to have SortCriterion handle a single field, because the UI allows for handling
+    /// "plain" fields only.
     public List<SaveOrder.SortCriterion> getSortCriteria() {
         boolean descending = getSortType() == TableColumn.SortType.DESCENDING;
         return FieldFactory.parseOrFields(getQualifier()).getFields().stream()
-                .map(field -> new SaveOrder.SortCriterion(field, descending))
-                .toList();
+                           .map(field -> new SaveOrder.SortCriterion(field, descending))
+                           .toList();
+    }
+
+    /// Returns whether this model may appear in the user-editable entry-table column preferences.
+    ///
+    /// Internal helper columns such as `MATCH_CATEGORY`, and typed columns missing their qualifier,
+    /// are valid implementation details but must not be persisted or reconstructed from user input.
+    public boolean isConfigurable() {
+        return switch (getType()) {
+            case MATCH_CATEGORY,
+                 LIBRARY_NAME ->
+                    false;
+            case INDEX,
+                 FILES,
+                 GROUPS,
+                 GROUP_ICONS,
+                 LINKED_IDENTIFIER ->
+                    true;
+            case EXTRAFILE,
+                 NORMALFIELD,
+                 SPECIALFIELD ->
+                    !getQualifier().isBlank();
+        };
     }
 
     @Override
@@ -232,31 +234,32 @@ public class MainTableColumnModel {
     @Override
     public String toString() {
         return "MainTableColumnModel{" +
-               "qualifierProperty=" + qualifierProperty +
-               ", typeProperty=" + typeProperty +
-               '}';
+                "qualifierProperty=" + qualifierProperty +
+                ", typeProperty=" + typeProperty +
+                '}';
     }
 
-    /**
-     * This creates a new {@code MainTableColumnModel} out of a given string
-     *
-     * @param rawColumnName the name of the column, e.g. "field:author", or "author"
-     * @return A new {@code MainTableColumnModel}
-     */
+    /// This creates a new `MainTableColumnModel` out of a given string
+    ///
+    /// @param rawColumnName the name of the column, e.g. "field:author", or "author"
+    /// @return A new `MainTableColumnModel`
     public static MainTableColumnModel parse(String rawColumnName) {
-        Objects.requireNonNull(rawColumnName);
-        String[] splittedName = rawColumnName.split(COLUMNS_QUALIFIER_DELIMITER.toString());
+        if (rawColumnName.isBlank()) {
+            return new MainTableColumnModel(Type.NORMALFIELD, "");
+        }
 
-        Type type = Type.fromString(splittedName[0]);
+        String[] splitName = rawColumnName.split(COLUMNS_QUALIFIER_DELIMITER.toString());
+
+        Type type = Type.fromString(splitName[0]);
         String qualifier = "";
 
         if ((type == Type.NORMALFIELD)
                 || (type == Type.SPECIALFIELD)
                 || (type == Type.EXTRAFILE)) {
-            if (splittedName.length == 1) {
-                qualifier = splittedName[0]; // By default the rawColumnName is parsed as NORMALFIELD
+            if (splitName.length == 1) {
+                qualifier = splitName[0]; // By default the rawColumnName is parsed as NORMALFIELD
             } else {
-                qualifier = splittedName[1];
+                qualifier = splitName[1];
             }
         }
 

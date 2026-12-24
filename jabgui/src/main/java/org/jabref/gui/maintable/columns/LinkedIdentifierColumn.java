@@ -25,44 +25,47 @@ import org.jabref.gui.util.ValueTableCellFactory;
 import org.jabref.logic.l10n.Localization;
 import org.jabref.model.database.BibDatabaseContext;
 import org.jabref.model.entry.field.Field;
+import org.jabref.model.entry.field.FieldTextMapper;
 
-/**
- * A clickable icons column for DOIs, URLs, URIs and EPrints.
- */
+/// A clickable icons column for DOIs, URLs, URIs and EPrints.
 public class LinkedIdentifierColumn extends MainTableColumn<Map<Field, String>> {
 
     private final BibDatabaseContext database;
     private final CellFactory cellFactory;
     private final DialogService dialogService;
     private final GuiPreferences preferences;
+    private final NativeDesktop nativeDesktop;
 
     public LinkedIdentifierColumn(MainTableColumnModel model,
                                   CellFactory cellFactory,
                                   BibDatabaseContext database,
                                   DialogService dialogService,
                                   GuiPreferences preferences,
-                                  StateManager stateManager) {
+                                  StateManager stateManager,
+                                  NativeDesktop nativeDesktop) {
         super(model);
         this.database = database;
         this.cellFactory = cellFactory;
         this.dialogService = dialogService;
         this.preferences = preferences;
+        this.nativeDesktop = nativeDesktop;
 
         Node headerGraphic = IconTheme.JabRefIcons.WWW.getGraphicNode();
         Tooltip.install(headerGraphic, new Tooltip(Localization.lang("Linked identifiers")));
         this.setGraphic(headerGraphic);
         this.getStyleClass().add(MainTableColumnFactory.STYLE_ICON_COLUMN);
         MainTableColumnFactory.setExactWidth(this, ColumnPreferences.ICON_COLUMN_WIDTH);
+        MainTableColumnFactory.bindExactWidth(this, headerGraphic);
         this.setResizable(false);
         this.setCellValueFactory(cellData -> cellData.getValue().getLinkedIdentifiers());
         new ValueTableCellFactory<BibEntryTableViewModel, Map<Field, String>>()
                 .withGraphic(this::createIdentifierGraphic)
                 .withTooltip(this::createIdentifierTooltip)
                 .withMenu(this::createIdentifierMenu)
-                .withOnMouseClickedEvent((entry, linkedFiles) -> event -> {
-                    // If we only have one identifer, open directly
+                .withOnMouseClickedEvent((_, linkedFiles) -> event -> {
+                    // If we only have one identifier, open directly
                     if ((linkedFiles.size() == 1) && (event.getButton() == MouseButton.PRIMARY)) {
-                       new OpenUrlAction(dialogService, stateManager, preferences).execute();
+                        new OpenUrlAction(dialogService, stateManager, preferences, nativeDesktop).execute();
                     }
                 })
                 .install(this);
@@ -80,7 +83,7 @@ public class LinkedIdentifierColumn extends MainTableColumn<Map<Field, String>> 
 
     private String createIdentifierTooltip(Map<Field, String> values) {
         StringBuilder identifiers = new StringBuilder();
-        values.keySet().forEach(field -> identifiers.append(field.getDisplayName()).append(": ").append(values.get(field)).append("\n"));
+        values.keySet().forEach(field -> identifiers.append(FieldTextMapper.getDisplayName(field)).append(": ").append(values.get(field)).append("\n"));
         return identifiers.toString();
     }
 
@@ -92,12 +95,12 @@ public class LinkedIdentifierColumn extends MainTableColumn<Map<Field, String>> 
         }
 
         values.keySet().forEach(field -> {
-            MenuItem menuItem = new MenuItem(field.getDisplayName() + ": " +
+            MenuItem menuItem = new MenuItem(FieldTextMapper.getDisplayName(field) + ": " +
                     ControlHelper.truncateString(values.get(field), -1, "...", ControlHelper.EllipsisPosition.CENTER),
                     cellFactory.getTableIcon(field));
             menuItem.setOnAction(event -> {
                 try {
-                    NativeDesktop.openExternalViewer(database, preferences, values.get(field), field, dialogService, entry.getEntry());
+                    nativeDesktop.openExternalViewer(database, values.get(field), field, dialogService, entry.getEntry());
                 } catch (IOException e) {
                     dialogService.showErrorDialogAndWait(Localization.lang("Unable to open link."), e);
                 }

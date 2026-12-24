@@ -8,9 +8,18 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.IntStream;
+
+import javafx.collections.ListChangeListener;
+import javafx.collections.MapChangeListener;
 
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.BibtexString;
+import org.jabref.model.entry.field.Field;
+import org.jabref.model.entry.field.InternalField;
 import org.jabref.model.entry.field.StandardField;
 import org.jabref.model.entry.field.UnknownField;
 import org.jabref.model.entry.types.StandardEntryType;
@@ -19,9 +28,10 @@ import org.jabref.model.event.EventListenerTest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -42,6 +52,76 @@ class BibDatabaseTest {
         assertEquals(1, database.getEntries().size());
         assertEquals(1, database.getEntryCount());
         assertEquals(entry, database.getEntries().getFirst());
+    }
+
+    @Test
+    void citationKeyLookupReflectsChangesDuringObservableMapNotification() {
+        BibEntry entry = new BibEntry().withCitationKey("old");
+        List<Optional<BibEntry>> observed = new ArrayList<>();
+        entry.getFieldsObservable().addListener((MapChangeListener<Field, String>) change -> {
+            if (change.getKey() == InternalField.KEY_FIELD) {
+                observed.add(database.getEntryByCitationKey("new"));
+                observed.add(database.getEntryByCitationKey("old"));
+            }
+        });
+        database.insertEntry(entry);
+
+        entry.setCitationKey("new");
+
+        assertEquals(List.of(Optional.of(entry), Optional.empty()), observed);
+    }
+
+    @Test
+    void citationKeyLookupObservesConcurrentRenameBeforeFieldEvent() throws Exception {
+        BibEntry entry = new BibEntry().withCitationKey("old");
+        CountDownLatch changed = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        entry.getFieldsObservable().addListener((MapChangeListener<Field, String>) change -> {
+            if (change.getKey() == InternalField.KEY_FIELD) {
+                changed.countDown();
+                assertTrue(assertDoesNotThrow(() -> release.await(5, TimeUnit.SECONDS)));
+            }
+        });
+        database.insertEntry(entry);
+
+        try (var executor = Executors.newSingleThreadExecutor()) {
+            var rename = executor.submit(() -> entry.setCitationKey("new"));
+            try {
+                assertTrue(changed.await(5, TimeUnit.SECONDS));
+                assertEquals(Optional.of(entry), database.getEntryByCitationKey("new"));
+                assertEquals(Optional.empty(), database.getEntryByCitationKey("old"));
+            } finally {
+                release.countDown();
+            }
+            rename.get(5, TimeUnit.SECONDS);
+        }
+    }
+
+    @Test
+    void citationKeyLookupKeepsDatabaseOrderWhenDuplicateKeysChange() {
+        BibEntry first = new BibEntry().withCitationKey("first");
+        BibEntry second = new BibEntry().withCitationKey("shared");
+        database.insertEntries(List.of(second, first));
+        first.setCitationKey("shared");
+        assertSame(first, database.getEntryByCitationKey("shared").orElseThrow());
+
+        database.removeEntry(first);
+        assertSame(second, database.getEntryByCitationKey("shared").orElseThrow());
+        second.clearCitationKey();
+        assertEquals(Optional.empty(), database.getEntryByCitationKey("shared"));
+    }
+
+    @Test
+    void cachedCitationKeyLookupUsesLiveOrderAfterAnEntryChanges() {
+        BibEntry first = new BibEntry().withCitationKey("first");
+        BibEntry second = new BibEntry().withCitationKey("shared");
+        database.insertEntries(List.of(second, first));
+
+        database.withCachedCitationKeyLookups(() -> {
+            assertSame(second, database.getInheritanceSource("shared").orElseThrow());
+            first.setCitationKey("shared");
+            assertSame(first, database.getInheritanceSource("shared").orElseThrow());
+        });
     }
 
     @Test
@@ -88,6 +168,28 @@ class BibDatabaseTest {
     }
 
     @Test
+    void removeEntryNotifiesOnlyAboutTheRemovedEntry() {
+        BibEntry entry1 = new BibEntry();
+        BibEntry entry2 = new BibEntry();
+        BibEntry entry3 = new BibEntry();
+        database.insertEntries(entry1, entry2, entry3);
+
+        List<List<BibEntry>> addedEntries = new ArrayList<>();
+        List<List<BibEntry>> removedEntries = new ArrayList<>();
+        database.getEntries().addListener((ListChangeListener<BibEntry>) change -> {
+            while (change.next()) {
+                addedEntries.add(List.copyOf(change.getAddedSubList()));
+                removedEntries.add(List.copyOf(change.getRemoved()));
+            }
+        });
+
+        database.removeEntry(entry2);
+
+        assertEquals(List.of(List.of()), addedEntries);
+        assertEquals(List.of(List.of(entry2)), removedEntries);
+    }
+
+    @Test
     void removeAllEntriesRemovesAllEntriesFromEntriesList() {
         List<BibEntry> allEntries = new ArrayList<>();
         BibEntry entry1 = new BibEntry();
@@ -102,6 +204,41 @@ class BibDatabaseTest {
         assertFalse(database.containsEntryWithId(entry1.getId()));
         assertFalse(database.containsEntryWithId(entry2.getId()));
         assertFalse(database.containsEntryWithId(entry3.getId()));
+    }
+
+    @Test
+    void removeManyEntriesReplacesEntriesList() {
+        List<BibEntry> entriesToDelete = IntStream.range(0, 11)
+                                                  .mapToObj(_ -> new BibEntry())
+                                                  .toList();
+        BibEntry remainingEntry = new BibEntry();
+        database.insertEntries(entriesToDelete);
+        database.insertEntry(remainingEntry);
+
+        List<Boolean> replacementChanges = new ArrayList<>();
+        database.getEntries().addListener((ListChangeListener<BibEntry>) change -> {
+            while (change.next()) {
+                replacementChanges.add(change.wasReplaced());
+            }
+        });
+
+        database.removeEntries(entriesToDelete);
+
+        assertEquals(List.of(true), replacementChanges);
+        assertEquals(List.of(remainingEntry), database.getEntries());
+    }
+
+    @Test
+    void getEntriesSnapshotRemainsStableAfterEntriesAreRemoved() {
+        BibEntry entryToDelete = new BibEntry();
+        BibEntry remainingEntry = new BibEntry();
+        database.insertEntries(entryToDelete, remainingEntry);
+
+        List<BibEntry> entriesSnapshot = database.getEntriesSnapshot();
+        database.removeEntry(entryToDelete);
+
+        assertEquals(List.of(entryToDelete, remainingEntry), entriesSnapshot);
+        assertEquals(List.of(remainingEntry), database.getEntries());
     }
 
     @Test
@@ -162,7 +299,7 @@ class BibDatabaseTest {
     void stringIsNotModifiedAfterInsertion() {
         database.addString(bibtexString);
 
-        assertEquals(bibtexString, database.getString(bibtexString.getId()));
+        assertEquals(Optional.of(bibtexString), database.getString(bibtexString.getId()));
     }
 
     @Test
@@ -212,10 +349,10 @@ class BibDatabaseTest {
     @Test
     void databaseReturnsNullForRemovedString() {
         database.addString(bibtexString);
-        assertEquals(bibtexString, database.getString(bibtexString.getId()));
+        assertEquals(Optional.of(bibtexString), database.getString(bibtexString.getId()));
 
         database.removeString(bibtexString.getId());
-        assertNull(database.getString(bibtexString.getId()));
+        assertTrue(database.getString(bibtexString.getId()).isEmpty());
     }
 
     @Test
@@ -383,6 +520,30 @@ class BibDatabaseTest {
     }
 
     @Test
+    void resolveForStringsPreservesLiteralHashesAndNewlines() {
+        database.addString(new BibtexString("example", "50%"));
+
+        assertEquals("Issue #3\n50% and \\#example\\#\n", database.resolveForStrings("Issue #3\n#example# and \\#example\\#\n"));
+    }
+
+    @Test
+    void resolveForStringsDoesNotReuseUndefinedReferenceDelimiter() {
+        assertEquals("#missing#jan#", database.resolveForStrings("#missing#jan#"));
+    }
+
+    @Test
+    void resolveForStringsFindsMonthAfterUndefinedNumericReference() {
+        assertEquals("#3#fooJanuary", database.resolveForStrings("#3#foo#jan#"));
+    }
+
+    @Test
+    void resolveForStringsPreservesLiteralHashesAroundDigitLeadingNames() {
+        database.addString(new BibtexString("2024edition", "Invalid name"));
+
+        assertEquals("Issue #2024edition#", database.resolveForStrings("Issue #2024edition#"));
+    }
+
+    @Test
     void resolveForStringsOddHashMarkAtTheEnd() {
         BibtexString string = new BibtexString("AAA", "aaa");
         database.addString(string);
@@ -485,5 +646,216 @@ class BibDatabaseTest {
         assertEquals(0, database.indexOf(entryC));
         assertEquals(1, database.indexOf(entryD));
         assertEquals(-1, database.indexOf(entryA));
+    }
+
+    // [utest->req~import.entries.sorted-by-id~1]
+    @Test
+    void entriesInsertedOutOfCreationOrderAreFoundByIndexOf() {
+        BibEntry entryA = new BibEntry(StandardEntryType.Article);
+        BibEntry entryB = new BibEntry(StandardEntryType.Article);
+        BibEntry entryC = new BibEntry(StandardEntryType.Article);
+        BibEntry entryD = new BibEntry(StandardEntryType.Article);
+
+        database.insertEntries(entryB, entryD);
+        database.insertEntries(entryC, entryA);
+
+        assertEquals(List.of(entryA, entryB, entryC, entryD), database.getEntries());
+        assertEquals(0, database.indexOf(entryA));
+        assertEquals(1, database.indexOf(entryB));
+        assertEquals(2, database.indexOf(entryC));
+        assertEquals(3, database.indexOf(entryD));
+    }
+
+    // [utest->req~import.entries.sorted-by-id~1]
+    @Test
+    void smallOutOfOrderBatchDoesNotReplaceEntriesList() {
+        BibEntry firstEntry = new BibEntry(StandardEntryType.Article);
+        BibEntry secondEntry = new BibEntry(StandardEntryType.Article);
+        database.insertEntry(secondEntry);
+
+        List<Boolean> replacementChanges = new ArrayList<>();
+        database.getEntries().addListener((ListChangeListener<BibEntry>) change -> {
+            while (change.next()) {
+                replacementChanges.add(change.wasReplaced());
+            }
+        });
+
+        database.insertEntry(firstEntry);
+
+        assertEquals(List.of(false), replacementChanges);
+        assertEquals(List.of(firstEntry, secondEntry), database.getEntries());
+    }
+
+    // [utest->req~import.entries.sorted-by-id~1]
+    @Test
+    void largeBatchInsertedInReverseOrderIsSortedById() {
+        List<BibEntry> created = new ArrayList<>();
+        for (int i = 0; i < 2000; i++) {
+            created.add(new BibEntry(StandardEntryType.Article));
+        }
+        database.insertEntries(created.subList(1000, 2000));
+        database.insertEntries(created.subList(0, 1000).reversed());
+
+        assertEquals(created, database.getEntries());
+        assertEquals(1500, database.indexOf(created.get(1500)));
+        assertEquals(7, database.indexOf(created.get(7)));
+    }
+
+    @Test
+    void crossrefChangeUpdatesCitationIndex() {
+        BibDatabase database = new BibDatabase();
+        BibEntry parent = new BibEntry(StandardEntryType.Proceedings)
+                .withCitationKey("TestParent");
+        BibEntry child = new BibEntry(StandardEntryType.InProceedings);
+
+        database.insertEntry(parent);
+        database.insertEntry(child);
+
+        // setting the crossref field after insertion triggers the FieldChangedEvent
+        child.setField(StandardField.CROSSREF, "TestParent");
+
+        // verify the child was actually added to the citationIndex
+        List<BibEntry> indexedChildren = database.getEntriesForCitationKey("TestParent");
+        assertTrue(indexedChildren.contains(child), "The citationIndex should contain the child entry under the parent's key");
+    }
+
+    @Test
+    void childCrossrefFollowsParentDoubleRename() {
+        BibDatabase database = new BibDatabase();
+        BibEntry parent = new BibEntry(StandardEntryType.Article).withCitationKey("ParentA");
+        BibEntry child = new BibEntry(StandardEntryType.Article);
+
+        // insert entry
+        database.insertEntry(parent);
+        database.insertEntry(child);
+
+        // setting crossref in child
+        child.setField(StandardField.CROSSREF, "ParentA");
+
+        // ensure it is in the first parent set
+        assertTrue(database.getEntriesForCitationKey("ParentA").contains(child), "Child should be indexed under ParentA");
+
+        // first rename of parent
+        parent.setCitationKey("ParentB");
+        assertTrue(database.getEntriesForCitationKey("ParentB").contains(child), "Child should have moved to the ParentB index set");
+
+        // second rename of parent
+        parent.setCitationKey("ParentC");
+        assertTrue(database.getEntriesForCitationKey("ParentC").contains(child), "Child should have moved to the ParentC index set");
+    }
+
+    @Test
+    void childIsIndexedUnderEachKeyInCommaSeparatedField() {
+        BibDatabase database = new BibDatabase();
+        BibEntry child = new BibEntry(StandardEntryType.Article);
+        database.insertEntry(child);
+
+        // set multiple links in related field
+        child.setField(StandardField.RELATED, " ParentA ,   ParentB ");
+
+        // verify all keys have child
+        assertTrue(database.getEntriesForCitationKey("ParentA").contains(child), "Child should be indexed under ParentA");
+        assertTrue(database.getEntriesForCitationKey("ParentB").contains(child), "Child should be indexed under ParentB");
+    }
+
+    @Test
+    void renamingXdataSourcePreservesWhitespaceAndUpdatesEveryMatchingKey() {
+        BibEntry source = new BibEntry().withCitationKey("old").withField(StandardField.YEAR, "2024");
+        BibEntry child = new BibEntry().withField(StandardField.XDATA, "other, old , old");
+        BibDatabase database = new BibDatabase(List.of(source, child));
+
+        source.setCitationKey("renamed");
+
+        assertEquals(Optional.of("other, renamed , renamed"), child.getField(StandardField.XDATA));
+        assertEquals(List.of(child), database.getEntriesForCitationKey("renamed"));
+        assertEquals(Optional.of("2024"), child.getResolvedFieldOrAlias(StandardField.YEAR, database));
+
+        source.setCitationKey("renamedAgain");
+
+        assertEquals(Optional.of("other, renamedAgain , renamedAgain"), child.getField(StandardField.XDATA));
+    }
+
+    @Test
+    void changingOneKeyInCommaSeparatedFieldUpdatesIndex() {
+        BibDatabase database = new BibDatabase();
+        BibEntry child = new BibEntry(StandardEntryType.Article);
+        database.insertEntry(child);
+
+        // set multiple links in related field
+        child.setField(StandardField.RELATED, "ParentA, ParentB");
+
+        // change a key in multiple key entries field
+        child.setField(StandardField.RELATED, "ParentC, ParentB");
+
+        // verify if the change is done in  the child related multiple entry field
+        assertTrue(database.getEntriesForCitationKey("ParentC").contains(child), "Child should be in the new ParentC set");
+        assertTrue(database.getEntriesForCitationKey("ParentB").contains(child), "Child should still be in the ParentB set");
+        assertFalse(database.getEntriesForCitationKey("ParentA").contains(child), "Child should be removed from the old ParentA set");
+    }
+
+    // [utest->req~ux.entry-links.follow-linked-entry~1]
+    @Test
+    void renamingParentUpdatesLinksOfIdenticalChildren() {
+        BibEntry parent = createParent();
+        BibEntry child = createChild();
+        BibEntry identicalChild = createChild();
+        database.insertEntries(parent, child, identicalChild);
+
+        parent.setCitationKey("Renamed");
+
+        assertEquals(Optional.of("Renamed"), child.getField(StandardField.CROSSREF));
+        assertEquals(Optional.of("Renamed"), identicalChild.getField(StandardField.CROSSREF));
+    }
+
+    // [utest->req~ux.entry-links.follow-linked-entry~1]
+    @Test
+    void deletingParentClearsLinksOfIdenticalChildren() {
+        BibEntry parent = createParent();
+        BibEntry child = createChild();
+        BibEntry identicalChild = createChild();
+        database.insertEntries(parent, child, identicalChild);
+
+        database.removeEntry(parent);
+
+        assertEquals(Optional.empty(), child.getField(StandardField.CROSSREF));
+        assertEquals(Optional.empty(), identicalChild.getField(StandardField.CROSSREF));
+    }
+
+    // [utest->req~ux.entry-links.follow-linked-entry~1]
+    @Test
+    void renamingParentUpdatesLinkOfChildWhoseIdenticalCopyWasDeleted() {
+        BibEntry parent = createParent();
+        BibEntry child = createChild();
+        BibEntry identicalChild = createChild();
+        database.insertEntries(parent, child, identicalChild);
+
+        database.removeEntry(identicalChild);
+        parent.setCitationKey("Renamed");
+
+        assertEquals(Optional.of("Renamed"), child.getField(StandardField.CROSSREF));
+        assertEquals(Optional.of("Parent"), identicalChild.getField(StandardField.CROSSREF));
+    }
+
+    @Test
+    void deletedChildIsNotIndexedAfterItsContentChanged() {
+        BibEntry child = createChild();
+        database.insertEntry(child);
+
+        child.setField(StandardField.TITLE, "Changed title");
+        database.removeEntry(child);
+
+        assertEquals(List.of(), database.getEntriesForCitationKey("Parent"));
+    }
+
+    private static BibEntry createParent() {
+        return new BibEntry(StandardEntryType.Proceedings)
+                .withCitationKey("Parent")
+                .withField(StandardField.TITLE, "Proceedings title");
+    }
+
+    private static BibEntry createChild() {
+        return new BibEntry(StandardEntryType.InProceedings)
+                .withCitationKey("Child")
+                .withField(StandardField.CROSSREF, "Parent");
     }
 }

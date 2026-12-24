@@ -9,6 +9,7 @@ import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.List;
 
+import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.parsers.ParserConfigurationException;
 import javax.xml.transform.TransformerException;
 
@@ -24,7 +25,12 @@ import org.jabref.model.metadata.SaveOrder;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.api.parallel.Execution;
+import org.junit.jupiter.api.parallel.ExecutionMode;
+import org.junit.jupiter.api.parallel.ResourceLock;
 import org.mockito.Answers;
+import org.w3c.dom.Document;
+import org.xml.sax.SAXException;
 import org.xmlunit.builder.Input;
 import org.xmlunit.builder.Input.Builder;
 import org.xmlunit.diff.DefaultNodeMatcher;
@@ -32,8 +38,11 @@ import org.xmlunit.diff.ElementSelectors;
 import org.xmlunit.matchers.CompareMatcher;
 
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.mock;
 
+@Execution(ExecutionMode.SAME_THREAD)
+@ResourceLock("exporter")
 public class DocBook5ExporterTest {
 
     public BibDatabaseContext databaseContext;
@@ -49,7 +58,7 @@ public class DocBook5ExporterTest {
                 "DocBook 5.1",
                 "docbook5",
                 "docbook5",
-                null,
+                "",
                 StandardFileType.XML,
                 mock(LayoutFormatterPreferences.class, Answers.RETURNS_DEEP_STUBS),
                 SaveOrder.getDefaultSaveOrder());
@@ -80,5 +89,19 @@ public class DocBook5ExporterTest {
         assertThat(test, CompareMatcher.isSimilarTo(control)
                                        .normalizeWhitespace()
                                        .withNodeMatcher(new DefaultNodeMatcher(ElementSelectors.byNameAndText)).throwComparisonFailure());
+    }
+
+    @Test
+    void titleWithEmojiIsValidXml(@TempDir Path testFolder) throws IOException, SaveException, ParserConfigurationException, TransformerException, SAXException {
+        Path path = testFolder.resolve("supplementaryCharacters.xml");
+        BibEntry entry = new BibEntry(StandardEntryType.Book)
+                .withField(StandardField.TITLE, "Smile 😀 and 𝛼");
+
+        exporter.export(databaseContext, path, List.of(entry));
+
+        Document document = DocumentBuilderFactory.newInstance()
+                                                  .newDocumentBuilder()
+                                                  .parse(path.toFile());
+        assertEquals("Smile 😀 and 𝛼", document.getElementsByTagName("citetitle").item(0).getTextContent());
     }
 }

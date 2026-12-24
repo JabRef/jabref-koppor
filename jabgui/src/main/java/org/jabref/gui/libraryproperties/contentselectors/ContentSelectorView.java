@@ -15,6 +15,7 @@ import org.jabref.gui.util.ViewModelListCellFactory;
 import org.jabref.logic.l10n.Localization;
 import org.jabref.model.database.BibDatabaseContext;
 import org.jabref.model.entry.field.Field;
+import org.jabref.model.entry.field.FieldTextMapper;
 
 import com.airhacks.afterburner.views.ViewLoader;
 import com.tobiasdiez.easybind.EasyBind;
@@ -47,7 +48,7 @@ public class ContentSelectorView extends AbstractPropertiesTabView<ContentSelect
 
     @FXML
     public void initialize() {
-        this.viewModel = new ContentSelectorViewModel(databaseContext, dialogService);
+        this.viewModel = new ContentSelectorViewModel(dialogService);
 
         initFieldNameComponents();
         initKeywordsComponents();
@@ -57,7 +58,7 @@ public class ContentSelectorView extends AbstractPropertiesTabView<ContentSelect
         initListView(fieldsListView, viewModel::getFieldNamesBackingList);
         viewModel.selectedFieldProperty().bind(fieldsListView.getSelectionModel().selectedItemProperty());
         new ViewModelListCellFactory<Field>()
-                .withText(Field::getDisplayName)
+                .withText(FieldTextMapper::getDisplayName)
                 .install(fieldsListView);
         removeFieldNameButton.disableProperty().bind(viewModel.isNoFieldNameSelected());
         EasyBind.subscribe(viewModel.selectedFieldProperty(), viewModel::populateKeywords);

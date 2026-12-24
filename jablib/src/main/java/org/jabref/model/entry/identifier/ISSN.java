@@ -1,7 +1,6 @@
 package org.jabref.model.entry.identifier;
 
 import java.net.URI;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -17,7 +16,7 @@ public class ISSN implements Identifier {
     private final String issnString;
 
     public ISSN(String issnString) {
-        this.issnString = Objects.requireNonNull(issnString).trim();
+        this.issnString = issnString.trim();
     }
 
     public boolean isValidFormat() {

@@ -5,15 +5,15 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.nio.file.Path;
 import java.text.DecimalFormat;
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
-import javax.swing.undo.UndoManager;
-
+import javafx.animation.Animation;
+import javafx.animation.KeyFrame;
+import javafx.animation.Timeline;
 import javafx.application.Platform;
 import javafx.beans.binding.Bindings;
 import javafx.beans.property.ObjectProperty;
@@ -23,7 +23,6 @@ import javafx.geometry.Orientation;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.ContextMenu;
-import javafx.scene.control.Control;
 import javafx.scene.control.Menu;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.ScrollBar;
@@ -32,6 +31,7 @@ import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.control.TextField;
 import javafx.scene.control.Tooltip;
 import javafx.scene.control.TreeItem;
+import javafx.scene.control.TreeTableCell;
 import javafx.scene.control.TreeTableColumn;
 import javafx.scene.control.TreeTableRow;
 import javafx.scene.control.TreeTableView;
@@ -44,8 +44,10 @@ import javafx.scene.input.TransferMode;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.text.Text;
+import javafx.util.Duration;
 
 import org.jabref.gui.DialogService;
 import org.jabref.gui.DragAndDropDataFormats;
@@ -53,8 +55,9 @@ import org.jabref.gui.StateManager;
 import org.jabref.gui.actions.ActionFactory;
 import org.jabref.gui.actions.SimpleCommand;
 import org.jabref.gui.actions.StandardActions;
-import org.jabref.gui.entryeditor.AdaptVisibleTabs;
+import org.jabref.gui.desktop.os.NativeDesktop;
 import org.jabref.gui.externalfiles.ImportHandler;
+import org.jabref.gui.icon.IconTheme;
 import org.jabref.gui.keyboard.KeyBinding;
 import org.jabref.gui.keyboard.KeyBindingRepository;
 import org.jabref.gui.preferences.GuiPreferences;
@@ -62,6 +65,7 @@ import org.jabref.gui.search.SearchTextField;
 import org.jabref.gui.util.BindingsHelper;
 import org.jabref.gui.util.ControlHelper;
 import org.jabref.gui.util.CustomLocalDragboard;
+import org.jabref.gui.util.DelayedExecution;
 import org.jabref.gui.util.RecursiveTreeItem;
 import org.jabref.gui.util.ViewModelTreeTableCellFactory;
 import org.jabref.gui.util.ViewModelTreeTableRowFactory;
@@ -70,13 +74,12 @@ import org.jabref.logic.l10n.Localization;
 import org.jabref.logic.util.TaskExecutor;
 import org.jabref.model.database.BibDatabaseContext;
 import org.jabref.model.entry.BibEntry;
+import org.jabref.model.entry.BibEntryTypesManager;
 import org.jabref.model.util.FileUpdateMonitor;
 
 import com.tobiasdiez.easybind.EasyBind;
 import org.controlsfx.control.textfield.CustomTextField;
 import org.controlsfx.control.textfield.TextFields;
-import org.reactfx.util.FxTimer;
-import org.reactfx.util.Timer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -88,53 +91,53 @@ public class GroupTreeView extends BorderPane {
     private static final PseudoClass PSEUDOCLASS_ROOTELEMENT = PseudoClass.getPseudoClass("root");
     private static final PseudoClass PSEUDOCLASS_SUBELEMENT = PseudoClass.getPseudoClass("sub"); // > 1 deep
 
+    private static final double NUMBER_COL_WIDTH = 60D;
+    private static final double EXPANSION_COL_WIDTH = 20D;
+    private static final double ADD_SUBGROUP_COL_WIDTH = 28D;
+    private static final double SCROLLBAR_WIDTH = 15D;
+
     private final StateManager stateManager;
     private final DialogService dialogService;
     private final AiService aiService;
     private final TaskExecutor taskExecutor;
-    private final AdaptVisibleTabs adaptVisibleTabs;
+    private final NativeDesktop nativeDesktop;
     private final GuiPreferences preferences;
-    private final UndoManager undoManager;
     private final FileUpdateMonitor fileUpdateMonitor;
     private final KeyBindingRepository keyBindingRepository;
-
+    private final BibEntryTypesManager entryTypesManager;
 
     private TreeTableView<GroupNodeViewModel> groupTree;
     private TreeTableColumn<GroupNodeViewModel, GroupNodeViewModel> mainColumn;
     private TreeTableColumn<GroupNodeViewModel, GroupNodeViewModel> numberColumn;
     private TreeTableColumn<GroupNodeViewModel, GroupNodeViewModel> expansionNodeColumn;
+    private TreeTableColumn<GroupNodeViewModel, GroupNodeViewModel> addSubgroupColumn;
     private CustomTextField searchField;
     private GroupTreeViewModel viewModel;
     private CustomLocalDragboard localDragboard;
     private DragExpansionHandler dragExpansionHandler;
-    private Timer scrollTimer;
-    private ImportHandler importHandler;
-    private BibDatabaseContext database;
     private double scrollVelocity = 0;
     private double scrollableAreaHeight;
     private double upperBorder;
     private double lowerBorder;
     private double baseFactor;
 
-    /**
-     * Note: This panel is deliberately not created in fxml, since parsing equivalent fxml takes about 500 msecs
-     */
-    public GroupTreeView(TaskExecutor taskExecutor,
-                         StateManager stateManager,
-                         AdaptVisibleTabs adaptVisibleTabs,
+    /// Note: This panel is deliberately not created in fxml, since parsing equivalent fxml takes about 500 msecs
+    public GroupTreeView(StateManager stateManager,
+                         BibEntryTypesManager entryTypesManager,
                          GuiPreferences preferences,
                          DialogService dialogService,
                          AiService aiService,
-                         UndoManager undoManager,
-                         FileUpdateMonitor fileUpdateMonitor) {
-        this.taskExecutor = taskExecutor;
+                         FileUpdateMonitor fileUpdateMonitor,
+                         TaskExecutor taskExecutor,
+                         NativeDesktop nativeDesktop) {
         this.stateManager = stateManager;
-        this.adaptVisibleTabs = adaptVisibleTabs;
+        this.entryTypesManager = entryTypesManager;
         this.preferences = preferences;
         this.dialogService = dialogService;
         this.aiService = aiService;
-        this.undoManager = undoManager;
         this.fileUpdateMonitor = fileUpdateMonitor;
+        this.taskExecutor = taskExecutor;
+        this.nativeDesktop = nativeDesktop;
         this.keyBindingRepository = preferences.getKeyBindingRepository();
         this.disableProperty().bind(groupsDisabledProperty());
         createNodes();
@@ -142,33 +145,42 @@ public class GroupTreeView extends BorderPane {
     }
 
     private void createNodes() {
-        searchField = SearchTextField.create(keyBindingRepository);
+        searchField = SearchTextField.create(keyBindingRepository, IconTheme.JabRefIcons.FILTER);
         searchField.setPromptText(Localization.lang("Filter groups..."));
-        searchField.setId("groupFilterBar");
+        searchField.setId("group-filter-bar");
+        searchField.getStyleClass().add("group-filter-bar");
         this.setTop(searchField);
 
         mainColumn = new TreeTableColumn<>();
-        mainColumn.setId("mainColumn");
+        mainColumn.setId("main-column");
         mainColumn.setResizable(true);
         numberColumn = new TreeTableColumn<>();
         numberColumn.getStyleClass().add("numberColumn");
-        numberColumn.setMinWidth(60d);
-        numberColumn.setMaxWidth(60d);
-        numberColumn.setPrefWidth(60d);
+        numberColumn.setMinWidth(NUMBER_COL_WIDTH);
+        numberColumn.setMaxWidth(NUMBER_COL_WIDTH);
+        numberColumn.setPrefWidth(NUMBER_COL_WIDTH);
         numberColumn.setResizable(false);
         expansionNodeColumn = new TreeTableColumn<>();
         expansionNodeColumn.getStyleClass().add("expansionNodeColumn");
-        expansionNodeColumn.setMaxWidth(20d);
-        expansionNodeColumn.setMinWidth(20d);
-        expansionNodeColumn.setPrefWidth(20d);
+        expansionNodeColumn.setMaxWidth(EXPANSION_COL_WIDTH);
+        expansionNodeColumn.setMinWidth(EXPANSION_COL_WIDTH);
+        expansionNodeColumn.setPrefWidth(EXPANSION_COL_WIDTH);
         expansionNodeColumn.setResizable(false);
 
+        addSubgroupColumn = new TreeTableColumn<>();
+        addSubgroupColumn.getStyleClass().add("addSubgroupColumn");
+        addSubgroupColumn.setMinWidth(ADD_SUBGROUP_COL_WIDTH);
+        addSubgroupColumn.setMaxWidth(ADD_SUBGROUP_COL_WIDTH);
+        addSubgroupColumn.setPrefWidth(ADD_SUBGROUP_COL_WIDTH);
+        addSubgroupColumn.setResizable(false);
+
         groupTree = new TreeTableView<>();
-        groupTree.setId("groupTree");
+        groupTree.setId("group-tree");
+        groupTree.getStyleClass().add("group-tree");
         groupTree.setColumnResizePolicy(TreeTableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
-        groupTree.getColumns().addAll(List.of(mainColumn, numberColumn, expansionNodeColumn));
+        groupTree.getColumns().addAll(List.of(mainColumn, numberColumn, addSubgroupColumn, expansionNodeColumn));
         groupTree.setOnKeyPressed(event -> {
-            if (event.getCode().toString().equals(KeyBinding.GROUP_SUBGROUP_RENAME.getDefaultKeyBinding())) {
+            if (event.getCode().toString().equals(KeyBinding.GROUP_RENAME.getDefaultKeyBinding())) {
                 TreeItem<GroupNodeViewModel> selectedItem = groupTree.getSelectionModel().getSelectedItem();
                 if (selectedItem != null && selectedItem.getParent() != null) {
                     viewModel.editGroup(selectedItem.getValue());
@@ -177,22 +189,27 @@ public class GroupTreeView extends BorderPane {
         });
         this.setCenter(groupTree);
 
-        mainColumn.prefWidthProperty().bind(groupTree.widthProperty().subtract(80d).subtract(15d));
+        mainColumn.prefWidthProperty().bind(groupTree.widthProperty()
+                                                     .subtract(NUMBER_COL_WIDTH)
+                                                     .subtract(EXPANSION_COL_WIDTH)
+                                                     .subtract(ADD_SUBGROUP_COL_WIDTH)
+                                                     .subtract(SCROLLBAR_WIDTH));
 
         Button addNewGroup = new Button(Localization.lang("Add group"));
         addNewGroup.setMaxWidth(Double.MAX_VALUE);
         HBox.setHgrow(addNewGroup, Priority.ALWAYS);
         addNewGroup.setTooltip(new Tooltip(Localization.lang("New group")));
-        addNewGroup.setOnAction(event -> addNewGroup());
+        addNewGroup.setOnAction(_ -> addNewGroup());
 
         HBox groupBar = new HBox(addNewGroup);
-        groupBar.setId("groupBar");
+        groupBar.setId("group-bar");
+        groupBar.getStyleClass().add("group-bar");
         this.setBottom(groupBar);
     }
 
     private void initialize() {
         this.localDragboard = stateManager.getLocalDragboard();
-        viewModel = new GroupTreeViewModel(stateManager, dialogService, aiService, preferences, adaptVisibleTabs, taskExecutor, localDragboard);
+        viewModel = new GroupTreeViewModel(stateManager, entryTypesManager, preferences, dialogService, aiService, localDragboard, taskExecutor);
 
         // Set-up groups tree
         groupTree.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
@@ -212,11 +229,14 @@ public class GroupTreeView extends BorderPane {
 
         // We try to prevent publishing changes in the search field directly to the search task that takes some time
         // for larger group structures.
-        final Timer searchTask = FxTimer.create(Duration.ofMillis(400), () -> {
+        final DelayedExecution searchTask = new DelayedExecution(Duration.millis(400), () -> {
             LOGGER.debug("Run group search {}", searchField.getText());
+            // Ensure that group selection is changed only by the user
+            final List<GroupNodeViewModel> previouslySelectedGroup = new ArrayList<>(viewModel.selectedGroupsProperty());
             viewModel.filterTextProperty().setValue(searchField.textProperty().getValue());
+            viewModel.selectedGroupsProperty().setAll(previouslySelectedGroup);
         });
-        searchField.textProperty().addListener((observable, oldValue, newValue) -> searchTask.restart());
+        searchField.textProperty().addListener((_, _, _) -> searchTask.start());
 
         groupTree.rootProperty().bind(
                 EasyBind.map(viewModel.rootGroupProperty(),
@@ -253,11 +273,56 @@ public class GroupTreeView extends BorderPane {
                 })
                 .install(expansionNodeColumn);
 
+        // "Add subgroup" button shown on row hover
+        addSubgroupColumn.setCellValueFactory(cellData -> cellData.getValue().valueProperty());
+        addSubgroupColumn.setCellFactory(_ -> {
+            Button button = ControlHelper.iconButton(IconTheme.JabRefIcons.ADD);
+            button.setVisible(false);
+            button.managedProperty().bind(button.visibleProperty());
+            StackPane pane = new StackPane(button);
+            pane.setMinHeight(0);
+            pane.setPrefHeight(0);
+            pane.setMaxHeight(0);
+
+            TreeTableCell<GroupNodeViewModel, GroupNodeViewModel> cell = new TreeTableCell<>() {
+                @Override
+                protected void updateItem(GroupNodeViewModel group, boolean empty) {
+                    super.updateItem(group, empty);
+                    if (empty || group == null) {
+                        setGraphic(null);
+                    } else if (group.isRoot() || group.isEditable() && group.canAddGroupsIn()) {
+                        if (group.isRoot()) {
+                            button.setTooltip(new Tooltip(Localization.lang("New group")));
+                        } else {
+                            button.setTooltip(new Tooltip(Localization.lang("Add subgroup")));
+                        }
+                        setGraphic(pane);
+                        button.setOnAction(_ -> viewModel.addNewSubgroup(
+                                group,
+                                group.isRoot() ? GroupDialogHeader.GROUP : GroupDialogHeader.SUBGROUP));
+                    } else {
+                        setGraphic(null);
+                    }
+                }
+            };
+
+            cell.tableRowProperty().addListener((_, _, newRow) -> {
+                button.visibleProperty().unbind();
+                if (newRow != null) {
+                    button.visibleProperty().bind(newRow.hoverProperty());
+                } else {
+                    button.setVisible(false);
+                }
+            });
+
+            return cell;
+        });
+
         new ViewModelTreeTableRowFactory<GroupNodeViewModel>()
                 .withContextMenu(this::createContextMenuForGroup)
-                .withEventFilter(MouseEvent.MOUSE_PRESSED, (row, event) -> {
+                .withEventFilter(MouseEvent.MOUSE_PRESSED, (_, event) -> {
                     if (((MouseEvent) event).getButton() == MouseButton.SECONDARY && !stateManager.getSelectedEntries().isEmpty()) {
-                        // Prevent right-click to select group whe we have selected entries
+                        // Prevent right-click to select group when we have selected entries
                         event.consume();
                     } else if (event.getTarget() instanceof StackPane pane) {
                         if (pane.getStyleClass().contains("arrow") || pane.getStyleClass().contains("tree-disclosure-node")) {
@@ -269,7 +334,7 @@ public class GroupTreeView extends BorderPane {
                     // Remove disclosure node since we display custom version in separate column
                     // Simply setting to null is not enough since it would be replaced by the default node on every change
                     row.setDisclosureNode(null);
-                    row.disclosureNodeProperty().addListener((observable, oldValue, newValue) -> row.setDisclosureNode(null));
+                    row.disclosureNodeProperty().addListener((_, _, _) -> row.setDisclosureNode(null));
                 })
                 .setOnDragDetected(this::handleOnDragDetected)
                 .setOnDragDropped(this::handleOnDragDropped)
@@ -301,13 +366,17 @@ public class GroupTreeView extends BorderPane {
     private StackPane createNumberCell(GroupNodeViewModel group) {
         final StackPane node = new StackPane();
         node.getStyleClass().add("hits");
-        if (!group.isRoot()) {
-            BindingsHelper.includePseudoClassWhen(node, PSEUDOCLASS_ANYSELECTED,
-                    group.anySelectedEntriesMatchedProperty());
-            BindingsHelper.includePseudoClassWhen(node, PSEUDOCLASS_ALLSELECTED,
-                    group.allSelectedEntriesMatchedProperty());
-        }
         Text text = new Text();
+        if (!group.isRoot()) {
+            // The text carries the pseudo-classes as well: JavaFX does not re-style a descendant when a
+            // custom pseudo-class flips on its ancestor, so ".hits:any-selected .text" would never match.
+            for (Node styled : List.of(node, text)) {
+                BindingsHelper.includePseudoClassWhen(styled, PSEUDOCLASS_ANYSELECTED,
+                        group.anySelectedEntriesMatchedProperty());
+                BindingsHelper.includePseudoClassWhen(styled, PSEUDOCLASS_ALLSELECTED,
+                        group.allSelectedEntriesMatchedProperty());
+            }
+        }
         EasyBind.subscribe(preferences.getGroupsPreferences().displayGroupCountProperty(),
                 shouldDisplayGroupCount -> {
                     if (text.textProperty().isBound()) {
@@ -316,6 +385,7 @@ public class GroupTreeView extends BorderPane {
                     }
 
                     if (shouldDisplayGroupCount) {
+                        group.ensureMatchedEntriesLoaded();
                         text.textProperty().bind(group.getHits().map(Number::intValue).map(this::getFormattedNumber));
                         Tooltip tooltip = new Tooltip();
                         tooltip.textProperty().bind(group.getHits().asString());
@@ -324,24 +394,8 @@ public class GroupTreeView extends BorderPane {
                 });
         text.getStyleClass().setAll("text");
 
-        text.styleProperty().bind(Bindings.createStringBinding(() -> {
-            double reducedFontSize;
-            double font_size = preferences.getWorkspacePreferences().getMainFontSize();
-            // For each breaking point, the font size is reduced 0.20 em to fix issue 8797
-            if (font_size > 26.0) {
-                reducedFontSize = 0.25;
-            } else if (font_size > 22.0) {
-                reducedFontSize = 0.35;
-            } else if (font_size > 18.0) {
-                reducedFontSize = 0.55;
-            } else {
-                reducedFontSize = 0.75;
-            }
-            return "-fx-font-size: %fem;".formatted(reducedFontSize);
-        }, preferences.getWorkspacePreferences().mainFontSizeProperty()));
-
         node.getChildren().add(text);
-        node.setMaxWidth(Control.USE_PREF_SIZE);
+        node.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
         return node;
     }
 
@@ -349,6 +403,7 @@ public class GroupTreeView extends BorderPane {
         ControlHelper.removeDroppingPseudoClasses(row);
     }
 
+    // [impl->req~groups.drag-drop.no-native-deserialization~1]
     private void handleOnDragDetected(TreeTableRow<GroupNodeViewModel> row, GroupNodeViewModel groupViewModel, MouseEvent event) {
         List<String> groupsToMove = new ArrayList<>();
         for (TreeItem<GroupNodeViewModel> selectedItem : row.getTreeTableView().getSelectionModel().getSelectedItems()) {
@@ -357,64 +412,65 @@ public class GroupTreeView extends BorderPane {
             }
         }
 
-        if (!groupsToMove.isEmpty()) {
-            localDragboard.clearAll();
-        }
+        localDragboard.putGroupPaths(groupsToMove);
 
         // Put the group nodes as content
         Dragboard dragboard = row.startDragAndDrop(TransferMode.MOVE);
         // Display the group when dragging
         dragboard.setDragView(row.snapshot(null, null));
         ClipboardContent content = new ClipboardContent();
-        content.put(DragAndDropDataFormats.GROUP, groupsToMove);
+        content.put(DragAndDropDataFormats.GROUP, "group");
         dragboard.setContent(content);
         event.consume();
     }
 
+    // [impl->req~groups.drag-drop.no-native-deserialization~1]
     private void handleOnDragDropped(TreeTableRow<GroupNodeViewModel> row, GroupNodeViewModel originalItem, DragEvent event) {
         Dragboard dragboard = event.getDragboard();
         boolean success = false;
 
-        if (dragboard.hasContent(DragAndDropDataFormats.GROUP) && row.getItem().canAddGroupsIn()) {
-            List<String> pathToSources = (List<String>) dragboard.getContent(DragAndDropDataFormats.GROUP);
+        if (dragboard.hasContent(DragAndDropDataFormats.GROUP) && !localDragboard.getGroupPaths().isEmpty() && row.getItem().canAddGroupsIn()) {
+            List<String> pathToSources = localDragboard.getGroupPaths();
             List<GroupNodeViewModel> changedGroups = new LinkedList<>();
-            for (String pathToSource : pathToSources) {
-                Optional<GroupNodeViewModel> source = viewModel
-                        .rootGroupProperty().get()
-                        .getChildByPath(pathToSource);
-                if (source.isPresent() && source.get().canBeDragged()) {
-                    source.get().draggedOn(row.getItem(), ControlHelper.getDroppingMouseLocation(row, event));
-                    changedGroups.add(source.get());
-                    success = true;
+            // One drag is one undo step, however many groups it moved.
+            viewModel.recordTreeChange(Localization.lang("Move group"), () -> {
+                for (String pathToSource : pathToSources) {
+                    Optional<GroupNodeViewModel> source = viewModel
+                            .rootGroupProperty().get()
+                            .getChildByPath(pathToSource);
+                    if (source.isPresent() && source.get().canBeDragged()) {
+                        source.get().draggedOn(row.getItem(), ControlHelper.getDroppingMouseLocation(row, event));
+                        changedGroups.add(source.get());
+                    }
                 }
-            }
+            });
+            success = !changedGroups.isEmpty();
             groupTree.getSelectionModel().clearSelection();
             changedGroups.forEach(value -> selectNode(value, true));
-            if (success) {
-                viewModel.writeGroupChangesToMetaData();
-            }
         }
 
         if (localDragboard.hasBibEntries()) {
             List<BibEntry> entries = localDragboard.getBibEntries();
-            row.getItem().addEntriesToGroup(entries);
+            stateManager.getActiveDatabase().ifPresent(database ->
+                    stateManager.getUndoManager(database).addEdit(Localization.lang("Assign entries to group"),
+                            edit -> edit.addAll(row.getItem().addEntriesToGroup(entries))));
             success = true;
         }
 
         if (dragboard.hasFiles()) {
-            this.database = stateManager.getActiveDatabase().orElse(null);
-            this.importHandler = new ImportHandler(
+            BibDatabaseContext database = stateManager.getActiveDatabase().orElse(null);
+            ImportHandler importHandler = new ImportHandler(
                     database,
                     preferences,
                     fileUpdateMonitor,
-                    undoManager,
+                    stateManager.getUndoManager(database),
                     stateManager,
                     dialogService,
-                    taskExecutor);
+                    taskExecutor,
+                    nativeDesktop);
             List<Path> files = dragboard.getFiles().stream().map(File::toPath).collect(Collectors.toList());
             stateManager.setSelectedGroups(database, List.of(row.getItem().getGroupNode()));
-            importHandler.importFilesInBackground(files, database, preferences.getFilePreferences(), event.getTransferMode())
-                         .executeWith(taskExecutor);
+            importHandler.importDroppedFiles(files, event.getTransferMode());
             success = true;
         }
         event.setDropCompleted(success);
@@ -446,8 +502,9 @@ public class GroupTreeView extends BorderPane {
         }
     }
 
+    // [impl->req~ux.groups.create-explicit-from-selection~1]
     private void selectNode(GroupNodeViewModel value) {
-        selectNode(value, false);
+        selectNode(value, true);
     }
 
     private void selectNode(GroupNodeViewModel value, boolean expandParents) {
@@ -493,18 +550,19 @@ public class GroupTreeView extends BorderPane {
         // see http://programmingtipsandtraps.blogspot.com/2015/10/drag-and-drop-in-treetableview-with.html
 
         // timer used to implement scrolling
-        scrollTimer = FxTimer.createPeriodic(Duration.ofMillis(100), () ->
+        Timeline scrollTimer = new Timeline(new KeyFrame(Duration.millis(100), _ ->
                 getVerticalScrollbar().ifPresent(scrollBar -> {
                     double newValue = scrollBar.getValue() + scrollVelocity;
                     newValue = Math.min(newValue, 1d);
                     newValue = Math.max(newValue, 0d);
                     scrollBar.setValue(newValue);
-                }));
+                })));
+        scrollTimer.setCycleCount(Animation.INDEFINITE);
 
         // Start
-        groupTree.setOnDragEntered(event -> {
+        groupTree.setOnDragEntered(_ -> {
             initScrolling();
-            scrollTimer.restart();
+            scrollTimer.playFromStart();
         });
 
         // During dragging
@@ -533,10 +591,10 @@ public class GroupTreeView extends BorderPane {
         });
 
         // Stop
-        groupTree.setOnScroll(event -> scrollTimer.stop());
-        groupTree.setOnDragDone(event -> scrollTimer.stop());
-        groupTree.setOnDragDropped(event -> scrollTimer.stop());
-        groupTree.setOnDragExited(event -> scrollTimer.stop());
+        groupTree.setOnScroll(_ -> scrollTimer.stop());
+        groupTree.setOnDragDone(_ -> scrollTimer.stop());
+        groupTree.setOnDragDropped(_ -> scrollTimer.stop());
+        groupTree.setOnDragExited(_ -> scrollTimer.stop());
     }
 
     private void initScrolling() {
@@ -594,12 +652,13 @@ public class GroupTreeView extends BorderPane {
             removeGroup = factory.createMenuItem(StandardActions.GROUP_REMOVE, new GroupTreeView.ContextAction(StandardActions.GROUP_REMOVE, group));
         }
 
-        if (preferences.getAiPreferences().getEnableAi()) {
+        if (preferences.getAiPreferences().getAiFeaturesEnabled() && preferences.getGroupsPreferences().showAiChatButton()) {
             contextMenu.getItems().add(factory.createMenuItem(StandardActions.GROUP_CHAT, new ContextAction(StandardActions.GROUP_CHAT, group)));
         }
 
         contextMenu.getItems().addAll(
                 factory.createMenuItem(StandardActions.GROUP_EDIT, new ContextAction(StandardActions.GROUP_EDIT, group)),
+                factory.createMenuItem(StandardActions.GROUP_RENAME, new ContextAction(StandardActions.GROUP_RENAME, group)),
                 factory.createMenuItem(StandardActions.GROUP_GENERATE_EMBEDDINGS, new ContextAction(StandardActions.GROUP_GENERATE_EMBEDDINGS, group)),
                 factory.createMenuItem(StandardActions.GROUP_GENERATE_SUMMARIES, new ContextAction(StandardActions.GROUP_GENERATE_SUMMARIES, group)),
                 removeGroup,
@@ -613,15 +672,20 @@ public class GroupTreeView extends BorderPane {
 
         contextMenu.getItems().addAll(
                 factory.createMenuItem(StandardActions.GROUP_SUBGROUP_ADD, new ContextAction(StandardActions.GROUP_SUBGROUP_ADD, group)),
-                factory.createMenuItem(StandardActions.GROUP_SUBGROUP_RENAME, new ContextAction(StandardActions.GROUP_SUBGROUP_RENAME, group)),
                 factory.createMenuItem(StandardActions.GROUP_SUBGROUP_REMOVE, new ContextAction(StandardActions.GROUP_SUBGROUP_REMOVE, group)),
-                factory.createMenuItem(StandardActions.GROUP_SUBGROUP_SORT, new ContextAction(StandardActions.GROUP_SUBGROUP_SORT, group)),
-                factory.createMenuItem(StandardActions.GROUP_SUBGROUP_SORT_REVERSE, new ContextAction(StandardActions.GROUP_SUBGROUP_SORT_REVERSE, group)),
-                factory.createMenuItem(StandardActions.GROUP_SUBGROUP_SORT_ENTRIES, new ContextAction(StandardActions.GROUP_SUBGROUP_SORT_ENTRIES, group)),
-                factory.createMenuItem(StandardActions.GROUP_SUBGROUP_SORT_ENTRIES_REVERSE, new ContextAction(StandardActions.GROUP_SUBGROUP_SORT_ENTRIES_REVERSE, group)),
+                new Menu(Localization.lang("Sort"), null,
+                        factory.createMenuItem(StandardActions.GROUP_SUBGROUP_SORT,
+                                new GroupTreeView.ContextAction(StandardActions.GROUP_SUBGROUP_SORT, group)),
+                        factory.createMenuItem(StandardActions.GROUP_SUBGROUP_SORT_REVERSE,
+                                new GroupTreeView.ContextAction(StandardActions.GROUP_SUBGROUP_SORT_REVERSE, group)),
+                        factory.createMenuItem(StandardActions.GROUP_SUBGROUP_SORT_ENTRIES,
+                                new GroupTreeView.ContextAction(StandardActions.GROUP_SUBGROUP_SORT_ENTRIES, group)),
+                        factory.createMenuItem(StandardActions.GROUP_SUBGROUP_SORT_ENTRIES_REVERSE,
+                                new GroupTreeView.ContextAction(StandardActions.GROUP_SUBGROUP_SORT_ENTRIES_REVERSE, group))),
                 new SeparatorMenuItem(),
                 factory.createMenuItem(StandardActions.GROUP_ENTRIES_ADD, new ContextAction(StandardActions.GROUP_ENTRIES_ADD, group)),
-                factory.createMenuItem(StandardActions.GROUP_ENTRIES_REMOVE, new ContextAction(StandardActions.GROUP_ENTRIES_REMOVE, group))
+                factory.createMenuItem(StandardActions.GROUP_ENTRIES_REMOVE, new ContextAction(StandardActions.GROUP_ENTRIES_REMOVE, group)),
+                factory.createMenuItem(StandardActions.GROUP_ENTRIES_CLEAR, new ContextAction(StandardActions.GROUP_ENTRIES_CLEAR, group))
         );
 
         contextMenu.getItems().forEach(item -> item.setGraphic(null));
@@ -656,9 +720,7 @@ public class GroupTreeView extends BorderPane {
         }
     }
 
-    /**
-     * Creates an observable boolean value that is true if no database is open
-     */
+    /// Creates an observable boolean value that is true if no database is open
     private ObservableBooleanValue groupsDisabledProperty() {
         return Bindings.createBooleanBinding(
                 () -> stateManager.getOpenDatabases().isEmpty(),
@@ -701,9 +763,12 @@ public class GroupTreeView extends BorderPane {
 
             this.executable.bind(BindingsHelper.constantOf(
                     switch (command) {
-                        case GROUP_EDIT, GROUP_SUBGROUP_RENAME ->
+                        case GROUP_EDIT,
+                             GROUP_RENAME ->
                                 group.isEditable();
-                        case GROUP_REMOVE, GROUP_REMOVE_WITH_SUBGROUPS, GROUP_REMOVE_KEEP_SUBGROUPS ->
+                        case GROUP_REMOVE,
+                             GROUP_REMOVE_WITH_SUBGROUPS,
+                             GROUP_REMOVE_KEEP_SUBGROUPS ->
                                 group.isEditable() && group.canRemove();
                         case GROUP_SUGGESTED_GROUPS_ADD ->
                                 !group.hasAllSuggestedGroups();
@@ -716,7 +781,9 @@ public class GroupTreeView extends BorderPane {
                         case GROUP_SUBGROUP_SORT ->
                                 group.isEditable() && group.hasSubgroups() && group.canAddEntriesIn()
                                         || group.isRoot();
-                        case GROUP_ENTRIES_ADD, GROUP_ENTRIES_REMOVE ->
+                        case GROUP_ENTRIES_ADD,
+                             GROUP_ENTRIES_REMOVE,
+                             GROUP_ENTRIES_CLEAR ->
                                 group.canAddEntriesIn();
                         default ->
                                 true;
@@ -732,7 +799,8 @@ public class GroupTreeView extends BorderPane {
                         viewModel.removeGroupKeepSubgroups(group);
                 case GROUP_REMOVE_WITH_SUBGROUPS ->
                         viewModel.removeGroupAndSubgroups(group);
-                case GROUP_EDIT, GROUP_SUBGROUP_RENAME ->
+                case GROUP_EDIT,
+                     GROUP_RENAME ->
                         viewModel.editGroup(group);
                 case GROUP_GENERATE_EMBEDDINGS ->
                         viewModel.generateEmbeddings(group);
@@ -758,14 +826,14 @@ public class GroupTreeView extends BorderPane {
                         viewModel.addSelectedEntries(group);
                 case GROUP_ENTRIES_REMOVE ->
                         viewModel.removeSelectedEntries(group);
+                case GROUP_ENTRIES_CLEAR ->
+                        viewModel.clearGroup(group);
             }
             groupTree.refresh();
         }
     }
 
-    /**
-     * Focus on GroupTree
-     */
+    /// Focus on GroupTree
     public void requestFocusGroupTree() {
         groupTree.requestFocus();
     }

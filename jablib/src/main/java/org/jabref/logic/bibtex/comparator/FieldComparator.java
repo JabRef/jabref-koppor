@@ -7,6 +7,7 @@ import java.util.Comparator;
 import java.util.Locale;
 import java.util.Optional;
 
+import org.jabref.logic.util.strings.StringUtil;
 import org.jabref.model.entry.AuthorList;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.Month;
@@ -16,11 +17,8 @@ import org.jabref.model.entry.field.InternalField;
 import org.jabref.model.entry.field.OrFields;
 import org.jabref.model.entry.field.StandardField;
 import org.jabref.model.metadata.SaveOrder;
-import org.jabref.model.strings.StringUtil;
 
-/**
- * A comparator for BibEntry fields
- */
+/// A comparator for BibEntry fields
 public class FieldComparator implements Comparator<BibEntry> {
 
     private static final Collator COLLATOR = getCollator();
@@ -39,7 +37,7 @@ public class FieldComparator implements Comparator<BibEntry> {
     }
 
     public FieldComparator(SaveOrder.SortCriterion sortCriterion) {
-        this(new OrFields(sortCriterion.field), sortCriterion.descending);
+        this(new OrFields(sortCriterion.field()), sortCriterion.descending());
     }
 
     public FieldComparator(OrFields fields, boolean descending) {
@@ -53,7 +51,7 @@ public class FieldComparator implements Comparator<BibEntry> {
         try {
             return new RuleBasedCollator(
                     ((RuleBasedCollator) Collator.getInstance()).getRules().replace("<'\u005f'", "<' '<'\u005f'"));
-        } catch (ParseException e) {
+        } catch (ParseException _) {
             return Collator.getInstance();
         }
     }
@@ -72,14 +70,11 @@ public class FieldComparator implements Comparator<BibEntry> {
         }
     }
 
-    private String getFieldValue(BibEntry entry) {
-        for (Field aField : fields.getFields()) {
-            Optional<String> o = entry.getFieldOrAliasLatexFree(aField);
-            if (o.isPresent()) {
-                return o.get();
-            }
-        }
-        return null;
+    private Optional<String> getFieldValue(BibEntry entry) {
+        return fields.getFields().stream()
+                     .map(field -> fieldType == FieldType.NAME ? entry.getField(field) : entry.getFieldOrAliasLatexFree(field))
+                     .flatMap(Optional::stream)
+                     .findFirst();
     }
 
     @Override
@@ -92,8 +87,8 @@ public class FieldComparator implements Comparator<BibEntry> {
             f1 = e1.getType().getDisplayName();
             f2 = e2.getType().getDisplayName();
         } else {
-            f1 = getFieldValue(e1);
-            f2 = getFieldValue(e2);
+            f1 = getFieldValue(e1).orElse(null);
+            f2 = getFieldValue(e2).orElse(null);
         }
 
         // Catch all cases involving null:
@@ -107,19 +102,20 @@ public class FieldComparator implements Comparator<BibEntry> {
 
         // Now we know that both f1 and f2 are != null
         if (fieldType == FieldType.NAME) {
+            // Keep the save order for conventional names, including ties on given-name initials.
             f1 = AuthorList.fixAuthorForAlphabetization(f1);
             f2 = AuthorList.fixAuthorForAlphabetization(f2);
         } else if (fieldType == FieldType.YEAR) {
             int f1year;
             try {
                 f1year = StringUtil.intValueOf(f1);
-            } catch (NumberFormatException ex) {
+            } catch (NumberFormatException _) {
                 f1year = 0;
             }
             int f2year;
             try {
                 f2year = StringUtil.intValueOf(f2);
-            } catch (NumberFormatException ex) {
+            } catch (NumberFormatException _) {
                 f2year = 0;
             }
             int comparisonResult = Integer.compare(f1year, f2year);
@@ -139,7 +135,7 @@ public class FieldComparator implements Comparator<BibEntry> {
             try {
                 i1 = StringUtil.intValueOf(f1);
                 i1present = true;
-            } catch (NumberFormatException ex) {
+            } catch (NumberFormatException _) {
                 i1 = 0;
                 i1present = false;
             }
@@ -148,7 +144,7 @@ public class FieldComparator implements Comparator<BibEntry> {
             try {
                 i2 = StringUtil.intValueOf(f2);
                 i2present = true;
-            } catch (NumberFormatException ex) {
+            } catch (NumberFormatException _) {
                 i2 = 0;
                 i2present = false;
             }

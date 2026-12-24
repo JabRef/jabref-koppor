@@ -3,18 +3,15 @@ package org.jabref.logic.layout.format;
 import java.util.List;
 
 import org.jabref.logic.layout.AbstractParamLayoutFormatter;
+import org.jabref.model.entry.AuthorList;
 
-/**
- * This formatter takes two arguments and examines the field text.
- * If the field text represents multiple individuals, that is it contains the string "and"
- * then the field text is replaced with the first argument, otherwise it is replaced with the second.
- * For example:
- *
- * <p>
- * \format[IfPlural(Eds.,Ed.)]{\editor}
- * <p>
- * Should expand to 'Eds.' if the document has more than one editor and 'Ed.' if it only has one.
- */
+/// This formatter takes two arguments and examines the field text.
+/// If the field text represents multiple individuals or organizations,
+/// then the field text is replaced with the first argument,
+/// otherwise it is replaced with the second.
+///
+/// For example, `\format[IfPlural(Eds.,Ed.)]{\editor}`
+/// should expand to `Eds.` if the document has more than one editor and `Ed.` if it only has one.
 public class IfPlural extends AbstractParamLayoutFormatter {
 
     private String pluralText;
@@ -36,7 +33,7 @@ public class IfPlural extends AbstractParamLayoutFormatter {
         if ((fieldText == null) || fieldText.isEmpty() || (pluralText == null)) {
             return ""; // TODO: argument missing or invalid. Print an error message here?
         }
-        if (fieldText.matches(".*\\sand\\s.*")) {
+        if (AuthorList.parse(fieldText).getNumberOfAuthors() > 1) {
             return pluralText;
         } else {
             return singularText;

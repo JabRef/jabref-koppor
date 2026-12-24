@@ -16,7 +16,7 @@ import org.jabref.model.entry.identifier.ISBN;
 import org.jabref.model.entry.identifier.Identifier;
 import org.jabref.model.entry.identifier.RFC;
 import org.jabref.model.entry.types.StandardEntryType;
-import org.jabref.testutils.category.FetcherTest;
+import org.jabref.support.ExternalServicesTest;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -32,11 +32,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-/**
- * Tests the CompositeIdFetcher, for which Fetchers implementing the
- * IdBasedFetcher interface are a prerequisite. Excluding TitleFetcher.
- */
-@FetcherTest
+/// Tests the CompositeIdFetcher, for which Fetchers implementing the
+/// IdBasedFetcher interface are a prerequisite. Excluding TitleFetcher.
+@ExternalServicesTest
 class CompositeIdFetcherTest {
 
     private CompositeIdFetcher compositeIdFetcher;

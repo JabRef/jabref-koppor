@@ -18,7 +18,8 @@ import org.jabref.logic.citationkeypattern.AbstractCitationKeyPatterns;
 import org.jabref.logic.citationkeypattern.CitationKeyPattern;
 import org.jabref.logic.citationkeypattern.DatabaseCitationKeyPatterns;
 import org.jabref.logic.citationkeypattern.GlobalCitationKeyPatterns;
-import org.jabref.logic.cleanup.FieldFormatterCleanups;
+import org.jabref.logic.cleanup.FieldFormatterCleanupActions;
+import org.jabref.logic.journals.AbbreviationType;
 import org.jabref.logic.util.Version;
 import org.jabref.model.database.BibDatabaseMode;
 import org.jabref.model.database.event.ChangePropagation;
@@ -26,22 +27,24 @@ import org.jabref.model.entry.field.Field;
 import org.jabref.model.entry.types.EntryType;
 import org.jabref.model.groups.GroupTreeNode;
 import org.jabref.model.groups.event.GroupUpdatedEvent;
+import org.jabref.model.metadata.event.MetaDataChangeSource;
 import org.jabref.model.metadata.event.MetaDataChangedEvent;
 
 import com.google.common.eventbus.EventBus;
 import com.tobiasdiez.easybind.optional.OptionalBinding;
 import com.tobiasdiez.easybind.optional.OptionalWrapper;
-import org.jspecify.annotations.NonNull;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.jspecify.annotations.Nullable;
 
 @AllowedToUseLogic("because it needs access to citation pattern and cleanups")
 public class MetaData {
 
     public static final String META_FLAG = "jabref-meta: ";
     public static final String ENTRYTYPE_FLAG = "jabref-entrytype: ";
+    public static final String ENTRYTYPE_FLAG_V2 = "jabref-entrytype-v2: ";
     public static final String SAVE_ORDER_CONFIG = "saveOrderConfig"; // ToDo: Rename in next major version to saveOrder, adapt testbibs
     public static final String SAVE_ACTIONS = "saveActions";
+    public static final String LIBRARY_ABBREVIATION_TYPE = "libraryAbbreviationType";
+    public static final String KEYWORD_SEPARATOR = "keywordSeparator";
     public static final String PREFIX_KEYPATTERN = "keypattern_";
     public static final String KEYPATTERNDEFAULT = "keypatterndefault";
     public static final String DATABASE_TYPE = "databaseType";
@@ -49,6 +52,7 @@ public class MetaData {
     public static final String GROUPSTREE = "grouping";
     public static final String GROUPSTREE_LEGACY = "groupstree";
     public static final String GROUPS_SEARCH_SYNTAX_VERSION = "groups-search-syntax-version";
+    public static final String SKIPPED_MIGRATIONS = "skippedMigrations";
     public static final String FILE_DIRECTORY = "fileDirectory";
     public static final String FILE_DIRECTORY_LATEX = "fileDirectoryLatex";
     public static final String PROTECTED_FLAG_META = "protectedFlag";
@@ -59,33 +63,48 @@ public class MetaData {
     public static final char SEPARATOR_CHARACTER = ';';
     public static final String SEPARATOR_STRING = String.valueOf(SEPARATOR_CHARACTER);
     public static final String BLG_FILE_PATH = "blgFilePath";
-    private static final Logger LOGGER = LoggerFactory.getLogger(MetaData.class);
+    public static final String AI_LIBRARY_ID = "aiLibraryId";
+
+    public static final String GIT_AUTO_PULL = "gitAutoPull";
+    public static final String GIT_AUTO_COMMIT = "gitAutoCommit";
+    public static final String GIT_AUTO_PUSH = "gitAutoPush";
+
     private final EventBus eventBus = new EventBus();
     private final Map<EntryType, String> citeKeyPatterns = new HashMap<>(); // <BibType, Pattern>
     private final Map<String, String> userFileDirectory = new HashMap<>(); // <User, FilePath>
-    private final Map<String, Path> laTexFileDirectory = new HashMap<>(); // <User, FilePath>
+    private final Map<String, String> latexFileDirectory = new HashMap<>(); // <User-Host, FilePath>
 
-    private final ObjectProperty<GroupTreeNode> groupsRoot = new SimpleObjectProperty<>(null);
+    private final ObjectProperty<@Nullable GroupTreeNode> groupsRoot = new SimpleObjectProperty<>(null);
     private final OptionalBinding<GroupTreeNode> groupsRootBinding = new OptionalWrapper<>(groupsRoot);
     private final Map<String, Path> blgFilePathMap = new HashMap<>();
     private Optional<Version> groupSearchSyntaxVersion = Optional.empty();
 
-    private Charset encoding;
-    private SaveOrder saveOrder;
-    private String defaultCiteKeyPattern;
-    private FieldFormatterCleanups saveActions;
-    private BibDatabaseMode mode;
+    @Nullable private Charset encoding;
+    @Nullable private SaveOrder saveOrder;
+    @Nullable private String defaultCiteKeyPattern;
+    @Nullable private FieldFormatterCleanupActions saveActions;
+    @Nullable private BibDatabaseMode mode;
+    @Nullable private AbbreviationType libraryAbbreviationType;
+    @Nullable private Character keywordSeparator;
     private boolean isProtected;
-    private String librarySpecificFileDirectory;
+    @Nullable private String librarySpecificFileDirectory;
+
     private final ContentSelectors contentSelectors = new ContentSelectors();
+
     private final Map<String, List<String>> unknownMetaData = new HashMap<>();
     private boolean isEventPropagationEnabled = true;
     private boolean encodingExplicitlySupplied;
-    private String versionDBStructure;
+    private boolean groupsInLegacyFormat;
+    private List<String> skippedMigrations = List.of();
+    @Nullable private String versionDBStructure;
+    @Nullable private String aiLibraryId;
+    private boolean containsSearchGroups;
 
-    /**
-     * Constructs an empty metadata.
-     */
+    private boolean gitAutoPull;
+    private boolean gitAutoCommit;
+    private boolean gitAutoPush;
+
+    /// Constructs an empty metadata.
     public MetaData() {
         // Do nothing
     }
@@ -107,16 +126,45 @@ public class MetaData {
         return groupsRootBinding;
     }
 
-    /**
-     * Sets a new group root node. <b>WARNING </b>: This invalidates everything returned by getGroups() so far!!!
-     */
+    /// Sets a new group root node. **WARNING **: This invalidates everything returned by getGroups() so far!!!
     public void setGroups(GroupTreeNode root) {
-        Objects.requireNonNull(root);
-        groupsRoot.setValue(root);
-        root.subscribeToDescendantChanged(groupTreeNode -> groupsRootBinding.invalidate());
-        root.subscribeToDescendantChanged(groupTreeNode -> eventBus.post(new GroupUpdatedEvent(this)));
+        setGroups(root, MetaDataChangeSource.LOCAL);
+    }
+
+    /// Sets a new group root node, reporting who is behind the change.
+    ///
+    /// The group panel writes its tree back through here after every operation it records, and so
+    /// does undoing one, which is why this door can say [MetaDataChangeSource#JOURNAL].
+    public void setGroups(GroupTreeNode root, MetaDataChangeSource source) {
+        // Subscribed once per node. The group panel writes its tree back after every operation, and
+        // most of those hand back the node already installed: subscribing again each time would
+        // multiply the listeners on it, so one edit would then post as many events as operations
+        // had been performed, and the panel would rebuild itself from inside its own rebuild.
+        if (groupsRoot.getValue() != root) {
+            groupsRoot.setValue(root);
+            root.subscribeToDescendantChanged(_ -> groupsRootBinding.invalidate());
+            root.subscribeToDescendantChanged(_ -> eventBus.post(new GroupUpdatedEvent(this)));
+        } else {
+            // The editor can replace a group definition while keeping the same root.
+            groupsRootBinding.invalidate();
+        }
         eventBus.post(new GroupUpdatedEvent(this));
-        postChange();
+        postChange(source);
+    }
+
+    /// Removes the group tree, so that the library has no groups at all — the state it is in before
+    /// the first group is created.
+    public void clearGroups() {
+        clearGroups(MetaDataChangeSource.LOCAL);
+    }
+
+    /// Removes the group tree, reporting who is behind the change — see
+    /// [#setGroups(GroupTreeNode,MetaDataChangeSource)].
+    public void clearGroups(MetaDataChangeSource source) {
+        markGroupsAsCurrent();
+        groupsRoot.setValue(null);
+        eventBus.post(new GroupUpdatedEvent(this));
+        postChange(source);
     }
 
     public void setGroupSearchSyntaxVersion(Version version) {
@@ -124,15 +172,71 @@ public class MetaData {
         postChange();
     }
 
+    /// `true` if the groups were read from the `groupstree` key JabRef 3.x wrote. Not part of [#equals(Object)]:
+    /// it describes the file the data came from, not the data itself.
+    public boolean isGroupsInLegacyFormat() {
+        return groupsInLegacyFormat;
+    }
+
+    public void markGroupsAsLegacy() {
+        groupsInLegacyFormat = true;
+    }
+
+    public void markGroupsAsCurrent() {
+        groupsInLegacyFormat = false;
+    }
+
+    /// Ids of the library migrations the user declined; they are not offered again when the library is opened.
+    public List<String> getSkippedMigrations() {
+        return skippedMigrations;
+    }
+
+    public void setSkippedMigrations(List<String> skippedMigrations) {
+        this.skippedMigrations = List.copyOf(skippedMigrations);
+        postChange();
+    }
+
     public Optional<Version> getGroupSearchSyntaxVersion() {
         return this.groupSearchSyntaxVersion;
     }
 
-    /**
-     * @return the stored label patterns
-     */
+    public boolean containsSearchGroups() {
+        return containsSearchGroups;
+    }
+
+    public void setContainsSearchGroups(boolean containsSearchGroups) {
+        this.containsSearchGroups = containsSearchGroups;
+    }
+
+    public boolean isGitAutoPull() {
+        return gitAutoPull;
+    }
+
+    public void setGitAutoPull(boolean gitAutoPull) {
+        this.gitAutoPull = gitAutoPull;
+        postChange();
+    }
+
+    public boolean isGitAutoCommit() {
+        return gitAutoCommit;
+    }
+
+    public void setGitAutoCommit(boolean gitAutoCommit) {
+        this.gitAutoCommit = gitAutoCommit;
+        postChange();
+    }
+
+    public boolean isGitAutoPush() {
+        return gitAutoPush;
+    }
+
+    public void setGitAutoPush(boolean gitAutoPush) {
+        this.gitAutoPush = gitAutoPush;
+        postChange();
+    }
+
+    /// @return the stored label patterns
     public AbstractCitationKeyPatterns getCiteKeyPatterns(GlobalCitationKeyPatterns globalPatterns) {
-        Objects.requireNonNull(globalPatterns);
         AbstractCitationKeyPatterns bibtexKeyPatterns = new DatabaseCitationKeyPatterns(globalPatterns);
 
         // Add stored key patterns
@@ -142,14 +246,10 @@ public class MetaData {
         return bibtexKeyPatterns;
     }
 
-    /**
-     * Updates the stored key patterns to the given key patterns.
-     *
-     * @param bibtexKeyPatterns the key patterns to update to. <br /> A reference to this object is stored internally and is returned at getCiteKeyPattern();
-     */
+    /// Updates the stored key patterns to the given key patterns.
+    ///
+    /// @param bibtexKeyPatterns the key patterns to update to. A reference to this object is stored internally and is returned at getCiteKeyPattern();
     public void setCiteKeyPattern(AbstractCitationKeyPatterns bibtexKeyPatterns) {
-        Objects.requireNonNull(bibtexKeyPatterns);
-
         CitationKeyPattern defaultValue = bibtexKeyPatterns.getDefaultValue();
         Map<EntryType, CitationKeyPattern> nonDefaultPatterns = bibtexKeyPatterns.getPatterns();
         setCiteKeyPattern(defaultValue, nonDefaultPatterns);
@@ -174,12 +274,12 @@ public class MetaData {
         postChange();
     }
 
-    public Optional<FieldFormatterCleanups> getSaveActions() {
+    public Optional<FieldFormatterCleanupActions> getSaveActions() {
         return Optional.ofNullable(saveActions);
     }
 
-    public void setSaveActions(FieldFormatterCleanups saveActions) {
-        this.saveActions = Objects.requireNonNull(saveActions);
+    public void setSaveActions(FieldFormatterCleanupActions saveActions) {
+        this.saveActions = saveActions;
         postChange();
     }
 
@@ -192,7 +292,49 @@ public class MetaData {
             return;
         }
 
-        this.mode = Objects.requireNonNull(mode);
+        this.mode = mode;
+        postChange();
+    }
+
+    public Optional<AbbreviationType> getLibraryAbbreviationType() {
+        return Optional.ofNullable(libraryAbbreviationType);
+    }
+
+    public void setLibraryAbbreviationType(AbbreviationType type) {
+        if (type == this.libraryAbbreviationType) {
+            return;
+        }
+
+        this.libraryAbbreviationType = type;
+        postChange();
+    }
+
+    public void clearLibraryAbbreviationType() {
+        if (this.libraryAbbreviationType == null) {
+            return;
+        }
+        this.libraryAbbreviationType = null;
+        postChange();
+    }
+
+    /// The separator used in this library's keyword fields; absent if the library does not declare one (then the global preference applies)
+    public Optional<Character> getKeywordSeparator() {
+        return Optional.ofNullable(keywordSeparator);
+    }
+
+    public void setKeywordSeparator(Character keywordSeparator) {
+        if (keywordSeparator.equals(this.keywordSeparator)) {
+            return;
+        }
+        this.keywordSeparator = keywordSeparator;
+        postChange();
+    }
+
+    public void clearKeywordSeparator() {
+        if (this.keywordSeparator == null) {
+            return;
+        }
+        this.keywordSeparator = null;
         postChange();
     }
 
@@ -227,7 +369,7 @@ public class MetaData {
     }
 
     public void setLibrarySpecificFileDirectory(String path) {
-        librarySpecificFileDirectory = Objects.requireNonNull(path).trim();
+        librarySpecificFileDirectory = path.trim();
         postChange();
     }
 
@@ -236,7 +378,16 @@ public class MetaData {
     }
 
     public void setVersionDBStructure(String version) {
-        versionDBStructure = Objects.requireNonNull(version).trim();
+        versionDBStructure = version.trim();
+        postChange();
+    }
+
+    public Optional<String> getAiLibraryId() {
+        return Optional.ofNullable(aiLibraryId);
+    }
+
+    public void setAiLibraryId(String id) {
+        this.aiLibraryId = id;
         postChange();
     }
 
@@ -255,7 +406,7 @@ public class MetaData {
     }
 
     public void setUserFileDirectory(String user, String path) {
-        userFileDirectory.put(Objects.requireNonNull(user), Objects.requireNonNull(path));
+        userFileDirectory.put(user, path);
         postChange();
     }
 
@@ -264,17 +415,17 @@ public class MetaData {
         postChange();
     }
 
-    public Optional<Path> getLatexFileDirectory(String user) {
-        return Optional.ofNullable(laTexFileDirectory.get(user));
+    public Optional<Path> getLatexFileDirectory(String userHostString) {
+        return Optional.ofNullable(latexFileDirectory.get(userHostString)).map(Path::of);
     }
 
-    public void setLatexFileDirectory(String user, Path path) {
-        laTexFileDirectory.put(Objects.requireNonNull(user), Objects.requireNonNull(path));
+    public void setLatexFileDirectory(String userHostString, String path) {
+        latexFileDirectory.put(userHostString, path);
         postChange();
     }
 
-    public void clearLatexFileDirectory(String user) {
-        laTexFileDirectory.remove(user);
+    public void clearLatexFileDirectory(String userHostString) {
+        latexFileDirectory.remove(userHostString);
         postChange();
     }
 
@@ -293,18 +444,79 @@ public class MetaData {
         postChange();
     }
 
-    /**
-     * Posts a new {@link MetaDataChangedEvent} on the {@link EventBus}.
-     */
+    /// A detached copy of `other` with new identity and without listeners.
+    public static MetaData copyOf(MetaData other) {
+        MetaData copy = new MetaData();
+        copy.overwriteWith(other);
+        return copy;
+    }
+
+    /// Overwrites this instance's contents with those of `other`. **This instance survives**, and
+    /// with it everything registered on its [EventBus] — installing `other` in the library instead
+    /// would orphan every listener of the instance it replaced.
+    public void overwriteWith(MetaData other) {
+        overwriteWith(other, MetaDataChangeSource.LOCAL);
+    }
+
+    /// Overwrites this instance's contents with those of `other`, reporting who is behind the
+    /// change. The door an [org.jabref.model.undo.UndoableMetaDataChange] goes through, which is
+    /// why it can say [MetaDataChangeSource#JOURNAL].
+    public void overwriteWith(MetaData other, MetaDataChangeSource source) {
+        citeKeyPatterns.clear();
+        citeKeyPatterns.putAll(other.citeKeyPatterns);
+        userFileDirectory.clear();
+        userFileDirectory.putAll(other.userFileDirectory);
+        latexFileDirectory.clear();
+        latexFileDirectory.putAll(other.latexFileDirectory);
+        blgFilePathMap.clear();
+        blgFilePathMap.putAll(other.blgFilePathMap);
+        unknownMetaData.clear();
+        unknownMetaData.putAll(other.unknownMetaData);
+
+        contentSelectors.setAll(other.contentSelectors.getContentSelectors());
+
+        groupSearchSyntaxVersion = other.groupSearchSyntaxVersion;
+        encoding = other.encoding;
+        encodingExplicitlySupplied = other.encodingExplicitlySupplied;
+        saveOrder = other.saveOrder;
+        defaultCiteKeyPattern = other.defaultCiteKeyPattern;
+        saveActions = other.saveActions;
+        mode = other.mode;
+        libraryAbbreviationType = other.libraryAbbreviationType;
+        keywordSeparator = other.keywordSeparator;
+        isProtected = other.isProtected;
+        librarySpecificFileDirectory = other.librarySpecificFileDirectory;
+        aiLibraryId = other.aiLibraryId;
+        versionDBStructure = other.versionDBStructure;
+        containsSearchGroups = other.containsSearchGroups;
+        gitAutoPull = other.gitAutoPull;
+        gitAutoCommit = other.gitAutoCommit;
+        gitAutoPush = other.gitAutoPush;
+        groupsInLegacyFormat = other.groupsInLegacyFormat;
+        skippedMigrations = other.skippedMigrations;
+
+        other.getGroups()
+             .map(GroupTreeNode::copySubtree)
+             .ifPresentOrElse(root -> setGroups(root, source), () -> clearGroups(source));
+
+        postChange(source);
+    }
+
+    /// Posts a new [MetaDataChangedEvent] on the [EventBus].
     private void postChange() {
+        postChange(MetaDataChangeSource.LOCAL);
+    }
+
+    /// Every setter reports [MetaDataChangeSource#LOCAL]; the two doors a recorded change goes
+    /// through — [#setGroups(GroupTreeNode,MetaDataChangeSource)] and
+    /// [#overwriteWith(MetaData,MetaDataChangeSource)] — say so instead.
+    private void postChange(MetaDataChangeSource source) {
         if (isEventPropagationEnabled) {
-            eventBus.post(new MetaDataChangedEvent(this));
+            eventBus.post(new MetaDataChangedEvent(this, source));
         }
     }
 
-    /**
-     * Returns the encoding used during parsing.
-     */
+    /// Returns the encoding used during parsing.
     public Optional<Charset> getEncoding() {
         return Optional.ofNullable(encoding);
     }
@@ -313,11 +525,9 @@ public class MetaData {
         setEncoding(encoding, ChangePropagation.POST_EVENT);
     }
 
-    /**
-     * This method (with additional parameter) has been introduced to avoid event loops while saving a database.
-     */
+    /// This method (with additional parameter) has been introduced to avoid event loops while saving a database.
     public void setEncoding(Charset encoding, ChangePropagation postChanges) {
-        this.encoding = Objects.requireNonNull(encoding);
+        this.encoding = encoding;
         if (postChanges == ChangePropagation.POST_EVENT) {
             postChange();
         }
@@ -327,16 +537,12 @@ public class MetaData {
         return encodingExplicitlySupplied;
     }
 
-    /**
-     * Sets the indication whether the encoding was set using "% Encoding: ..." or whether it was detected "magically"
-     */
+    /// Sets the indication whether the encoding was set using "% Encoding: ..." or whether it was detected "magically"
     public void setEncodingExplicitlySupplied(boolean encodingExplicitlySupplied) {
         this.encodingExplicitlySupplied = encodingExplicitlySupplied;
     }
 
-    /**
-     * If disabled {@link MetaDataChangedEvent} will not be posted.
-     */
+    /// If disabled [MetaDataChangedEvent] will not be posted.
     public void setEventPropagation(boolean enabled) {
         this.isEventPropagationEnabled = enabled;
     }
@@ -348,7 +554,7 @@ public class MetaData {
     public void unregisterListener(Object listener) {
         try {
             this.eventBus.unregister(listener);
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException _) {
             // occurs if the event source has not been registered, should not prevent shutdown
         }
     }
@@ -365,8 +571,8 @@ public class MetaData {
         return Collections.unmodifiableMap(userFileDirectory);
     }
 
-    public Map<String, Path> getLatexFileDirectories() {
-        return Collections.unmodifiableMap(laTexFileDirectory);
+    public Map<String, String> getLatexFileDirectories() {
+        return Collections.unmodifiableMap(latexFileDirectory);
     }
 
     public Map<String, List<String>> getUnknownMetaData() {
@@ -374,14 +580,11 @@ public class MetaData {
     }
 
     public void putUnknownMetaDataItem(String key, List<String> value) {
-        Objects.requireNonNull(key);
-        Objects.requireNonNull(value);
-
         unknownMetaData.put(key, value);
     }
 
     @Override
-    public boolean equals(Object o) {
+    public boolean equals(@Nullable Object o) {
         if (this == o) {
             return true;
         }
@@ -395,31 +598,38 @@ public class MetaData {
                 && Objects.equals(saveOrder, that.saveOrder)
                 && Objects.equals(citeKeyPatterns, that.citeKeyPatterns)
                 && Objects.equals(userFileDirectory, that.userFileDirectory)
-                && Objects.equals(laTexFileDirectory, that.laTexFileDirectory)
+                && Objects.equals(latexFileDirectory, that.latexFileDirectory)
                 && Objects.equals(defaultCiteKeyPattern, that.defaultCiteKeyPattern)
                 && Objects.equals(saveActions, that.saveActions)
                 && (mode == that.mode)
+                && (libraryAbbreviationType == that.libraryAbbreviationType)
+                && Objects.equals(keywordSeparator, that.keywordSeparator)
                 && Objects.equals(librarySpecificFileDirectory, that.librarySpecificFileDirectory)
                 && Objects.equals(contentSelectors, that.contentSelectors)
-                && Objects.equals(versionDBStructure, that.versionDBStructure);
+                && Objects.equals(versionDBStructure, that.versionDBStructure)
+                && Objects.equals(aiLibraryId, that.aiLibraryId)
+                && Objects.equals(skippedMigrations, that.skippedMigrations)
+                && (gitAutoPull == that.gitAutoPull)
+                && (gitAutoCommit == that.gitAutoCommit)
+                && (gitAutoPush == that.gitAutoPush);
     }
 
     @Override
     public int hashCode() {
         return Objects.hash(isProtected, groupsRoot.getValue(), encoding, encodingExplicitlySupplied, saveOrder, citeKeyPatterns, userFileDirectory,
-                laTexFileDirectory, defaultCiteKeyPattern, saveActions, mode, librarySpecificFileDirectory, contentSelectors, versionDBStructure);
+                latexFileDirectory, defaultCiteKeyPattern, saveActions, mode, keywordSeparator, librarySpecificFileDirectory, contentSelectors, versionDBStructure, aiLibraryId, skippedMigrations, gitAutoPull, gitAutoCommit, gitAutoPush);
     }
 
     @Override
     public String toString() {
-        return "MetaData [citeKeyPatterns=" + citeKeyPatterns + ", userFileDirectory=" + userFileDirectory + ", laTexFileDirectory=" + laTexFileDirectory + ", groupsRoot=" + groupsRoot + ", encoding=" + encoding + ", saveOrderConfig=" + saveOrder + ", defaultCiteKeyPattern=" + defaultCiteKeyPattern + ", saveActions=" + saveActions + ", mode=" + mode + ", isProtected=" + isProtected + ", librarySpecificFileDirectory=" + librarySpecificFileDirectory + ", contentSelectors=" + contentSelectors + ", encodingExplicitlySupplied=" + encodingExplicitlySupplied + ", VersionDBStructure=" + versionDBStructure + "]";
+        return "MetaData [citeKeyPatterns=" + citeKeyPatterns + ", userFileDirectory=" + userFileDirectory + ", laTexFileDirectory=" + latexFileDirectory + ", groupsRoot=" + groupsRoot + ", encoding=" + encoding + ", saveOrderConfig=" + saveOrder + ", defaultCiteKeyPattern=" + defaultCiteKeyPattern + ", saveActions=" + saveActions + ", mode=" + mode + ", keywordSeparator=" + keywordSeparator + ", isProtected=" + isProtected + ", librarySpecificFileDirectory=" + librarySpecificFileDirectory + ", contentSelectors=" + contentSelectors + ", encodingExplicitlySupplied=" + encodingExplicitlySupplied + ", VersionDBStructure=" + versionDBStructure + ", aiLibraryId=" + aiLibraryId + ", skippedMigrations=" + skippedMigrations + ", gitAutoPull=" + gitAutoPull + ", gitAutoCommit=" + gitAutoCommit + ", gitAutoPush=" + gitAutoPush + "]";
     }
 
     public Optional<Path> getBlgFilePath(String user) {
         return Optional.ofNullable(blgFilePathMap.get(user));
     }
 
-    public void setBlgFilePath(@NonNull String user, @NonNull Path path) {
+    public void setBlgFilePath(String user, Path path) {
         blgFilePathMap.put(user, path);
         postChange();
     }

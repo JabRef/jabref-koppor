@@ -1,6 +1,7 @@
 package org.jabref.gui.frame;
 
 import java.util.Comparator;
+import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 
@@ -14,44 +15,58 @@ import javafx.collections.FXCollections;
 import javafx.collections.ObservableSet;
 
 import org.jabref.gui.externalfiletype.ExternalFileType;
-import org.jabref.logic.push.CitationCommandString;
+import org.jabref.gui.externalfiletype.ExternalFileTypes;
+import org.jabref.logic.l10n.Localization;
+import org.jabref.logic.os.OS;
 
 public class ExternalApplicationsPreferences {
 
     private final StringProperty eMailSubject;
     private final BooleanProperty shouldAutoOpenEmailAttachmentsFolder;
-    private final ObjectProperty<CitationCommandString> citeCommand;
-
-    private final ObjectProperty<CitationCommandString> defaultCiteCommand;
 
     private final BooleanProperty useCustomTerminal;
-    private final StringProperty customTerminalCommand;
+    private final ObjectProperty<List<String>> customTerminalCommand;
     private final BooleanProperty useCustomFileBrowser;
-    private final StringProperty customFileBrowserCommand;
+    private final ObjectProperty<List<String>> customFileBrowserCommand;
     private final StringProperty kindleEmail;
     private final ObservableSet<ExternalFileType> externalFileTypes = FXCollections.observableSet(new TreeSet<>(Comparator.comparing(ExternalFileType::getName)));
 
     public ExternalApplicationsPreferences(String eMailSubject,
                                            boolean shouldAutoOpenEmailAttachmentsFolder,
-                                           CitationCommandString citeCommand,
-                                           CitationCommandString defaultCiteCommand,
                                            Set<ExternalFileType> externalFileTypes,
                                            boolean useCustomTerminal,
-                                           String customTerminalCommand,
+                                           List<String> customTerminalCommand,
                                            boolean useCustomFileBrowser,
-                                           String customFileBrowserCommand,
+                                           List<String> customFileBrowserCommand,
                                            String kindleEmail) {
 
         this.eMailSubject = new SimpleStringProperty(eMailSubject);
         this.shouldAutoOpenEmailAttachmentsFolder = new SimpleBooleanProperty(shouldAutoOpenEmailAttachmentsFolder);
-        this.citeCommand = new SimpleObjectProperty<>(citeCommand);
-        this.defaultCiteCommand = new SimpleObjectProperty<>(defaultCiteCommand);
         this.externalFileTypes.addAll(externalFileTypes);
         this.useCustomTerminal = new SimpleBooleanProperty(useCustomTerminal);
-        this.customTerminalCommand = new SimpleStringProperty(customTerminalCommand);
+        this.customTerminalCommand = new SimpleObjectProperty<>(List.copyOf(customTerminalCommand));
         this.useCustomFileBrowser = new SimpleBooleanProperty(useCustomFileBrowser);
-        this.customFileBrowserCommand = new SimpleStringProperty(customFileBrowserCommand);
+        this.customFileBrowserCommand = new SimpleObjectProperty<>(List.copyOf(customFileBrowserCommand));
         this.kindleEmail = new SimpleStringProperty(kindleEmail);
+    }
+
+    private ExternalApplicationsPreferences() {
+        this(
+                Localization.lang("References"),                                             // eMailSubject
+                OS.WINDOWS,                                                                  // shouldAutoOpenEmailAttachmentsFolder
+                Set.copyOf(ExternalFileTypes.getDefaultExternalFileTypes()),                 // externalFileTypes
+                false,                                                                       // useCustomTerminal
+                OS.WINDOWS ? List.of("C:\\Program Files\\ConEmu\\ConEmu64.exe", "/single", "/dir", "%DIR")
+                           : List.of(),                                                       // customTerminalCommand
+                false,                                                                       // useCustomFileBrowser
+                OS.WINDOWS ? List.of("explorer.exe", "/select,", "%DIR")
+                           : List.of(),                                                       // customFileBrowserCommand
+                ""                                                                           // kindleEmail
+        );
+    }
+
+    public static ExternalApplicationsPreferences getDefault() {
+        return new ExternalApplicationsPreferences();
     }
 
     public String getEmailSubject() {
@@ -78,18 +93,6 @@ public class ExternalApplicationsPreferences {
         this.shouldAutoOpenEmailAttachmentsFolder.set(shouldAutoOpenEmailAttachmentsFolder);
     }
 
-    public CitationCommandString getCiteCommand() {
-        return citeCommand.get();
-    }
-
-    public ObjectProperty<CitationCommandString> citeCommandProperty() {
-        return citeCommand;
-    }
-
-    public void setCiteCommand(CitationCommandString citeCommand) {
-        this.citeCommand.set(citeCommand);
-    }
-
     public boolean useCustomTerminal() {
         return useCustomTerminal.get();
     }
@@ -102,16 +105,16 @@ public class ExternalApplicationsPreferences {
         this.useCustomTerminal.set(useCustomTerminal);
     }
 
-    public String getCustomTerminalCommand() {
+    public List<String> getCustomTerminalCommand() {
         return customTerminalCommand.get();
     }
 
-    public StringProperty customTerminalCommandProperty() {
+    public ObjectProperty<List<String>> customTerminalCommandProperty() {
         return customTerminalCommand;
     }
 
-    public void setCustomTerminalCommand(String customTerminalCommand) {
-        this.customTerminalCommand.set(customTerminalCommand);
+    public void setCustomTerminalCommand(List<String> customTerminalCommand) {
+        this.customTerminalCommand.set(List.copyOf(customTerminalCommand));
     }
 
     public boolean useCustomFileBrowser() {
@@ -126,16 +129,16 @@ public class ExternalApplicationsPreferences {
         this.useCustomFileBrowser.set(useCustomFileBrowser);
     }
 
-    public String getCustomFileBrowserCommand() {
+    public List<String> getCustomFileBrowserCommand() {
         return customFileBrowserCommand.get();
     }
 
-    public StringProperty customFileBrowserCommandProperty() {
+    public ObjectProperty<List<String>> customFileBrowserCommandProperty() {
         return customFileBrowserCommand;
     }
 
-    public void setCustomFileBrowserCommand(String customFileBrowserCommand) {
-        this.customFileBrowserCommand.set(customFileBrowserCommand);
+    public void setCustomFileBrowserCommand(List<String> customFileBrowserCommand) {
+        this.customFileBrowserCommand.set(List.copyOf(customFileBrowserCommand));
     }
 
     public String getKindleEmail() {
@@ -148,10 +151,6 @@ public class ExternalApplicationsPreferences {
 
     public void setKindleEmail(String kindleEmail) {
         this.kindleEmail.set(kindleEmail);
-    }
-
-    public CitationCommandString getDefaultCiteCommand() {
-        return defaultCiteCommand.getValue();
     }
 
     public ObservableSet<ExternalFileType> getExternalFileTypes() {

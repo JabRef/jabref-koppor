@@ -8,14 +8,9 @@ import java.net.URL;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.Objects;
 import java.util.Optional;
-import java.util.stream.Collectors;
 
 import org.jabref.logic.importer.FulltextFetcher;
-import org.jabref.logic.importer.ImportFormatPreferences;
-import org.jabref.logic.importer.ImporterPreferences;
-import org.jabref.logic.importer.WebFetchers;
 import org.jabref.logic.net.URLDownload;
 import org.jabref.logic.preferences.DOIPreferences;
 import org.jabref.logic.util.URLUtil;
@@ -29,15 +24,14 @@ import org.jsoup.UnsupportedMimeTypeException;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
 import org.jsoup.select.Elements;
+import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
- * FulltextFetcher implementation that follows the DOI resolution redirects and scans for a full-text PDF URL.
- *
- * Note that we also have custom fetchers in place.
- * See {@link WebFetchers#getFullTextFetchers(ImportFormatPreferences, ImporterPreferences)}.
- */
+/// FulltextFetcher implementation that follows the DOI resolution redirects and scans for a full-text PDF URL.
+///
+/// Note that we also have custom fetchers in place.
+/// See [org.jabref.logic.importer.WebFetchers#getFullTextFetchers(org.jabref.logic.importer.ImportFormatPreferences, org.jabref.logic.importer.ImporterPreferences)].
 public class DoiResolution implements FulltextFetcher {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(DoiResolution.class);
@@ -49,9 +43,7 @@ public class DoiResolution implements FulltextFetcher {
     }
 
     @Override
-    public Optional<URL> findFullText(BibEntry entry) throws IOException {
-        Objects.requireNonNull(entry);
-
+    public Optional<URL> findFullText(@NonNull BibEntry entry) throws IOException {
         Optional<DOI> doi = entry.getField(StandardField.DOI).flatMap(DOI::parse);
 
         if (doi.isEmpty()) {
@@ -61,7 +53,7 @@ public class DoiResolution implements FulltextFetcher {
         URL base;
 
         String doiLink;
-        if (doiPreferences.isUseCustom()) {
+        if (doiPreferences.shouldUseCustom()) {
             base = URLUtil.create(doiPreferences.getDefaultBaseURI());
             doiLink = doi.get()
                          .getExternalURIWithCustomBase(base.toString())
@@ -99,33 +91,12 @@ public class DoiResolution implements FulltextFetcher {
                 return embeddedLink;
             }
 
-            // scan for PDF
-            Elements hrefElements = html.body().select("a[href]");
-
-            List<URL> links = new ArrayList<>();
-            for (Element element : hrefElements) {
-                String href = element.attr("abs:href").toLowerCase(Locale.ENGLISH);
-                String hrefText = element.text().toLowerCase(Locale.ENGLISH);
-                // Only check if pdf is included in the link or inside the text
-                // ACM uses tokens without PDF inside the link
-                // See https://github.com/lehner/LocalCopy for more scrape ideas
-                // link with "PDF" in title tag
-                if (element.attr("title").toLowerCase(Locale.ENGLISH).contains("pdf") && new URLDownload(href).isPdf()) {
-                    return Optional.of(URLUtil.create(href));
-                }
-
-                if (href.contains("pdf") || hrefText.contains("pdf") && new URLDownload(href).isPdf()) {
-                    links.add(URLUtil.create(href));
-                }
-            }
-
-            // return if only one link was found (high accuracy)
-            if (links.size() == 1) {
+            // scan the page's anchors for a PDF link
+            Optional<URL> anchorLink = findPdfLinkInAnchors(html);
+            if (anchorLink.isPresent()) {
                 LOGGER.info("Fulltext PDF found @ {}", doiLink);
-                return Optional.of(links.getFirst());
             }
-            // return if links are equal
-            return findDistinctLinks(links);
+            return anchorLink;
         } catch (UnsupportedMimeTypeException type) {
             // this might be the PDF already as we follow redirects
             if (type.getMimeType().startsWith("application/pdf")) {
@@ -139,10 +110,39 @@ public class DoiResolution implements FulltextFetcher {
         return Optional.empty();
     }
 
-    /**
-     * Scan for {@code <meta name="citation_pdf_url">}.
-     * See https://scholar.google.com/intl/de/scholar/inclusion.html#indexing
-     */
+    /// Scan the page's `<a href>` anchors for a single PDF link. Package-private for testing the
+    /// parsing/selection without a live fetch.
+    Optional<URL> findPdfLinkInAnchors(Document html) throws MalformedURLException {
+        List<URL> links = new ArrayList<>();
+        for (Element element : html.body().select("a[href]")) {
+            // Keep the original-case URL for the result and the download; a case-sensitive
+            // path or query (e.g. an id or token) must survive. Match "pdf" case-insensitively
+            // on a lowercased copy only.
+            String href = element.attr("abs:href");
+            String hrefLower = href.toLowerCase(Locale.ENGLISH);
+            String hrefText = element.text().toLowerCase(Locale.ENGLISH);
+            // Only check if pdf is included in the link or inside the text
+            // ACM uses tokens without PDF inside the link
+            // See https://github.com/lehner/LocalCopy for more scrape ideas
+            // link with "PDF" in title tag
+            if (element.attr("title").toLowerCase(Locale.ENGLISH).contains("pdf") && new URLDownload(href).isPdf()) {
+                return Optional.of(URLUtil.create(href));
+            }
+
+            if (hrefLower.contains("pdf") || hrefText.contains("pdf") && new URLDownload(href).isPdf()) {
+                links.add(URLUtil.create(href));
+            }
+        }
+
+        // high accuracy only when exactly one link was found, or all found links are equal
+        if (links.size() == 1) {
+            return Optional.of(links.getFirst());
+        }
+        return findDistinctLinks(links);
+    }
+
+    /// Scan for `<meta name="citation_pdf_url">`.
+    /// See https://scholar.google.com/intl/de/scholar/inclusion.html#indexing
     private Optional<URL> citationMetaTag(Document html) {
         Elements citationPdfUrlElement = html.head().select("meta[name='citation_pdf_url']");
         Optional<String> citationPdfUrl = citationPdfUrlElement.stream().map(e -> e.attr("content")).findFirst();
@@ -150,7 +150,7 @@ public class DoiResolution implements FulltextFetcher {
         if (citationPdfUrl.isPresent()) {
             try {
                 return Optional.of(URLUtil.create(citationPdfUrl.get()));
-            } catch (MalformedURLException e) {
+            } catch (MalformedURLException _) {
                 return Optional.empty();
             }
         }
@@ -167,7 +167,7 @@ public class DoiResolution implements FulltextFetcher {
             try {
                 URL url = base.toURI().resolve(pdfUrl.get()).toURL();
                 return Optional.of(url);
-            } catch (MalformedURLException | URISyntaxException e) {
+            } catch (MalformedURLException | URISyntaxException _) {
                 return Optional.empty();
             }
         }
@@ -175,7 +175,7 @@ public class DoiResolution implements FulltextFetcher {
     }
 
     private Optional<URL> findDistinctLinks(List<URL> urls) {
-        List<URL> distinctLinks = urls.stream().distinct().collect(Collectors.toList());
+        List<URL> distinctLinks = urls.stream().distinct().toList();
 
         if (distinctLinks.isEmpty()) {
             return Optional.empty();

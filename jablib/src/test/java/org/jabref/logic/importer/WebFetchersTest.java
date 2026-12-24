@@ -1,10 +1,14 @@
 package org.jabref.logic.importer;
 
+import java.net.MalformedURLException;
+import java.net.URISyntaxException;
+import java.net.URL;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
@@ -12,18 +16,21 @@ import java.util.stream.Collectors;
 import org.jabref.logic.FilePreferences;
 import org.jabref.logic.importer.fetcher.AbstractIsbnFetcher;
 import org.jabref.logic.importer.fetcher.CollectionOfComputerScienceBibliographiesFetcher;
+import org.jabref.logic.importer.fetcher.CrossRef;
+import org.jabref.logic.importer.fetcher.DnbFetcher;
 import org.jabref.logic.importer.fetcher.GoogleScholar;
 import org.jabref.logic.importer.fetcher.GvkFetcher;
 import org.jabref.logic.importer.fetcher.IssnFetcher;
 import org.jabref.logic.importer.fetcher.JstorFetcher;
 import org.jabref.logic.importer.fetcher.MrDLibFetcher;
-import org.jabref.logic.importer.fetcher.isbntobibtex.DoiToBibtexConverterComIsbnFetcher;
 import org.jabref.logic.importer.fetcher.isbntobibtex.EbookDeIsbnFetcher;
 import org.jabref.logic.importer.fetcher.isbntobibtex.LOBIDIsbnFetcher;
 import org.jabref.logic.importer.fetcher.isbntobibtex.OpenLibraryIsbnFetcher;
 import org.jabref.logic.importer.plaincitation.GrobidPlainCitationParser;
 import org.jabref.logic.importer.plaincitation.LlmPlainCitationParser;
 import org.jabref.model.database.BibDatabaseContext;
+import org.jabref.model.entry.BibEntry;
+import org.jabref.model.entry.field.StandardField;
 
 import io.github.classgraph.ClassGraph;
 import io.github.classgraph.ClassInfoList;
@@ -36,6 +43,7 @@ import org.slf4j.LoggerFactory;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 class WebFetchersTest {
 
@@ -43,11 +51,17 @@ class WebFetchersTest {
 
     private static final Set<String> IGNORED_INACCESSIBLE_FETCHERS = Set.of(
             "org.jabref.logic.importer.fetcher.ArXivFetcher$ArXiv",
-            "org.jabref.logic.importer.FulltextFetchersTest$FulltextFetcherWithTrustLevel");
+            "org.jabref.logic.importer.FulltextFetchersTest$FulltextFetcherWithTrustLevel",
+            "org.jabref.logic.importer.SearchBasedFetcherTest$StubSearchBasedFetcher");
 
     private ImportFormatPreferences importFormatPreferences;
     private ImporterPreferences importerPreferences;
-    private final ClassGraph classGraph = new ClassGraph().enableAllInfo().acceptPackages("org.jabref");
+    private final ClassGraph classGraph = new ClassGraph()
+            .enableClasspath()
+            .enableNonSystemModules()
+            .enableClassInfo()
+            .ignoreClassVisibility()
+            .acceptPackages("org.jabref");
 
     @BeforeEach
     void setUp() {
@@ -57,23 +71,23 @@ class WebFetchersTest {
 
     private Set<Class<?>> getIgnoredInaccessibleClasses() {
         return IGNORED_INACCESSIBLE_FETCHERS.stream()
-                     .map(classPath -> {
-                         try {
-                             return Class.forName(classPath);
-                         } catch (ClassNotFoundException e) {
-                             LOGGER.error("Some of the ignored classes were not found", e);
-                             return null;
-                         }
-                     }).filter(Objects::nonNull).collect(Collectors.toSet());
+                                            .map(classPath -> {
+                                                try {
+                                                    return Class.forName(classPath);
+                                                } catch (ClassNotFoundException e) {
+                                                    LOGGER.error("Some of the ignored classes were not found", e);
+                                                    return null;
+                                                }
+                                            }).filter(Objects::nonNull).collect(Collectors.toSet());
     }
 
     @Test
-    void getIdBasedFetchersReturnsAllFetcherDerivingFromIdBasedFetcher() {
+    void getIdBasedFetchersReturnsAllFetcherDerivingFromIdBasedFetcher() throws ClassNotFoundException {
         Set<IdBasedFetcher> idFetchers = WebFetchers.getIdBasedFetchers(importFormatPreferences, importerPreferences);
 
         try (ScanResult scanResult = classGraph.scan()) {
-            ClassInfoList controlClasses = scanResult.getClassesImplementing(IdBasedFetcher.class.getCanonicalName());
-            Set<Class<?>> expected = new LinkedHashSet<>(controlClasses.loadClasses());
+            ClassInfoList controlClasses = scanResult.getAllClassesImplementing(IdBasedFetcher.class.getCanonicalName());
+            Set<Class<?>> expected = new LinkedHashSet<>(loadClasses(controlClasses));
 
             // Some classes implement IdBasedFetcher, but are only accessible to other fetcher, so ignore them
             expected.removeAll(getIgnoredInaccessibleClasses());
@@ -86,7 +100,7 @@ class WebFetchersTest {
             expected.remove(LOBIDIsbnFetcher.class);
             expected.remove(EbookDeIsbnFetcher.class);
             expected.remove(GvkFetcher.class);
-            expected.remove(DoiToBibtexConverterComIsbnFetcher.class);
+            expected.remove(DnbFetcher.class);
             // Remove special ISSN fetcher only suitable for journal lookup
             expected.remove(IssnFetcher.class);
             // Remove the following, because they don't work at the moment
@@ -99,7 +113,7 @@ class WebFetchersTest {
     }
 
     @Test
-    void getEntryBasedFetchersReturnsAllFetcherDerivingFromEntryBasedFetcher() {
+    void getEntryBasedFetchersReturnsAllFetcherDerivingFromEntryBasedFetcher() throws ClassNotFoundException {
         Set<EntryBasedFetcher> idFetchers = WebFetchers.getEntryBasedFetchers(
                 mock(ImporterPreferences.class),
                 importFormatPreferences,
@@ -107,8 +121,8 @@ class WebFetchersTest {
                 mock(BibDatabaseContext.class));
 
         try (ScanResult scanResult = classGraph.scan()) {
-            ClassInfoList controlClasses = scanResult.getClassesImplementing(EntryBasedFetcher.class.getCanonicalName());
-            Set<Class<?>> expected = new HashSet<>(controlClasses.loadClasses());
+            ClassInfoList controlClasses = scanResult.getAllClassesImplementing(EntryBasedFetcher.class.getCanonicalName());
+            Set<Class<?>> expected = new HashSet<>(loadClasses(controlClasses));
 
             expected.remove(EntryBasedParserFetcher.class);
             expected.remove(MrDLibFetcher.class);
@@ -117,13 +131,13 @@ class WebFetchersTest {
     }
 
     @Test
-    void getSearchBasedFetchersReturnsAllFetcherDerivingFromSearchBasedFetcher() {
+    void getSearchBasedFetchersReturnsAllFetcherDerivingFromSearchBasedFetcher() throws ClassNotFoundException {
         Set<SearchBasedFetcher> searchBasedFetchers = WebFetchers.getSearchBasedFetchers(importFormatPreferences, importerPreferences);
         try (ScanResult scanResult = classGraph.scan()) {
-            ClassInfoList controlClasses = scanResult.getClassesImplementing(SearchBasedFetcher.class.getCanonicalName());
+            ClassInfoList controlClasses = scanResult.getAllClassesImplementing(SearchBasedFetcher.class.getCanonicalName());
 
             Set<Class<?>> expected = new TreeSet<>(Comparator.comparing(Class::getName));
-            expected.addAll(controlClasses.loadClasses());
+            expected.addAll(loadClasses(controlClasses));
 
             // Some classes implement SearchBasedFetcher, but are only accessible to other fetcher, so ignore them
             expected.removeAll(getIgnoredInaccessibleClasses());
@@ -148,12 +162,12 @@ class WebFetchersTest {
     }
 
     @Test
-    void getFullTextFetchersReturnsAllFetcherDerivingFromFullTextFetcher() {
+    void getFullTextFetchersReturnsAllFetcherDerivingFromFullTextFetcher() throws ClassNotFoundException {
         Set<FulltextFetcher> fullTextFetchers = WebFetchers.getFullTextFetchers(importFormatPreferences, importerPreferences);
 
         try (ScanResult scanResult = classGraph.scan()) {
-            ClassInfoList controlClasses = scanResult.getClassesImplementing(FulltextFetcher.class.getCanonicalName());
-            Set<Class<?>> expected = new HashSet<>(controlClasses.loadClasses());
+            ClassInfoList controlClasses = scanResult.getAllClassesImplementing(FulltextFetcher.class.getCanonicalName());
+            Set<Class<?>> expected = new HashSet<>(loadClasses(controlClasses));
 
             // Some classes implement FulltextFetcher, but are only accessible to other fetcher, so ignore them
             expected.removeAll(getIgnoredInaccessibleClasses());
@@ -167,12 +181,12 @@ class WebFetchersTest {
     }
 
     @Test
-    void getIdFetchersReturnsAllFetcherDerivingFromIdFetcher() {
+    void getIdFetchersReturnsAllFetcherDerivingFromIdFetcher() throws ClassNotFoundException {
         Set<IdFetcher<?>> idFetchers = WebFetchers.getIdFetchers(importFormatPreferences);
 
         try (ScanResult scanResult = classGraph.scan()) {
-            ClassInfoList controlClasses = scanResult.getClassesImplementing(IdFetcher.class.getCanonicalName());
-            Set<Class<?>> expected = new HashSet<>(controlClasses.loadClasses());
+            ClassInfoList controlClasses = scanResult.getAllClassesImplementing(IdFetcher.class.getCanonicalName());
+            Set<Class<?>> expected = new HashSet<>(loadClasses(controlClasses));
 
             // Some classes implement IdFetcher, but are only accessible to other fetcher, so ignore them
             expected.removeAll(getIgnoredInaccessibleClasses());
@@ -185,9 +199,28 @@ class WebFetchersTest {
         }
     }
 
+    @Test
+    void getIdFetcherForFieldPassesImporterPreferencesToCrossref() throws URISyntaxException, MalformedURLException {
+        ImporterPreferences importerPreferences = mock(ImporterPreferences.class);
+        when(importerPreferences.getApiKey(CrossRef.FETCHER_NAME)).thenReturn(Optional.of("user@example.org"));
+
+        CrossRef fetcher = (CrossRef) WebFetchers.getIdFetcherForField(StandardField.DOI, importerPreferences).orElseThrow();
+        URL url = fetcher.getURLForEntry(new BibEntry().withField(StandardField.TITLE, "A title"));
+
+        assertEquals("query.bibliographic=A%20title&rows=20&offset=0&mailto=user%40example.org", url.getQuery());
+    }
+
     private Set<? extends Class<?>> getClasses(Collection<?> objects) {
         return objects.stream()
                       .map(Object::getClass)
                       .collect(Collectors.toCollection(() -> new TreeSet<>(Comparator.comparing(Class::getName))));
+    }
+
+    private Set<Class<?>> loadClasses(ClassInfoList classInfos) throws ClassNotFoundException {
+        Set<Class<?>> classes = new LinkedHashSet<>();
+        for (String className : classInfos.getNames()) {
+            classes.add(Class.forName(className, false, WebFetchersTest.class.getClassLoader()));
+        }
+        return classes;
     }
 }

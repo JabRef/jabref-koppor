@@ -5,11 +5,14 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import org.jabref.logic.importer.util.FileFieldParser;
 import org.jabref.logic.layout.AbstractParamLayoutFormatter;
 import org.jabref.logic.util.io.FileUtil;
 import org.jabref.model.entry.LinkedFile;
+
+import org.jspecify.annotations.Nullable;
 
 /// This formatter iterates over all file links, or all file links of a specified
 /// type, outputting a format string given as the first argument. The format string
@@ -106,24 +109,22 @@ public class WrapFileLinks extends AbstractParamLayoutFormatter {
 
     private final Map<String, String> replacements = new HashMap<>();
     private final List<Path> fileDirectories;
-    private final String mainFileDirectory;
+    private final @Nullable Path mainFileDirectory;
     private String fileType;
     private List<FormatEntry> format;
 
-    public WrapFileLinks(List<Path> fileDirectories, String mainFileDirectory) {
+    public WrapFileLinks(List<Path> fileDirectories, @Nullable Path mainFileDirectory) {
         this.fileDirectories = fileDirectories;
         this.mainFileDirectory = mainFileDirectory;
     }
 
-    /**
-     * Parse a format string and return a list of FormatEntry objects. The format
-     * string is basically marked up with "\i" marking that the iteration number should
-     * be inserted, and with "\p" marking that the file path of the current iteration
-     * should be inserted, plus additional markers.
-     *
-     * @param format The marked-up string.
-     * @return the resulting format entries.
-     */
+    /// Parse a format string and return a list of FormatEntry objects. The format
+    /// string is basically marked up with "\i" marking that the iteration number should
+    /// be inserted, and with "\p" marking that the file path of the current iteration
+    /// should be inserted, plus additional markers.
+    ///
+    /// @param format The marked-up string.
+    /// @return the resulting format entries.
     private static List<FormatEntry> parseFormatString(String format) {
         List<FormatEntry> l = new ArrayList<>();
         StringBuilder sb = new StringBuilder();
@@ -171,7 +172,7 @@ public class WrapFileLinks extends AbstractParamLayoutFormatter {
     public void setArgument(String arg) {
         List<String> parts = AbstractParamLayoutFormatter.parseArgument(arg);
         format = parseFormatString(parts.getFirst());
-        if ((parts.size() > 1) && !parts.get(1).trim().isEmpty()) {
+        if ((parts.size() > 1) && !parts.get(1).isBlank()) {
             fileType = parts.get(1);
         }
         if (parts.size() > 2) {
@@ -204,12 +205,10 @@ public class WrapFileLinks extends AbstractParamLayoutFormatter {
                             sb.append(piv);
                             break;
                         case FILE_PATH:
-                            List<Path> dirs;
-                            if (fileDirectories.isEmpty()) {
-                                dirs = List.of(Path.of(mainFileDirectory));
-                            } else {
-                                dirs = fileDirectories;
-                            }
+                            // The main file directory is unset by default
+                            List<Path> dirs = fileDirectories.isEmpty()
+                                              ? Optional.ofNullable(mainFileDirectory).map(List::of).orElseGet(List::of)
+                                              : fileDirectories;
 
                             String pathString = flEntry.findIn(dirs)
                                                        .map(path -> path.toAbsolutePath().toString())
@@ -229,7 +228,7 @@ public class WrapFileLinks extends AbstractParamLayoutFormatter {
                             break;
                         case FILE_EXTENSION:
                             FileUtil.getFileExtension(flEntry.getLink())
-                                      .ifPresent(extension -> sb.append(replaceStrings(extension)));
+                                    .ifPresent(extension -> sb.append(replaceStrings(extension)));
                             break;
                         case FILE_TYPE:
                             sb.append(replaceStrings(flEntry.getFileType()));
@@ -258,14 +257,12 @@ public class WrapFileLinks extends AbstractParamLayoutFormatter {
         return result;
     }
 
-    /**
-     * This class defines the building blocks of a parsed format strings. Each FormatEntry
-     * represents either a literal string or a piece of information pertaining to the file
-     * link to be exported or to the iteration through a series of file links. For literal
-     * strings this class encapsulates the literal itself, while for other types of information,
-     * only a type code is provided, and the subclass needs to fill in the proper information
-     * based on the file link to be exported or the iteration status.
-     */
+    /// This class defines the building blocks of a parsed format strings. Each FormatEntry
+    /// represents either a literal string or a piece of information pertaining to the file
+    /// link to be exported or to the iteration through a series of file links. For literal
+    /// strings this class encapsulates the literal itself, while for other types of information,
+    /// only a type code is provided, and the subclass needs to fill in the proper information
+    /// based on the file link to be exported or the iteration status.
     static class FormatEntry {
 
         private final int type;

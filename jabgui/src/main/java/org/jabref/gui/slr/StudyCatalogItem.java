@@ -7,18 +7,29 @@ import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.StringProperty;
 
-import org.jabref.model.study.StudyDatabase;
+import org.jspecify.annotations.NullMarked;
 
-/**
- * View representation of {@link StudyDatabase}
- */
+/// View representation of [org.jabref.model.study.StudyCatalog]
+@NullMarked
 public class StudyCatalogItem {
     private final StringProperty name;
     private final BooleanProperty enabled;
+    private final StringProperty reason;
+    private final StringProperty nativeQuery;
 
     public StudyCatalogItem(String name, boolean enabled) {
-        this.name = new SimpleStringProperty(Objects.requireNonNull(name));
+        this(name, enabled, "");
+    }
+
+    public StudyCatalogItem(String name, boolean enabled, String reason) {
+        this(name, enabled, reason, "");
+    }
+
+    public StudyCatalogItem(String name, boolean enabled, String reason, String nativeQuery) {
+        this.name = new SimpleStringProperty(name);
         this.enabled = new SimpleBooleanProperty(enabled);
+        this.reason = new SimpleStringProperty(reason);
+        this.nativeQuery = new SimpleStringProperty(nativeQuery);
     }
 
     public String getName() {
@@ -45,11 +56,37 @@ public class StudyCatalogItem {
         return enabled;
     }
 
+    public String getReason() {
+        return reason.getValue();
+    }
+
+    public void setReason(String reason) {
+        this.reason.setValue(reason);
+    }
+
+    public StringProperty reasonProperty() {
+        return reason;
+    }
+
+    public String getNativeQuery() {
+        return nativeQuery.getValue();
+    }
+
+    public void setNativeQuery(String nativeQuery) {
+        this.nativeQuery.setValue(nativeQuery);
+    }
+
+    public StringProperty nativeQueryProperty() {
+        return nativeQuery;
+    }
+
     @Override
     public String toString() {
         return "StudyCatalogItem{" +
                 "name=" + name.get() +
                 ", enabled=" + enabled.get() +
+                ", reason=" + reason.get() +
+                ", nativeQuery=" + nativeQuery.get() +
                 '}';
     }
 
@@ -62,11 +99,14 @@ public class StudyCatalogItem {
             return false;
         }
         StudyCatalogItem that = (StudyCatalogItem) o;
-        return Objects.equals(getName(), that.getName()) && Objects.equals(isEnabled(), that.isEnabled());
+        return Objects.equals(getName(), that.getName()) &&
+                Objects.equals(isEnabled(), that.isEnabled()) &&
+                Objects.equals(getReason(), that.getReason()) &&
+                Objects.equals(getNativeQuery(), that.getNativeQuery());
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(getName(), isEnabled());
+        return Objects.hash(getName(), isEnabled(), getReason(), getNativeQuery());
     }
 }

@@ -7,11 +7,13 @@ import javafx.scene.control.Tooltip;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 
 import org.jabref.gui.actions.SimpleCommand;
 import org.jabref.gui.groups.GroupTreeView;
 import org.jabref.gui.icon.IconTheme;
+import org.jabref.gui.util.ControlHelper;
 import org.jabref.logic.l10n.Localization;
 
 public class SidePaneComponent extends BorderPane {
@@ -41,20 +43,26 @@ public class SidePaneComponent extends BorderPane {
         setTop(createHeaderView());
         setCenter(contentFactory.create(sidePaneType));
         VBox.setVgrow(this, sidePaneType == SidePaneType.GROUPS ? Priority.ALWAYS : Priority.NEVER);
+
+        if (sidePaneType == SidePaneType.GROUPS) {
+            setMinHeight(220);
+        } else {
+            setMinHeight(Region.USE_PREF_SIZE);
+        }
     }
 
     private Node createHeaderView() {
-        Button closeButton = IconTheme.JabRefIcons.CLOSE.asButton();
+        Button closeButton = ControlHelper.iconButton(IconTheme.JabRefIcons.CLOSE);
         closeButton.setTooltip(new Tooltip(Localization.lang("Hide panel")));
-        closeButton.setOnAction(e -> closeCommand.execute());
+        closeButton.setOnAction(_ -> closeCommand.execute());
 
-        Button upButton = IconTheme.JabRefIcons.UP.asButton();
+        Button upButton = ControlHelper.iconButton(IconTheme.JabRefIcons.UP);
         upButton.setTooltip(new Tooltip(Localization.lang("Move panel up")));
-        upButton.setOnAction(e -> moveUpCommand.execute());
+        upButton.setOnAction(_ -> moveUpCommand.execute());
 
-        Button downButton = IconTheme.JabRefIcons.DOWN.asButton();
+        Button downButton = ControlHelper.iconButton(IconTheme.JabRefIcons.DOWN);
         downButton.setTooltip(new Tooltip(Localization.lang("Move panel down")));
-        downButton.setOnAction(e -> moveDownCommand.execute());
+        downButton.setOnAction(_ -> moveDownCommand.execute());
 
         this.buttonContainer = new HBox();
         buttonContainer.getChildren().addAll(upButton, downButton, closeButton);
@@ -64,7 +72,7 @@ public class SidePaneComponent extends BorderPane {
         BorderPane headerView = new BorderPane();
         headerView.setLeft(label);
         headerView.setRight(buttonContainer);
-        headerView.getStyleClass().add("sidePaneComponentHeader");
+        headerView.getStyleClass().addAll("sidePaneComponentHeader", "padding-4-12");
 
         return headerView;
     }

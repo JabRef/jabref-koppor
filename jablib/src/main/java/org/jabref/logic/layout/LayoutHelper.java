@@ -7,20 +7,17 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.Objects;
 
 import org.jabref.logic.journals.JournalAbbreviationRepository;
 
-/**
- * Helper class to get a Layout object.
- *
- * <pre>
- * <code>
- * LayoutHelper helper = new LayoutHelper(...a reader...);
- * Layout layout = helper.getLayoutFromText();
- * </code>
- * </pre>
- */
+import org.jspecify.annotations.NonNull;
+
+/// Helper class to get a Layout object.
+///
+/// ```java
+/// LayoutHelper helper = new LayoutHelper(...a reader...);
+/// Layout layout = helper.getLayoutFromText();
+/// ```
 public class LayoutHelper {
 
     public static final int IS_LAYOUT_TEXT = 1;
@@ -43,12 +40,12 @@ public class LayoutHelper {
     private final JournalAbbreviationRepository abbreviationRepository;
     private boolean endOfFile;
 
-    public LayoutHelper(Reader in,
+    public LayoutHelper(@NonNull Reader in,
                         List<Path> fileDirForDatabase,
-                        LayoutFormatterPreferences preferences,
+                        @NonNull LayoutFormatterPreferences preferences,
                         JournalAbbreviationRepository abbreviationRepository) {
-        this.in = new PushbackReader(Objects.requireNonNull(in), 2);
-        this.preferences = Objects.requireNonNull(preferences);
+        this.in = new PushbackReader(in, 2);
+        this.preferences = preferences;
         this.abbreviationRepository = abbreviationRepository;
         this.fileDirForDatabase = fileDirForDatabase;
     }
@@ -192,7 +189,7 @@ public class LayoutHelper {
 
                 if (start) {
                     // changed section begin - arudert
-                    // keep the backslash so we know wether this is a fieldname or an ordinary parameter
+                    // keep the backslash so we know whether this is a fieldname or an ordinary parameter
                     // if (c != '\\') {
                     buffer.append((char) c);
                     // }

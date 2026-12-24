@@ -16,21 +16,24 @@ import javafx.beans.property.StringProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ListChangeListener;
 import javafx.stage.FileChooser;
+import javafx.stage.Window;
 
 import org.jabref.gui.DialogService;
 import org.jabref.gui.preferences.PreferenceTabViewModel;
 import org.jabref.gui.util.FileDialogConfiguration;
+import org.jabref.logic.FilePreferences;
 import org.jabref.logic.InternalPreferences;
 import org.jabref.logic.l10n.Localization;
 import org.jabref.logic.net.ProxyPreferences;
 import org.jabref.logic.net.ProxyRegisterer;
 import org.jabref.logic.net.URLDownload;
 import org.jabref.logic.net.ssl.SSLCertificate;
+import org.jabref.logic.net.ssl.SSLPreferences;
 import org.jabref.logic.net.ssl.TrustStoreManager;
-import org.jabref.logic.os.OS;
 import org.jabref.logic.preferences.CliPreferences;
+import org.jabref.logic.preferences.CliPreferences.CredentialPersistence;
 import org.jabref.logic.util.StandardFileType;
-import org.jabref.model.strings.StringUtil;
+import org.jabref.logic.util.strings.StringUtil;
 
 import de.saxsys.mvvmfx.utils.validation.CompositeValidator;
 import de.saxsys.mvvmfx.utils.validation.FunctionBasedValidator;
@@ -48,7 +51,7 @@ public class NetworkTabViewModel implements PreferenceTabViewModel {
     private final StringProperty proxyUsernameProperty = new SimpleStringProperty("");
     private final StringProperty proxyPasswordProperty = new SimpleStringProperty("");
     private final BooleanProperty proxyPersistPasswordProperty = new SimpleBooleanProperty();
-    private final BooleanProperty passwordPersistAvailable = new SimpleBooleanProperty();
+    private final ReadOnlyBooleanProperty passwordPersistAvailable;
     private final ListProperty<CustomCertificateViewModel> customCertificateListProperty = new SimpleListProperty<>(FXCollections.observableArrayList());
 
     private final Validator proxyHostnameValidator;
@@ -57,8 +60,7 @@ public class NetworkTabViewModel implements PreferenceTabViewModel {
     private final Validator proxyPasswordValidator;
 
     private final DialogService dialogService;
-    private final CliPreferences preferences;
-
+    private final FilePreferences filePreferences;
 
     private final ProxyPreferences proxyPreferences;
     private final ProxyPreferences backupProxyPreferences;
@@ -68,12 +70,20 @@ public class NetworkTabViewModel implements PreferenceTabViewModel {
 
     private final AtomicBoolean sslCertificatesChanged = new AtomicBoolean(false);
 
+    private final CliPreferences preferences;
+
     public NetworkTabViewModel(DialogService dialogService,
-                               CliPreferences preferences) {
+                               CliPreferences preferences,
+                               InternalPreferences internalPreferences,
+                               SSLPreferences sslPreferences,
+                               FilePreferences filePreferences,
+                               ReadOnlyBooleanProperty keyringAvailable) {
         this.dialogService = dialogService;
+        this.filePreferences = filePreferences;
         this.preferences = preferences;
+        this.passwordPersistAvailable = keyringAvailable;
         this.proxyPreferences = preferences.getProxyPreferences();
-        this.internalPreferences = preferences.getInternalPreferences();
+        this.internalPreferences = internalPreferences;
 
         backupProxyPreferences = new ProxyPreferences(
                 proxyPreferences.shouldUseProxy(),
@@ -116,7 +126,7 @@ public class NetworkTabViewModel implements PreferenceTabViewModel {
                         Localization.lang("Proxy configuration"),
                         Localization.lang("Please specify a password"))));
 
-        this.trustStoreManager = new TrustStoreManager(Path.of(preferences.getSSLPreferences().getTruststorePath()));
+        this.trustStoreManager = new TrustStoreManager(sslPreferences.getTruststorePath());
     }
 
     @Override
@@ -135,7 +145,6 @@ public class NetworkTabViewModel implements PreferenceTabViewModel {
         proxyUsernameProperty.setValue(proxyPreferences.getUsername());
         proxyPasswordProperty.setValue(proxyPreferences.getPassword());
         proxyPersistPasswordProperty.setValue(proxyPreferences.shouldPersistPassword());
-        passwordPersistAvailable.setValue(OS.isKeyringAvailable());
     }
 
     private void setSSLValues() {
@@ -164,17 +173,21 @@ public class NetworkTabViewModel implements PreferenceTabViewModel {
         proxyPreferences.setPort(proxyPortProperty.getValue().trim());
         proxyPreferences.setUseAuthentication(proxyUseAuthenticationProperty.getValue());
         proxyPreferences.setUsername(proxyUsernameProperty.getValue().trim());
-        proxyPreferences.setPersistPassword(proxyPersistPasswordProperty.getValue()); // Set before the password to actually persist
-        proxyPreferences.setPassword(proxyPasswordProperty.getValue());
         ProxyRegisterer.register(proxyPreferences);
 
         trustStoreManager.flush();
     }
 
+    @Override
+    public Optional<CliPreferences.CredentialSave> prepareCredentialSave() {
+        return preferences.prepareProxyPasswordSave(proxyPasswordProperty.get(),
+                proxyPersistPasswordProperty.get() ? CredentialPersistence.SAVE : CredentialPersistence.SESSION_ONLY);
+    }
+
     private Optional<Integer> getPortAsInt(String value) {
         try {
             return Optional.of(Integer.parseInt(value));
-        } catch (NumberFormatException ex) {
+        } catch (NumberFormatException _) {
             return Optional.empty();
         }
     }
@@ -218,9 +231,9 @@ public class NetworkTabViewModel implements PreferenceTabViewModel {
         return true;
     }
 
-    /**
-     * Check the connection by using the given url. Used for validating the http proxy. The checking result will be appear when request finished. The checking result could be either success or fail, if fail, the cause will be displayed.
-     */
+    /// Check the connection by using the given url. Used for validating the http proxy. The checking result will be appearing when request finished.
+    /// The checking result could be either success or fail.
+    /// If fail, the cause will be displayed.
     public void checkConnection() {
         final String connectionSuccessText = Localization.lang("Connection successful!");
         final String connectionFailedText = Localization.lang("Connection failed!");
@@ -246,9 +259,9 @@ public class NetworkTabViewModel implements PreferenceTabViewModel {
             } else {
                 dialogService.showErrorDialogAndWait(dialogTitle, connectionFailedText);
             }
-        } catch (MalformedURLException e) {
+        } catch (MalformedURLException _) {
             // Why would that happen? Because one of developers inserted a failing url in testUrl...
-        } catch (UnirestException e) {
+        } catch (UnirestException _) {
             dialogService.showErrorDialogAndWait(dialogTitle, connectionFailedText);
         }
 
@@ -304,14 +317,14 @@ public class NetworkTabViewModel implements PreferenceTabViewModel {
         return customCertificateListProperty;
     }
 
-    public void addCertificateFile() {
+    public void addCertificateFile(Window owner) {
         FileDialogConfiguration fileDialogConfiguration = new FileDialogConfiguration.Builder()
                 .addExtensionFilter(new FileChooser.ExtensionFilter(Localization.lang("SSL certificate file"), "*.crt", "*.cer"))
                 .withDefaultExtension(Localization.lang("SSL certificate file"), StandardFileType.CER)
-                .withInitialDirectory(preferences.getFilePreferences().getWorkingDirectory())
+                .withInitialDirectory(filePreferences.getWorkingDirectory())
                 .build();
 
-        dialogService.showFileOpenDialog(fileDialogConfiguration).ifPresent(certPath -> SSLCertificate.fromPath(certPath).ifPresent(sslCertificate -> {
+        dialogService.showFileOpenDialog(fileDialogConfiguration, owner).ifPresent(certPath -> SSLCertificate.fromPath(certPath).ifPresent(sslCertificate -> {
             if (!trustStoreManager.certificateExists(formatCustomAlias(sslCertificate.getSHA256Thumbprint()))) {
                 customCertificateListProperty.add(CustomCertificateViewModel.fromSSLCertificate(sslCertificate)
                                                                             .setPath(certPath.toAbsolutePath().toString()));

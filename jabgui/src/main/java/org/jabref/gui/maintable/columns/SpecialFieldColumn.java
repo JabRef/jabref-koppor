@@ -2,8 +2,6 @@ package org.jabref.gui.maintable.columns;
 
 import java.util.Optional;
 
-import javax.swing.undo.UndoManager;
-
 import javafx.scene.Node;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.MenuItem;
@@ -11,6 +9,8 @@ import javafx.scene.control.Tooltip;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 
+import org.jabref.gui.StateManager;
+import org.jabref.gui.actions.Action;
 import org.jabref.gui.icon.JabRefIcon;
 import org.jabref.gui.maintable.BibEntryTableViewModel;
 import org.jabref.gui.maintable.ColumnPreferences;
@@ -31,24 +31,22 @@ import org.jabref.model.entry.field.SpecialFieldValue;
 import com.tobiasdiez.easybind.EasyBind;
 import org.controlsfx.control.Rating;
 
-/**
- * A column that displays a SpecialField
- */
+/// A column that displays a SpecialField
 public class SpecialFieldColumn extends MainTableColumn<Optional<SpecialFieldValueViewModel>> {
 
     private final CliPreferences preferences;
-    private final UndoManager undoManager;
+    private final StateManager stateManager;
 
-    public SpecialFieldColumn(MainTableColumnModel model, CliPreferences preferences, UndoManager undoManager) {
+    public SpecialFieldColumn(MainTableColumnModel model, CliPreferences preferences, StateManager stateManager) {
         super(model);
         this.preferences = preferences;
-        this.undoManager = undoManager;
+        this.stateManager = stateManager;
 
         SpecialField specialField = (SpecialField) FieldFactory.parseField(model.getQualifier());
-        SpecialFieldViewModel specialFieldViewModel = new SpecialFieldViewModel(specialField, preferences, undoManager);
+        Action fieldAction = SpecialFieldViewModel.getAction(specialField);
 
-        Node headerGraphic = specialFieldViewModel.getIcon().getGraphicNode();
-        Tooltip.install(headerGraphic, new Tooltip(specialFieldViewModel.getLocalization()));
+        Node headerGraphic = fieldAction.getIcon().orElseThrow().getGraphicNode();
+        Tooltip.install(headerGraphic, new Tooltip(fieldAction.getText()));
         this.setGraphic(headerGraphic);
         this.getStyleClass().add(MainTableColumnFactory.STYLE_ICON_COLUMN);
 
@@ -60,21 +58,22 @@ public class SpecialFieldColumn extends MainTableColumn<Optional<SpecialFieldVal
                     .install(this);
         } else {
             MainTableColumnFactory.setExactWidth(this, ColumnPreferences.ICON_COLUMN_WIDTH);
+            MainTableColumnFactory.bindExactWidth(this, headerGraphic);
             this.setResizable(false);
 
             if (specialField.isSingleValueField()) {
                 new OptionalValueTableCellFactory<BibEntryTableViewModel, SpecialFieldValueViewModel>()
-                        .withGraphic((entry, value) -> createSpecialFieldIcon(value, specialFieldViewModel))
-                        .withOnMouseClickedEvent((entry, value) -> event -> {
+                        .withGraphic((_, value) -> createSpecialFieldIcon(value, fieldAction))
+                        .withOnMouseClickedEvent((entry, _) -> event -> {
                             if (event.getButton() == MouseButton.PRIMARY) {
-                                specialFieldViewModel.toggle(entry.getEntry());
+                                writerFor(specialField, entry).toggle(entry.getEntry());
                             }
                         })
                         .install(this);
             } else {
                 new OptionalValueTableCellFactory<BibEntryTableViewModel, SpecialFieldValueViewModel>()
-                        .withGraphic((entry, value) -> createSpecialFieldIcon(value, specialFieldViewModel))
-                        .withMenu((entry, value) -> createSpecialFieldMenu(entry.getEntry(), specialFieldViewModel))
+                        .withGraphic((_, value) -> createSpecialFieldIcon(value, fieldAction))
+                        .withMenu((entry, _) -> createSpecialFieldMenu(entry.getEntry(), writerFor(specialField, entry)))
                         .install(this);
             }
         }
@@ -92,6 +91,7 @@ public class SpecialFieldColumn extends MainTableColumn<Optional<SpecialFieldVal
 
     private Rating createSpecialRating(BibEntryTableViewModel entry, Optional<SpecialFieldValueViewModel> value) {
         Rating ranking = new Rating();
+        MainTableColumnFactory.bindExactWidth(this, ranking);
 
         if (value.isPresent()) {
             ranking.setRating(value.get().getValue().toRating());
@@ -109,7 +109,7 @@ public class SpecialFieldColumn extends MainTableColumn<Optional<SpecialFieldVal
         });
 
         EasyBind.subscribe(ranking.ratingProperty(), rating ->
-                new SpecialFieldViewModel(SpecialField.RANKING, preferences, undoManager)
+                writerFor(SpecialField.RANKING, entry)
                         .setSpecialFieldValue(entry.getEntry(), SpecialFieldValue.getRating(rating.intValue())));
 
         return ranking;
@@ -120,18 +120,25 @@ public class SpecialFieldColumn extends MainTableColumn<Optional<SpecialFieldVal
 
         for (SpecialFieldValueViewModel value : specialField.getValues()) {
             MenuItem menuItem = new MenuItem(value.getMenuString(), value.getIcon().map(JabRefIcon::getGraphicNode).orElse(null));
-            menuItem.setOnAction(event -> specialField.setSpecialFieldValue(entry, value.getValue()));
+            menuItem.setOnAction(_ -> specialField.setSpecialFieldValue(entry, value.getValue()));
             contextMenu.getItems().add(menuItem);
         }
 
         return contextMenu;
     }
 
-    private Node createSpecialFieldIcon(Optional<SpecialFieldValueViewModel> fieldValue, SpecialFieldViewModel specialField) {
+    /// Writes go to the journal of the library the row belongs to. One column serves rows of
+    /// several libraries in the global search results, so the journal is a property of the row
+    /// rather than of the column.
+    private SpecialFieldViewModel writerFor(SpecialField specialField, BibEntryTableViewModel entry) {
+        return new SpecialFieldViewModel(specialField, preferences, stateManager.getUndoManager(entry.getBibDatabaseContext()));
+    }
+
+    private Node createSpecialFieldIcon(Optional<SpecialFieldValueViewModel> fieldValue, Action fieldAction) {
         return fieldValue.flatMap(SpecialFieldValueViewModel::getIcon)
                          .map(JabRefIcon::getGraphicNode)
                          .orElseGet(() -> {
-                             Node node = specialField.getEmptyIcon().getGraphicNode();
+                             Node node = fieldAction.getIcon().orElseThrow().getGraphicNode();
                              node.getStyleClass().add("empty-special-field");
                              return node;
                          });

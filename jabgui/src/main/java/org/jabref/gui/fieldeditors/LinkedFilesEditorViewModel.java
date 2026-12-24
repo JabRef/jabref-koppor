@@ -5,24 +5,27 @@ import java.net.MalformedURLException;
 import java.net.URL;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
-import javax.swing.undo.UndoManager;
-
 import javafx.beans.property.BooleanProperty;
+import javafx.beans.property.DoubleProperty;
 import javafx.beans.property.ListProperty;
 import javafx.beans.property.ReadOnlyBooleanProperty;
 import javafx.beans.property.SimpleBooleanProperty;
+import javafx.beans.property.SimpleDoubleProperty;
 import javafx.beans.property.SimpleListProperty;
 import javafx.collections.FXCollections;
+import javafx.collections.ListChangeListener;
 import javafx.collections.ObservableList;
 
 import org.jabref.gui.DialogService;
 import org.jabref.gui.autocompleter.SuggestionProvider;
+import org.jabref.gui.desktop.os.NativeDesktop;
 import org.jabref.gui.externalfiles.AutoSetFileLinksUtil;
-import org.jabref.gui.externalfiletype.CustomExternalFileType;
 import org.jabref.gui.externalfiletype.ExternalFileType;
 import org.jabref.gui.externalfiletype.ExternalFileTypes;
 import org.jabref.gui.externalfiletype.UnknownExternalFileType;
@@ -30,11 +33,13 @@ import org.jabref.gui.frame.ExternalApplicationsPreferences;
 import org.jabref.gui.linkedfile.AttachFileFromURLAction;
 import org.jabref.gui.preferences.GuiPreferences;
 import org.jabref.gui.util.BindingsHelper;
+import org.jabref.gui.util.EntryLookupsInProgress;
 import org.jabref.logic.bibtex.FileFieldWriter;
 import org.jabref.logic.importer.FulltextFetchers;
 import org.jabref.logic.importer.util.FileFieldParser;
 import org.jabref.logic.integrity.FieldCheckers;
 import org.jabref.logic.l10n.Localization;
+import org.jabref.logic.undo.UndoManager;
 import org.jabref.logic.util.BackgroundTask;
 import org.jabref.logic.util.TaskExecutor;
 import org.jabref.logic.util.URLUtil;
@@ -53,10 +58,13 @@ public class LinkedFilesEditorViewModel extends AbstractEditorViewModel {
 
     private final ListProperty<LinkedFileViewModel> files = new SimpleListProperty<>(FXCollections.observableArrayList(LinkedFileViewModel::getObservables));
     private final BooleanProperty fulltextLookupInProgress = new SimpleBooleanProperty(false);
+    private final BooleanProperty anyDownloadOngoing = new SimpleBooleanProperty(false);
+    private final DoubleProperty maxDownloadProgress = new SimpleDoubleProperty(0.0);
     private final DialogService dialogService;
     private final BibDatabaseContext databaseContext;
     private final TaskExecutor taskExecutor;
     private final GuiPreferences preferences;
+    private final NativeDesktop nativeDesktop;
 
     public LinkedFilesEditorViewModel(Field field, SuggestionProvider<?> suggestionProvider,
                                       DialogService dialogService,
@@ -64,7 +72,8 @@ public class LinkedFilesEditorViewModel extends AbstractEditorViewModel {
                                       TaskExecutor taskExecutor,
                                       FieldCheckers fieldCheckers,
                                       GuiPreferences preferences,
-                                      UndoManager undoManager) {
+                                      UndoManager undoManager,
+                                      NativeDesktop nativeDesktop) {
 
         super(field, suggestionProvider, fieldCheckers, undoManager);
 
@@ -72,12 +81,14 @@ public class LinkedFilesEditorViewModel extends AbstractEditorViewModel {
         this.databaseContext = databaseContext;
         this.taskExecutor = taskExecutor;
         this.preferences = preferences;
+        this.nativeDesktop = nativeDesktop;
 
         BindingsHelper.bindContentBidirectional(
                 files,
                 text,
                 LinkedFilesEditorViewModel::getStringRepresentation,
                 this::parseToFileViewModel);
+        wireAggregateDownloadBindings();
     }
 
     private static String getStringRepresentation(List<LinkedFileViewModel> files) {
@@ -90,18 +101,49 @@ public class LinkedFilesEditorViewModel extends AbstractEditorViewModel {
         return FileFieldWriter.getStringRepresentation(filesToSerialize);
     }
 
-    /**
-     * Creates an instance of {@link LinkedFile} based on the given file.
-     * We try to guess the file type and relativize the path against the given file directories.
-     *
-     * TODO: Move this method to {@link LinkedFile} as soon as {@link CustomExternalFileType} lives in model.
-     */
+    /// Creates an instance of [LinkedFile] based on the given file.
+    /// We try to guess the file type and relativize the path against the given file directories.
+    ///
+    /// TODO: Move this method to [LinkedFile] as soon as [org.jabref.gui.externalfiletype.CustomExternalFileType] lives in model.
     public static LinkedFile fromFile(Path file, List<Path> fileDirectories, ExternalApplicationsPreferences externalApplicationsPreferences) {
         String fileExtension = FileUtil.getFileExtension(file).orElse("");
         ExternalFileType suggestedFileType = ExternalFileTypes.getExternalFileTypeByExt(fileExtension, externalApplicationsPreferences)
                                                               .orElse(new UnknownExternalFileType(fileExtension));
         Path relativePath = FileUtil.relativize(file, fileDirectories);
         return new LinkedFile("", relativePath, suggestedFileType.getName());
+    }
+
+    private void wireAggregateDownloadBindings() {
+        Runnable recompute = () -> {
+            anyDownloadOngoing.set(
+                    files.stream().anyMatch(fileViewModel -> fileViewModel.downloadOngoingProperty().get())
+            );
+            maxDownloadProgress.set(
+                    files.stream()
+                         .mapToDouble(fileViewModel -> fileViewModel.downloadProgressProperty().get())
+                         .max()
+                         .orElse(0.0)
+            );
+        };
+
+        for (LinkedFileViewModel fileViewModel : files) {
+            fileViewModel.downloadOngoingProperty().addListener(_ -> recompute.run());
+            fileViewModel.downloadProgressProperty().addListener(_ -> recompute.run());
+        }
+
+        files.addListener((ListChangeListener.Change<? extends LinkedFileViewModel> change) -> {
+            while (change.next()) {
+                if (change.wasAdded()) {
+                    for (LinkedFileViewModel fileViewModel : change.getAddedSubList()) {
+                        fileViewModel.downloadOngoingProperty().addListener(_ -> recompute.run());
+                        fileViewModel.downloadProgressProperty().addListener(_ -> recompute.run());
+                    }
+                }
+            }
+            recompute.run();
+        });
+
+        recompute.run();
     }
 
     private List<LinkedFileViewModel> parseToFileViewModel(String stringValue) {
@@ -112,7 +154,8 @@ public class LinkedFilesEditorViewModel extends AbstractEditorViewModel {
                                       databaseContext,
                                       taskExecutor,
                                       dialogService,
-                                      preferences))
+                                      preferences,
+                                      nativeDesktop))
                               .collect(Collectors.toList());
     }
 
@@ -131,12 +174,19 @@ public class LinkedFilesEditorViewModel extends AbstractEditorViewModel {
                 databaseContext,
                 taskExecutor,
                 dialogService,
-                preferences));
+                preferences,
+                nativeDesktop));
+    }
+
+    /// For the linked-file context menu, whose actions record into this library's journal.
+    public UndoManager getUndoManager() {
+        return undoManager;
     }
 
     @Override
     public void bindToEntry(BibEntry entry) {
         super.bindToEntry(entry);
+        fulltextLookupInProgress.bind(EntryLookupsInProgress.FULLTEXT.inProgress(entry));
 
         if (preferences.getEntryEditorPreferences().autoLinkFilesEnabled()) {
             LOGGER.debug("Auto-linking files for entry {}", entry);
@@ -152,9 +202,7 @@ public class LinkedFilesEditorViewModel extends AbstractEditorViewModel {
         }
     }
 
-    /**
-     * Find files that are probably associated  to the given entry but not yet linked.
-     */
+    /// Find files that are probably associated with the given entry but not yet linked.
     private List<LinkedFileViewModel> findAssociatedNotLinkedFiles(BibEntry entry) {
         List<LinkedFileViewModel> result = new ArrayList<>();
 
@@ -164,7 +212,7 @@ public class LinkedFilesEditorViewModel extends AbstractEditorViewModel {
                 preferences.getFilePreferences(),
                 preferences.getAutoLinkPreferences());
         try {
-            List<LinkedFile> linkedFiles = util.findAssociatedNotLinkedFiles(entry);
+            Collection<LinkedFile> linkedFiles = util.findAssociatedNotLinkedFiles(entry);
             for (LinkedFile linkedFile : linkedFiles) {
                 LinkedFileViewModel newLinkedFile = new LinkedFileViewModel(
                         linkedFile,
@@ -172,7 +220,8 @@ public class LinkedFilesEditorViewModel extends AbstractEditorViewModel {
                         databaseContext,
                         taskExecutor,
                         dialogService,
-                        preferences);
+                        preferences,
+                        nativeDesktop);
                 newLinkedFile.markAsAutomaticallyFound();
                 result.add(newLinkedFile);
             }
@@ -207,18 +256,19 @@ public class LinkedFilesEditorViewModel extends AbstractEditorViewModel {
             download_success = downloadFile(urlField.get());
         }
         if (urlField.isEmpty() || !download_success) {
+            BibEntry lookedUpEntry = entry;
             BackgroundTask
-                .wrap(() -> fetcher.findFullTextPDF(entry))
-                .onRunning(() -> fulltextLookupInProgress.setValue(true))
-                .onFinished(() -> fulltextLookupInProgress.setValue(false))
-                .onSuccess(url -> {
-                    if (url.isPresent()) {
-                        addFromURLAndDownload(url.get());
-                    } else {
-                        dialogService.notify(Localization.lang("No full text document found"));
-                    }
-                })
-                .executeWith(taskExecutor);
+                    .wrap(() -> fetcher.findFullTextPDF(lookedUpEntry))
+                    .onRunning(() -> EntryLookupsInProgress.FULLTEXT.started(lookedUpEntry))
+                    .onFinished(() -> EntryLookupsInProgress.FULLTEXT.finished(lookedUpEntry))
+                    .onSuccess(result -> {
+                        if (result.isPresent()) {
+                            addFromURLAndDownload(result.get().source(), result.get().headers());
+                        } else {
+                            dialogService.notify(Localization.lang("No full text document found"));
+                        }
+                    })
+                    .executeWith(taskExecutor);
         }
     }
 
@@ -228,15 +278,20 @@ public class LinkedFilesEditorViewModel extends AbstractEditorViewModel {
     }
 
     private void addFromURLAndDownload(URL url) {
+        addFromURLAndDownload(url, Map.of());
+    }
+
+    private void addFromURLAndDownload(URL url, Map<String, String> headers) {
         LinkedFileViewModel onlineFile = new LinkedFileViewModel(
                 new LinkedFile(url, ""),
                 entry,
                 databaseContext,
                 taskExecutor,
                 dialogService,
-                preferences);
+                preferences,
+                nativeDesktop);
         files.add(onlineFile);
-        onlineFile.download(true);
+        onlineFile.download(true, headers, undoManager);
     }
 
     public void deleteFile(LinkedFileViewModel file) {

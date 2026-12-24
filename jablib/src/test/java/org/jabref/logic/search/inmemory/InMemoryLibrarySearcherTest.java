@@ -1,0 +1,101 @@
+package org.jabref.logic.search.inmemory;
+
+import java.util.List;
+import java.util.Set;
+
+import org.jabref.model.database.BibDatabaseContext;
+import org.jabref.model.entry.BibEntry;
+import org.jabref.model.entry.BibEntryPreferences;
+import org.jabref.model.entry.field.StandardField;
+import org.jabref.model.search.query.SearchQuery;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+class InMemoryLibrarySearcherTest {
+
+    private final BibEntryPreferences bibEntryPreferences = mock(BibEntryPreferences.class);
+    private BibDatabaseContext databaseContext;
+
+    @BeforeEach
+    void setUp() {
+        when(bibEntryPreferences.getKeywordSeparator()).thenReturn(',');
+        databaseContext = new BibDatabaseContext();
+    }
+
+    @ParameterizedTest
+    @MethodSource("org.jabref.logic.search.LibrarySearcherTestCases#commonSearchCases")
+    void commonSearchCases(List<BibEntry> expectedMatches, SearchQuery query, List<BibEntry> entries) {
+        for (BibEntry entry : entries) {
+            databaseContext.getDatabase().insertEntry(entry);
+        }
+        List<BibEntry> matches = new InMemoryLibrarySearcher(databaseContext, bibEntryPreferences).getMatches(query);
+        assertEquals(Set.copyOf(expectedMatches), Set.copyOf(matches));
+    }
+
+    @Test
+    void searchesUseEditedFieldAfterCachingDecodedValue() {
+        BibEntry entry = new BibEntry().withField(StandardField.TITLE, "{D}üsseldorf");
+        databaseContext.getDatabase().insertEntry(entry);
+        InMemoryLibrarySearcher searcher = new InMemoryLibrarySearcher(databaseContext, bibEntryPreferences);
+        SearchQuery namedQuery = new SearchQuery("title=Düsseldorf");
+        SearchQuery anyFieldQuery = new SearchQuery("Düsseldorf");
+
+        assertEquals(List.of(entry), searcher.getMatches(namedQuery));
+        assertEquals(List.of(entry), searcher.getMatches(anyFieldQuery));
+
+        entry.setField(StandardField.TITLE, "{K}öln");
+
+        assertEquals(List.of(), searcher.getMatches(namedQuery));
+        assertEquals(List.of(), searcher.getMatches(anyFieldQuery));
+        assertEquals(List.of(entry), searcher.getMatches(new SearchQuery("title=Köln")));
+    }
+
+    @Test
+    void keywordSearchDecodesIndividualTokens() {
+        BibEntry entry = new BibEntry().withField(StandardField.KEYWORDS, "{D}üsseldorf, {K}öln");
+        databaseContext.getDatabase().insertEntry(entry);
+        InMemoryLibrarySearcher searcher = new InMemoryLibrarySearcher(databaseContext, bibEntryPreferences);
+
+        assertEquals(List.of(entry), searcher.getMatches(new SearchQuery("anykeyword==Düsseldorf")));
+        assertEquals(List.of(entry), searcher.getMatches(new SearchQuery("anykeyword==Köln")));
+        assertEquals(List.of(), searcher.getMatches(new SearchQuery("anykeyword==\"Düsseldorf, Köln\"")));
+    }
+
+    @Test
+    void regexSearchFoldsDecodedUnicodeAccordingToCaseMode() {
+        BibEntry entry = new BibEntry().withField(StandardField.TITLE, "{\\\"{O}}ln");
+        databaseContext.getDatabase().insertEntry(entry);
+        InMemoryLibrarySearcher searcher = new InMemoryLibrarySearcher(databaseContext, bibEntryPreferences);
+
+        assertEquals(List.of(entry), searcher.getMatches(new SearchQuery("title=~öln")));
+        assertEquals(List.of(), searcher.getMatches(new SearchQuery("title=~!öln")));
+        assertEquals(List.of(entry), searcher.getMatches(new SearchQuery("title=~!Öln")));
+    }
+
+    @Test
+    void nonLatexFieldDoesNotMatchLatexConvertedValue() {
+        BibEntry entry = new BibEntry().withField(StandardField.URL, "https://example.com/a\\_b");
+        databaseContext.getDatabase().insertEntry(entry);
+
+        List<BibEntry> matches = new InMemoryLibrarySearcher(databaseContext, bibEntryPreferences)
+                .getMatches(new SearchQuery("url=a_b"));
+        assertEquals(List.of(), matches);
+    }
+
+    @Test
+    void citationKeyDoesNotMatchLatexConvertedValue() {
+        BibEntry entry = new BibEntry().withCitationKey("Smith\\_2020");
+        databaseContext.getDatabase().insertEntry(entry);
+
+        List<BibEntry> matches = new InMemoryLibrarySearcher(databaseContext, bibEntryPreferences)
+                .getMatches(new SearchQuery("key=Smith_2020"));
+        assertEquals(List.of(), matches);
+    }
+}

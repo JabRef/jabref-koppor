@@ -7,33 +7,17 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class FieldChangeTest {
 
-    private BibEntry entry = new BibEntry()
+    private final BibEntry entry = new BibEntry()
             .withField(StandardField.DOI, "foo");
-    private BibEntry entryOther = new BibEntry();
-    private FieldChange fc = new FieldChange(entry, StandardField.DOI, "foo", "bar");
-
-    @Test
-    void fieldChangeOnNullEntryNotAllowed() {
-        assertThrows(NullPointerException.class, () -> new FieldChange(null, StandardField.DOI, "foo", "bar"));
-    }
-
-    @Test
-    void fieldChangeOnNullFieldNotAllowed() {
-        assertThrows(NullPointerException.class, () -> new FieldChange(entry, null, "foo", "bar"));
-    }
-
-    @Test
-    void blankFieldChangeNotAllowed() {
-        assertThrows(NullPointerException.class, () -> new FieldChange(null, null, null, null));
-    }
+    private final BibEntry entryOther = new BibEntry();
+    private final FieldChange fc = new FieldChange(entry, StandardField.DOI, "foo", "bar");
 
     @Test
     void equalFieldChange() {
-        FieldChange fcBlankNewValue = new FieldChange(entry, StandardField.DOI, "foo", null);
+        FieldChange fcBlankNewValue = new FieldChange(entry, StandardField.DOI, "foo", "");
         assertNotEquals(fc, fcBlankNewValue);
     }
 
@@ -45,7 +29,7 @@ class FieldChangeTest {
 
     @Test
     void selfEqualsFieldchangeDifferentOldValue() {
-        FieldChange fcBlankNewValue = new FieldChange(entry, StandardField.DOI, null, "bar");
+        FieldChange fcBlankNewValue = new FieldChange(entry, StandardField.DOI, "", "bar");
         assertNotEquals(fc, fcBlankNewValue);
     }
 

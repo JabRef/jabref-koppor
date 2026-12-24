@@ -18,10 +18,14 @@ import org.jabref.model.database.BibDatabaseContext;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.BibEntryTypesManager;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import static org.jabref.gui.actions.ActionHelper.needsDatabase;
 
 public class ConsistencyCheckAction extends SimpleCommand {
 
+    private static final Logger LOGGER = LoggerFactory.getLogger(ConsistencyCheckAction.class);
     Supplier<LibraryTab> tabSupplier;
     private final DialogService dialogService;
     private final StateManager stateManager;
@@ -47,37 +51,38 @@ public class ConsistencyCheckAction extends SimpleCommand {
 
     @Override
     public void execute() {
-        Task<BibliographyConsistencyCheck.Result> task = new Task<>() {
+        Optional<BibDatabaseContext> databaseContext = stateManager.getActiveDatabase();
+        if (databaseContext.isEmpty()) {
+            LOGGER.debug("Consistency check invoked with no library opened.");
+            dialogService.notify(Localization.lang("No library open"));
+            return;
+        }
+        BibDatabaseContext bibContext = databaseContext.orElseThrow();
+        LibraryTab libraryTab = tabSupplier.get();
+        Task<ConsistencyCheckDialogViewModel> task = new Task<>() {
             @Override
-            public BibliographyConsistencyCheck.Result call() throws Exception {
-
-                Optional<BibDatabaseContext> databaseContext = stateManager.getActiveDatabase();
-                if (databaseContext.isEmpty()) {
-                    throw new IllegalStateException((Localization.lang("No library present")));
-                }
-                List<BibEntry> entries = databaseContext.get().getEntries();
-
-                BibliographyConsistencyCheck consistencyCheck = new BibliographyConsistencyCheck();
-                return consistencyCheck.check(entries, (count, total) ->
-                        UiTaskExecutor.runInJavaFXThread(() -> {
-                            updateProgress(count, total);
-                            updateMessage(Localization.lang("%0/%1 entry types", count + 1, total));
-                        }));
+            public ConsistencyCheckDialogViewModel call() {
+                List<BibEntry> entries = List.copyOf(bibContext.getEntries());
+                BibliographyConsistencyCheck.Snapshot snapshot = BibliographyConsistencyCheck.snapshot(entries, bibContext.getMode(), entryTypesManager, this::isCancelled);
+                // [impl->req~ux.consistency.report-background~1]
+                ConsistencyCheckDialogViewModel viewModel = new ConsistencyCheckDialogViewModel(dialogService, preferences, snapshot, taskExecutor);
+                return viewModel;
             }
         };
 
         task.setOnFailed(_ -> dialogService.showErrorDialogAndWait(Localization.lang("Consistency check failed."), task.getException()));
         task.setOnSucceeded(_ -> {
-            if (task.getValue().entryTypeToResultMap().isEmpty()) {
+            if (!task.getValue().hasFindings()) {
                 dialogService.notify(Localization.lang("No problems found."));
             } else {
-                dialogService.showCustomDialogAndWait(
-                        new ConsistencyCheckDialog(tabSupplier.get(), dialogService, preferences, entryTypesManager, task.getValue()));
+                ConsistencyCheckDialog dialog = new ConsistencyCheckDialog(libraryTab, dialogService, task.getValue());
+                dialog.setOnShown(_ -> bibContext.getDatabasePath().ifPresent(task.getValue()::useAuxFileNextTo));
+                dialogService.showCustomDialogAndWait(dialog);
             }
         });
         taskExecutor.execute(task);
 
-        dialogService.showProgressDialogAndWait(
+        dialogService.showProgressDialog(
                 Localization.lang("Check consistency"),
                 Localization.lang("Checking consistency..."),
                 task);

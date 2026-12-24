@@ -1,451 +1,481 @@
-import org.gradle.internal.os.OperatingSystem
+import java.awt.Image as AwtImage
+import java.awt.image.BufferedImage
+import javax.imageio.ImageIO
+import org.graalvm.buildtools.gradle.tasks.BuildNativeImageTask
+import org.gradlex.javamodule.packaging.tasks.Jpackage
+import org.jabref.gradle.EmbeddedPostgresBinaries
+import org.jabref.gradle.VerifyJpackageJavaOptions
+import org.jabref.gradle.jdkVendor
+import org.jabref.gradle.useLibericaJdkFull
 
 plugins {
-    id("buildlogic.java-common-conventions")
-
-    application
+    id("org.jabref.gradle.module")
+    id("org.jabref.gradle.feature.shadowjar")
+    id("org.jabref.gradle.feature.nativecompile")
+    id("application")
 
     // Do not activate; causes issues with the modularity plugin (no tests found etc)
     // id("com.redock.classpathtofile") version "0.1.0"
-
-    id("org.beryx.jlink") version "3.1.1"
 }
 
 group = "org.jabref"
-version = project.findProperty("projVersion") ?: "100.0.0"
+version = providers.gradleProperty("projVersion")
+    .orElse(providers.environmentVariable("VERSION"))
+    .orElse("100.0.0")
+    .get()
 
-val luceneVersion = "10.2.1"
-val pdfbox = "3.0.5"
+testModuleInfo {
+    requires("org.jabref.testsupport")
 
-val javafxVersion = "24.0.1"
+    // Local HTTP stub server for tests exercising download code hermetically
+    requires("jdk.httpserver")
 
-dependencies {
-    implementation(project(":jablib"))
+    requires("com.github.javaparser.core")
+    requires("org.junit.jupiter.api")
+    requires("org.junit.jupiter.params")
+    requires("org.mockito")
 
-    implementation("org.openjfx:javafx-base:$javafxVersion")
-    implementation("org.openjfx:javafx-controls:$javafxVersion")
-    implementation("org.openjfx:javafx-fxml:$javafxVersion")
-    // implementation("org.openjfx:javafx-graphics:24.0.1")
-    implementation("org.openjfx:javafx-graphics:$javafxVersion")
-    implementation("org.openjfx:javafx-swing:$javafxVersion")
-    implementation("org.openjfx:javafx-web:$javafxVersion")
+    // Reachability assertions (JMemoryBuddy)
+    requires("one.jpro.jmemorybuddy")
 
-    implementation("org.slf4j:slf4j-api:2.0.17")
-    implementation("org.tinylog:tinylog-api:2.7.0")
-    implementation("org.tinylog:slf4j-tinylog:2.7.0")
-    implementation("org.tinylog:tinylog-impl:2.7.0")
-    // route all requests to java.util.logging to SLF4J (which in turn routes to tinylog)
-    implementation("org.slf4j:jul-to-slf4j:2.0.17")
-    // route all requests to log4j to SLF4J
-    implementation("org.apache.logging.log4j:log4j-to-slf4j:2.24.3")
+    requires("com.tngtech.archunit")
+    requires("com.tngtech.archunit.junit5.api")
 
-    implementation("org.jabref:afterburner.fx:2.0.0") {
-        exclude( group = "org.openjfx")
-    }
-    implementation("org.kordamp.ikonli:ikonli-javafx:12.4.0")
-    implementation("org.kordamp.ikonli:ikonli-materialdesign2-pack:12.4.0")
-    implementation("com.github.sialcasa.mvvmFX:mvvmfx-validation:f195849ca9") //jitpack
-    implementation("de.saxsys:mvvmfx:1.8.0")
-    implementation("org.fxmisc.flowless:flowless:0.7.4")
-    implementation("org.fxmisc.richtext:richtextfx:0.11.5")
-    implementation("com.dlsc.gemsfx:gemsfx:3.1.1") {
-        exclude(module = "javax.inject") // Split package, use only jakarta.inject
-        exclude(module = "commons-lang3")
-        exclude(group = "org.apache.commons.validator")
-        exclude(group = "org.apache.commons.commons-logging")
-        exclude(module = "kotlin-stdlib-jdk8")
-        exclude(group = "com.squareup.retrofit2")
-        exclude(group = "org.openjfx")
-        exclude(group = "org.apache.logging.log4j")
-        exclude(group = "tech.units")
-    }
-    implementation("com.dlsc.pdfviewfx:pdfviewfx:3.1.1") {
-        exclude(group = "org.openjfx")
-        exclude(module = "commons-lang3")
-    }
+    runtimeOnly("com.tngtech.archunit.junit5.engine")
 
-    // Required by gemsfx
-    implementation("tech.units:indriya:2.2.3")
-    // Required by gemsfx and langchain4j
-    implementation ("com.squareup.retrofit2:retrofit:3.0.0") {
-        exclude(group = "com.squareup.okhttp3")
-    }
-
-    implementation("org.controlsfx:controlsfx:11.2.2")
-    implementation("org.jabref:easybind:2.2.1-SNAPSHOT") {
-        exclude(group = "org.openjfx")
-    }
-
-    implementation("org.apache.lucene:lucene-core:${luceneVersion}")
-    implementation("org.apache.lucene:lucene-queryparser:${luceneVersion}")
-    implementation("org.apache.lucene:lucene-queries:${luceneVersion}")
-    implementation("org.apache.lucene:lucene-analysis-common:${luceneVersion}")
-    implementation("org.apache.lucene:lucene-highlighter:${luceneVersion}")
-
-    implementation("org.jsoup:jsoup:1.20.1")
-
-    // Because of GraalVM quirks, we need to ship that. See https://github.com/jspecify/jspecify/issues/389#issuecomment-1661130973 for details
-    implementation("org.jspecify:jspecify:1.0.0")
-
-    implementation("com.google.guava:guava:33.4.8-jre")
-
-    implementation("dev.langchain4j:langchain4j:1.0.1")
-
-    implementation("io.github.java-diff-utils:java-diff-utils:4.15")
-
-    implementation("org.jooq:jool:0.9.15")
-
-    implementation("commons-io:commons-io:2.19.0")
-
-    implementation ("org.apache.pdfbox:pdfbox:$pdfbox") {
-        exclude(group = "commons-logging")
-    }
-
-    // implementation("net.java.dev.jna:jna:5.16.0")
-    implementation("net.java.dev.jna:jna-platform:5.17.0")
-
-    implementation("org.eclipse.jgit:org.eclipse.jgit:7.2.1.202505142326-r")
-
-    implementation("com.konghq:unirest-java-core:4.4.7")
-
-    implementation("org.apache.httpcomponents.client5:httpclient5:5.5")
-
-    implementation("com.vladsch.flexmark:flexmark-html2md-converter:0.64.8")
-
-    implementation("io.github.adr:e-adr:2.0.0-SNAPSHOT")
-
-    implementation("org.libreoffice:unoloader:24.8.4")
-    implementation("org.libreoffice:libreoffice:24.8.4")
-
-    implementation("com.github.javakeyring:java-keyring:1.0.4")
-
-    implementation("info.picocli:picocli:4.7.7")
-    annotationProcessor("info.picocli:picocli-codegen:4.7.7")
-
-    implementation("de.undercouch:citeproc-java:3.3.0") {
-        exclude(group = "org.antlr")
-    }
-
-    testImplementation(project(":test-support"))
-
-    testImplementation("io.github.classgraph:classgraph:4.8.179")
-    testImplementation("org.testfx:testfx-core:4.0.16-alpha")
-    testImplementation("org.testfx:testfx-junit5:4.0.16-alpha")
-
-    testImplementation("org.mockito:mockito-core:5.18.0") {
-        exclude(group = "net.bytebuddy", module = "byte-buddy")
-    }
-    testImplementation("net.bytebuddy:byte-buddy:1.17.5")
-
-    // recommended by https://github.com/wiremock/wiremock/issues/2149#issuecomment-1835775954
-    testImplementation("org.wiremock:wiremock-standalone:3.12.1")
-
-    testImplementation("com.github.javaparser:javaparser-symbol-solver-core:3.26.4")
+    requires("org.apache.lucene.core")
 }
 
+tasks.named<Test>("test") {
+    if (project.hasProperty("crossrefProfile")) {
+        include("**/MainTableCrossrefPerformanceTest.class")
+        maxHeapSize = "4g"
+        maxParallelForks = 1
+        systemProperty("crossrefProfile", "true")
+        outputs.upToDateWhen { false }
+        outputs.cacheIf { false }
+        testLogging.showStandardStreams = true
+    }
+    if (project.hasProperty("sharedDatabaseProfile")) {
+        maxHeapSize = "4g"
+        systemProperty("sharedDatabaseProfile", "true")
+        jvmArgs("-XX:StartFlightRecording=filename=/tmp/group-tree-shared-database-profile.jfr,settings=profile,dumponexit=true")
+    }
+    if (project.hasProperty("groupHighlightPerformance")) {
+        maxHeapSize = "4g"
+        systemProperty("groupHighlightPerformance", "true")
+    }
+}
+
+// Opt-in (-PuseLibericaJdkFull=true): JavaFX comes from the JDK (e.g. Liberica Full), not from patched Maven jars.
+// The per-module opens/exports declared in org.jabref.gradle.base.dependency-rules.gradle.kts (javafx.base,
+// javafx.fxml, javafx.graphics, javafx.controls) are then lost and must be re-applied as JVM args here.
+// Qualified opens keep their original target module; unqualified opens/exports are reproduced for the
+// JabRef application module plus ALL-UNNAMED. If a runtime InaccessibleObjectException names another reader
+// module, append it (comma-separated) to the corresponding entry. (Flag: org.jabref.gradle.Toolchains)
+val useLibericaJdkFullJvmArgs = if (useLibericaJdkFull) listOf(
+    // javafx.base
+    "--add-exports", "javafx.base/com.sun.javafx.event=org.jabref,ALL-UNNAMED",
+    "--add-opens", "javafx.base/javafx.collections=org.jabref,ALL-UNNAMED",
+    "--add-opens", "javafx.base/javafx.collections.transformation=org.jabref,ALL-UNNAMED",
+    "--add-opens", "javafx.base/com.sun.javafx.beans=net.bytebuddy",
+    // javafx.fxml
+    "--add-opens", "javafx.fxml/javafx.fxml=org.jabref.jablib",
+    // javafx.graphics
+    "--add-exports", "javafx.graphics/com.sun.javafx.scene=org.jabref,ALL-UNNAMED",
+    "--add-opens", "javafx.graphics/javafx.scene=org.controlsfx.controls",
+    // javafx.controls
+    "--add-opens", "javafx.controls/javafx.scene.control=org.jabref,ALL-UNNAMED",
+    "--add-opens", "javafx.controls/javafx.scene.control.cell=org.jabref,ALL-UNNAMED",
+    "--add-opens", "javafx.controls/javafx.scene.control.skin=org.jabref,ALL-UNNAMED",
+    "--add-exports", "javafx.controls/com.sun.javafx.scene.control=org.jabref,ALL-UNNAMED"
+) else emptyList()
+
+// Compile-time counterpart of the JavaFX --add-exports above. When JavaFX is patched Maven jars, those
+// internal com.sun.javafx.* packages are exported via the metadata patches in dependency-rules; when JavaFX
+// comes from the JDK those patches are inert, so javac needs the exports too. Only the exports are required
+// at compile time (--add-opens is reflection-only and applies at runtime via the JVM args above).
+val useLibericaJdkFullCompilerArgs = if (useLibericaJdkFull) listOf(
+    "--add-exports", "javafx.base/com.sun.javafx.event=org.jabref",
+    "--add-exports", "javafx.graphics/com.sun.javafx.scene=org.jabref",
+    "--add-exports", "javafx.controls/com.sun.javafx.scene.control=org.jabref"
+) else emptyList()
+
+tasks.named<JavaCompile>("compileJava") {
+    options.compilerArgs.addAll(useLibericaJdkFullCompilerArgs)
+}
+
+val embeddedPostgresHostBinary = EmbeddedPostgresBinaries.forHost(
+    providers.systemProperty("os.name").get(),
+    providers.systemProperty("os.arch").get()
+)
+
+dependencies {
+    embeddedPostgresHostBinary?.let { runtimeOnly(javaModuleDependencies.ga(it.moduleName)) }
+}
+
+// OpenJ9 (IBM Semeru, -Pjdk=IBM/openj9) only: also cache application classes in the per-user shared
+// classes cache (default location, e.g. ~/.cache/javasharedresources). Without this OpenJ9 starts
+// noticeably slower than HotSpot; with it warm startup beats HotSpot (jabref-koppor#729).
+// "nonfatal" keeps JabRef starting when the cache cannot be created or opened. The vendor guard is
+// required: HotSpot refuses to start on unrecognized -X options.
+val openJ9JvmArgs = if (jdkVendor == JvmVendorSpec.IBM) listOf(
+    "-Xshareclasses:name=jabref,nonfatal",
+    "-Xscmx256m"
+) else emptyList()
+
 application {
-    mainClass.set("org.jabref.Launcher")
-    mainModule.set("org.jabref")
+    mainClass= "org.jabref.Launcher"
 
-    applicationDefaultJvmArgs = listOf(
-        // On a change here, also adapt
-        //   1. "run > moduleOptions"
-        //   2. "binaries.yml" (macOS part)
+    applicationDefaultJvmArgs = useLibericaJdkFullJvmArgs + openJ9JvmArgs + listOf(
+        "--add-modules", "jdk.incubator.vector",
+        "--enable-native-access=ai.djl.tokenizers,ai.djl.pytorch_engine,com.sun.jna,javafx.graphics,org.apache.lucene.core,jkeychain",
 
-        // Note that the arguments are cleared for the "run" task to avoid messages like "WARNING: Unknown module: org.jabref.merged.module specified to --add-exports"
+        "--add-opens", "java.base/java.nio=org.apache.pdfbox.io",
+        // https://github.com/uncomplicate/neanderthal/issues/55
+        "--add-opens", "java.base/jdk.internal.ref=org.apache.pdfbox.io",
 
         // Enable JEP 450: Compact Object Headers
         "-XX:+UnlockExperimentalVMOptions", "-XX:+UseCompactObjectHeaders",
 
-        "-XX:+UseZGC", "-XX:+ZUncommit",
-        "-XX:+UseStringDeduplication",
+        "-XX:+UseStringDeduplication"
 
-        // Fix for https://github.com/JabRef/jabref/issues/11188
-        "--add-exports=javafx.base/com.sun.javafx.event=org.jabref.merged.module",
-        "--add-exports=javafx.controls/com.sun.javafx.scene.control=org.jabref.merged.module",
-
-        // Fix for https://github.com/JabRef/jabref/issues/11198
-        "--add-opens=javafx.graphics/javafx.scene=org.jabref.merged.module",
-        "--add-opens=javafx.controls/javafx.scene.control=org.jabref.merged.module",
-        "--add-opens=javafx.controls/com.sun.javafx.scene.control=org.jabref.merged.module",
-        // fix for https://github.com/JabRef/jabref/issues/11426
-        "--add-opens=javafx.controls/javafx.scene.control.skin=org.jabref.merged.module",
-
-        // Fix for https://github.com/JabRef/jabref/issues/11225 on linux
-        "--add-opens=javafx.controls/javafx.scene.control=org.jabref",
-        "--add-exports=javafx.base/com.sun.javafx.event=org.jabref",
-        "--add-exports=javafx.controls/com.sun.javafx.scene.control=org.jabref",
-        "--add-opens=javafx.graphics/javafx.scene=org.jabref",
-        "--add-opens=javafx.controls/javafx.scene.control=org.jabref",
-        "--add-opens=javafx.controls/com.sun.javafx.scene.control=org.jabref",
-
-        "--add-opens=javafx.base/javafx.collections=org.jabref",
-        "--add-opens=javafx.base/javafx.collections.transformation=org.jabref",
-
-        "--enable-native-access=org.jabref.merged.module,ai.djl.tokenizers,ai.djl.pytorch_engine,com.sun.jna,javafx.graphics,javafx.media,javafx.web,org.apache.lucene.core"
+        // Default garbage collector (G1) is sufficient
+        // More information: https://learn.microsoft.com/en-us/azure/developer/java/containers/overview#understand-jvm-default-ergonomics
+        // "-XX:+UseZGC", "-XX:+ZUncommit"
+        // "-XX:+UseG1GC"
     )
 }
-
-/*
-jacoco {
-    toolVersion = "0.8.13"
-}
-*/
 
 tasks.named<JavaExec>("run") {
     // "assert" statements in the code should activated when running using gradle
     enableAssertions = true
+    jvmArgs(application.applicationDefaultJvmArgs)
+    embeddedPostgresHostBinary?.let { jvmArgs("--add-modules", it.moduleName) }
+}
 
-    doFirst {
-        // Clear the default JVM arguments to avoid warnings
-        // application.applicationDefaultJvmArgs = emptyList()
-        application.applicationDefaultJvmArgs =
-            listOf(
-                "--enable-native-access=ai.djl.tokenizers,ai.djl.pytorch_engine,com.sun.jna,javafx.graphics,javafx.media,javafx.web,org.apache.lucene.core"
-            )
+// These modules need to be present in every jpackage runtime image. Keeping them named separately
+// avoids mixing shared image requirements with target-specific embedded Postgres binaries.
+val sharedJpackageImageModules = listOf("jdk.incubator.vector")
+
+val embeddedPostgresBinaryByJpackageTask = mapOf(
+    "jpackageUbuntu-22.04" to EmbeddedPostgresBinaries.linuxAmd64,
+    "jpackageUbuntu-22.04-arm" to EmbeddedPostgresBinaries.linuxArm64,
+    "jpackageMacos-15-intel" to EmbeddedPostgresBinaries.macosAmd64,
+    "jpackageMacos-15" to EmbeddedPostgresBinaries.macosArm64,
+    "jpackageWindows-latest" to EmbeddedPostgresBinaries.windowsAmd64
+)
+
+val embeddedPostgresDependencyByTarget = mapOf(
+    "ubuntu-22.04" to EmbeddedPostgresBinaries.linuxAmd64,
+    "ubuntu-22.04-arm" to EmbeddedPostgresBinaries.linuxArm64,
+    "macos-15-intel" to EmbeddedPostgresBinaries.macosAmd64,
+    "macos-15" to EmbeddedPostgresBinaries.macosArm64,
+    "windows-latest" to EmbeddedPostgresBinaries.windowsAmd64
+)
+
+// Below should eventually replace the 'jlink {}' and doLast-copy configurations above
+javaModulePackaging {
+    verbose = true
+    // The packaging plugin appends the target OS directory to this path.
+    jpackageResources = layout.projectDirectory.dir("buildres")
+
+    applicationName = "JabRef"
+    applicationDescription = "JabRef is an open source bibliography reference manager. Simplifies reference management and literature organization for academic researchers by leveraging BibTeX, native file format for LaTeX."
+    vendor = "JabRef e.V."
+
+    addModules.addAll(sharedJpackageImageModules)
+
+    // general jLinkOptions are set in org.jabref.gradle.base.targets.gradle.kts
+    jlinkOptions.addAll("--launcher", "JabRef=org.jabref/org.jabref.Launcher")
+    targetsWithOs("windows") {
+        appImageOptions.addAll(
+            // Generic options, but different for each target
+            "--icon", "$projectDir\\buildres\\windows\\JabRef.ico",
+        )
+        options.addAll(
+            // Needs to be listed everyhwere, because of https://github.com/gradlex-org/java-module-packaging/issues/104
+            "--license-file", "$projectDir/buildres/LICENSE_with_Privacy.md",
+
+            // The two-step packaging (app-image, then deb/rpm/msi from it) does not pass these on.
+            // Without "--name", jpackage silently ignores "--file-associations".
+            // https://github.com/JabRef/jabref/issues/17006
+            "--name", applicationName.get(),
+            "--description", applicationDescription.get(),
+            "--vendor", vendor.get(),
+
+            // Generic options, but different for each target
+            "--icon", "$projectDir\\buildres\\windows\\JabRef.ico",
+            "--file-associations", "$projectDir\\buildres\\windows\\bibtexAssociations.properties",
+            "--resource-dir", layout.projectDirectory.dir("buildres").dir("windows").asFile.absolutePath,
+
+            // Target-speccific options
+            "--win-upgrade-uuid", "d636b4ee-6f10-451e-bf57-c89656780e36",
+            "--win-dir-chooser",
+            "--win-shortcut",
+            "--win-menu",
+            "--win-menu-group", "JabRef"
+        )
+        targetResources.from(layout.projectDirectory.dir("buildres/windows").asFileTree.matching {
+            include("jabref-firefox.json")
+            include("jabref-chrome.json")
+            include("JabRefHost.bat")
+            include("JabRefHost.ps1")
+            include("JabRefTopBanner.bmp")
+            include("JabRef.VisualElementsManifest.xml")
+        })
     }
-}
+    targetsWithOs("linux") {
+        appImageOptions.addAll(
+            // Generic options, but different for each target
+            "--icon", "$projectDir/buildres/linux/JabRef.png",
+        )
+        options.addAll(
+            // Needs to be listed everyhwere, because of https://github.com/gradlex-org/java-module-packaging/issues/104
+            "--license-file", "$projectDir/buildres/LICENSE_with_Privacy.md",
 
-tasks.named("jpackage") {
-    dependsOn("deleteInstallerTemp")
-}
+            // The two-step packaging (app-image, then deb/rpm/msi from it) does not pass these on.
+            // Without "--name", jpackage silently ignores "--file-associations".
+            // https://github.com/JabRef/jabref/issues/17006
+            "--name", applicationName.get(),
+            "--description", applicationDescription.get(),
+            "--vendor", vendor.get(),
 
-tasks.named("jlinkZip") {
-    dependsOn("jpackage")
-}
+            // Generic options, but different for each target
+            "--icon", "$projectDir/buildres/linux/JabRef.png",
+            "--file-associations", "$projectDir/buildres/linux/bibtexAssociations.properties",
+            "--resource-dir", layout.projectDirectory.dir("buildres").dir("linux").asFile.absolutePath,
 
-tasks.register<Delete>("deleteInstallerTemp") {
-    delete(file("$buildDir/installer"))
-}
-
-jlink {
-    // https://github.com/beryx/badass-jlink-plugin/issues/61#issuecomment-504640018
-    addExtraDependencies(
-        "javafx"
-    )
-
-    // We keep debug statements - otherwise "--strip-debug" would be included
-    addOptions(
-        "--compress",
-        "zip-6",
-        "--no-header-files",
-        "--no-man-pages",
-        "--bind-services",
-        "--add-modules", "jdk.incubator.vector"
-    )
-
-    launcher {
-        name =
-            "JabRef"
+            // Target-speccific options
+            "--linux-menu-group", "Office",
+            // "--linux-rpm-license-type", "MIT", // We currently package for Ubuntu only, which uses deb, not rpm
+            "--linux-shortcut"
+        )
+        targetResources.from(layout.projectDirectory.dir("buildres/linux").asFileTree.matching {
+            include("native-messaging-host/**")
+            include("jabrefHost.py")
+        })
     }
+    targetsWithOs("macos") {
+        options.addAll(
+            // Needs to be listed everyhwere, because of https://github.com/gradlex-org/java-module-packaging/issues/104
+            "--license-file", "$projectDir/buildres/LICENSE_with_Privacy.md",
 
-    // TODO: Remove as soon as dependencies are fixed (upstream)
-    forceMerge(
-        "controlsfx",
-        "bcprov",
-        "jaxb",
-        "istack",
-        "stax"
-    )
+            "--file-associations", "$projectDir/buildres/macos/bibtexAssociations.properties",
+            "--resource-dir", layout.projectDirectory.dir("buildres").dir("macos").asFile.absolutePath,
 
-    mergedModule {
-        requires("com.google.gson")
-        requires("com.fasterxml.jackson.annotation")
-        requires("com.fasterxml.jackson.databind")
-        requires("com.fasterxml.jackson.core")
-        requires("com.fasterxml.jackson.datatype.jdk8")
-        requires("jakarta.xml.bind")
-        requires("java.compiler")
-        requires("java.datatransfer")
-        requires("java.desktop")
-        requires("java.logging")
-        requires("java.management")
-        requires("java.naming")
-        requires("java.net.http")
-        requires("java.rmi")
-        requires("java.scripting")
-        requires("java.security.jgss")
-        requires("java.security.sasl")
-        requires("java.sql")
-        requires("java.sql.rowset")
-        requires("java.transaction.xa")
-        requires("java.xml")
-        requires("javafx.base")
-        requires("javafx.controls")
-        requires("javafx.fxml")
-        requires("javafx.graphics")
-        requires("javafx.media")
-        requires("javafx.swing")
-        requires("jdk.security.jgss")
-        requires("jdk.unsupported")
-        requires("jdk.unsupported.desktop")
-        requires("jdk.xml.dom")
-        requires("org.apache.commons.lang3")
-        requires("org.apache.commons.logging")
-        requires("org.apache.commons.text")
-        requires("org.apache.commons.codec")
-        requires("org.apache.commons.io")
-        requires("org.apache.commons.compress")
-        requires("org.freedesktop.dbus")
-        requires("org.jsoup")
-        requires("org.slf4j")
-        requires("org.tukaani.xz");
-
-        uses("ai.djl.engine.EngineProvider")
-        uses("ai.djl.repository.RepositoryFactory")
-        uses("ai.djl.repository.zoo.ZooProvider")
-        uses("dev.langchain4j.spi.prompt.PromptTemplateFactory")
-        uses("kong.unirest.core.json.JsonEngine")
-        uses("org.eclipse.jgit.lib.Signer")
-        uses("org.eclipse.jgit.transport.SshSessionFactory")
-        uses("org.postgresql.shaded.com.ongres.stringprep.Profile")
-
-        provides("java.sql.Driver").with(
-            "org.postgresql.Driver")
-        provides("java.security.Provider").with(
-            "org.bouncycastle.jce.provider.BouncyCastleProvider",
-            "org.bouncycastle.pqc.jcajce.provider.BouncyCastlePQCProvider")
-        provides("kong.unirest.core.json.JsonEngine").with(
-            "kong.unirest.modules.gson.GsonEngine")
-        provides("ai.djl.repository.zoo.ZooProvider").with(
-            "ai.djl.engine.rust.zoo.RsZooProvider",
-            "ai.djl.huggingface.zoo.HfZooProvider",
-            "ai.djl.pytorch.zoo.PtZooProvider",
-            "ai.djl.repository.zoo.DefaultZooProvider")
-        provides("ai.djl.engine.EngineProvider").with(
-            "ai.djl.engine.rust.RsEngineProvider",
-            "ai.djl.pytorch.engine.PtEngineProvider")
-    }
-
-    jpackage {
-        outputDir =
-            "distribution"
-
-        if (OperatingSystem.current().isWindows) {
-            // This requires WiX to be installed: https://github.com/wixtoolset/wix3/releases
-            installerType =  "msi"
-
-            imageOptions.addAll(
-                listOf(
-                    "--icon", "${projectDir}/src/main/resources/icons/jabref.ico"
-                )
-            )
-
-            installerOptions.addAll(
-                listOf(
-                    "--vendor", "JabRef",
-                    "--app-version", "$version",
-                    "--verbose",
-                    "--win-upgrade-uuid", "d636b4ee-6f10-451e-bf57-c89656780e36",
-                    "--win-dir-chooser",
-                    "--win-shortcut",
-                    "--win-menu",
-                    "--win-menu-group", "JabRef",
-                    "--temp", "${layout.buildDirectory.get()}/installer",
-                    "--resource-dir", "$projectDir/buildres/windows",
-                    "--license-file", "$projectDir/buildres/LICENSE_with_Privacy.md",
-                    "--file-associations", "$projectDir/buildres/windows/bibtexAssociations.properties"
-                )
-            )
-        } else if (OperatingSystem.current().isLinux) {
-            imageOptions.addAll(
-                listOf(
-                    "--icon", "$projectDir/src/main/resources/icons/JabRef-linux-icon-64.png",
-                    "--app-version", "$version"
-                )
-            )
-
-            installerOptions.addAll(
-                listOf(
-                    "--verbose",
-                    "--vendor",  "JabRef",
-                    "--app-version", "$version",
-                    // "--temp", "$buildDir/installer",
-                    "--resource-dir", "$projectDir/buildres/linux",
-                    "--linux-menu-group", "Office;",
-                    "--linux-rpm-license-type", "MIT",
-                    // "--license-file", "$projectDir/LICENSE.md",
-                    "--description", "JabRef is an open source bibliography reference manager. Simplifies reference management and literature organization for academic researchers by leveraging BibTeX, native file format for LaTeX.",
-                    "--linux-shortcut",
-                    "--file-associations", "$projectDir/buildres/linux/bibtexAssociations.properties"
-                )
-            )
-        } else if (OperatingSystem.current().isMacOsX) {
-            imageOptions.addAll(
-                listOf(
-                    "--icon",  "$projectDir/src/main/resources/icons/jabref.icns",
-                    "--resource-dir", "$projectDir/buildres/mac"
-                )
-            )
-
-            skipInstaller = true
-
-            installerOptions.addAll(
-                listOf(
-                    "--verbose",
-                    "--vendor", "JabRef",
-                    "--mac-package-identifier", "JabRef",
-                    "--mac-package-name", "JabRef",
-                    "--app-version", "$version",
-                    "--file-associations", "$projectDir/buildres/mac/bibtexAssociations.properties",
-                    "--resource-dir", "$projectDir/buildres/mac"
-                )
+            // Target-speccific options
+            "--mac-package-identifier", "org.jabref",
+            "--mac-package-name", "JabRef"
+        )
+        if (providers.environmentVariable("OSXCERT").map { it == "true" }.orNull ?: false) {
+            options.addAll(
+                "--mac-sign",
+                "--mac-signing-key-user-name", "JabRef e.V. (6792V39SK3)",
+                "--mac-package-signing-prefix", "org.jabref.",
             )
         }
+        targetResources.from(layout.projectDirectory.dir("buildres/macos").asFileTree.matching {
+            include("Resources/**")
+        })
     }
 }
 
-if (OperatingSystem.current().isWindows) {
-    tasks.named("jpackageImage").configure {
-        doLast {
-            copy {
-                from(file("$projectDir/buildres/windows")) {
-                    include(
-                        "jabref-firefox.json",
-                        "jabref-chrome.json",
-                        "JabRefHost.bat",
-                        "JabRefHost.ps1"
-                    )
-                }
-                into(file("${layout.buildDirectory.get()}/distribution/JabRef"))
+dependencies {
+    embeddedPostgresDependencyByTarget.forEach { (target, binary) ->
+        add("${target}RuntimeClasspath", javaModuleDependencies.ga(binary.moduleName))
+    }
+}
+
+embeddedPostgresHostBinary?.let { hostBinary ->
+    embeddedPostgresDependencyByTarget
+        .filterValues { it != hostBinary }
+        .forEach { (target, _) ->
+            configurations.named("${target}RuntimeClasspath") {
+                exclude(mapOf(
+                    "group" to "io.zonky.test.postgres",
+                    "module" to hostBinary.artifactName
+                ))
             }
         }
-    }
-} else if (OperatingSystem.current().isLinux) {
-    tasks.named("jpackageImage").configure {
-        doLast {
-            copy {
-                from(file("$projectDir/buildres/linux")) {
-                    include("native-messaging-host/**", "jabrefHost.py")
-                }
-                into(file("${layout.buildDirectory.get()}/distribution/JabRef/lib"))
-            }
-        }
-    }
-} else if (OperatingSystem.current().isMacOsX) {
-    tasks.named("jpackageImage").configure {
-        doLast {
-            copy {
-                from(file("$projectDir/buildres/mac")) {
-                    include("native-messaging-host/**", "jabrefHost.py")
-                }
-                into(file("${layout.buildDirectory.get()}/distribution/JabRef.app/Contents/Resources"))
-            }
-        }
+}
+
+embeddedPostgresBinaryByJpackageTask.forEach { (taskName, binary) ->
+    tasks.named<Jpackage>(taskName) {
+        // Include the platform-specific Postgres binary module in the jlink runtime image.
+        addModules.add(binary.moduleName)
+        // Resolve the module when the packaged launcher starts so the binary resource is discoverable.
+        // add will simply replace the existing args!
+        javaOptions.set(application.applicationDefaultJvmArgs + "--add-modules=${binary.moduleName}")
+        addModules.addAll(sharedJpackageImageModules)
     }
 }
 
-javaModuleTesting.whitebox(testing.suites["test"]) {
-    requires.add("org.junit.jupiter.api")
-    requires.add("org.junit.jupiter.params")
-    requires.add("org.mockito")
-    requires.add("org.jabref.testsupport")
+val verifyJpackageJavaOptions = tasks.register<VerifyJpackageJavaOptions>("verifyJpackageJavaOptions") {
+    group = LifecycleBasePlugin.VERIFICATION_GROUP
+    description = "Verifies that packaged launchers retain application JVM options"
+    mismatches.set(embeddedPostgresBinaryByJpackageTask.mapNotNull { (taskName, binary) ->
+        val actualOptions = tasks.named<Jpackage>(taskName).get().javaOptions.get()
+        val expectedOptions = application.applicationDefaultJvmArgs + "--add-modules=${binary.moduleName}"
+        if (actualOptions == expectedOptions) {
+            null
+        } else {
+            "$taskName expected $expectedOptions, but got $actualOptions"
+        }
+    })
+}
+
+tasks.named("check") {
+    dependsOn(verifyJpackageJavaOptions)
 }
 
 tasks.test {
+    systemProperty("glass.platform", "Headless")
+    systemProperty("prism.order", "sw")
+
+    useJUnitPlatform {
+        excludeTags("ExternalServicesTest")
+    }
+
     jvmArgs = listOf(
-        "--add-opens", "javafx.graphics/com.sun.javafx.application=org.testfx",
-        "--add-reads", "org.mockito=java.prefs",
-        "--add-reads", "org.mockito=javafx.scene",
-    )
+        "-javaagent:${configurations.mockitoAgent.get().asPath}",
+
+        "--add-opens", "java.base/jdk.internal.ref=org.apache.pdfbox.io",
+        "--add-opens", "java.base/java.nio=org.apache.pdfbox.io",
+        "--enable-native-access=javafx.graphics,com.sun.jna,org.apache.lucene.core"
+
+        // "--add-reads", "org.mockito=java.prefs",
+        // "--add-reads", "org.jabref=wiremock"
+    ) + useLibericaJdkFullJvmArgs
+
+    maxParallelForks = 1
+}
+
+val testSourceSet = sourceSets.test.get()
+
+tasks.register<Test>("externalServicesTest") {
+    group = LifecycleBasePlugin.VERIFICATION_GROUP
+    testClassesDirs = testSourceSet.output.classesDirs
+    classpath = testSourceSet.runtimeClasspath
+    useJUnitPlatform {
+        includeTags("ExternalServicesTest")
+    }
+    systemProperty("glass.platform", "Headless")
+    systemProperty("prism.order", "sw")
+    jvmArgs = listOf(
+        "-javaagent:${configurations.mockitoAgent.get().asPath}",
+        "--add-opens", "java.base/jdk.internal.ref=org.apache.pdfbox.io",
+        "--add-opens", "java.base/java.nio=org.apache.pdfbox.io",
+        "--enable-native-access=javafx.graphics,com.sun.jna"
+    ) + useLibericaJdkFullJvmArgs
+    maxParallelForks = 1
+}
+
+// region community themes
+// themes.jabref.org is a submodule and holds every theme, JabRef's own included. Its two-scheme themes
+// (directly below themes/<Name>/) are bundled flat under org/jabref/gui/theme/themes.jabref.org/; ThemePreset
+// lists every bundled file and ThemePresetTest fails when the two differ, so a submodule bump that
+// brings a new theme ends up either as a new constant or as an exclude below. DarkTheme/ and
+// LightTheme/ hold single-scheme themes, which cannot follow the color scheme.
+val themesJabRefOrgDir = layout.projectDirectory.dir("src/main/themes.jabref.org/themes")
+// Left out on purpose: the grey-text variants of Dino Girl's themes read worse than their
+// contrast-text twins, and the jabrefdark/jabreflight pair is JabRef's own look.
+val themesLeftOut = listOf("**/*-greytext*", "**/jabrefdark-jabreflight-*")
+tasks.processResources {
+    // Without this the themes would be missing from the jar and JabRef would only notice when the user
+    // picks one. The other submodules fail the build the same way, just with Gradle's own wording.
+    val themesDirectory = themesJabRefOrgDir.asFile
+    doFirst {
+        if (themesDirectory.list().isNullOrEmpty()) {
+            throw GradleException("$themesDirectory is empty. Run: git submodule update --init")
+        }
+    }
+    from(themesJabRefOrgDir) {
+        include("*/*.css")
+        exclude("DarkTheme/**", "LightTheme/**")
+        exclude(themesLeftOut)
+        // `path` is relative to the task's destination, so the target directory is part of it.
+        eachFile { path = "org/jabref/gui/theme/themes.jabref.org/$name" }
+        includeEmptyDirs = false
+    }
+}
+
+// The theme previews shown in the preferences: the screenshots themes.jabref.org keeps next to each
+// theme, scaled down so they add well under 1 MB.
+val generateThemePreviews = tasks.register("generateThemePreviews") {
+    group = "JabRef"
+    description = "Scales the theme screenshots down to preview size"
+    val screenshots = fileTree(themesJabRefOrgDir) {
+        include("*/*.png")
+        exclude("DarkTheme/**", "LightTheme/**")
+        exclude(themesLeftOut)
+    }
+    val targetRoot = layout.buildDirectory.dir("generated/resources/theme-previews").get().asFile
+    val targetDir = targetRoot.resolve("org/jabref/gui/theme/preview")
+    val previewWidth = 400
+    inputs.files(screenshots)
+    outputs.dir(targetRoot)
+    doLast {
+        targetDir.deleteRecursively()
+        targetDir.mkdirs()
+        screenshots.files.forEach { png ->
+            val image = ImageIO.read(png)
+            val height = image.height * previewWidth / image.width
+            val scaled = BufferedImage(previewWidth, height, BufferedImage.TYPE_INT_RGB)
+            val graphics = scaled.createGraphics()
+            graphics.drawImage(image.getScaledInstance(previewWidth, height, AwtImage.SCALE_SMOOTH), 0, 0, null)
+            graphics.dispose()
+            ImageIO.write(scaled, "png", targetDir.resolve(png.name))
+        }
+    }
+}
+sourceSets["main"].resources.srcDir(generateThemePreviews)
+// endregion
+
+// Release StaticFX libraries cannot represent the native code of an OpenJFX PR.
+tasks.withType<BuildNativeImageTask>().configureEach {
+    if (providers.gradleProperty("javafxPr").isPresent) {
+        throw GradleException(
+            "GUI native-image builds do not support -PjavafxPr: matching PR-built StaticFX libraries are unavailable. " +
+                "Remove -PjavafxPr for native-image builds, or use :jabgui:run to test the PR on the JVM."
+        )
+    }
+}
+
+// StaticFX (https://github.com/HebiRobotics/jfx-static-feature): JavaFX metadata, static libraries and Feature.
+// Only on the native-image classpath, so the JVM module path stays unchanged.
+val nativeImageOnly = configurations.create("nativeImageOnly")
+dependencies {
+    nativeImageOnly(platform(project(":versions")))
+    nativeImageOnly("us.hebi.graalvm:jfx-static-libs")
+    nativeImageOnly("us.hebi.graalvm:jfx-static-feature")
+}
+
+val nativeImageFeatures = sourceSets.create("nativeImageFeatures")
+dependencies {
+    "nativeImageFeaturesCompileOnly"("org.graalvm.sdk:nativeimage")
+    "nativeImageFeaturesCompileOnly"("org.jspecify:jspecify")
+    // @TargetClass/@Substitute, used to keep javac out of the native image (see Target_ai_djl_util_ClassLoaderUtils)
+    "nativeImageFeaturesCompileOnly"("org.graalvm.nativeimage:svm")
+}
+
+graalvmNative {
+    binaries {
+        named("main") {
+            classpath(nativeImageOnly, nativeImageFeatures.output)
+            buildArgs.add("--features=org.jabref.nativeimage.JabRefViewsFeature")
+            // The substitution annotations live in a package the native-image builder does not export
+            buildArgs.add("--add-exports=org.graalvm.nativeimage.builder/com.oracle.svm.core.annotate=ALL-UNNAMED")
+            // Lucene closes its memory-mapped index files with Arena.ofShared, which native image disables by default
+            buildArgs.add("-H:+SharedArenaSupport")
+            imageName.set("jabref")
+            mainClass.set("org.jabref.Launcher")
+            resources {
+                includedPatterns.add(".*\\.fxml$")
+                includedPatterns.add(".*\\.css$")
+                includedPatterns.add("build\\.properties")
+                includedPatterns.add("org/jabref/gui/theme/preview/.*\\.png$")
+            }
+        }
+    }
 }

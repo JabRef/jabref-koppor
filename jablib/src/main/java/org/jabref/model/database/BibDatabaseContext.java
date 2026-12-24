@@ -1,18 +1,29 @@
 package org.jabref.model.database;
 
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.Reader;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.SequencedSet;
 import java.util.UUID;
 
 import org.jabref.architecture.AllowedToUseLogic;
 import org.jabref.logic.FilePreferences;
+import org.jabref.logic.JabRefException;
 import org.jabref.logic.crawler.Crawler;
 import org.jabref.logic.crawler.StudyRepository;
+import org.jabref.logic.importer.ImportFormatPreferences;
+import org.jabref.logic.importer.ParserResult;
+import org.jabref.logic.importer.fileformat.BibtexParser;
 import org.jabref.logic.shared.DatabaseLocation;
 import org.jabref.logic.shared.DatabaseSynchronizer;
 import org.jabref.logic.util.CoarseChangeFilter;
@@ -20,43 +31,42 @@ import org.jabref.logic.util.Directories;
 import org.jabref.logic.util.io.BackupFileUtil;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.metadata.MetaData;
-import org.jabref.model.study.Study;
 
-import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
- * Represents everything related to a BIB file.
- *
- * <p> The entries are stored in BibDatabase, the other data in MetaData
- * and the options relevant for this file in Defaults.
- * </p>
- * <p>
- * To get an instance for a .bib file, use {@link org.jabref.logic.importer.fileformat.BibtexParser}.
- * </p>
- */
+/// Represents everything related to a BIB file.
+///
+/// The entries are stored in BibDatabase, the other data in MetaData
+/// and the options relevant for this file in Defaults.
+///
+///
+/// To get an instance for a .bib file, use [org.jabref.logic.importer.fileformat.BibtexParser].
+///
 @AllowedToUseLogic("because it needs access to shared database features")
 public class BibDatabaseContext {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(BibDatabaseContext.class);
 
     private final BibDatabase database;
-    private MetaData metaData;
 
-    /**
-     * Generate a random UID for unique of the concrete context
-     * In contrast to hashCode this stays unique
-     */
+    private final MetaData metaData;
+
+    /// Generate a random UID for unique of the concrete context
+    /// In contrast to hashCode this stays unique
     private final String uid = "bibdatabasecontext_" + UUID.randomUUID();
 
-    /**
-     * The path where this database was last saved to.
-     */
+    /// The path where this database was last saved to.
+    @Nullable
     private Path path;
 
+    @Nullable
     private DatabaseSynchronizer dbmsSynchronizer;
+
+    @Nullable
     private CoarseChangeFilter dbmsListener;
+
     private DatabaseLocation location;
 
     public BibDatabaseContext() {
@@ -68,18 +78,17 @@ public class BibDatabaseContext {
     }
 
     public BibDatabaseContext(BibDatabase database, MetaData metaData) {
-        this.database = Objects.requireNonNull(database);
-        this.metaData = Objects.requireNonNull(metaData);
+        this.database = database;
+        this.metaData = metaData;
         this.location = DatabaseLocation.LOCAL;
     }
 
-    public BibDatabaseContext(BibDatabase database, MetaData metaData, Path path) {
+    public BibDatabaseContext(BibDatabase database, MetaData metaData, @Nullable Path path) {
         this(database, metaData, path, DatabaseLocation.LOCAL);
     }
 
-    public BibDatabaseContext(BibDatabase database, MetaData metaData, Path path, DatabaseLocation location) {
+    public BibDatabaseContext(BibDatabase database, MetaData metaData, @Nullable Path path, DatabaseLocation location) {
         this(database, metaData);
-        Objects.requireNonNull(location);
         this.path = path;
 
         if (location == DatabaseLocation.LOCAL) {
@@ -99,11 +108,9 @@ public class BibDatabaseContext {
         this.path = file;
     }
 
-    /**
-     * Get the path where this database was last saved to or loaded from, if any.
-     *
-     * @return Optional of the relevant Path, or Optional.empty() if none is defined.
-     */
+    /// Get the path where this database was last saved to or loaded from, if any.
+    ///
+    /// @return Optional of the relevant Path, or Optional.empty() if none is defined.
     public Optional<Path> getDatabasePath() {
         return Optional.ofNullable(path);
     }
@@ -112,25 +119,31 @@ public class BibDatabaseContext {
         this.path = null;
     }
 
+    /// The id used to address this library from the outside: the REST API (`/libraries/{id}/...`),
+    /// cite-as-you-write (`libraryid=`), JabMap and in-app links (`jabref://libraries/{id}/entries/{key}`).
+    /// Empty for libraries that have not been saved to disk yet.
+    public Optional<String> getLibraryId() {
+        return getDatabasePath().map(path -> path.getFileName() + "-" + BackupFileUtil.getUniqueFilePrefix(path));
+    }
+
     public BibDatabase getDatabase() {
         return database;
+    }
+
+    /// The keyword separator of this library, falling back to the given separator (typically the global preference) when the library does not declare one
+    public Character getKeywordSeparator(Character fallbackKeywordSeparator) {
+        return metaData.getKeywordSeparator().orElse(fallbackKeywordSeparator);
     }
 
     public MetaData getMetaData() {
         return metaData;
     }
 
-    public void setMetaData(MetaData metaData) {
-        this.metaData = Objects.requireNonNull(metaData);
-    }
-
     public boolean isBiblatexMode() {
         return getMode() == BibDatabaseMode.BIBLATEX;
     }
 
-    /**
-     * Returns whether this .bib file belongs to a {@link Study}
-     */
+    /// Returns whether this .bib file belongs to a [org.jabref.model.study.Study]
     public boolean isStudy() {
         return this.getDatabasePath()
                    .map(path -> Crawler.FILENAME_STUDY_RESULT_BIB.equals(path.getFileName().toString()) &&
@@ -138,76 +151,111 @@ public class BibDatabaseContext {
                    .orElse(false);
     }
 
-    /**
-     * Look up the directories set up for this database.
-     * There can be up to four directories definitions for these files:
-     * <ol>
-     * <li>next to the .bib file.</li>
-     * <li>the preferences can specify a default one.</li>
-     * <li>the database's metadata can specify a library-specific directory.</li>
-     * <li>the database's metadata can specify a user-specific directory.</li>
-     * </ol>
-     * <p>
-     * The settings are prioritized in the following order, and the first defined setting is used:
-     * <ol>
-     *     <li>user-specific metadata directory</li>
-     *     <li>general metadata directory</li>
-     *     <li>BIB file directory (if configured in the preferences AND none of the two above directories are configured)</li>
-     *     <li>preferences directory (if .bib file directory should not be used according to the (global) preferences)</li>
-     * </ol>
-     *
-     * @param preferences The fileDirectory preferences
-     *
-     * @return List of existing absolute paths
-     */
+    /// Look up the directories set up for this database.
+    /// There can be up to four directory definitions for these files:
+    ///
+    /// 1. next to the .bib file.
+    /// 2. the preferences can specify a default one.
+    /// 3. the database's metadata can specify a library-specific directory.
+    /// 4. the database's metadata can specify a user-specific directory.
+    ///
+    ///
+    /// The settings are prioritized in the following order, and the first defined setting is used:
+    ///
+    /// 1. user-specific metadata directory
+    /// 2. general metadata directory
+    /// 3. BIB file directory (if configured in the preferences AND none of the two above directories are configured)
+    /// 4. preferences directory (if .bib file directory should not be used according to the (global) preferences)
+    ///
+    /// @param preferences The fileDirectory preferences
+    /// @return List of existing absolute paths
     public List<Path> getFileDirectories(FilePreferences preferences) {
-        // Paths are a) ordered and b) should be contained only once in the result
-        LinkedHashSet<Path> fileDirs = new LinkedHashSet<>(3);
+        SequencedSet<Path> fileDirs = new LinkedHashSet<>();
+        FileDirectories directories = getAllFileDirectories(preferences);
 
-        Optional<Path> userFileDirectory = metaData.getUserFileDirectory(preferences.getUserAndHost()).map(this::getFileDirectoryPath);
-        userFileDirectory.ifPresent(fileDirs::add);
-
-        Optional<Path> librarySpecificFileDirectory = metaData.getLibrarySpecificFileDirectory().map(this::getFileDirectoryPath);
-        librarySpecificFileDirectory.ifPresent(fileDirs::add);
+        directories.getUserDirectoryOpt().ifPresent(fileDirs::add);
+        directories.getLibraryDirectoryOpt().ifPresent(fileDirs::add);
 
         // fileDirs.isEmpty() is true after these two if there are no directories set in the BIB file itself:
-        //   1) no user-specific file directory set (in the metadata of the bib file) and
-        //   2) no library-specific file directory is set (in the metadata of the bib file)
+        // 1) no user-specific file directory set (in the metadata of the bib file) and
+        // 2) no library-specific file directory is set (in the metadata of the bib file)
 
-        // BIB file directory or main file directory (according to (global) preferences)
-        if (preferences.shouldStoreFilesRelativeToBibFile()) {
-            getDatabasePath().ifPresent(dbPath -> {
-                Path parentPath = dbPath.getParent();
-                if (parentPath == null) {
-                    parentPath = Path.of(System.getProperty("user.dir"));
-                    LOGGER.warn("Parent path of database file {} is null. Falling back to {}.", dbPath, parentPath);
-                }
-                Objects.requireNonNull(parentPath, "BibTeX database parent path is null");
-                fileDirs.add(parentPath.toAbsolutePath());
-            });
-        } else {
-            preferences.getMainFileDirectory()
-                       .filter(path -> !fileDirs.contains(path))
-                       .ifPresent(fileDirs::add);
-        }
+        directories.getFallbackDirectoryOpt().ifPresent(fileDirs::add);
 
         return new ArrayList<>(fileDirs);
     }
 
-    /**
-     * Returns the first existing file directory from  {@link #getFileDirectories(FilePreferences)}
-     *
-     * @return the path - or an empty optional, if none of the directories exists
-     */
+    /// Look up all configured file directories of this database.
+    /// The returned record contains the following directories:
+    ///
+    /// 1. user-specific directory
+    /// 2. library-specific directory
+    /// 3. BIB file directory or Main file directory (depending on preferences)
+    ///
+    /// @param preferences The file directory preferences
+    /// @return fixed-size record containing absolute paths (if configured)
+    public FileDirectories getAllFileDirectories(FilePreferences preferences) {
+        Path userFileDirectory = metaData.getUserFileDirectory(preferences.getUserAndHost())
+                                         .map(this::getFileDirectoryPath)
+                                         .orElse(null);
+        Path librarySpecificFileDirectory = metaData.getLibrarySpecificFileDirectory()
+                                                    .map(this::getFileDirectoryPath)
+                                                    .orElse(null);
+
+        return new FileDirectories(
+                userFileDirectory,
+                librarySpecificFileDirectory,
+                getFallbackFileDirectory(preferences).orElse(null)
+        );
+    }
+
+    /// Returns the fallback file directory, which comes after any user-specific and library-specific
+    /// directories in the lookup order.
+    ///
+    /// Depending on the file preferences, this is either the directory containing the `.bib`
+    /// file or the global main file directory. Library metadata is not read.
+    public Optional<Path> getFallbackFileDirectory(FilePreferences preferences) {
+        if (preferences.shouldStoreFilesRelativeToBibFile()) {
+            return getDatabaseDirectory();
+        }
+        return preferences.getMainFileDirectory();
+    }
+
+    public Optional<Path> getDatabaseDirectory() {
+        return getDatabasePath().map(dbPath -> {
+            Path parentPath = dbPath.getParent();
+            if (parentPath == null) {
+                parentPath = Path.of(System.getProperty("user.dir"));
+                LOGGER.warn("Parent path of database file {} is null. Falling back to {}.", dbPath, parentPath);
+            }
+            return parentPath.toAbsolutePath();
+        });
+    }
+
+    /// Returns the first existing file directory from  [#getFileDirectories(FilePreferences)]
+    ///
+    /// @return the path - or an empty optional, if none of the directories exists
     public Optional<Path> getFirstExistingFileDir(FilePreferences preferences) {
         return getFileDirectories(preferences).stream()
                                               .filter(Files::exists)
                                               .findFirst();
     }
 
-    /**
-     * @return The absolute path for the given directory
-     */
+    /// Resolves a file directory as it is stored in the metadata of this library.
+    ///
+    /// A relative directory is resolved against the directory of the `.bib` file.
+    /// It stays relative if this library has not been saved yet.
+    /// An empty optional is returned if the directory is not a valid path.
+    public Optional<Path> resolveFileDirectory(String directory) {
+        try {
+            return Optional.of(getFileDirectoryPath(directory));
+        } catch (InvalidPathException e) {
+            LOGGER.debug("Invalid file directory {}", directory, e);
+            return Optional.empty();
+        }
+    }
+
+    /// @return The absolute path for the given directory
     private Path getFileDirectoryPath(String directory) {
         Path path = Path.of(directory);
         if (path.isAbsolute()) {
@@ -216,11 +264,15 @@ public class BibDatabaseContext {
 
         // If this path is relative, we try to interpret it as relative to the file path of this BIB file:
         return getDatabasePath()
-                .map(databaseFile -> databaseFile.getParent().resolve(path).normalize().toAbsolutePath())
+                .map(databaseFile -> Optional.ofNullable(databaseFile.getParent())
+                                             .orElse(Path.of(""))
+                                             .resolve(path)
+                                             .normalize()
+                                             .toAbsolutePath())
                 .orElse(path);
     }
 
-    public DatabaseSynchronizer getDBMSSynchronizer() {
+    public @Nullable DatabaseSynchronizer getDBMSSynchronizer() {
         return this.dbmsSynchronizer;
     }
 
@@ -232,18 +284,20 @@ public class BibDatabaseContext {
         return this.location;
     }
 
-    public void convertToSharedDatabase(DatabaseSynchronizer dmbsSynchronizer) {
-        this.dbmsSynchronizer = dmbsSynchronizer;
+    public void convertToSharedDatabase(DatabaseSynchronizer dbmsSynchronizer) {
+        this.dbmsSynchronizer = dbmsSynchronizer;
 
         this.dbmsListener = new CoarseChangeFilter(this);
-        dbmsListener.registerListener(dbmsSynchronizer);
+        dbmsListener.registerListener(this.dbmsSynchronizer);
 
         this.location = DatabaseLocation.SHARED;
     }
 
     public void convertToLocalDatabase() {
         if (dbmsListener != null && (location == DatabaseLocation.SHARED)) {
-            dbmsListener.unregisterListener(dbmsSynchronizer);
+            if (dbmsSynchronizer != null) {
+                dbmsListener.unregisterListener(dbmsSynchronizer);
+            }
             dbmsListener.shutdown();
         }
 
@@ -254,10 +308,7 @@ public class BibDatabaseContext {
         return database.getEntries();
     }
 
-    /**
-     * @return The path to store the lucene index files. One directory for each library.
-     */
-    @NonNull
+    /// @return The path to store the lucene index files. One directory for each library.
     public Path getFulltextIndexPath() {
         Path appData = Directories.getFulltextIndexBaseDirectory();
         Path indexPath;
@@ -276,6 +327,32 @@ public class BibDatabaseContext {
         return indexPath;
     }
 
+    public static BibDatabaseContext of(Reader bibContentReader, ImportFormatPreferences importFormatPreferences) throws JabRefException {
+        BibtexParser parser = new BibtexParser(importFormatPreferences);
+        try {
+            ParserResult result = parser.parse(bibContentReader);
+            return result.getDatabaseContext();
+        } catch (IOException e) {
+            throw new JabRefException("Failed to parse BibTeX", e);
+        }
+    }
+
+    public static BibDatabaseContext of(String bibContent, ImportFormatPreferences importFormatPreferences) throws JabRefException {
+        return of(Reader.of(bibContent), importFormatPreferences);
+    }
+
+    public static BibDatabaseContext of(InputStream bibContentStream, ImportFormatPreferences importFormatPreferences) throws JabRefException {
+        try (Reader reader = new BufferedReader(new InputStreamReader(bibContentStream))) {
+            return of(reader, importFormatPreferences);
+        } catch (IOException e) {
+            throw new JabRefException("Failed to close stream", e);
+        }
+    }
+
+    public static BibDatabaseContext empty() {
+        return new BibDatabaseContext(new BibDatabase(), new MetaData());
+    }
+
     @Override
     public String toString() {
         return "BibDatabaseContext{" +
@@ -289,7 +366,7 @@ public class BibDatabaseContext {
     }
 
     @Override
-    public boolean equals(Object o) {
+    public boolean equals(@Nullable Object o) {
         if (this == o) {
             return true;
         }
@@ -299,21 +376,17 @@ public class BibDatabaseContext {
         return Objects.equals(database, that.database) && Objects.equals(metaData, that.metaData) && Objects.equals(path, that.path) && location == that.location;
     }
 
-    /**
-     * @implNote This implementation needs to be consistent with equals. That means, as soon as a new entry is added to the database, two different instances of BibDatabaseContext are not equal - and thus, the hashCode also needs to change. This has the drawback, that one cannot create HashMaps from the BiDatabaseContext anymore, as the hashCode changes as soon as a new entry is added.
-     */
+    /// @implNote This implementation needs to be consistent with equals. That means, as soon as a new entry is added to the database, two different instances of BibDatabaseContext are not equal - and thus, the hashCode also needs to change. This has the drawback, that one cannot create HashMaps from the BiDatabaseContext anymore, as the hashCode changes as soon as a new entry is added.
     @Override
     public int hashCode() {
         return Objects.hash(database, metaData, path, location);
     }
 
-    /**
-     * Get the generated UID for the current context. Can be used to distinguish contexts with changing metadata etc
-     * <p>
-     * This is required, because of {@link #hashCode()} implementation.
-     *
-     * @return The generated UID in UUIDv4 format with the prefix bibdatabasecontext_
-     */
+    /// Get the generated UID for the current context. Can be used to distinguish contexts with changing metadata etc
+    ///
+    /// This is required, because of [#hashCode()] implementation.
+    ///
+    /// @return The generated UID in UUIDv4 format with the prefix bibdatabasecontext_
     public String getUid() {
         return uid;
     }

@@ -16,22 +16,25 @@ import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.StringProperty;
 
 import com.tobiasdiez.easybind.EasyBind;
+import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /// This class is essentially a wrapper around [javafx.concurrent.Task].
-/// We cannot use [javafx.concurrent.Task] directly since it runs certain update notifications on the JavaFX thread,
-/// and so makes testing harder.
-/// We take the opportunity and implement a fluid interface.
 ///
 /// A task created here is to be submitted to `#execute(BackgroundTask)` to submit.
-/// This class is injected at `@Inject TaskExecutor`
+/// BackgroundTask class is mostly injected by `@Inject TaskExecutor` or provided during class initialization.
+///
+/// We take the opportunity and implement a fluid interface.
 ///
 /// Example (for using the fluent interface)
 ///
 ///     BackgroundTask.wrap(() -> ...).showToUser(true).onRunning(() -> ...).onSuccess(() -> ...).onFailure(() -> ...).executeWith(taskExecutor);
 ///
 /// Background: The task executor one takes care to show it in the UI. See `org.jabref.gui.StateManager#addBackgroundTask(BackgroundTask, Task)` for details.
+///
+/// We cannot use [javafx.concurrent.Task] directly since it runs certain update notifications on the JavaFX thread,
+/// and so makes testing harder.
 ///
 /// TODO: Think of migrating to <a href="https://github.com/ReactiveX/RxJava#simple-background-computation">RxJava</a>;
 ///       <a href="https://www.baeldung.com/java-completablefuture">CompletableFuture</a> do not seem to support everything.
@@ -47,12 +50,14 @@ public abstract class BackgroundTask<V> {
     private Consumer<Exception> onException;
     private Runnable onFinished;
     private final BooleanProperty isCancelled = new SimpleBooleanProperty(false);
+    private final BooleanProperty mayInterruptIfRunning = new SimpleBooleanProperty(true);
     private final ObjectProperty<BackgroundProgress> progress = new SimpleObjectProperty<>(new BackgroundProgress(0, 0));
     private final StringProperty message = new SimpleStringProperty("");
     private final StringProperty title = new SimpleStringProperty(this.getClass().getSimpleName());
     private final DoubleProperty workDonePercentage = new SimpleDoubleProperty(0);
     private final BooleanProperty showToUser = new SimpleBooleanProperty(false);
     private final BooleanProperty willBeRecoveredAutomatically = new SimpleBooleanProperty(false);
+    private boolean failureShownByCaller;
 
     public BackgroundTask() {
         workDonePercentage.bind(EasyBind.map(progress, BackgroundTask.BackgroundProgress::getWorkDonePercentage));
@@ -85,7 +90,7 @@ public abstract class BackgroundTask<V> {
                     second.accept(result);
                 };
             } else {
-                return result -> first.run();
+                return _ -> first.run();
             }
         } else {
             return second;
@@ -97,8 +102,17 @@ public abstract class BackgroundTask<V> {
     }
 
     public void cancel() {
-        LOGGER.debug("Canceling task");
+        this.cancel(true);
+    }
+
+    public void cancel(boolean mayInterruptIfRunning) {
+        LOGGER.debug("Canceling task (mayInterruptIfRunning: {})", mayInterruptIfRunning);
+        this.mayInterruptIfRunning.set(mayInterruptIfRunning);
         this.isCancelled.set(true);
+    }
+
+    public BooleanProperty mayInterruptIfRunningProperty() {
+        return mayInterruptIfRunning;
     }
 
     public BooleanProperty isCancelledProperty() {
@@ -156,18 +170,42 @@ public abstract class BackgroundTask<V> {
         return this;
     }
 
-    /**
-     * Sets the {@link Runnable} that is invoked after the task is started.
-     */
+    /// Tells whether the caller shows a failure of this task to the user itself.
+    ///
+    /// The notification center uses this for visible tasks (see [#showToUser(boolean)]):
+    /// if `true`, the notification of a failed task is removed, because the error already reaches the user through the [#onFailure(Consumer)] consumer;
+    /// if `false`, the notification turns into an error notification, so the failure is not lost.
+    ///
+    /// @return `true` if the [#onFailure(Consumer)] consumer shows the error to the user
+    public boolean failureShownByCaller() {
+        return failureShownByCaller;
+    }
+
+    /// Declares whether the [#onFailure(Consumer)] consumer shows the error to the user, for example in a dialog.
+    ///
+    /// Set it to `true` only if the consumer really shows the error.
+    /// Otherwise, keep the default `false`, so that a failed visible task shows an error notification instead of failing silently.
+    ///
+    /// @param failureShownByCaller `true` if the [#onFailure(Consumer)] consumer shows the error to the user
+    /// @see #failureShownByCaller()
+    public BackgroundTask<V> failureShownByCaller(boolean failureShownByCaller) {
+        this.failureShownByCaller = failureShownByCaller;
+        return this;
+    }
+
+    /// Sets the [Runnable] that is invoked after the task is started.
     public BackgroundTask<V> onRunning(Runnable onRunning) {
         this.onRunning = onRunning;
         return this;
     }
 
-    /**
-     * Sets the {@link Consumer} that is invoked after the task is successfully finished.
-     * The consumer always runs on the JavaFX thread.
-     */
+    /// Carry a consumer to a running runnable and invoke it after the task is started.
+    public @NonNull BackgroundTask<V> consumeOnRunning(@NonNull Consumer<BackgroundTask<V>> onRunningConsumer) {
+        return this.onRunning(() -> onRunningConsumer.accept(this));
+    }
+
+    /// Sets the [Consumer] that is invoked after the task is successfully finished.
+    /// The consumer always runs on the JavaFX thread.
     public BackgroundTask<V> onSuccess(Consumer<V> onSuccess) {
         this.onSuccess = onSuccess;
         return this;
@@ -187,10 +225,8 @@ public abstract class BackgroundTask<V> {
         return chain(onFinished, onException);
     }
 
-    /**
-     * Sets the {@link Consumer} that is invoked after the task has failed with an exception.
-     * The consumer always runs on the JavaFX thread.
-     */
+    /// Sets the [Consumer] that is invoked after the task has failed with an exception.
+    /// The consumer always runs on the JavaFX thread.
     public BackgroundTask<V> onFailure(Consumer<Exception> onException) {
         this.onException = onException;
         return this;
@@ -204,21 +240,17 @@ public abstract class BackgroundTask<V> {
         return taskExecutor.schedule(this, delay, unit);
     }
 
-    /**
-     * Sets the {@link Runnable} that is invoked after the task is finished, irrespectively if it was successful or
-     * failed with an error.
-     */
+    /// Sets the [Runnable] that is invoked after the task is finished, irrespectively if it was successful or
+    /// failed with an error.
     public BackgroundTask<V> onFinished(Runnable onFinished) {
         this.onFinished = onFinished;
         return this;
     }
 
-    /**
-     * Creates a {@link BackgroundTask} that first runs this task and based on the result runs a second task.
-     *
-     * @param nextTaskFactory the function that creates the new task
-     * @param <T>             type of the return value of the second task
-     */
+    /// Creates a [BackgroundTask] that first runs this task and based on the result runs a second task.
+    ///
+    /// @param nextTaskFactory the function that creates the new task
+    /// @param <T>             type of the return value of the second task
     public <T> BackgroundTask<T> then(Function<V, BackgroundTask<T>> nextTaskFactory) {
         return new BackgroundTask<>() {
             @Override
@@ -231,12 +263,10 @@ public abstract class BackgroundTask<V> {
         };
     }
 
-    /**
-     * Creates a {@link BackgroundTask} that first runs this task and based on the result runs a second task.
-     *
-     * @param nextOperation the function that performs the next operation
-     * @param <T>           type of the return value of the second task
-     */
+    /// Creates a [BackgroundTask] that first runs this task and based on the result runs a second task.
+    ///
+    /// @param nextOperation the function that performs the next operation
+    /// @param <T>           type of the return value of the second task
     public <T> BackgroundTask<T> thenRun(Function<V, T> nextOperation) {
         return new BackgroundTask<>() {
             @Override
@@ -249,11 +279,9 @@ public abstract class BackgroundTask<V> {
         };
     }
 
-    /**
-     * Creates a {@link BackgroundTask} that first runs this task and based on the result runs a second task.
-     *
-     * @param nextOperation the function that performs the next operation
-     */
+    /// Creates a [BackgroundTask] that first runs this task and based on the result runs a second task.
+    ///
+    /// @param nextOperation the function that performs the next operation
     public BackgroundTask<Void> thenRun(Consumer<V> nextOperation) {
         return new BackgroundTask<>() {
             @Override

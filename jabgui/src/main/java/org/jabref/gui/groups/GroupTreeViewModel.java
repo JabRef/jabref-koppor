@@ -5,6 +5,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
@@ -19,45 +20,58 @@ import javafx.collections.ObservableList;
 import javafx.scene.control.Alert;
 import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
+import javafx.stage.WindowEvent;
 
 import org.jabref.gui.AbstractViewModel;
 import org.jabref.gui.DialogService;
 import org.jabref.gui.StateManager;
-import org.jabref.gui.ai.components.aichat.AiChatWindow;
-import org.jabref.gui.entryeditor.AdaptVisibleTabs;
+import org.jabref.gui.actions.StandardActions;
+import org.jabref.gui.ai.chat.AiGroupChatWindow;
 import org.jabref.gui.preferences.GuiPreferences;
+import org.jabref.gui.util.BaseDialog;
 import org.jabref.gui.util.CustomLocalDragboard;
+import org.jabref.gui.util.UiTaskExecutor;
 import org.jabref.logic.ai.AiService;
+import org.jabref.logic.ai.ingestion.tasks.generateembeddingsforseveral.GenerateEmbeddingsForSeveralTaskRequest;
+import org.jabref.logic.ai.summarization.tasks.GenerateSummaryTaskRequest;
+import org.jabref.logic.groups.GroupsFactory;
 import org.jabref.logic.l10n.Localization;
+import org.jabref.logic.search.query.GroupNameFilterVisitor;
 import org.jabref.logic.util.TaskExecutor;
+import org.jabref.model.ai.identifiers.FullBibEntry;
 import org.jabref.model.database.BibDatabaseContext;
 import org.jabref.model.entry.BibEntry;
+import org.jabref.model.entry.BibEntryTypesManager;
 import org.jabref.model.entry.LinkedFile;
 import org.jabref.model.groups.AbstractGroup;
 import org.jabref.model.groups.AutomaticKeywordGroup;
 import org.jabref.model.groups.AutomaticPersonsGroup;
 import org.jabref.model.groups.ExplicitGroup;
-import org.jabref.model.groups.GroupHierarchyType;
 import org.jabref.model.groups.GroupTreeNode;
 import org.jabref.model.groups.RegexKeywordGroup;
 import org.jabref.model.groups.SearchGroup;
-import org.jabref.model.groups.SmartGroup;
 import org.jabref.model.groups.TexGroup;
 import org.jabref.model.groups.WordKeywordGroup;
+import org.jabref.model.groups.event.GroupUpdatedEvent;
 import org.jabref.model.metadata.MetaData;
+import org.jabref.model.metadata.event.MetaDataChangeSource;
+import org.jabref.model.undo.CompoundEdit;
+import org.jabref.model.undo.UndoableGroupTreeChange;
 
+import com.google.common.eventbus.Subscribe;
 import com.tobiasdiez.easybind.EasyBind;
-import dev.langchain4j.data.message.ChatMessage;
+import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
 public class GroupTreeViewModel extends AbstractViewModel {
 
     private final ObjectProperty<GroupNodeViewModel> rootGroup = new SimpleObjectProperty<>();
+    private @Nullable MetaData observedMetaData;
     private final ListProperty<GroupNodeViewModel> selectedGroups = new SimpleListProperty<>(FXCollections.observableArrayList());
     private final StateManager stateManager;
     private final DialogService dialogService;
     private final AiService aiService;
     private final GuiPreferences preferences;
-    private final AdaptVisibleTabs adaptVisibleTabs;
     private final TaskExecutor taskExecutor;
     private final CustomLocalDragboard localDragboard;
     private final ObjectProperty<Predicate<GroupNodeViewModel>> filterPredicate = new SimpleObjectProperty<>();
@@ -79,33 +93,63 @@ public class GroupTreeViewModel extends AbstractViewModel {
         return Integer.compare(numChildren1, numChildren2);
     };
     private Optional<BibDatabaseContext> currentDatabase = Optional.empty();
+    private boolean updatingDisplayedGroups;
 
-    public GroupTreeViewModel(StateManager stateManager,
-                              DialogService dialogService,
-                              AiService aiService,
-                              GuiPreferences preferences,
-                              AdaptVisibleTabs adaptVisibleTabs,
-                              TaskExecutor taskExecutor,
-                              CustomLocalDragboard localDragboard
+    public GroupTreeViewModel(@NonNull StateManager stateManager,
+                              @NonNull BibEntryTypesManager entryTypesManager,
+                              @NonNull GuiPreferences preferences,
+                              @NonNull DialogService dialogService,
+                              @NonNull AiService aiService,
+                              @NonNull CustomLocalDragboard localDragboard,
+                              @NonNull TaskExecutor taskExecutor
     ) {
-        this.stateManager = Objects.requireNonNull(stateManager);
-        this.dialogService = Objects.requireNonNull(dialogService);
-        this.aiService = Objects.requireNonNull(aiService);
-        this.preferences = Objects.requireNonNull(preferences);
-        this.adaptVisibleTabs = adaptVisibleTabs;
-        this.taskExecutor = Objects.requireNonNull(taskExecutor);
-        this.localDragboard = Objects.requireNonNull(localDragboard);
+        this.stateManager = stateManager;
+        this.preferences = preferences;
+        this.dialogService = dialogService;
+        this.aiService = aiService;
+        this.localDragboard = localDragboard;
+        this.taskExecutor = taskExecutor;
 
         // Register listener
         EasyBind.subscribe(stateManager.activeDatabaseProperty(), this::onActiveDatabaseChanged);
         EasyBind.subscribe(selectedGroups, this::onSelectedGroupChanged);
 
         // Set-up bindings
-        filterPredicate.bind(EasyBind.map(filterText, text -> group -> group.isMatchedBy(text)));
+        filterPredicate.bind(EasyBind.map(filterText, text ->
+                group -> GroupNameFilterVisitor.matches(group.getDisplayName(), text)
+        ));
     }
 
     private void refresh() {
         onActiveDatabaseChanged(stateManager.activeDatabaseProperty().getValue());
+    }
+
+    /// Rebuilds the displayed group tree when the group root was replaced underneath it -
+    /// e.g. applied from a shared database (see `DBMSSynchronizer#synchronizeLocalMetaData`).
+    /// Local edits only mutate nodes below the existing root, which the view models observe
+    /// themselves - rebuilding on those would reset selection and expansion state.
+    @Subscribe
+    public void listen(GroupUpdatedEvent event) {
+        UiTaskExecutor.runInJavaFXThread(() -> {
+            if (event.getMetaData() != observedMetaData) {
+                // Stale callback: the observed library changed after the event was queued
+                return;
+            }
+            GroupNodeViewModel currentRoot = rootGroup.get();
+            // Rebuilding is expensive on large libraries (automatic groups scan every entry), so it
+            // only happens when the replacing root differs structurally from the displayed one -
+            // e.g. a remote metadata change that did not touch the groups replaces the root
+            // with an equal tree and is skipped here
+            boolean rootReplaced = (currentRoot == null)
+                    || event.getMetaData().getGroups()
+                            .filter(root -> (root == currentRoot.getGroupNode()) || root.equals(currentRoot.getGroupNode()))
+                            .isEmpty();
+            if (rootReplaced) {
+                // Event bursts coalesce naturally: after the first rebuild, the displayed root is
+                // the current one, and the remaining queued callbacks fall through here
+                refresh();
+            }
+        });
     }
 
     public ObjectProperty<GroupNodeViewModel> rootGroupProperty() {
@@ -124,13 +168,11 @@ public class GroupTreeViewModel extends AbstractViewModel {
         return filterText;
     }
 
-    /**
-     * Gets invoked if the user selects a different group.
-     * We need to notify the {@link StateManager} about this change so that the main table gets updated.
-     */
+    /// Gets invoked if the user selects a different group.
+    /// We need to notify the [StateManager] about this change so that the main table gets updated.
     private void onSelectedGroupChanged(ObservableList<GroupNodeViewModel> newValue) {
-        if (!currentDatabase.equals(stateManager.activeDatabaseProperty().getValue())) {
-            // Switch of database occurred -> do nothing
+        if (updatingDisplayedGroups || !currentDatabase.equals(stateManager.activeDatabaseProperty().getValue())) {
+            // Model-driven tree replacement temporarily changes the selection; do not persist that transient state.
             return;
         }
 
@@ -143,9 +185,7 @@ public class GroupTreeViewModel extends AbstractViewModel {
         });
     }
 
-    /**
-     * Opens "New Group Dialog" and add the resulting group to the root
-     */
+    /// Opens "New Group Dialog" and add the resulting group to the root
     public void addNewGroupToRoot() {
         if (currentDatabase.isPresent()) {
             addNewSubgroup(rootGroup.get(), GroupDialogHeader.GROUP);
@@ -154,58 +194,61 @@ public class GroupTreeViewModel extends AbstractViewModel {
         }
     }
 
-    /**
-     * Gets invoked if the user changes the active database.
-     * We need to get the new group tree and update the view
-     */
+    /// Gets invoked if the user changes the active database.
+    /// We need to get the new group tree and update the view
     private void onActiveDatabaseChanged(Optional<BibDatabaseContext> newDatabase) {
-        if (newDatabase.isPresent()) {
-            GroupNodeViewModel newRoot = newDatabase
-                    .map(BibDatabaseContext::getMetaData)
-                    .flatMap(MetaData::getGroups)
-                    .map(root -> new GroupNodeViewModel(newDatabase.get(), stateManager, taskExecutor, root, localDragboard, preferences))
-                    .orElse(GroupNodeViewModel.getAllEntriesGroup(newDatabase.get(), stateManager, taskExecutor, localDragboard, preferences));
+        disposeDisplayedGroups();
+        MetaData newMetaData = newDatabase.map(BibDatabaseContext::getMetaData).orElse(null);
+        if (newMetaData != observedMetaData) {
+            if (observedMetaData != null) {
+                observedMetaData.unregisterListener(this);
+            }
+            observedMetaData = newMetaData;
+            if (observedMetaData != null) {
+                observedMetaData.registerListener(this);
+            }
+        }
+        if (newDatabase.isEmpty()) {
+            currentDatabase = newDatabase;
+            rootGroup.setValue(null);
+            return;
+        }
 
+        GroupNodeViewModel newRoot = newDatabase
+                .map(BibDatabaseContext::getMetaData)
+                .flatMap(MetaData::getGroups)
+                .map(root -> new GroupNodeViewModel(newDatabase.get(), stateManager, taskExecutor, root, localDragboard, preferences))
+                .orElse(GroupNodeViewModel.getAllEntriesGroup(newDatabase.get(), stateManager, taskExecutor, localDragboard, preferences));
+
+        updatingDisplayedGroups = true;
+        try {
             rootGroup.setValue(newRoot);
             if (stateManager.getSelectedGroups(newDatabase.get()).isEmpty()) {
                 stateManager.setSelectedGroups(newDatabase.get(), List.of(newRoot.getGroupNode()));
             }
             selectedGroups.setAll(
                     stateManager.getSelectedGroups(newDatabase.get()).stream()
-                                .map(selectedGroup -> new GroupNodeViewModel(newDatabase.get(), stateManager, taskExecutor, selectedGroup, localDragboard, preferences))
-                                .collect(Collectors.toList()));
-        } else {
-            rootGroup.setValue(null);
+                                .map(selectedGroup -> newRoot.findGroupNodeViewModel(selectedGroup)
+                                                             .orElseGet(() -> new GroupNodeViewModel(newDatabase.get(), stateManager, taskExecutor, selectedGroup, localDragboard, preferences)))
+                                .toList());
+        } finally {
+            updatingDisplayedGroups = false;
         }
+        // [impl->req~ux.groups.library-switch-preserves-selection~1]
+        // [impl->req~ux.groups.shared-update-preserves-selection~1]
+        // currentDatabase has to be set after the root swap so the guard in onSelectedGroupChanged blocks the transient empty selection
         currentDatabase = newDatabase;
-        newDatabase.ifPresent(db -> addGroupImportEntries(rootGroup.get()));
     }
 
-    private void addGroupImportEntries(GroupNodeViewModel parent) {
-        if (!preferences.getLibraryPreferences().isAddImportedEntriesEnabled()) {
-            return;
+    private void disposeDisplayedGroups() {
+        GroupNodeViewModel root = rootGroup.get();
+        if (root != null) {
+            root.dispose();
         }
-
-        String grpName = preferences.getLibraryPreferences().getAddImportedEntriesGroupName();
-        AbstractGroup importEntriesGroup = new SmartGroup(grpName, GroupHierarchyType.INDEPENDENT, ',');
-        boolean isGrpExist = parent.getGroupNode()
-                                 .getChildren()
-                                 .stream()
-                                 .map(GroupTreeNode::getGroup)
-                                 .anyMatch(grp -> grp instanceof SmartGroup);
-        if (!isGrpExist) {
-            currentDatabase.ifPresent(db -> {
-                GroupTreeNode newSubgroup = parent.addSubgroup(importEntriesGroup);
-                newSubgroup.moveTo(parent.getGroupNode(), 0);
-                selectedGroups.setAll(new GroupNodeViewModel(db, stateManager, taskExecutor, newSubgroup, localDragboard, preferences));
-                writeGroupChangesToMetaData();
-            });
-        }
+        selectedGroups.forEach(GroupNodeViewModel::dispose);
     }
 
-    /**
-     * Opens "New Group Dialog" and adds the resulting group as subgroup to the specified group
-     */
+    /// Opens "New Group Dialog" and adds the resulting group as subgroup to the specified group
     public void addNewSubgroup(GroupNodeViewModel parent, GroupDialogHeader groupDialogHeader) {
         currentDatabase.ifPresent(database -> {
             Optional<AbstractGroup> newGroup = dialogService.showCustomDialogAndWait(new GroupDialogView(
@@ -214,50 +257,111 @@ public class GroupTreeViewModel extends AbstractViewModel {
                     null,
                     groupDialogHeader));
 
-            newGroup.ifPresent(group -> {
-                GroupTreeNode newSubgroup = parent.addSubgroup(group);
-                selectedGroups.setAll(new GroupNodeViewModel(database, stateManager, taskExecutor, newSubgroup, localDragboard, preferences));
+            if (currentDatabase.filter(active -> active == database).isEmpty()) {
+                return;
+            }
 
-                // TODO: Add undo
-                // UndoableAddOrRemoveGroup undo = new UndoableAddOrRemoveGroup(parent, new GroupTreeNodeViewModel(newGroupNode), UndoableAddOrRemoveGroup.ADD_NODE);
-                // panel.getUndoManager().addEdit(undo);
+            // A context menu can still refer to the old "All entries" node after the tree is rebuilt.
+            GroupNodeViewModel currentParent = parent.isAllEntriesGroup() ? rootGroup.get() : parent;
+            newGroup.ifPresent(group -> recordTreeChange(Localization.lang("Add group"), _ -> {
+                GroupTreeNode newSubgroup = currentParent.addSubgroup(group);
+                // [impl->req~ux.groups.create-explicit-from-selection~1]
+                GroupNodeViewModel newViewModel = currentParent.findGroupNodeViewModel(newSubgroup)
+                                                               .orElseGet(() -> new GroupNodeViewModel(database, stateManager, taskExecutor, newSubgroup, localDragboard, preferences));
+                selectedGroups.setAll(newViewModel);
 
-                // TODO: Expand parent to make new group visible
-                // parent.expand();
+                // TODO: expand the parent so the new group is visible
                 dialogService.notify(Localization.lang("Added group \"%0\".", group.getName()));
-                writeGroupChangesToMetaData();
-            });
+            }));
         });
     }
 
     public void writeGroupChangesToMetaData() {
-        currentDatabase.ifPresent(database -> database.getMetaData().setGroups(rootGroup.get().getGroupNode()));
+        writeGroupChangesToMetaData(MetaDataChangeSource.LOCAL);
+    }
+
+    private void writeGroupChangesToMetaData(MetaDataChangeSource source) {
+        currentDatabase.ifPresent(database -> database.getMetaData().setGroups(rootGroup.get().getGroupNode(), source));
+    }
+
+    /// Records entry assignments as one undo step. The tree is untouched, so only the entries'
+    /// group fields are recorded — [#recordTreeChange] is for operations that change the tree.
+    private void recordEntryChange(String name, Consumer<CompoundEdit> operation) {
+        currentDatabase.ifPresent(database -> stateManager.getUndoManager(database).addEdit(name, operation));
+    }
+
+    /// Runs a group operation and records it as one undo step, tree and entries together.
+    ///
+    /// Public because the gesture and the operation do not always belong to the same class: a drag
+    /// moves several groups at once, and that is one step, opened here by the view that handles the
+    /// drop.
+    ///
+    /// The tree is recorded as a whole because that is how every operation reaches the model: the
+    /// nodes are edited in place and the root is written back afterwards. Operations that also
+    /// change entries hand their [org.jabref.model.FieldChange]s to the recorder, so that taking the
+    /// group back takes the assignments with it.
+    ///
+    /// The prior tree is copied before the operation runs — it is the very tree the operation is
+    /// about to mutate.
+    // [impl->req~logic.undo.group-operations-recorded~1]
+    public void recordTreeChange(String name, Consumer<CompoundEdit> operation) {
+        currentDatabase.ifPresent(database -> {
+            MetaData metaData = database.getMetaData();
+            Optional<GroupTreeNode> before = metaData.getGroups().map(GroupTreeNode::copySubtree);
+            stateManager.getUndoManager(database).addEdit(name, edit -> {
+                try {
+                    operation.accept(edit);
+                } finally {
+                    writeBackAndRecord(metaData, before, edit);
+                }
+            });
+        });
+    }
+
+    /// For a gesture handler that has no changes of its own to hand over — see
+    /// [#recordTreeChange(String,Consumer)].
+    public void recordTreeChange(String name, Runnable operation) {
+        recordTreeChange(name, _ -> operation.run());
+    }
+
+    /// Writes the view models back to the metadata and records the tree change, if there is one.
+    ///
+    /// Called also when the operation failed part-way: the tree holds what it managed to change,
+    /// and a step that took back only the entry assignments would leave the library in a state
+    /// nothing describes. The journal hands over a failed block's changes for the same reason.
+    private void writeBackAndRecord(MetaData metaData, Optional<GroupTreeNode> before, CompoundEdit edit) {
+        // Written back as a journalled change: the step below describes it, so the tab must not
+        // mark the library for it — undoing the step brings the library back, marker included.
+        writeGroupChangesToMetaData(MetaDataChangeSource.JOURNAL);
+        // Sorting an already sorted group, or dropping one where it already is, changes nothing:
+        // recording that would enable Undo over a step that does nothing.
+        if (!before.equals(metaData.getGroups())) {
+            edit.addEdit(new UndoableGroupTreeChange(metaData, before, metaData.getGroups()));
+        }
     }
 
     private boolean isGroupTypeEqual(AbstractGroup oldGroup, AbstractGroup newGroup) {
         return oldGroup.getClass().equals(newGroup.getClass());
     }
 
-    /**
-     * Adds JabRef suggested groups under the "All Entries" parent node.
-     * Assumes the parent is already validated as "All Entries" by the caller.
-     *
-     * @param parent The "All Entries" parent node.
-     */
+    /// Adds JabRef suggested groups under the "All Entries" parent node.
+    /// Assumes the parent is already validated as "All Entries" by the caller.
+    ///
+    /// @param parent The "All Entries" parent node.
     public void addSuggestedGroups(GroupNodeViewModel parent) {
         currentDatabase.ifPresent(database -> {
             GroupTreeNode rootNode = parent.getGroupNode();
             List<GroupTreeNode> newSuggestedSubgroups = new ArrayList<>();
 
             // 1. Create "Entries without linked files" group if it doesn't exist
-            SearchGroup withoutFilesGroup = JabRefSuggestedGroups.createWithoutFilesGroup();
+            SearchGroup withoutFilesGroup = GroupsFactory.createWithoutFilesGroup();
             if (!parent.hasSimilarSearchGroup(withoutFilesGroup)) {
                 GroupTreeNode subGroup = rootNode.addSubgroup(withoutFilesGroup);
                 newSuggestedSubgroups.add(subGroup);
             }
 
             // 2. Create "Entries without groups" group if it doesn't exist
-            SearchGroup withoutGroupsGroup = JabRefSuggestedGroups.createWithoutGroupsGroup();
+            SearchGroup withoutGroupsGroup = GroupsFactory.createWithoutGroupsGroup();
             if (!parent.hasSimilarSearchGroup(withoutGroupsGroup)) {
                 GroupTreeNode subGroup = rootNode.addSubgroup(withoutGroupsGroup);
                 newSuggestedSubgroups.add(subGroup);
@@ -265,7 +369,9 @@ public class GroupTreeViewModel extends AbstractViewModel {
 
             selectedGroups.setAll(newSuggestedSubgroups
                     .stream()
-                    .map(newSubGroup -> new GroupNodeViewModel(database, stateManager, taskExecutor, newSubGroup, localDragboard, preferences))
+                    .map(newSubGroup -> rootGroup.get() != null
+                                        ? rootGroup.get().findGroupNodeViewModel(newSubGroup).orElseGet(() -> new GroupNodeViewModel(database, stateManager, taskExecutor, newSubGroup, localDragboard, preferences))
+                                        : new GroupNodeViewModel(database, stateManager, taskExecutor, newSubGroup, localDragboard, preferences))
                     .toList());
 
             writeGroupChangesToMetaData();
@@ -274,14 +380,13 @@ public class GroupTreeViewModel extends AbstractViewModel {
         });
     }
 
-    /**
-     * Check if it is necessary to show a group modified, reassign entry dialog <br>
-     * Group name change is handled separately
-     *
-     * @param oldGroup Original Group
-     * @param newGroup Edited group
-     * @return true if just trivial modifications (e.g. color or description) or the relevant group properties are equal, false otherwise
-     */
+    /// Check if it is necessary to show a group modified, reassign entry dialog
+    ///
+    /// Group name change is handled separately
+    ///
+    /// @param oldGroup Original Group
+    /// @param newGroup Edited group
+    /// @return true if just trivial modifications (e.g. color or description) or the relevant group properties are equal, false otherwise
     boolean onlyMinorChanges(AbstractGroup oldGroup, AbstractGroup newGroup) {
         // we need to use getclass here because we have different subclass inheritance e.g. ExplicitGroup is a subclass of WordKeyWordGroup
         if (oldGroup.getClass() == WordKeywordGroup.class) {
@@ -306,7 +411,7 @@ public class GroupTreeViewModel extends AbstractViewModel {
                     && Objects.equals(oldSearchGroup.getSearchFlags(), newSearchGroup.getSearchFlags());
         } else if (oldGroup.getClass() == AutomaticKeywordGroup.class) {
             AutomaticKeywordGroup oldAutomaticKeywordGroup = (AutomaticKeywordGroup) oldGroup;
-            AutomaticKeywordGroup newAutomaticKeywordGroup = (AutomaticKeywordGroup) oldGroup;
+            AutomaticKeywordGroup newAutomaticKeywordGroup = (AutomaticKeywordGroup) newGroup;
 
             return Objects.equals(oldAutomaticKeywordGroup.getKeywordDelimiter(), newAutomaticKeywordGroup.getKeywordDelimiter())
                     && Objects.equals(oldAutomaticKeywordGroup.getKeywordHierarchicalDelimiter(), newAutomaticKeywordGroup.getKeywordHierarchicalDelimiter())
@@ -324,9 +429,7 @@ public class GroupTreeViewModel extends AbstractViewModel {
         return true;
     }
 
-    /**
-     * Opens "Edit Group Dialog" and changes the given group to the edited one.
-     */
+    /// Opens "Edit Group Dialog" and changes the given group to the edited one.
     public void editGroup(GroupNodeViewModel oldGroup) {
         currentDatabase.ifPresent(database -> {
             Optional<AbstractGroup> newGroup = dialogService.showCustomDialogAndWait(new GroupDialogView(
@@ -354,27 +457,31 @@ public class GroupTreeViewModel extends AbstractViewModel {
                     // We found more than 2 groups, so we cannot simply remove old assignment
                     boolean removePreviousAssignments = groupsWithSameName < 2;
 
-                    oldGroup.getGroupNode().setGroup(
-                            group,
-                            true,
-                            removePreviousAssignments,
-                            database.getEntries());
+                    boolean keepPreviousAssignments = true;
+                    recordTreeChange(Localization.lang("Modify group"), edit -> {
+                        edit.addAll(oldGroup.getGroupNode().setGroup(
+                                group,
+                                keepPreviousAssignments,
+                                removePreviousAssignments,
+                                database.getEntries()));
 
-                    dialogService.notify(Localization.lang("Modified group \"%0\".", group.getName()));
-                    writeGroupChangesToMetaData();
+                        dialogService.notify(Localization.lang("Modified group \"%0\".", group.getName()));
+                    });
                     // This is ugly, but we have no proper update mechanism in place to propagate the changes, so redraw everything
                     refresh();
                     return;
                 }
 
                 if (groupTypeEqual && onlyMinorChanges(oldGroup.getGroupNode().getGroup(), group)) {
-                    oldGroup.getGroupNode().setGroup(
-                            group,
-                            true,
-                            true,
-                            database.getEntries());
+                    boolean keepPreviousAssignments = true;
+                    boolean removePreviousAssignments = true;
+                    recordTreeChange(Localization.lang("Modify group"), edit ->
+                            edit.addAll(oldGroup.getGroupNode().setGroup(
+                                    group,
+                                    keepPreviousAssignments,
+                                    removePreviousAssignments,
+                                    database.getEntries())));
 
-                    writeGroupChangesToMetaData();
                     refresh();
                     return;
                 }
@@ -387,7 +494,7 @@ public class GroupTreeViewModel extends AbstractViewModel {
                 ButtonType cancel = new ButtonType(Localization.lang("Cancel"), ButtonBar.ButtonData.CANCEL_CLOSE);
 
                 if (newGroup.get().getClass() == WordKeywordGroup.class) {
-                    content = content + "\n\n" +
+                    content += "\n\n" +
                             Localization.lang("(Note: If original entries lack keywords to qualify for the new group configuration, confirming here will add them)");
                 }
                 Optional<ButtonType> previousAssignments = dialogService.showCustomButtonDialogAndWait(Alert.AlertType.WARNING,
@@ -396,8 +503,8 @@ public class GroupTreeViewModel extends AbstractViewModel {
                         keepAssignments,
                         removeAssignments,
                         cancel);
-                boolean removePreviousAssignments = (oldGroup.getGroupNode().getGroup() instanceof ExplicitGroup)
-                        && (group instanceof ExplicitGroup);
+                // [impl->req~groups.edit.remove-obsolete-explicit-assignments~1]
+                boolean removePreviousAssignments = oldGroupDef instanceof ExplicitGroup;
 
                 int groupsWithSameName = 0;
                 Optional<GroupTreeNode> databaseRootGroup = currentDatabase.get().getMetaData().getGroups();
@@ -411,43 +518,24 @@ public class GroupTreeViewModel extends AbstractViewModel {
                     removePreviousAssignments = false;
                 }
 
-                if (previousAssignments.isPresent() && (previousAssignments.get().getButtonData() == ButtonBar.ButtonData.YES)) {
-                    oldGroup.getGroupNode().setGroup(
-                            group,
-                            true,
-                            removePreviousAssignments,
-                            database.getEntries());
-                } else if (previousAssignments.isPresent() && (previousAssignments.get().getButtonData() == ButtonBar.ButtonData.NO)) {
-                    oldGroup.getGroupNode().setGroup(
-                            group,
-                            false,
-                            removePreviousAssignments,
-                            database.getEntries());
-                } else if (previousAssignments.isPresent() && (previousAssignments.get().getButtonData() == ButtonBar.ButtonData.CANCEL_CLOSE)) {
+                if (previousAssignments.isPresent() && (previousAssignments.get().getButtonData() == ButtonBar.ButtonData.CANCEL_CLOSE)) {
                     return;
                 }
 
-                // stateManager.getEntriesInCurrentDatabase());
+                boolean keepPreviousAssignments = previousAssignments.isPresent()
+                        && (previousAssignments.get().getButtonData() == ButtonBar.ButtonData.YES);
+                boolean removeAssignmentsFromOldGroup = removePreviousAssignments;
+                recordTreeChange(Localization.lang("Modify group"), edit -> {
+                    if (previousAssignments.isPresent()) {
+                        edit.addAll(oldGroup.getGroupNode().setGroup(
+                                group,
+                                keepPreviousAssignments,
+                                removeAssignmentsFromOldGroup,
+                                database.getEntries()));
+                    }
 
-                // TODO: Add undo
-                // Store undo information.
-                // AbstractUndoableEdit undoAddPreviousEntries = null;
-                // UndoableModifyGroup undo = new UndoableModifyGroup(GroupSelector.this, groupsRoot, node, newGroup);
-                // if (undoAddPreviousEntries == null) {
-                //    panel.getUndoManager().addEdit(undo);
-                // } else {
-                //    NamedCompound nc = new NamedCompound("Modify Group");
-                //    nc.addEdit(undo);
-                //    nc.addEdit(undoAddPreviousEntries);
-                //    nc.end();/
-                //      panel.getUndoManager().addEdit(nc);
-                // }
-                // if (!addChange.isEmpty()) {
-                //    undoAddPreviousEntries = UndoableChangeEntriesOfGroup.getUndoableEdit(null, addChange);
-                // }
-
-                dialogService.notify(Localization.lang("Modified group \"%0\".", group.getName()));
-                writeGroupChangesToMetaData();
+                    dialogService.notify(Localization.lang("Modified group \"%0\".", group.getName()));
+                });
                 // This is ugly, but we have no proper update mechanism in place to propagate the changes, so redraw everything
                 refresh();
             });
@@ -457,46 +545,36 @@ public class GroupTreeViewModel extends AbstractViewModel {
     public void chatWithGroup(GroupNodeViewModel group) {
         assert currentDatabase.isPresent();
 
-        StringProperty groupNameProperty = group.getGroupNode().getGroup().nameProperty();
+        BibDatabaseContext context = currentDatabase.get();
+        String groupName = group.getGroupNode().getGroup().getName();
 
-        // We localize the name here, because it is used as the title of the window.
-        // See documentation for {@link AiChatGuardedComponent#name}.
-        StringProperty nameProperty = new SimpleStringProperty(Localization.lang("Group %0", groupNameProperty.get()));
-        groupNameProperty.addListener((obs, oldValue, newValue) -> nameProperty.setValue(Localization.lang("Group %0", groupNameProperty.get())));
-
-        ObservableList<ChatMessage> chatHistory = aiService.getChatHistoryService().getChatHistoryForGroup(currentDatabase.get(), group.getGroupNode());
-        ObservableList<BibEntry> bibEntries = FXCollections.observableArrayList(group.getGroupNode().findMatches(currentDatabase.get().getDatabase()));
-
-        openAiChat(nameProperty, chatHistory, currentDatabase.get(), bibEntries);
-    }
-
-    private void openAiChat(StringProperty name, ObservableList<ChatMessage> chatHistory, BibDatabaseContext bibDatabaseContext, ObservableList<BibEntry> entries) {
-        Optional<AiChatWindow> existingWindow = stateManager.getAiChatWindows().stream().filter(window -> window.getChatName().equals(name.get())).findFirst();
+        Optional<AiGroupChatWindow> existingWindow = stateManager.getAiChatWindowForGroup(context, groupName);
 
         if (existingWindow.isPresent()) {
-            existingWindow.get().requestFocus();
-        } else {
-            AiChatWindow aiChatWindow = new AiChatWindow(
-                    aiService,
-                    dialogService,
-                    preferences.getAiPreferences(),
-                    preferences.getExternalApplicationsPreferences(),
-                    adaptVisibleTabs,
-                    taskExecutor
-            );
-
-            aiChatWindow.setOnCloseRequest(event ->
-                    stateManager.getAiChatWindows().remove(aiChatWindow)
-            );
-
-            stateManager.getAiChatWindows().add(aiChatWindow);
-            dialogService.showCustomWindow(aiChatWindow);
-            aiChatWindow.setChat(name, chatHistory, bibDatabaseContext, entries);
-            aiChatWindow.requestFocus();
+            BaseDialog.bringToFront(existingWindow.get());
+            return;
         }
+
+        AiGroupChatWindow aiChatWindow = new AiGroupChatWindow();
+        aiChatWindow.databaseContextProperty().set(context);
+        aiChatWindow.groupNodeProperty().set(group);
+
+        aiChatWindow.getDialogPane().getScene().getWindow().addEventHandler(
+                WindowEvent.WINDOW_HIDDEN,
+                _ -> stateManager.removeAiChatWindowForGroup(context, groupName)
+        );
+
+        stateManager.setAiChatWindowForGroup(context, groupName, aiChatWindow);
+
+        dialogService.showCustomDialogModal(aiChatWindow);
+        BaseDialog.bringToFront(aiChatWindow);
     }
 
     public void generateEmbeddings(GroupNodeViewModel groupNode) {
+        if (!preferences.getAiPreferences().getAiFeaturesEnabled() || !preferences.getAiPreferences().getAutoGenerateEmbeddings()) {
+            return;
+        }
+
         assert currentDatabase.isPresent();
 
         AbstractGroup group = groupNode.getGroupNode().getGroup();
@@ -510,16 +588,27 @@ public class GroupTreeViewModel extends AbstractViewModel {
                 .flatMap(entry -> entry.getFiles().stream())
                 .toList();
 
-        aiService.getIngestionService().ingest(
-                group.nameProperty(),
-                linkedFiles,
-                currentDatabase.get()
-        );
+        aiService.getIngestionTaskAggregator()
+                 .start(new GenerateEmbeddingsForSeveralTaskRequest(
+                         preferences.getFilePreferences(),
+                         aiService.getIngestedDocumentsRepository(),
+                         aiService.getEmbeddingsStore(),
+                         aiService.getCurrentEmbeddingModel(),
+                         aiService.getCurrentDocumentSplitter(),
+                         currentDatabase.get(),
+                         group.nameProperty(),
+                         linkedFiles,
+                         taskExecutor
+                 ));
 
         dialogService.notify(Localization.lang("Ingestion started for group \"%0\".", group.getName()));
     }
 
     public void generateSummaries(GroupNodeViewModel groupNode) {
+        if (!preferences.getAiPreferences().getAiFeaturesEnabled() || !preferences.getAiPreferences().getAutoGenerateSummaries()) {
+            return;
+        }
+
         assert currentDatabase.isPresent();
 
         AbstractGroup group = groupNode.getGroupNode().getGroup();
@@ -532,10 +621,16 @@ public class GroupTreeViewModel extends AbstractViewModel {
                 .filter(group::isMatch)
                 .toList();
 
-        aiService.getSummariesService().summarize(
-                group.nameProperty(),
-                entries,
-                currentDatabase.get()
+        entries.forEach(entry ->
+                aiService.getSummarizationTaskAggregator().start(
+                        new GenerateSummaryTaskRequest(
+                                preferences.getFilePreferences(),
+                                aiService.getCurrentChatModel(),
+                                aiService.getCurrentSummarizator(),
+                                new FullBibEntry(currentDatabase.get(), entry),
+                                false
+                        )
+                )
         );
 
         dialogService.notify(Localization.lang("Summarization started for group \"%0\".", group.getName()));
@@ -544,17 +639,17 @@ public class GroupTreeViewModel extends AbstractViewModel {
     public void removeSubgroups(GroupNodeViewModel group) {
         boolean confirmation = dialogService.showConfirmationDialogAndWait(
                 Localization.lang("Remove subgroups"),
-                Localization.lang("Remove all subgroups of \"%0\"?", group.getDisplayName()));
+                Localization.lang("Remove all subgroups of \"%0\"?", group.getDisplayName()),
+                // [impl->req~ui.dialogs.confirmation.naming~1]
+                Localization.lang("Remove"));
         if (confirmation) {
-            /// TODO: Add undo
-            // final UndoableModifySubtree undo = new UndoableModifySubtree(getGroupTreeRoot(), node, "Remove subgroups");
-            // panel.getUndoManager().addEdit(undo);
-            for (GroupNodeViewModel child : group.getChildren()) {
-                removeGroupsAndSubGroupsFromEntries(child);
-            }
-            group.getGroupNode().removeAllChildren();
-            dialogService.notify(Localization.lang("Removed all subgroups of group \"%0\".", group.getDisplayName()));
-            writeGroupChangesToMetaData();
+            recordTreeChange(Localization.lang("Remove subgroups"), edit -> {
+                for (GroupNodeViewModel child : group.getChildren()) {
+                    removeGroupsAndSubGroupsFromEntries(child, edit);
+                }
+                group.getGroupNode().removeAllChildren();
+                dialogService.notify(Localization.lang("Removed all subgroups of group \"%0\".", group.getDisplayName()));
+            });
         }
     }
 
@@ -573,31 +668,26 @@ public class GroupTreeViewModel extends AbstractViewModel {
         }
 
         if (confirmed) {
-            // TODO: Add undo
-            // final UndoableAddOrRemoveGroup undo = new UndoableAddOrRemoveGroup(groupsRoot, node, UndoableAddOrRemoveGroup.REMOVE_NODE_KEEP_CHILDREN);
-            // panel.getUndoManager().addEdit(undo);
+            recordTreeChange(Localization.lang("Remove groups"), _ -> {
+                List<GroupNodeViewModel> selectedGroupNodes = new ArrayList<>(selectedGroups);
+                selectedGroupNodes.forEach(eachNode -> {
+                    GroupTreeNode groupNode = eachNode.getGroupNode();
 
-            List<GroupNodeViewModel> selectedGroupNodes = new ArrayList<>(selectedGroups);
-            selectedGroupNodes.forEach(eachNode -> {
-                GroupTreeNode groupNode = eachNode.getGroupNode();
+                    groupNode.getParent()
+                             .ifPresent(parent -> groupNode.moveAllChildrenTo(parent, parent.getIndexOfChild(groupNode).get()));
+                    groupNode.removeFromParent();
+                });
 
-                groupNode.getParent()
-                         .ifPresent(parent -> groupNode.moveAllChildrenTo(parent, parent.getIndexOfChild(groupNode).get()));
-                groupNode.removeFromParent();
+                if (selectedGroupNodes.size() > 1) {
+                    dialogService.notify(Localization.lang("Removed all selected groups."));
+                } else {
+                    dialogService.notify(Localization.lang("Removed group \"%0\".", group.getDisplayName()));
+                }
             });
-
-            if (selectedGroupNodes.size() > 1) {
-                dialogService.notify(Localization.lang("Removed all selected groups."));
-            } else {
-                dialogService.notify(Localization.lang("Removed group \"%0\".", group.getDisplayName()));
-            }
-            writeGroupChangesToMetaData();
         }
     }
 
-    /**
-     * Removes the specified group and its subgroups (after asking for confirmation).
-     */
+    /// Removes the specified group and its subgroups (after asking for confirmation).
     public void removeGroupAndSubgroups(GroupNodeViewModel group) {
         boolean confirmed;
         if (selectedGroups.size() <= 1) {
@@ -613,28 +703,23 @@ public class GroupTreeViewModel extends AbstractViewModel {
         }
 
         if (confirmed) {
-            // TODO: Add undo
-            // final UndoableAddOrRemoveGroup undo = new UndoableAddOrRemoveGroup(groupsRoot, node, UndoableAddOrRemoveGroup.REMOVE_NODE_AND_CHILDREN);
-            // panel.getUndoManager().addEdit(undo);
+            recordTreeChange(Localization.lang("Remove groups"), edit -> {
+                List<GroupNodeViewModel> selectedGroupNodes = new ArrayList<>(selectedGroups);
+                selectedGroupNodes.forEach(eachNode -> {
+                    removeGroupsAndSubGroupsFromEntries(eachNode, edit);
+                    eachNode.getGroupNode().removeFromParent();
+                });
 
-            ArrayList<GroupNodeViewModel> selectedGroupNodes = new ArrayList<>(selectedGroups);
-            selectedGroupNodes.forEach(eachNode -> {
-                removeGroupsAndSubGroupsFromEntries(eachNode);
-                eachNode.getGroupNode().removeFromParent();
+                if (selectedGroupNodes.size() > 1) {
+                    dialogService.notify(Localization.lang("Removed all selected groups and their subgroups."));
+                } else {
+                    dialogService.notify(Localization.lang("Removed group \"%0\" and its subgroups.", group.getDisplayName()));
+                }
             });
-
-            if (selectedGroupNodes.size() > 1) {
-                dialogService.notify(Localization.lang("Removed all selected groups and their subgroups."));
-            } else {
-                dialogService.notify(Localization.lang("Removed group \"%0\" and its subgroups.", group.getDisplayName()));
-            }
-            writeGroupChangesToMetaData();
         }
     }
 
-    /**
-     * Removes the specified group (after asking for confirmation).
-     */
+    /// Removes the specified group (after asking for confirmation).
     public void removeGroupNoSubgroups(GroupNodeViewModel group) {
         boolean confirmed;
         if (selectedGroups.size() <= 1) {
@@ -650,98 +735,86 @@ public class GroupTreeViewModel extends AbstractViewModel {
         }
 
         if (confirmed) {
-            // TODO: Add undo
-            // final UndoableAddOrRemoveGroup undo = new UndoableAddOrRemoveGroup(groupsRoot, node, UndoableAddOrRemoveGroup.REMOVE_NODE_WITHOUT_CHILDREN);
-            // panel.getUndoManager().addEdit(undo);
+            recordTreeChange(Localization.lang("Remove groups"), edit -> {
+                List<GroupNodeViewModel> selectedGroupNodes = new ArrayList<>(selectedGroups);
+                selectedGroupNodes.forEach(eachNode -> {
+                    removeGroupsAndSubGroupsFromEntries(eachNode, edit);
+                    eachNode.getGroupNode().removeFromParent();
+                });
 
-            ArrayList<GroupNodeViewModel> selectedGroupNodes = new ArrayList<>(selectedGroups);
-            selectedGroupNodes.forEach(eachNode -> {
-                removeGroupsAndSubGroupsFromEntries(eachNode);
-                eachNode.getGroupNode().removeFromParent();
+                if (selectedGroupNodes.size() > 1) {
+                    dialogService.notify(Localization.lang("Removed all selected groups."));
+                } else {
+                    dialogService.notify(Localization.lang("Removed group \"%0\".", group.getDisplayName()));
+                }
             });
-
-            if (selectedGroupNodes.size() > 1) {
-                dialogService.notify(Localization.lang("Removed all selected groups."));
-            } else {
-                dialogService.notify(Localization.lang("Removed group \"%0\".", group.getDisplayName()));
-            }
-            writeGroupChangesToMetaData();
         }
     }
 
-    void removeGroupsAndSubGroupsFromEntries(GroupNodeViewModel group) {
+    /// @param edit collects the entry changes, so that undoing the removal puts the assignments back
+    void removeGroupsAndSubGroupsFromEntries(GroupNodeViewModel group, CompoundEdit edit) {
         for (GroupNodeViewModel child : group.getChildren()) {
-            removeGroupsAndSubGroupsFromEntries(child);
+            removeGroupsAndSubGroupsFromEntries(child, edit);
         }
 
         // only remove explicit groups from the entries, keyword groups should not be deleted
         if (group.getGroupNode().getGroup() instanceof ExplicitGroup) {
             int groupsWithSameName = 0;
             String name = group.getGroupNode().getGroup().getName();
-            Optional<GroupTreeNode> rootGroup = currentDatabase.get().getMetaData().getGroups();
+            BibDatabaseContext bibDatabaseContext = currentDatabase.get();
+            Optional<GroupTreeNode> rootGroup = bibDatabaseContext.getMetaData().getGroups();
             if (rootGroup.isPresent()) {
                 groupsWithSameName = rootGroup.get().findChildrenSatisfying(g -> g.getName().equals(name)).size();
             }
             if (groupsWithSameName < 2) {
-                List<BibEntry> entriesInGroup = group.getGroupNode().getEntriesInGroup(this.currentDatabase.get().getEntries());
-                group.getGroupNode().removeEntriesFromGroup(entriesInGroup);
+                List<BibEntry> entriesInGroup = group.getGroupNode().getEntriesInGroup(bibDatabaseContext.getEntries());
+                edit.addAll(group.getGroupNode().removeEntriesFromGroup(entriesInGroup));
             }
         }
     }
 
+    /// TODO: warn before assigning to a group whose membership is written to a field other than
+    /// `keywords`, since that edits the entries in a way the user may not expect.
     public void addSelectedEntries(GroupNodeViewModel group) {
-        // TODO: Warn
-        // if (!WarnAssignmentSideEffects.warnAssignmentSideEffects(node.getNode().getGroup(), panel.frame())) {
-        //    return; // user aborted operation
-
-        group.getGroupNode().addEntriesToGroup(stateManager.getSelectedEntries());
-
-        // TODO: Add undo
-        // NamedCompound undoAll = new NamedCompound(Localization.lang("change assignment of entries"));
-        // if (!undoAdd.isEmpty()) { undo.addEdit(UndoableChangeEntriesOfGroup.getUndoableEdit(node, undoAdd)); }
-        // panel.getUndoManager().addEdit(undoAll);
-
-        // TODO Display massages
-        // if (undo == null) {
-        //    frame.output(Localization.lang("The group \"%0\" already contains the selection.",
-        //            node.getGroup().getName()));
-        //    return;
-        // }
-        // panel.getUndoManager().addEdit(undo);
-        // final String groupName = node.getGroup().getName();
-        // if (assignedEntries == 1) {
-        //    frame.output(Localization.lang("Assigned 1 entry to group \"%0\".", groupName));
-        // } else {
-        //    frame.output(Localization.lang("Assigned %0 entries to group \"%1\".", String.valueOf(assignedEntries),
-        //            groupName));
-        // }
+        recordEntryChange(StandardActions.GROUP_ENTRIES_ADD.getText(),
+                edit -> edit.addAll(group.getGroupNode().addEntriesToGroup(stateManager.getSelectedEntries())));
     }
 
+    /// See [#addSelectedEntries] for the warning this still owes the user.
     public void removeSelectedEntries(GroupNodeViewModel group) {
-        // TODO: warn if assignment has undesired side effects (modifies a field != keywords)
-        // if (!WarnAssignmentSideEffects.warnAssignmentSideEffects(mNode.getNode().getGroup(), mPanel.frame())) {
-        //    return; // user aborted operation
+        recordEntryChange(StandardActions.GROUP_ENTRIES_REMOVE.getText(),
+                edit -> edit.addAll(group.getGroupNode().removeEntriesFromGroup(stateManager.getSelectedEntries())));
+    }
 
-        group.getGroupNode().removeEntriesFromGroup(stateManager.getSelectedEntries());
-
-        // TODO: Add undo
-        // if (!undo.isEmpty()) {
-        //    mPanel.getUndoManager().addEdit(UndoableChangeEntriesOfGroup.getUndoableEdit(mNode, undo));
+    public void clearGroup(GroupNodeViewModel group) {
+        GroupTreeNode groupNode = group.getGroupNode();
+        if (groupNode.getGroup() instanceof ExplicitGroup) {
+            boolean confirmation = dialogService.showConfirmationDialogAndWait(
+                    Localization.lang("This removes all entries from the group '%0'.", group.getDisplayName()),
+                    Localization.lang("Clear group \"%0\"?", group.getDisplayName()),
+                    Localization.lang("Clear"));
+            if (confirmation) {
+                List<BibEntry> entriesInGroup = groupNode.getEntriesInGroup(this.currentDatabase.get().getEntries());
+                recordEntryChange(StandardActions.GROUP_ENTRIES_CLEAR.getText(),
+                        edit -> edit.addAll(groupNode.removeEntriesFromGroup(entriesInGroup)));
+                dialogService.notify(Localization.lang("Cleared group \"%0\".", group.getDisplayName()));
+            }
+        }
     }
 
     public void sortAlphabeticallyRecursive(GroupTreeNode group) {
-        group.sortChildren(compAlphabetIgnoreCase, true);
+        recordTreeChange(Localization.lang("Sort subgroups"), _ -> group.sortChildren(compAlphabetIgnoreCase, true));
     }
 
     public void sortReverseAlphabeticallyRecursive(GroupTreeNode group) {
-        group.sortChildren(compAlphabetIgnoreCaseReverse, true);
+        recordTreeChange(Localization.lang("Sort subgroups"), _ -> group.sortChildren(compAlphabetIgnoreCaseReverse, true));
     }
 
     public void sortEntriesRecursive(GroupTreeNode group) {
-        group.sortChildren(compEntries, true);
+        recordTreeChange(Localization.lang("Sort subgroups"), _ -> group.sortChildren(compEntries, true));
     }
 
     public void sortReverseEntriesRecursive(GroupTreeNode group) {
-        group.sortChildren(compEntriesReverse, true);
+        recordTreeChange(Localization.lang("Sort subgroups"), _ -> group.sortChildren(compEntriesReverse, true));
     }
 }

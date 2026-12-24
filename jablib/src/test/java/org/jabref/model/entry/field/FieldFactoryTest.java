@@ -13,14 +13,16 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
 class FieldFactoryTest {
+    // [utest->adr~hardcode-fieldnames~1]
     @Test
     void orFieldsTwoTerms() {
-        assertEquals("Aaa/Bbb", FieldFactory.serializeOrFields(new UnknownField("aaa"), new UnknownField("bbb")));
+        assertEquals("aaa/bbb", FieldFactory.serializeOrFields(new UnknownField("aaa"), new UnknownField("bbb")));
     }
 
+    // [utest->adr~hardcode-fieldnames~1]
     @Test
     void orFieldsThreeTerms() {
-        assertEquals("Aaa/Bbb/Ccc", FieldFactory.serializeOrFields(new UnknownField("aaa"), new UnknownField("bbb"), new UnknownField("ccc")));
+        assertEquals("aaa/bbb/ccc", FieldFactory.serializeOrFields(new UnknownField("aaa"), new UnknownField("bbb"), new UnknownField("ccc")));
     }
 
     private static Stream<Arguments> fieldsWithoutFieldProperties() {
@@ -29,8 +31,8 @@ class FieldFactoryTest {
                 Arguments.of(new UserSpecificCommentField("user1"), "comment-user1"),
                 Arguments.of(new UserSpecificCommentField("other-user-id"), "comment-other-user-id"),
                 // unknown field
-                Arguments.of(new UnknownField("cased", "cAsEd"), "cAsEd"),
-                Arguments.of(new UnknownField("rights", "rights"), "UnknownField{name='rights'}")
+                Arguments.of(new UnknownField("cAsEd"), "cAsEd"),
+                Arguments.of(new UnknownField("rights"), "UnknownField{name='rights'}")
         );
     }
 

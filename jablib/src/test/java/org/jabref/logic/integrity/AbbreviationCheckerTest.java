@@ -11,10 +11,12 @@ import org.jabref.model.entry.types.StandardEntryType;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
+@ResourceLock("Localization.lang")
 class AbbreviationCheckerTest {
 
     private JournalAbbreviationRepository abbreviationRepository;
@@ -60,7 +62,7 @@ class AbbreviationCheckerTest {
     }
 
     @Test
-    void checkEntryWorksForLaTeXFieldStilContainingIllegalChars() {
+    void checkEntryWorksForLaTeXFieldStillContainingIllegalChars() {
         entry.setField(StandardField.BOOKTITLE, "Proceedings of the 5\\({}^{\\mbox{th}}\\) Central-European Workshop on Services and their Composition, Rostock, Germany, February 21-22, 2013");
         assertEquals(List.of(), checker.check(entry));
     }

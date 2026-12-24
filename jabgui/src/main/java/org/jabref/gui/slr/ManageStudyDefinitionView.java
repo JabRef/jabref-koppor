@@ -6,15 +6,18 @@ import java.nio.file.Path;
 import java.util.Optional;
 import java.util.StringJoiner;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.stream.Stream;
 
 import javafx.beans.binding.Bindings;
 import javafx.beans.property.SimpleStringProperty;
+import javafx.beans.property.StringProperty;
 import javafx.fxml.FXML;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.Label;
+import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
@@ -23,27 +26,27 @@ import javafx.scene.control.cell.CheckBoxTableCell;
 import javafx.scene.control.cell.TextFieldTableCell;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.MouseButton;
+import javafx.util.Callback;
 
 import org.jabref.gui.DialogService;
+import org.jabref.gui.actions.ActionHelper;
 import org.jabref.gui.icon.IconTheme;
 import org.jabref.gui.preferences.GuiPreferences;
-import org.jabref.gui.theme.ThemeManager;
 import org.jabref.gui.util.BaseDialog;
 import org.jabref.gui.util.DirectoryDialogConfiguration;
 import org.jabref.gui.util.ValueTableCellFactory;
 import org.jabref.gui.util.ViewModelTableRowFactory;
 import org.jabref.logic.l10n.Localization;
 import org.jabref.model.study.Study;
+import org.jabref.model.study.StudyQuery;
 
 import com.airhacks.afterburner.views.ViewLoader;
 import jakarta.inject.Inject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
- * This class controls the user interface of the study definition management dialog. The UI elements and their layout
- * are defined in the FXML file.
- */
+/// This class controls the user interface of the study definition management dialog. The UI elements and their layout
+/// are defined in the FXML file.
 public class ManageStudyDefinitionView extends BaseDialog<SlrStudyAndDirectory> {
     private static final Logger LOGGER = LoggerFactory.getLogger(ManageStudyDefinitionView.class);
 
@@ -53,6 +56,7 @@ public class ManageStudyDefinitionView extends BaseDialog<SlrStudyAndDirectory> 
     @FXML private TextField addQuery;
     @FXML private TextField studyDirectory;
     @FXML private Button selectStudyDirectory;
+    @FXML private Button shareOnSearchRxivButton;
 
     @FXML private ButtonType saveSurveyButtonType;
     @FXML private Label helpIcon;
@@ -65,19 +69,27 @@ public class ManageStudyDefinitionView extends BaseDialog<SlrStudyAndDirectory> 
     @FXML private TableColumn<String, String> questionsColumn;
     @FXML private TableColumn<String, String> questionsActionColumn;
 
-    @FXML private TableView<String> queryTableView;
-    @FXML private TableColumn<String, String> queriesColumn;
-    @FXML private TableColumn<String, String> queriesActionColumn;
+    @FXML private TableView<StudyQuery> queryTableView;
+    @FXML private TableColumn<StudyQuery, String> queriesColumn;
+    @FXML private TableColumn<StudyQuery, String> queriesActionColumn;
 
     @FXML private TableView<StudyCatalogItem> catalogTable;
     @FXML private TableColumn<StudyCatalogItem, Boolean> catalogEnabledColumn;
     @FXML private TableColumn<StudyCatalogItem, String> catalogColumn;
+    @FXML private TableColumn<StudyCatalogItem, String> catalogNativeQueryColumn;
+    @FXML private TableColumn<StudyCatalogItem, String> catalogReasonColumn;
 
     @FXML private Label directoryWarning;
 
+    @FXML private Label validationHeaderLabel;
+    @FXML private Label titleValidationLabel;
+    @FXML private Label authorsValidationLabel;
+    @FXML private Label questionsValidationLabel;
+    @FXML private Label queriesValidationLabel;
+    @FXML private Label catalogsValidationLabel;
+
     @Inject private DialogService dialogService;
     @Inject private GuiPreferences preferences;
-    @Inject private ThemeManager themeManager;
 
     private ManageStudyDefinitionViewModel viewModel;
 
@@ -89,11 +101,9 @@ public class ManageStudyDefinitionView extends BaseDialog<SlrStudyAndDirectory> 
     // or the "real" directory of the study
     private final Path pathToStudyDataDirectory;
 
-    /**
-     * This is used to create a new study
-     *
-     * @param pathToStudyDataDirectory This directory is proposed in the file chooser
-     */
+    /// This is used to create a new study
+    ///
+    /// @param pathToStudyDataDirectory This directory is proposed in the file chooser
     public ManageStudyDefinitionView(Path pathToStudyDataDirectory) {
         this.pathToStudyDataDirectory = pathToStudyDataDirectory;
         this.setTitle(Localization.lang("Define study parameters"));
@@ -104,16 +114,12 @@ public class ManageStudyDefinitionView extends BaseDialog<SlrStudyAndDirectory> 
                   .setAsDialogPane(this);
 
         setupSaveSurveyButton(false);
-
-        themeManager.updateFontStyle(getDialogPane().getScene());
     }
 
-    /**
-     * This is used to edit an existing study.
-     *
-     * @param study the study to edit
-     * @param studyDirectory the directory of the study
-     */
+    /// This is used to edit an existing study.
+    ///
+    /// @param study          the study to edit
+    /// @param studyDirectory the directory of the study
     public ManageStudyDefinitionView(Study study, Path studyDirectory) {
         this.pathToStudyDataDirectory = studyDirectory;
         this.setTitle(Localization.lang("Manage study definition"));
@@ -124,8 +130,6 @@ public class ManageStudyDefinitionView extends BaseDialog<SlrStudyAndDirectory> 
                   .setAsDialogPane(this);
 
         setupSaveSurveyButton(true);
-
-        themeManager.updateFontStyle(getDialogPane().getScene());
     }
 
     private void setupSaveSurveyButton(boolean isEdit) {
@@ -138,10 +142,10 @@ public class ManageStudyDefinitionView extends BaseDialog<SlrStudyAndDirectory> 
         saveSurveyButton.disableProperty().bind(Bindings.or(Bindings.or(Bindings.or(Bindings.or(Bindings.or(
                                                 Bindings.isEmpty(viewModel.getQueries()),
                                                 Bindings.isEmpty(viewModel.getCatalogs())),
-                                                Bindings.isEmpty(viewModel.getAuthors())),
-                                                viewModel.getTitle().isEmpty()),
-                                                viewModel.getDirectory().isEmpty()),
-                                                directoryWarning.visibleProperty()));
+                                        Bindings.isEmpty(viewModel.getAuthors())),
+                                viewModel.getTitle().isEmpty()),
+                        viewModel.getDirectory().isEmpty()),
+                directoryWarning.visibleProperty()));
 
         setResultConverter(button -> {
             if (button == saveSurveyButtonType) {
@@ -160,6 +164,7 @@ public class ManageStudyDefinitionView extends BaseDialog<SlrStudyAndDirectory> 
                     preferences.getImportFormatPreferences(),
                     preferences.getImporterPreferences(),
                     preferences.getWorkspacePreferences(),
+                    preferences.getGitPreferences(),
                     dialogService);
         } else {
             viewModel = new ManageStudyDefinitionViewModel(
@@ -168,6 +173,7 @@ public class ManageStudyDefinitionView extends BaseDialog<SlrStudyAndDirectory> 
                     preferences.getImportFormatPreferences(),
                     preferences.getImporterPreferences(),
                     preferences.getWorkspacePreferences(),
+                    preferences.getGitPreferences(),
                     dialogService);
 
             // The directory of the study cannot be changed
@@ -183,6 +189,12 @@ public class ManageStudyDefinitionView extends BaseDialog<SlrStudyAndDirectory> 
         initQuestionsTab();
         initQueriesTab();
         initCatalogsTab();
+        initValidationBindings();
+        shareOnSearchRxivButton.disableProperty().bind(
+                Bindings.or(
+                        Bindings.isEmpty(viewModel.getQueries()),
+                        ActionHelper.noCatalogEnabled(viewModel.getCatalogs())
+                ));
     }
 
     private void updateDirectoryWarning(Path directory) {
@@ -197,7 +209,7 @@ public class ManageStudyDefinitionView extends BaseDialog<SlrStudyAndDirectory> 
                 } else {
                     directoryWarning.setVisible(false);
                 }
-            } catch (IOException e) {
+            } catch (IOException _) {
                 directoryWarning.setText(Localization.lang("Warning: Failed to check if the directory is empty."));
                 directoryWarning.setVisible(true);
             }
@@ -206,22 +218,21 @@ public class ManageStudyDefinitionView extends BaseDialog<SlrStudyAndDirectory> 
 
     private void initAuthorTab() {
         setupCommonPropertiesForTables(addAuthor, this::addAuthor, authorsColumn, authorsActionColumn);
-        setupCellFactories(authorsColumn, authorsActionColumn, viewModel::deleteAuthor);
+        setupCellFactories(authorsColumn, authorsActionColumn, Function.identity(), viewModel::deleteAuthor);
         authorTableView.setItems(viewModel.getAuthors());
     }
 
     private void initQuestionsTab() {
         setupCommonPropertiesForTables(addResearchQuestion, this::addResearchQuestion, questionsColumn, questionsActionColumn);
-        setupCellFactories(questionsColumn, questionsActionColumn, viewModel::deleteQuestion);
+        setupCellFactories(questionsColumn, questionsActionColumn, Function.identity(), viewModel::deleteQuestion);
         questionTableView.setItems(viewModel.getResearchQuestions());
     }
 
     private void initQueriesTab() {
         setupCommonPropertiesForTables(addQuery, this::addQuery, queriesColumn, queriesActionColumn);
-        setupCellFactories(queriesColumn, queriesActionColumn, viewModel::deleteQuery);
+        setupCellFactories(queriesColumn, queriesActionColumn, StudyQuery::getQuery, viewModel::deleteQuery);
         queryTableView.setItems(viewModel.getQueries());
 
-        // TODO: Keep until PR #7279 is merged
         helpIcon.setTooltip(new Tooltip(new StringJoiner("\n")
                 .add(Localization.lang("Query terms are separated by spaces."))
                 .add(Localization.lang("All query terms are joined using the logical AND, and OR operators") + ".")
@@ -254,7 +265,83 @@ public class ManageStudyDefinitionView extends BaseDialog<SlrStudyAndDirectory> 
         catalogColumn.setEditable(false);
         catalogColumn.setCellValueFactory(param -> param.getValue().nameProperty());
 
+        catalogReasonColumn.setReorderable(false);
+        catalogReasonColumn.setCellValueFactory(param -> param.getValue().reasonProperty());
+        catalogReasonColumn.setCellFactory(createEditableTextFieldCellFactory(StudyCatalogItem::reasonProperty));
+        Label catalogReasonHeader = new Label(catalogReasonColumn.getText());
+        catalogReasonHeader.setTooltip(new Tooltip(Localization.lang("Click a cell to edit the reason")));
+        catalogReasonColumn.setGraphic(catalogReasonHeader);
+        catalogReasonColumn.setText("");
+
+        catalogNativeQueryColumn.setReorderable(false);
+        catalogNativeQueryColumn.setCellValueFactory(param -> param.getValue().nativeQueryProperty());
+        catalogNativeQueryColumn.setCellFactory(createEditableTextFieldCellFactory(StudyCatalogItem::nativeQueryProperty));
+        Label catalogNativeQueryHeader = new Label(catalogNativeQueryColumn.getText());
+        catalogNativeQueryHeader.setTooltip(new Tooltip(Localization.lang("Click a cell to edit the native query")));
+        catalogNativeQueryColumn.setGraphic(catalogNativeQueryHeader);
+        catalogNativeQueryColumn.setText("");
+
         catalogTable.setItems(viewModel.getCatalogs());
+    }
+
+    private Callback<TableColumn<StudyCatalogItem, String>, TableCell<StudyCatalogItem, String>> createEditableTextFieldCellFactory(
+            Function<StudyCatalogItem, StringProperty> propertyExtractor) {
+        return _ -> {
+            TextField textField = new TextField();
+            TableCell<StudyCatalogItem, String> cell = new TableCell<>() {
+                @Override
+                protected void updateItem(String item, boolean empty) {
+                    super.updateItem(item, empty);
+                    if (empty) {
+                        setGraphic(null);
+                    } else {
+                        textField.setText(item == null ? "" : item);
+                        // Values of disabled catalogs are not saved
+                        textField.disableProperty().bind(getTableView().getItems().get(getIndex()).enabledProperty().not());
+                        setGraphic(textField);
+                    }
+                }
+            };
+            textField.focusedProperty().addListener((_, _, isNowFocused) -> {
+                if (!isNowFocused) {
+                    TableView<StudyCatalogItem> tableView = cell.getTableView();
+                    int index = cell.getIndex();
+                    if (tableView != null && index >= 0 && index < tableView.getItems().size()) {
+                        propertyExtractor.apply(tableView.getItems().get(index)).setValue(textField.getText());
+                    }
+                }
+            });
+            textField.setOnAction(_ -> cell.getTableView().requestFocus());
+            return cell;
+        };
+    }
+
+    private void initValidationBindings() {
+        // Header label
+        validationHeaderLabel.textProperty().bind(viewModel.validationHeaderMessageProperty());
+        validationHeaderLabel.visibleProperty().bind(Bindings.isNotEmpty(viewModel.validationHeaderMessageProperty()));
+        validationHeaderLabel.managedProperty().bind(validationHeaderLabel.visibleProperty());
+
+        // Specific validation messages
+        titleValidationLabel.textProperty().bind(viewModel.titleValidationMessageProperty());
+        titleValidationLabel.visibleProperty().bind(Bindings.isNotEmpty(viewModel.titleValidationMessageProperty()));
+        titleValidationLabel.managedProperty().bind(titleValidationLabel.visibleProperty());
+
+        authorsValidationLabel.textProperty().bind(viewModel.authorsValidationMessageProperty());
+        authorsValidationLabel.visibleProperty().bind(Bindings.isNotEmpty(viewModel.authorsValidationMessageProperty()));
+        authorsValidationLabel.managedProperty().bind(authorsValidationLabel.visibleProperty());
+
+        questionsValidationLabel.textProperty().bind(viewModel.questionsValidationMessageProperty());
+        questionsValidationLabel.visibleProperty().bind(Bindings.isNotEmpty(viewModel.questionsValidationMessageProperty()));
+        questionsValidationLabel.managedProperty().bind(questionsValidationLabel.visibleProperty());
+
+        queriesValidationLabel.textProperty().bind(viewModel.queriesValidationMessageProperty());
+        queriesValidationLabel.visibleProperty().bind(Bindings.isNotEmpty(viewModel.queriesValidationMessageProperty()));
+        queriesValidationLabel.managedProperty().bind(queriesValidationLabel.visibleProperty());
+
+        catalogsValidationLabel.textProperty().bind(viewModel.catalogsValidationMessageProperty());
+        catalogsValidationLabel.visibleProperty().bind(Bindings.isNotEmpty(viewModel.catalogsValidationMessageProperty()));
+        catalogsValidationLabel.managedProperty().bind(catalogsValidationLabel.visibleProperty());
     }
 
     private void setupCommonPropertiesForTables(Node addControl,
@@ -273,16 +360,26 @@ public class ManageStudyDefinitionView extends BaseDialog<SlrStudyAndDirectory> 
         actionColumn.setResizable(false);
     }
 
-    private void setupCellFactories(TableColumn<String, String> contentColumn,
-                                    TableColumn<String, String> actionColumn,
-                                    Consumer<String> removeAction) {
-        contentColumn.setCellValueFactory(param -> new SimpleStringProperty(param.getValue()));
-        actionColumn.setCellValueFactory(param -> new SimpleStringProperty(param.getValue()));
-        new ValueTableCellFactory<String, String>()
-                .withGraphic(item -> IconTheme.JabRefIcons.DELETE_ENTRY.getGraphicNode())
-                .withTooltip(name -> Localization.lang("Remove"))
-                .withOnMouseClickedEvent(item -> evt ->
-                        removeAction.accept(item))
+    @FXML
+    private void shareOnSearchRxiv() {
+        viewModel.shareOnSearchRxiv(pathToStudyDataDirectory, getDialogPane().getScene().getWindow());
+    }
+
+    /// Generic over the row type so that all three columns (authors, research questions, queries)
+    /// can share the same delete button setup. `displayExtractor` pulls the display string
+    /// from each row - [Function#identity()] for the `String` columns (authors and
+    /// questions), [org.jabref.model.study.StudyQuery#getQuery()] for the queries column.
+    private <T> void setupCellFactories(TableColumn<T, String> contentColumn,
+                                        TableColumn<T, String> actionColumn,
+                                        Function<T, String> displayExtractor,
+                                        Consumer<T> removeAction) {
+        contentColumn.setCellValueFactory(param -> new SimpleStringProperty(displayExtractor.apply(param.getValue())));
+        actionColumn.setCellValueFactory(param -> new SimpleStringProperty(displayExtractor.apply(param.getValue())));
+        new ValueTableCellFactory<T, String>()
+                .withGraphic(_ -> IconTheme.JabRefIcons.DELETE_ENTRY.getGraphicNode())
+                .withTooltip(_ -> Localization.lang("Remove"))
+                .withOnMouseClickedEvent((rowItem, _) -> _ ->
+                        removeAction.accept(rowItem))
                 .install(actionColumn);
     }
 
@@ -310,7 +407,7 @@ public class ManageStudyDefinitionView extends BaseDialog<SlrStudyAndDirectory> 
                 .withInitialDirectory(pathToStudyDataDirectory)
                 .build();
 
-        Optional<Path> selectedDirectoryOptional = dialogService.showDirectorySelectionDialog(directoryDialogConfiguration);
+        Optional<Path> selectedDirectoryOptional = dialogService.showDirectorySelectionDialog(directoryDialogConfiguration, getDialogPane().getScene().getWindow());
         selectedDirectoryOptional.ifPresent(selectedDirectory -> {
             viewModel.setStudyDirectory(Optional.of(selectedDirectory));
             updateDirectoryWarning(selectedDirectory);

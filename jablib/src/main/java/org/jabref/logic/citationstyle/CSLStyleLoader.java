@@ -2,23 +2,24 @@ package org.jabref.logic.citationstyle;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 
 import org.jabref.logic.openoffice.OpenOfficePreferences;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 
-/**
- * Manages the loading of CitationStyles from both internal resources and external files.
- */
-public class CSLStyleLoader {
+/// Manages the loading of CitationStyles from both internal resources and external files.
+public record CSLStyleLoader(
+        OpenOfficePreferences openOfficePreferences) {
     public static final String DEFAULT_STYLE = "ieee.csl";
 
     private static final String STYLES_ROOT = "/csl-styles";
@@ -26,38 +27,39 @@ public class CSLStyleLoader {
     private static final List<CitationStyle> INTERNAL_STYLES = new ArrayList<>();
     private static final List<CitationStyle> EXTERNAL_STYLES = new ArrayList<>();
 
+    /// Keys written by `CitationStyleCatalogGenerator#generateCatalog`. Keep in sync when adding style metadata.
+    private static final List<String> CATALOG_KEYS = List.of(
+            "path", "title", "styleId", "styleClass", "shortTitle",
+            "isNumeric", "hasBibliography", "hasBibliographySortOrder", "usesHangingIndent");
+
+    /// Placeholder returned when even the default style cannot be loaded. Not backed by a CSL source.
+    private static final CitationStyle EMPTY_STYLE = new CitationStyle("", "", "", "Empty", "Empty", false, false, false, false, "", true);
+
     private static final Logger LOGGER = LoggerFactory.getLogger(CSLStyleLoader.class);
 
-    private final OpenOfficePreferences openOfficePreferences;
-
-    public CSLStyleLoader(OpenOfficePreferences openOfficePreferences) {
-        this.openOfficePreferences = Objects.requireNonNull(openOfficePreferences);
+    public CSLStyleLoader(@NonNull OpenOfficePreferences openOfficePreferences) {
+        this.openOfficePreferences = openOfficePreferences;
         loadExternalStyles();
     }
 
-    /**
-     * Returns a list of all available citation styles (both internal and external).
-     */
+    /// Returns an unmodifiable snapshot of all available citation styles, with internal styles before external styles.
     public static List<CitationStyle> getStyles() {
-        List<CitationStyle> result = new ArrayList<>(INTERNAL_STYLES);
+        List<CitationStyle> result = new ArrayList<>(getInternalStyles());
         result.addAll(EXTERNAL_STYLES);
-        return result;
+        return List.copyOf(result);
     }
 
-    /**
-     * Returns the default citation style which is currently set to {@link CSLStyleLoader#DEFAULT_STYLE}.
-     */
+    /// Returns the default citation style which is currently set to [CSLStyleLoader#DEFAULT_STYLE].
     public static CitationStyle getDefaultStyle() {
         return INTERNAL_STYLES.stream()
                               .filter(style -> DEFAULT_STYLE.equals(style.getFilePath()))
                               .findFirst()
                               .orElseGet(() -> CSLStyleUtils.createCitationStyleFromFile(DEFAULT_STYLE)
-                                                            .orElse(new CitationStyle("", "Empty", false, false, false, "", true)));
+                                                            .orElse(EMPTY_STYLE));
     }
 
-    /**
-     * Loads the internal (built-in) CSL styles from the catalog generated at build-time.
-     */
+    /// Loads the internal (built-in) CSL styles from the catalog generated at build-time.
+    // [impl->req~ux.citation-styles.lazy-source-loading~1]
     public static void loadInternalStyles() {
         INTERNAL_STYLES.clear();
 
@@ -73,27 +75,42 @@ public class CSLStyleLoader {
                     });
 
             if (!styleInfoList.isEmpty()) {
-                int styleCount = styleInfoList.size();
-                for (Map<String, Object> info : styleInfoList) {
-                    String path = (String) info.get("path");
-                    String title = (String) info.get("title");
-                    boolean isNumeric = (boolean) info.get("isNumeric");
-                    boolean hasBibliography = (boolean) info.get("hasBibliography");
-                    boolean usesHangingIndent = (boolean) info.get("usesHangingIndent");
+                findMissingCatalogKeys(styleInfoList.getFirst())
+                        .forEach(key -> LOGGER.error("Citation style catalog has no '{}' entry. Please execute './gradlew jablib:clean jablib:build' to update the citation style cache.", key));
 
-                    // We use these metadata and just load the content instead of re-parsing for them
-                    try (InputStream styleStream = CSLStyleLoader.class.getResourceAsStream(STYLES_ROOT + "/" + path)) {
-                        if (styleStream != null) {
-                            String source = new String(styleStream.readAllBytes());
-                            CitationStyle style = new CitationStyle(path, title, isNumeric, hasBibliography, usesHangingIndent, source, true);
-                            INTERNAL_STYLES.add(style);
-                        }
-                    } catch (IOException e) {
-                        LOGGER.error("Error loading style file: {}", path, e);
-                        styleCount--;
+                for (Map<String, Object> info : styleInfoList) {
+                    @NonNull
+                    String path = (String) info.get("path");
+                    @NonNull
+                    String title = (String) info.get("title");
+                    @NonNull
+                    String styleId = Optional.ofNullable((String) info.get("styleId")).orElse("");
+                    @NonNull
+                    String styleClass = Optional.ofNullable((String) info.get("styleClass")).orElse("");
+                    @Nullable
+                    String shortTitle = (String) info.get("shortTitle");
+                    if (shortTitle == null) {
+                        shortTitle = title;
                     }
+                    boolean isNumeric = Boolean.TRUE.equals(info.get("isNumeric"));
+                    boolean hasBibliography = Boolean.TRUE.equals(info.get("hasBibliography"));
+                    boolean hasBibliographySortOrder = Boolean.TRUE.equals(info.get("hasBibliographySortOrder"));
+                    boolean usesHangingIndent = Boolean.TRUE.equals(info.get("usesHangingIndent"));
+
+                    CitationStyle style = new CitationStyle(
+                            path,
+                            styleId,
+                            styleClass,
+                            title, shortTitle,
+                            isNumeric,
+                            hasBibliography,
+                            hasBibliographySortOrder,
+                            usesHangingIndent,
+                            () -> loadInternalStyleSource(path),
+                            true);
+                    INTERNAL_STYLES.add(style);
                 }
-                LOGGER.info("Loaded {} CSL styles", styleCount);
+                LOGGER.debug("Loaded {} CSL style metadata entries", INTERNAL_STYLES.size());
             } else {
                 LOGGER.error("Citation style catalog is empty");
             }
@@ -102,9 +119,26 @@ public class CSLStyleLoader {
         }
     }
 
-    /**
-     * Loads external CSL styles from the preferences.
-     */
+    private static String loadInternalStyleSource(String path) {
+        try (InputStream styleStream = CSLStyleLoader.class.getResourceAsStream(STYLES_ROOT + "/" + path)) {
+            if (styleStream instanceof InputStream inputStream) {
+                return new String(inputStream.readAllBytes(), StandardCharsets.UTF_8);
+            }
+            LOGGER.error("Could not find style file: {}", path);
+            return "";
+        } catch (IOException e) {
+            LOGGER.error("Error loading style file: {}", path, e);
+            return "";
+        }
+    }
+
+    static List<String> findMissingCatalogKeys(Map<String, Object> info) {
+        return CATALOG_KEYS.stream()
+                           .filter(key -> !info.containsKey(key))
+                           .toList();
+    }
+
+    /// Loads external CSL styles from the preferences.
     private void loadExternalStyles() {
         EXTERNAL_STYLES.clear();
 
@@ -115,29 +149,25 @@ public class CSLStyleLoader {
         }
     }
 
-    /**
-     * Adds a new external CSL style if it's valid.
-     *
-     * @return Optional containing the added CitationStyle if valid, empty otherwise
-     */
-    public Optional<CitationStyle> addStyleIfValid(String stylePath) {
-        Objects.requireNonNull(stylePath);
-
-        Optional<CitationStyle> newStyleOptional = CSLStyleUtils.createCitationStyleFromFile(stylePath);
-        if (newStyleOptional.isPresent()) {
-            CitationStyle newStyle = newStyleOptional.get();
-
-            EXTERNAL_STYLES.add(newStyle);
-            storeExternalStyles();
-            return newStyleOptional;
+    /// Adds a new external CSL style unless it is internal or duplicates an existing title or nonblank short title.
+    ///
+    /// @return true if the style was added, false otherwise
+    public boolean addExternalStyle(@NonNull CitationStyle citationStyle) {
+        if (citationStyle.isInternalStyle()) {
+            return false;
         }
-
-        return Optional.empty();
+        boolean duplicate = getStyles().stream()
+                                       .anyMatch(style -> style.getTitle().equals(citationStyle.getTitle())
+                                               || (!citationStyle.getShortTitle().isBlank() && style.getShortTitle().equals(citationStyle.getShortTitle())));
+        if (duplicate) {
+            return false;
+        }
+        EXTERNAL_STYLES.add(citationStyle);
+        storeExternalStyles();
+        return true;
     }
 
-    /**
-     * Stores the current list of external styles to preferences.
-     */
+    /// Stores the current list of external styles to preferences.
     private void storeExternalStyles() {
         List<String> stylePaths = EXTERNAL_STYLES.stream()
                                                  .map(CitationStyle::getPath)
@@ -145,19 +175,15 @@ public class CSLStyleLoader {
         openOfficePreferences.setExternalCslStyles(stylePaths);
     }
 
-    /**
-     * Removes a style from the external styles list.
-     *
-     * @return true if the style was removed, false otherwise
-     */
-    public boolean removeStyle(CitationStyle style) {
-        Objects.requireNonNull(style);
-        if (!style.isInternalStyle()) {
-            boolean result = EXTERNAL_STYLES.remove(style);
-            storeExternalStyles();
-            return result;
+    /// Removes a style from the external styles list.
+    ///
+    /// @return true if the style was removed, false otherwise
+    public boolean removeStyle(@NonNull CitationStyle style) {
+        if (style.isInternalStyle() || !EXTERNAL_STYLES.remove(style)) {
+            return false;
         }
-        return false;
+        storeExternalStyles();
+        return true;
     }
 
     public static List<CitationStyle> getInternalStyles() {

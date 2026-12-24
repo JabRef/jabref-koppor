@@ -2,15 +2,18 @@ package org.jabref.logic.citationstyle;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.SequencedCollection;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.jabref.logic.formatter.bibtexfields.RemoveNewlinesFormatter;
 import org.jabref.logic.integrity.PagesChecker;
+import org.jabref.model.database.BibDatabase;
 import org.jabref.model.database.BibDatabaseContext;
 import org.jabref.model.database.BibDatabaseMode;
 import org.jabref.model.entry.BibEntry;
@@ -30,10 +33,8 @@ import org.jbibtex.BibTeXEntry;
 import org.jbibtex.DigitStringValue;
 import org.jbibtex.Key;
 
-/**
- * Custom {@link ItemDataProvider} that allows to set the data so that we don't have to instantiate a new CSL object
- * every time.
- */
+/// Custom [ItemDataProvider] that allows to set the data so that we don't have to instantiate a new CSL object
+/// every time.
 public class JabRefItemDataProvider implements ItemDataProvider {
 
     private static final BibTeXConverter BIBTEX_CONVERTER = new BibTeXConverter();
@@ -50,57 +51,54 @@ public class JabRefItemDataProvider implements ItemDataProvider {
         stringJsonBuilderFactory = new StringJsonBuilderFactory();
     }
 
-    /**
-     * Converts the {@link BibEntry} into {@link CSLItemData}.
-     *
-     * <br>
-     * <table>
-     * <thead>
-     * <tr>
-     * <th style="text-align:left">BibTeX</th>
-     * <th style="text-align:left">BibLaTeX</th>
-     * <th style="text-align:left">EntryPreview/CSL</th>
-     * <th style="text-align:left">proposed logic, conditions and info</th>
-     * </tr>
-     * </thead>
-     * <tbody>
-     * <tr>
-     * <td style="text-align:left">volume</td>
-     * <td style="text-align:left">volume</td>
-     * <td style="text-align:left">volume</td>
-     * <td style="text-align:left"></td>
-     * </tr>
-     * <tr>
-     * <td style="text-align:left">number</td>
-     * <td style="text-align:left">issue</td>
-     * <td style="text-align:left">issue</td>
-     * <td style="text-align:left">For conversion to CSL or BibTeX: BibLaTeX <code>number</code> takes priority and supersedes BibLaTeX <code>issue</code></td>
-     * </tr>
-     * <tr>
-     * <td style="text-align:left">number</td>
-     * <td style="text-align:left">number</td>
-     * <td style="text-align:left">issue</td>
-     * <td style="text-align:left">same as above</td>
-     * </tr>
-     * <tr>
-     * <td style="text-align:left">pages</td>
-     * <td style="text-align:left">eid</td>
-     * <td style="text-align:left">number</td>
-     * <td style="text-align:left">Some journals put the article-number (= eid) into the pages field. If BibLaTeX <code>eid</code> exists, provide csl <code>number</code> to the style. If <code>pages</code> exists, provide csl <code>page</code>.  If <code>eid</code> WITHIN the <code>pages</code> field exists, detect the eid and provide csl <code>number</code>. If both <code>eid</code> and <code>pages</code> exists, ideally provide both csl <code>number</code> and csl <code>page</code>. Ideally the citationstyle should be able to flexibly choose the rendering.</td>
-     * </tr>
-     * <tr>
-     * <td style="text-align:left">pages</td>
-     * <td style="text-align:left">pages</td>
-     * <td style="text-align:left">page</td>
-     * <td style="text-align:left">same as above</td>
-     * </tr>
-     * </tbody>
-     * </table>
-     */
+    /// Converts the [BibEntry] into [CSLItemData].
+    ///
+    /// <table>
+    /// <thead>
+    /// <tr>
+    /// <th style="text-align:left">BibTeX</th>
+    /// <th style="text-align:left">BibLaTeX</th>
+    /// <th style="text-align:left">EntryPreview/CSL</th>
+    /// <th style="text-align:left">proposed logic, conditions and info</th>
+    /// </tr>
+    /// </thead>
+    /// <tbody>
+    /// <tr>
+    /// <td style="text-align:left">volume</td>
+    /// <td style="text-align:left">volume</td>
+    /// <td style="text-align:left">volume</td>
+    /// <td style="text-align:left"></td>
+    /// </tr>
+    /// <tr>
+    /// <td style="text-align:left">number</td>
+    /// <td style="text-align:left">issue</td>
+    /// <td style="text-align:left">issue</td>
+    /// <td style="text-align:left">For conversion to CSL or BibTeX: BibLaTeX `number` takes priority and supersedes BibLaTeX `issue`</td>
+    /// </tr>
+    /// <tr>
+    /// <td style="text-align:left">number</td>
+    /// <td style="text-align:left">number</td>
+    /// <td style="text-align:left">issue</td>
+    /// <td style="text-align:left">same as above</td>
+    /// </tr>
+    /// <tr>
+    /// <td style="text-align:left">pages</td>
+    /// <td style="text-align:left">eid</td>
+    /// <td style="text-align:left">number</td>
+    /// <td style="text-align:left">Some journals put the article-number (= eid) into the pages field. If BibLaTeX `eid` exists, provide csl `number` to the style. If `pages` exists, provide csl `page`.  If `eid` WITHIN the `pages` field exists, detect the eid and provide csl `number`. If both `eid` and `pages` exists, ideally provide both csl `number` and csl `page`. Ideally the citationstyle should be able to flexibly choose the rendering.</td>
+    /// </tr>
+    /// <tr>
+    /// <td style="text-align:left">pages</td>
+    /// <td style="text-align:left">pages</td>
+    /// <td style="text-align:left">page</td>
+    /// <td style="text-align:left">same as above</td>
+    /// </tr>
+    /// </tbody>
+    /// </table>
     private CSLItemData bibEntryToCSLItemData(BibEntry originalBibEntry, BibDatabaseContext bibDatabaseContext, BibEntryTypesManager entryTypesManager) {
         // We need to make a deep copy, because we modify the entry according to the logic presented at
         // https://github.com/JabRef/jabref/issues/8372#issuecomment-1014941935
-        BibEntry bibEntry = (BibEntry) originalBibEntry.clone();
+        BibEntry bibEntry = new BibEntry(originalBibEntry);
         String citeKey = bibEntry.getCitationKey().orElse("");
         BibTeXEntry bibTeXEntry = new BibTeXEntry(new Key(bibEntry.getType().getName()), new Key(citeKey));
 
@@ -108,6 +106,8 @@ public class JabRefItemDataProvider implements ItemDataProvider {
         RemoveNewlinesFormatter removeNewlinesFormatter = new RemoveNewlinesFormatter();
 
         Optional<BibEntryType> entryType = entryTypesManager.enrich(bibEntry.getType(), bibDatabaseContext.getMode());
+        BibDatabase database = bibDatabaseContext.getDatabase();
+        Set<Field> clearedFields = new HashSet<>();
 
         if (bibEntry.getType().equals(StandardEntryType.Article)) {
             // Patch bibEntry to contain the right BibTeX (not BibLaTeX) fields
@@ -115,35 +115,43 @@ public class JabRefItemDataProvider implements ItemDataProvider {
             // See BibTeXConverter
             if (bibDatabaseContext.isBiblatexMode()) {
                 // Map "number" to CSL "issue", unless no number exists
-                Optional<String> numberField = bibEntry.getField(StandardField.NUMBER);
+                Optional<String> numberField = bibEntry.getResolvedFieldOrAlias(StandardField.NUMBER, database);
                 numberField.ifPresent(number -> {
                             bibEntry.setField(StandardField.ISSUE, number);
                             bibEntry.clearField(StandardField.NUMBER);
+                            clearedFields.add(StandardField.NUMBER);
                         }
                 );
 
-                bibEntry.getField(StandardField.EID).ifPresent(eid -> {
-                    if (!bibEntry.hasField(StandardField.NUMBER)) {
+                bibEntry.getResolvedFieldOrAlias(StandardField.EID, database).ifPresent(eid -> {
+                    boolean hasNumber = !clearedFields.contains(StandardField.NUMBER)
+                            && bibEntry.getResolvedFieldOrAlias(StandardField.NUMBER, database).isPresent();
+                    if (!hasNumber) {
                         bibEntry.setField(StandardField.NUMBER, eid);
+                        clearedFields.remove(StandardField.NUMBER);
                         bibEntry.clearField(StandardField.EID);
+                        clearedFields.add(StandardField.EID);
                     }
                 });
             } else {
                 // BibTeX mode
-                bibEntry.getField(StandardField.NUMBER).ifPresent(number -> {
+                bibEntry.getResolvedFieldOrAlias(StandardField.NUMBER, database).ifPresent(number -> {
                     bibEntry.setField(StandardField.ISSUE, number);
                     bibEntry.clearField(StandardField.NUMBER);
+                    clearedFields.add(StandardField.NUMBER);
                 });
-                bibEntry.getField(StandardField.PAGES).ifPresent(pages -> {
+                bibEntry.getResolvedFieldOrAlias(StandardField.PAGES, database).ifPresent(pages -> {
                     if (pages.toLowerCase(Locale.ROOT).startsWith("article ")) {
                         pages = pages.substring("Article ".length());
                         bibEntry.setField(StandardField.NUMBER, pages);
+                        clearedFields.remove(StandardField.NUMBER);
                     }
                 });
-                bibEntry.getField(StandardField.EID).ifPresent(eid -> {
-                    if (!bibEntry.hasField(StandardField.PAGES)) {
+                bibEntry.getResolvedFieldOrAlias(StandardField.EID, database).ifPresent(eid -> {
+                    if (bibEntry.getResolvedFieldOrAlias(StandardField.PAGES, database).isEmpty()) {
                         bibEntry.setField(StandardField.PAGES, eid);
                         bibEntry.clearField(StandardField.EID);
+                        clearedFields.add(StandardField.EID);
                     }
                 });
             }
@@ -157,7 +165,10 @@ public class JabRefItemDataProvider implements ItemDataProvider {
             fields = bibEntry.getFields();
         }
         for (Field key : fields) {
-            bibEntry.getResolvedFieldOrAlias(key, bibDatabaseContext.getDatabase())
+            if (clearedFields.contains(key)) {
+                continue;
+            }
+            bibEntry.getResolvedFieldOrAlias(key, database)
                     .map(removeNewlinesFormatter::format)
                     .map(LatexToUnicodeAdapter::format)
                     .ifPresent(value -> {
@@ -171,9 +182,7 @@ public class JabRefItemDataProvider implements ItemDataProvider {
         return BIBTEX_CONVERTER.toItemData(bibTeXEntry);
     }
 
-    /**
-     * Fills the data with all entries in given bibDatabaseContext
-     */
+    /// Fills the data with all entries in given bibDatabaseContext
     public void setData(BibDatabaseContext bibDatabaseContext, BibEntryTypesManager entryTypesManager) {
         this.setData(bibDatabaseContext.getEntries(), bibDatabaseContext, entryTypesManager);
     }
@@ -206,13 +215,16 @@ public class JabRefItemDataProvider implements ItemDataProvider {
                    .toList();
     }
 
+    public String toJson(BibEntry entry, BibDatabaseContext bibDatabaseContext, BibEntryTypesManager entryTypesManager) {
+        CSLItemData itemData = bibEntryToCSLItemData(entry, bibDatabaseContext, entryTypesManager);
+        return (String) itemData.toJson(stringJsonBuilderFactory.createJsonBuilder());
+    }
+
     public String toJson() {
         List<BibEntry> entries = bibDatabaseContext.getEntries();
         this.setData(entries, bibDatabaseContext, entryTypesManager);
         return entries.stream()
-                      .map(entry -> bibEntryToCSLItemData(entry, bibDatabaseContext, entryTypesManager))
-                      .map(item -> item.toJson(stringJsonBuilderFactory.createJsonBuilder()))
-                      .map(String.class::cast)
+                      .map(entry -> toJson(entry, bibDatabaseContext, entryTypesManager))
                       .collect(Collectors.joining(",", "[", "]"));
     }
 }

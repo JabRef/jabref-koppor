@@ -10,7 +10,7 @@ import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.field.StandardField;
 import org.jabref.model.entry.field.UnknownField;
 import org.jabref.model.entry.types.StandardEntryType;
-import org.jabref.testutils.category.FetcherTest;
+import org.jabref.support.ExternalServicesTest;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Disabled;
@@ -22,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
 
 @Disabled
-@FetcherTest
+@ExternalServicesTest
 class EbookDeIsbnFetcherTest extends AbstractIsbnFetcherTest {
 
     @BeforeEach
@@ -80,10 +80,8 @@ class EbookDeIsbnFetcherTest extends AbstractIsbnFetcherTest {
         assertEquals(Optional.of(bibEntry), fetchedEntry);
     }
 
-    /**
-     * This test searches for a valid ISBN. See https://www.amazon.de/dp/3728128155/?tag=jabref-21 However, this ISBN is
-     * not available on ebook.de.
-     */
+    /// This test searches for a valid ISBN. See https://www.amazon.de/dp/3728128155/?tag=jabref-21 However, this ISBN is
+    /// not available on ebook.de.
     @Test
     void searchForValidButNotFoundISBN() {
         assertThrows(FetcherClientException.class, () -> fetcher.performSearchById("3728128155"));

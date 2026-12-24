@@ -10,18 +10,16 @@ import org.jabref.model.entry.BibEntry;
 import org.jabref.model.search.SearchFlags;
 import org.jabref.model.search.query.SearchQuery;
 
-import io.github.adr.linked.ADR;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
- * This group matches entries by a complex search pattern, which might include conditions about the values of
- * multiple fields.
- */
+/// This group matches entries by a complex search pattern, which might include conditions about the values of
+/// multiple fields.
 public class SearchGroup extends AbstractGroup {
     private static final Logger LOGGER = LoggerFactory.getLogger(SearchGroup.class);
 
-    @ADR(38)
+    // [impl->adr~use-entryid-for-bibentries~1]
     private final Set<String> matchedEntries = new HashSet<>();
 
     private SearchQuery searchQuery;
@@ -31,10 +29,8 @@ public class SearchGroup extends AbstractGroup {
         this.searchQuery = new SearchQuery(searchExpression, searchFlags);
     }
 
-    /**
-     * Used by {@link org.jabref.gui.importer.actions.SearchGroupsMigrationAction} to update the search expression.
-     * <em>Do not use otherwise</em>.
-     */
+    /// Used by the search group syntax migration (`org.jabref.migrations.ConvertSearchGroupSyntax` in jabgui) to update the search expression.
+    /// *Do not use otherwise*.
     public void setSearchExpression(String searchExpression) {
         LOGGER.debug("Setting search expression {}", searchExpression);
         this.searchQuery = new SearchQuery(searchExpression, searchQuery.getSearchFlags());
@@ -66,7 +62,7 @@ public class SearchGroup extends AbstractGroup {
     }
 
     @Override
-    public boolean equals(Object o) {
+    public boolean equals(@Nullable Object o) {
         if (this == o) {
             return true;
         }
@@ -74,9 +70,9 @@ public class SearchGroup extends AbstractGroup {
             return false;
         }
         return Objects.equals(getName(), other.getName())
-               && Objects.equals(getHierarchicalContext(), other.getHierarchicalContext())
-               && Objects.equals(getSearchExpression(), other.getSearchExpression())
-               && Objects.equals(getSearchFlags(), other.getSearchFlags());
+                && Objects.equals(getHierarchicalContext(), other.getHierarchicalContext())
+                && Objects.equals(getSearchExpression(), other.getSearchExpression())
+                && Objects.equals(getSearchFlags(), other.getSearchFlags());
     }
 
     @Override
@@ -92,7 +88,7 @@ public class SearchGroup extends AbstractGroup {
             // this should never happen, because the constructor obviously
             // succeeded in creating _this_ instance!
             LOGGER.error("Internal error in SearchGroup.deepCopy(). " + "Please report this on https://github.com/JabRef/jabref/issues", t);
-            return null;
+            throw t;
         }
     }
 

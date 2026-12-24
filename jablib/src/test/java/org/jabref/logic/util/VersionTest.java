@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.Optional;
 
 import org.jabref.support.DisabledOnCIServer;
-import org.jabref.testutils.category.FetcherTest;
+import org.jabref.support.ExternalServicesTest;
 
 import org.junit.jupiter.api.Test;
 
@@ -286,6 +286,13 @@ class VersionTest {
     }
 
     @Test
+    void alphaTwoShouldBeUpdatedToAlpha3() {
+        Version alpha2 = Version.parse("6.0-alpha.2");
+        Version alpha3 = Version.parse("6.0-alpha.3");
+        assertTrue(alpha2.shouldBeUpdatedTo(alpha3));
+    }
+
+    @Test
     void betaShouldBeUpdatedToStable() {
         Version beta = Version.parse("2.8-beta");
         Version stable = Version.parse("2.8");
@@ -327,7 +334,7 @@ class VersionTest {
     }
 
     @Test
-    @FetcherTest
+    @ExternalServicesTest
     @DisabledOnCIServer("GitHub puts a low rate limit on unauthenticated calls")
     void getAllAvailableVersionsReturnsSomething() throws IOException {
         assertNotEquals(List.of(), Version.getAllAvailableVersions());

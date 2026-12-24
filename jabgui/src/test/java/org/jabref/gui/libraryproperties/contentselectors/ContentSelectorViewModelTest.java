@@ -14,6 +14,7 @@ import org.jabref.logic.l10n.Localization;
 import org.jabref.model.database.BibDatabaseContext;
 import org.jabref.model.entry.field.Field;
 import org.jabref.model.entry.field.FieldFactory;
+import org.jabref.model.entry.field.FieldTextMapper;
 import org.jabref.model.entry.field.StandardField;
 import org.jabref.model.entry.field.UnknownField;
 
@@ -35,8 +36,8 @@ class ContentSelectorViewModelTest {
     @BeforeEach
     void setUp() {
         databaseContext = new BibDatabaseContext();
-        viewModel = new ContentSelectorViewModel(databaseContext, dialogService);
-        viewModel.setValues();
+        viewModel = new ContentSelectorViewModel(dialogService);
+        viewModel.setValues(databaseContext.getMetaData());
     }
 
     @Test
@@ -87,7 +88,7 @@ class ContentSelectorViewModelTest {
         addField(testField);
 
         ListProperty<Field> fields = viewModel.getFieldNamesBackingList();
-        boolean fieldsContainTestValue = fields.stream().anyMatch(field -> "Test".equals(field.getDisplayName()));
+        boolean fieldsContainTestValue = fields.stream().anyMatch(field -> "Test".equals(FieldTextMapper.getDisplayName(field)));
 
         assertTrue(fieldsContainTestValue);
     }
@@ -122,7 +123,7 @@ class ContentSelectorViewModelTest {
         addField(testField);
         addKeyword(testField, "test1");
         addKeyword(testField, "test2");
-        viewModel.storeSettings();
+        viewModel.storeSettings(databaseContext.getMetaData());
 
         List<String> result = databaseContext.getMetaData()
                                              .getContentSelectorValuesForField(testField);
@@ -141,7 +142,8 @@ class ContentSelectorViewModelTest {
 
     private void removeKeyword(Field field, String keyword) {
         when(dialogService.showConfirmationDialogAndWait(Localization.lang("Remove keyword"),
-                Localization.lang("Are you sure you want to remove keyword: \"%0\"?", keyword)))
+                Localization.lang("Are you sure you want to remove keyword: \"%0\"?", keyword),
+                Localization.lang("Remove")))
                 .thenReturn(true);
 
         viewModel.showRemoveKeywordConfirmationDialog(field, keyword);
@@ -161,7 +163,8 @@ class ContentSelectorViewModelTest {
     private void removeField(Field field) {
         when(dialogService.showConfirmationDialogAndWait(
                 Localization.lang("Remove field name"),
-                Localization.lang("Are you sure you want to remove field name: \"%0\"?", field.getDisplayName())))
+                Localization.lang("Are you sure you want to remove field name: \"%0\"?", FieldTextMapper.getDisplayName(field)),
+                Localization.lang("Remove")))
                 .thenReturn(true);
 
         viewModel.showRemoveFieldNameConfirmationDialog(field);

@@ -13,12 +13,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class PersonNameStringConverterTest {
 
-    /** The author. **/
+    /// The author.
+    ///
     private Author author;
 
     @BeforeEach
     void setUp() {
-        // set up auhtor's name
+        // set up author's name
         author = new Author("Joseph M.", "J. M.", "", "Reagle", "Jr.");
     }
 
@@ -60,9 +61,9 @@ class PersonNameStringConverterTest {
             "TRUE, BOTH, BOTH, 'Reagle, Jr., J. M.'"
     })
     void toStringWithAutoCompletePreferences(boolean shouldAutoComplete,
-                                                 AutoCompleteFirstNameMode firstNameMode,
-                                                 AutoCompletePreferences.NameFormat nameFormat,
-                                                 String expectedResult) {
+                                             AutoCompleteFirstNameMode firstNameMode,
+                                             AutoCompletePreferences.NameFormat nameFormat,
+                                             String expectedResult) {
         AutoCompletePreferences preferences = new AutoCompletePreferences(
                 shouldAutoComplete,
                 firstNameMode,

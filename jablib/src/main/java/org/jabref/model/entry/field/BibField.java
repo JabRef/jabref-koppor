@@ -2,10 +2,12 @@ package org.jabref.model.entry.field;
 
 import java.util.Objects;
 
+import org.jspecify.annotations.Nullable;
+
 public record BibField(Field field, FieldPriority priority) implements Comparable<BibField> {
 
     @Override
-    public boolean equals(Object o) {
+    public boolean equals(@Nullable Object o) {
         if (this == o) {
             return true;
         }
@@ -23,7 +25,7 @@ public record BibField(Field field, FieldPriority priority) implements Comparabl
     @Override
     public String toString() {
         return "BibField{" +
-                "field=" + field.getDisplayName() +
+                "field=" + field.getName() +
                 ", priority=" + priority +
                 '}';
     }

@@ -1,8 +1,9 @@
 package org.jabref.gui.help;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Locale;
-import java.util.Objects;
 import java.util.stream.Collectors;
 
 import javafx.beans.property.ReadOnlyBooleanProperty;
@@ -11,15 +12,15 @@ import javafx.beans.property.ReadOnlyStringProperty;
 import javafx.beans.property.ReadOnlyStringWrapper;
 
 import org.jabref.gui.AbstractViewModel;
-import org.jabref.gui.ClipBoardManager;
 import org.jabref.gui.DialogService;
+import org.jabref.gui.clipboard.ClipBoardManager;
 import org.jabref.gui.desktop.os.NativeDesktop;
 import org.jabref.gui.preferences.GuiPreferences;
 import org.jabref.gui.util.URLs;
 import org.jabref.logic.l10n.Localization;
 import org.jabref.logic.util.BuildInfo;
 
-import com.google.common.collect.Lists;
+import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -28,27 +29,33 @@ public class AboutDialogViewModel extends AbstractViewModel {
     private final String versionInfo;
     private final ReadOnlyStringWrapper environmentInfo = new ReadOnlyStringWrapper();
     private final Logger logger = LoggerFactory.getLogger(AboutDialogViewModel.class);
-    private final ReadOnlyStringWrapper heading = new ReadOnlyStringWrapper();
+    private final ReadOnlyStringWrapper version = new ReadOnlyStringWrapper();
     private final ReadOnlyStringWrapper maintainers = new ReadOnlyStringWrapper();
     private final ReadOnlyStringWrapper license = new ReadOnlyStringWrapper();
     private final ReadOnlyBooleanWrapper isDevelopmentVersion = new ReadOnlyBooleanWrapper();
     private final DialogService dialogService;
     private final GuiPreferences preferences;
+    private final NativeDesktop nativeDesktop;
     private final ReadOnlyStringWrapper developmentVersion = new ReadOnlyStringWrapper();
     private final ClipBoardManager clipBoardManager;
 
-    public AboutDialogViewModel(DialogService dialogService, GuiPreferences preferences, ClipBoardManager clipBoardManager, BuildInfo buildInfo) {
-        this.dialogService = Objects.requireNonNull(dialogService);
-        this.preferences = Objects.requireNonNull(preferences);
-        this.clipBoardManager = Objects.requireNonNull(clipBoardManager);
-        String[] version = buildInfo.version.getFullVersion().split("--");
-        heading.set("JabRef " + version[0]);
+    public AboutDialogViewModel(@NonNull DialogService dialogService,
+                                @NonNull GuiPreferences preferences,
+                                @NonNull ClipBoardManager clipBoardManager,
+                                BuildInfo buildInfo,
+                                NativeDesktop nativeDesktop) {
+        this.dialogService = dialogService;
+        this.preferences = preferences;
+        this.nativeDesktop = nativeDesktop;
+        this.clipBoardManager = clipBoardManager;
+        String[] versionParts = buildInfo.version.getFullVersion().split("--");
+        version.set(Localization.lang("Version") + " " + versionParts[0]);
 
-        if (version.length == 1) {
+        if (versionParts.length == 1) {
             isDevelopmentVersion.set(false);
         } else {
             isDevelopmentVersion.set(true);
-            String dev = Lists.newArrayList(version).stream().filter(string -> !string.equals(version[0])).collect(
+            String dev = new ArrayList<>(Arrays.asList(versionParts)).stream().filter(string -> !string.equals(versionParts[0])).collect(
                     Collectors.joining("--"));
             developmentVersion.set(dev);
         }
@@ -90,12 +97,12 @@ public class AboutDialogViewModel extends AbstractViewModel {
         return maintainers.get();
     }
 
-    public ReadOnlyStringProperty headingProperty() {
-        return heading.getReadOnlyProperty();
+    public ReadOnlyStringProperty versionProperty() {
+        return version.getReadOnlyProperty();
     }
 
-    public String getHeading() {
-        return heading.get();
+    public String getVersion() {
+        return version.get();
     }
 
     public ReadOnlyStringProperty licenseProperty() {
@@ -123,7 +130,7 @@ public class AboutDialogViewModel extends AbstractViewModel {
         openWebsite(URLs.LIBRARIES_URL);
     }
 
-    public void openGithub() {
+    public void openGitHub() {
         openWebsite(URLs.GITHUB_URL);
     }
 
@@ -145,7 +152,7 @@ public class AboutDialogViewModel extends AbstractViewModel {
 
     private void openWebsite(String url) {
         try {
-            NativeDesktop.openBrowser(url, preferences.getExternalApplicationsPreferences());
+            nativeDesktop.openBrowser(url);
         } catch (IOException e) {
             dialogService.showErrorDialogAndWait(Localization.lang("Could not open website."), e);
             logger.error("Could not open default browser.", e);

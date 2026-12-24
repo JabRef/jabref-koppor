@@ -30,10 +30,8 @@ public class SSRNTest {
         );
     }
 
-    /**
-     * @param findInText if the input should be found when passing through "find in text"
-     * @param input the input to be checked
-     */
+    /// @param findInText if the input should be found when passing through "find in text"
+    /// @param input      the input to be checked
     @ParameterizedTest
     @MethodSource("provideTestData")
     public void acceptCorrectSSRNAbstracts(boolean findInText, String input) {
@@ -53,6 +51,11 @@ public class SSRNTest {
         Optional<SSRN> parsed = SSRN.parse("The example paper (https://ssrn.com/abstract=4904445) should be found within this text");
         assertTrue(parsed.isPresent());
         assertEquals("4904445", parsed.get().asString());
+    }
+
+    @Test
+    public void tooLargeAbstractIdIsNotParsed() {
+        assertEquals(Optional.empty(), SSRN.parse("https://ssrn.com/abstract=99999999999"));
     }
 
     @Test

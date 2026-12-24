@@ -5,12 +5,12 @@ import java.util.function.Predicate;
 import java.util.regex.Pattern;
 
 import org.jabref.logic.l10n.Localization;
+import org.jabref.logic.util.strings.StringUtil;
 import org.jabref.model.database.BibDatabaseContext;
-import org.jabref.model.strings.StringUtil;
 
 public class TitleChecker implements ValueChecker {
 
-    private static final Pattern INSIDE_CURLY_BRAKETS = Pattern.compile("\\{[^}\\{]*\\}");
+    private static final Pattern INSIDE_CURLY_BRACKETS = Pattern.compile("\\{[^}\\{]*\\}");
     private static final Pattern DELIMITERS = Pattern.compile("\\.|\\!|\\?|\\;|\\:|\\[");
     private static final Predicate<String> HAS_CAPITAL_LETTERS = Pattern.compile("[\\p{Lu}\\p{Lt}]").asPredicate();
 
@@ -20,16 +20,15 @@ public class TitleChecker implements ValueChecker {
         this.databaseContext = databaseContext;
     }
 
-    /**
-     * Algorithm:
-     * - remove everything that is in curly brackets
-     * - split the title into subtitles based on the delimiters
-     * (defined in the local variable DELIMITERS, currently . ! ? ; : [)
-     * - for each sub title:
-     * -    remove trailing whitespaces
-     * -    ignore first letter as this can always be written in caps
-     * -    check if at least one capital letter is in the subtitle
-     */
+    /// Algorithm:
+    ///
+    /// - remove everything that is in curly brackets
+    /// - split the title into subtitles based on the delimiters
+    /// (defined in the local variable DELIMITERS, currently . ! ? ; : [)
+    /// - for each sub title:
+    /// -    remove trailing whitespaces
+    /// -    ignore first letter as this can always be written in caps
+    /// -    check if at least one capital letter is in the subtitle
     @Override
     public Optional<String> checkValue(String value) {
         if (StringUtil.isBlank(value)) {
@@ -40,7 +39,7 @@ public class TitleChecker implements ValueChecker {
             return Optional.empty();
         }
 
-        String valueOnlySpacesWithinCurlyBraces = INSIDE_CURLY_BRAKETS.matcher(value).replaceAll("");
+        String valueOnlySpacesWithinCurlyBraces = INSIDE_CURLY_BRACKETS.matcher(value).replaceAll("");
 
         String[] splitTitle = DELIMITERS.split(valueOnlySpacesWithinCurlyBraces);
         for (String subTitle : splitTitle) {

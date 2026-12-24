@@ -3,7 +3,6 @@ package org.jabref.logic.importer.fetcher.isbntobibtex;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
@@ -13,21 +12,21 @@ import org.jabref.logic.importer.FetcherException;
 import org.jabref.logic.importer.IdBasedFetcher;
 import org.jabref.logic.importer.ImportFormatPreferences;
 import org.jabref.logic.importer.fetcher.AbstractIsbnFetcher;
+import org.jabref.logic.importer.fetcher.DnbFetcher;
 import org.jabref.logic.importer.fetcher.GvkFetcher;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.field.StandardField;
 import org.jabref.model.entry.identifier.ISBN;
 import org.jabref.model.util.OptionalUtil;
 
+import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
- * Fetcher to generate the Bibtex entry from an ISBN.
- * The default fetcher is the {@link OpenLibraryIsbnFetcher}.
- * If the entry is not found in the {@link OpenLibraryIsbnFetcher}.
- * Alternative fetcher can be specified with the {@link IsbnFetcher#addRetryFetcher(AbstractIsbnFetcher)} method.
- */
+/// Fetcher to generate the Bibtex entry from an ISBN.
+/// The default fetcher is the [OpenLibraryIsbnFetcher].
+/// If the entry is not found in the [OpenLibraryIsbnFetcher].
+/// Alternative fetcher can be specified with the [IsbnFetcher#addRetryFetcher(AbstractIsbnFetcher)] method.
 public class IsbnFetcher implements EntryBasedFetcher, IdBasedFetcher {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(IsbnFetcher.class);
@@ -42,6 +41,7 @@ public class IsbnFetcher implements EntryBasedFetcher, IdBasedFetcher {
         OpenLibraryIsbnFetcher openLibraryIsbnFetcher = new OpenLibraryIsbnFetcher(importFormatPreferences);
         this.gvkIsbnFetcher = new GvkFetcher(importFormatPreferences);
         this.retryIsbnFetcher = new ArrayList<>();
+        this.addRetryFetcher(new DnbFetcher(importFormatPreferences));
         this.addRetryFetcher(lobidIsbnFetcher);
         this.addRetryFetcher(openLibraryIsbnFetcher);
     }
@@ -91,7 +91,7 @@ public class IsbnFetcher implements EntryBasedFetcher, IdBasedFetcher {
     }
 
     @Override
-    public List<BibEntry> performSearch(BibEntry entry) throws FetcherException {
+    public List<BibEntry> performSearch(@NonNull BibEntry entry) throws FetcherException {
         Optional<String> isbn = entry.getField(StandardField.ISBN);
         if (isbn.isPresent()) {
             return OptionalUtil.toList(performSearchById(isbn.get()));
@@ -100,8 +100,7 @@ public class IsbnFetcher implements EntryBasedFetcher, IdBasedFetcher {
         }
     }
 
-    public IsbnFetcher addRetryFetcher(AbstractIsbnFetcher retryFetcher) {
-        Objects.requireNonNull(retryFetcher, "Please provide a valid isbn fetcher.");
+    public IsbnFetcher addRetryFetcher(@NonNull AbstractIsbnFetcher retryFetcher) {
         retryIsbnFetcher.add(retryFetcher);
         return this;
     }

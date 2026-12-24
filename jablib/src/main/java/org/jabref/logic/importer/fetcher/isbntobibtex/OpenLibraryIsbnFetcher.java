@@ -10,18 +10,20 @@ import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import org.jabref.logic.importer.AuthorListParser;
+import org.jabref.logic.importer.FetcherClientException;
+import org.jabref.logic.importer.FetcherException;
 import org.jabref.logic.importer.ImportFormatPreferences;
 import org.jabref.logic.importer.ParseException;
 import org.jabref.logic.importer.Parser;
 import org.jabref.logic.importer.fetcher.AbstractIsbnFetcher;
 import org.jabref.logic.importer.util.JsonReader;
+import org.jabref.logic.util.strings.StringUtil;
 import org.jabref.model.entry.Author;
 import org.jabref.model.entry.AuthorList;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.Date;
 import org.jabref.model.entry.field.StandardField;
 import org.jabref.model.entry.types.StandardEntryType;
-import org.jabref.model.strings.StringUtil;
 
 import kong.unirest.core.JsonNode;
 import kong.unirest.core.Unirest;
@@ -32,10 +34,8 @@ import org.apache.hc.core5.net.URIBuilder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
- * Fetcher for OpenLibrary.
- * <a href="https://openlibrary.org/dev/docs/api/books">API documentation</a>.
- */
+/// Fetcher for OpenLibrary.
+/// <a href="https://openlibrary.org/dev/docs/api/books">API documentation</a>.
 public class OpenLibraryIsbnFetcher extends AbstractIsbnFetcher {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(OpenLibraryIsbnFetcher.class);
@@ -57,6 +57,19 @@ public class OpenLibraryIsbnFetcher extends AbstractIsbnFetcher {
                 .setPathSegments("isbn", identifier + ".json")
                 .build()
                 .toURL();
+    }
+
+    @Override
+    public Optional<BibEntry> performSearchById(String identifier) throws FetcherException {
+        try {
+            return super.performSearchById(identifier);
+        } catch (FetcherClientException e) {
+            if (e.getHttpResponse().map(response -> response.statusCode() == 404).orElse(false)) {
+                LOGGER.debug("No entry found on OpenLibrary for ISBN {}", identifier, e);
+                return Optional.empty();
+            }
+            throw e;
+        }
     }
 
     @Override
@@ -146,11 +159,11 @@ public class OpenLibraryIsbnFetcher extends AbstractIsbnFetcher {
         }
 
         List<Author> authors = IntStream.range(0, works.length())
-                                          .mapToObj(works::getJSONObject)
-                                          .map(obj -> obj.getString("key"))
-                                          .map(worksLink -> BASE_URL + worksLink + ".json")
-                                          .flatMap(this::fromWorkToAuthors)
-                                          .collect(Collectors.toList());
+                                        .mapToObj(works::getJSONObject)
+                                        .map(obj -> obj.getString("key"))
+                                        .map(worksLink -> BASE_URL + worksLink + ".json")
+                                        .flatMap(this::fromWorkToAuthors)
+                                        .collect(Collectors.toList());
         return AuthorList.of(authors).getAsLastFirstNamesWithAnd(false);
     }
 

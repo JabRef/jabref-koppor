@@ -5,28 +5,31 @@ import javafx.scene.control.Tooltip;
 
 import org.jabref.gui.StateManager;
 import org.jabref.gui.entryeditor.EntryEditorTab;
+import org.jabref.gui.entryeditor.EntryEditorTabModel;
+import org.jabref.gui.preferences.GuiPreferences;
 import org.jabref.logic.l10n.Localization;
 import org.jabref.logic.pdf.FileAnnotationCache;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.field.StandardField;
 
 import com.airhacks.afterburner.views.ViewLoader;
+import com.tobiasdiez.easybind.EasyBind;
 
 public class FileAnnotationTab extends EntryEditorTab {
 
-    public static final String NAME = "File annotations";
     private final StateManager stateManager;
 
-    public FileAnnotationTab(StateManager stateManager) {
+    public FileAnnotationTab(StateManager stateManager,
+                             GuiPreferences preferences) {
         this.stateManager = stateManager;
 
-        setText(Localization.lang("File annotations"));
-        setTooltip(new Tooltip(Localization.lang("Show file annotations")));
-    }
+        // Visible only when the current entry has a linked file to annotate.
+        setContentDrivenVisibility(EasyBind.map(
+                currentEntryProperty(),
+                entry -> (entry != null) && entry.getField(StandardField.FILE).isPresent()));
 
-    @Override
-    public boolean shouldShow(BibEntry entry) {
-        return entry.getField(StandardField.FILE).isPresent();
+        setText(EntryEditorTabModel.BuiltIn.FILE_ANNOTATIONS.displayName());
+        setTooltip(new Tooltip(Localization.lang("Show file annotations")));
     }
 
     @Override

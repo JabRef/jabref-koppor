@@ -1,84 +1,29 @@
 package org.jabref.model;
 
-import java.util.Objects;
-
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.field.Field;
 
-/**
- * This class is used in the instance of a field being modified, removed or added.
- */
-public class FieldChange {
-
-    private final BibEntry entry;
-    private final Field field;
-    private final String oldValue;
-    private final String newValue;
-
-    public FieldChange(BibEntry entry, Field field, String oldValue, String newValue) {
-        this.entry = Objects.requireNonNull(entry);
-        this.field = Objects.requireNonNull(field);
-        this.oldValue = oldValue;
-        this.newValue = newValue;
-    }
-
-    public BibEntry getEntry() {
-        return this.entry;
-    }
-
-    public Field getField() {
-        return this.field;
-    }
-
-    public String getOldValue() {
-        return this.oldValue;
-    }
-
-    public String getNewValue() {
-        return this.newValue;
-    }
-
-    @Override
-    public int hashCode() {
-        return Objects.hash(entry, field, newValue, oldValue);
-    }
-
-    @Override
-    public boolean equals(Object obj) {
-        if (this == obj) {
-            return true;
-        }
-        if (obj instanceof FieldChange other) {
-            if (entry == null) {
-                if (other.entry != null) {
-                    return false;
-                }
-            } else if (!entry.equals(other.entry)) {
-                return false;
-            }
-            if (field == null) {
-                if (other.field != null) {
-                    return false;
-                }
-            } else if (!field.equals(other.field)) {
-                return false;
-            }
-            if (newValue == null) {
-                if (other.newValue != null) {
-                    return false;
-                }
-            } else if (!newValue.equals(other.newValue)) {
-                return false;
-            }
-            if (oldValue == null) {
-                return other.oldValue == null;
-            } else {
-                return oldValue.equals(other.oldValue);
-            }
-        }
-        return false;
-    }
-
+/// One field of one entry, modified, removed or added: what it held before and what it holds now.
+///
+/// Returned by everything in jablib that edits entries — cleanups, formatters, group assignment —
+/// so that a caller can report or record what happened. [org.jabref.model.undo.UndoableFieldChange]
+/// is the same four values as an undoable change, and is built from one of these.
+///
+/// Two changes are equal when they describe the same modification of equal entries — the entry is
+/// compared as [BibEntry] compares. [org.jabref.model.undo.UndoableFieldChange] deliberately does
+/// not: a step on the undo stack has to describe *that* entry object, so it compares the entry by
+/// identity. That difference is why the two are not one type.
+///
+/// An absent field is recorded as the empty string. [BibEntry] does not distinguish the two: setting
+/// a field to the empty string removes it (see [BibEntry#setField]). Using `null` as well would give
+/// one state two representations, and undo would then refuse a change because `null` does not equal
+/// the empty string.
+///
+/// @param entry    the entry whose field changed
+/// @param field    the field that changed
+/// @param oldValue what the field held before, or empty when it had no value
+/// @param newValue what the field holds now, or empty when it was removed
+public record FieldChange(BibEntry entry, Field field, String oldValue, String newValue) {
     @Override
     public String toString() {
         return "FieldChange [entry=" + entry.getCitationKey().orElse("") + ", field=" + field + ", oldValue="

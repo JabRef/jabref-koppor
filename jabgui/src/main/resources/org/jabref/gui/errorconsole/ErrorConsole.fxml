@@ -8,14 +8,14 @@
 <DialogPane prefHeight="500.0" prefWidth="1080.0"
             xmlns:fx="http://javafx.com/fxml/1" xmlns="http://javafx.com/javafx/8.0.60"
             fx:controller="org.jabref.gui.errorconsole.ErrorConsoleView"
-            id="errorConsole">
+            id="error-console" styleClass="error-console">
     <content>
-        <ListView fx:id="messagesListView" onKeyPressed="#copySelectedLogEntries" styleClass="list-content"
+        <ListView fx:id="messagesListView" onKeyPressed="#copySelectedLogEntries" styleClass="padding-0,variable-cell-size"
                   BorderPane.alignment="CENTER"/>
     </content>
     <header>
-        <Label fx:id="descriptionLabel" styleClass="info-section"
-               text="%We now give you insight into the inner workings of JabRef's internals. This information might be helpful to diagnose the root cause of a problem. Please feel free to inform the developers about an issue."
+        <Label fx:id="descriptionLabel" styleClass="info-section,h5,padding-8"
+               text="%The event log displays information regarding JabRef's internal processes. This data can be useful for debugging. If you encounter a problem, please consider reporting it to the development team."
                wrapText="true"/>
     </header>
     <buttonTypes>

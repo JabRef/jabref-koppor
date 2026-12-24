@@ -1,248 +1,137 @@
 package org.jabref.gui;
 
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 
-import javafx.beans.Observable;
-import javafx.beans.binding.Bindings;
-import javafx.beans.binding.BooleanBinding;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.IntegerProperty;
-import javafx.beans.property.ObjectProperty;
-import javafx.beans.property.SimpleBooleanProperty;
-import javafx.beans.property.SimpleIntegerProperty;
-import javafx.beans.property.SimpleObjectProperty;
-import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.StringProperty;
-import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
-import javafx.collections.ObservableMap;
-import javafx.collections.transformation.FilteredList;
 import javafx.concurrent.Task;
 import javafx.scene.Node;
 import javafx.util.Pair;
 
-import org.jabref.gui.ai.components.aichat.AiChatWindow;
-import org.jabref.gui.edit.automaticfiededitor.LastAutomaticFieldEditorEdit;
+import org.jabref.gui.ai.chat.AiGroupChatWindow;
 import org.jabref.gui.search.SearchType;
 import org.jabref.gui.sidepane.SidePaneType;
+import org.jabref.gui.undo.GuiUndoManager;
 import org.jabref.gui.util.CustomLocalDragboard;
 import org.jabref.gui.util.DialogWindowState;
-import org.jabref.gui.util.OptionalObjectProperty;
-import org.jabref.logic.search.IndexManager;
+import org.jabref.gui.walkthrough.Walkthrough;
+import org.jabref.http.SrvStateManager;
+import org.jabref.logic.search.SearchContext;
 import org.jabref.logic.util.BackgroundTask;
+import org.jabref.logic.util.OptionalObjectProperty;
 import org.jabref.model.database.BibDatabaseContext;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.groups.GroupTreeNode;
 import org.jabref.model.search.query.SearchQuery;
 
-import com.tobiasdiez.easybind.EasyBind;
 import com.tobiasdiez.easybind.EasyBinding;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.jspecify.annotations.NonNull;
 
-/**
- * This class manages the GUI-state of JabRef, including:
- *
- * <ul>
- *   <li>currently selected database</li>
- *   <li>currently selected group</li>
- *   <li>active search</li>
- *   <li>active number of search results</li>
- *   <li>focus owner</li>
- *   <li>dialog window sizes/positions</li>
- *   <li>opened AI chat window (controlled by {@link org.jabref.logic.ai.AiService})</li>
- * </ul>
- */
-public class StateManager {
+/// This class manages the GUI-state of JabRef, including:
+///
+///
+/// - currently selected database
+/// - currently selected group
+/// - active search
+/// - active number of search results
+/// - focus owner
+/// - dialog window sizes/positions
+/// - opened AI chat window (controlled by [org.jabref.logic.ai.AiService])
+///
+public interface StateManager extends SrvStateManager {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(StateManager.class);
-    private final CustomLocalDragboard localDragboard = new CustomLocalDragboard();
-    private final ObservableList<BibDatabaseContext> openDatabases = FXCollections.observableArrayList();
-    private final OptionalObjectProperty<BibDatabaseContext> activeDatabase = OptionalObjectProperty.empty();
-    private final OptionalObjectProperty<LibraryTab> activeTab = OptionalObjectProperty.empty();
-    private final ObservableList<BibEntry> selectedEntries = FXCollections.observableArrayList();
-    private final ObservableMap<String, ObservableList<GroupTreeNode>> selectedGroups = FXCollections.observableHashMap();
-    private final ObservableMap<String, IndexManager> indexManagers = FXCollections.observableHashMap();
-    private final OptionalObjectProperty<SearchQuery> activeSearchQuery = OptionalObjectProperty.empty();
-    private final OptionalObjectProperty<SearchQuery> activeGlobalSearchQuery = OptionalObjectProperty.empty();
-    private final StringProperty searchQueryProperty = new SimpleStringProperty();
-    private final IntegerProperty searchResultSize = new SimpleIntegerProperty(0);
-    private final IntegerProperty globalSearchResultSize = new SimpleIntegerProperty(0);
-    private final OptionalObjectProperty<Node> focusOwner = OptionalObjectProperty.empty();
-    private final ObservableList<Pair<BackgroundTask<?>, Task<?>>> backgroundTasksPairs = FXCollections.observableArrayList(task -> new Observable[] {task.getValue().progressProperty(), task.getValue().runningProperty()});
-    private final ObservableList<Task<?>> backgroundTasks = EasyBind.map(backgroundTasksPairs, Pair::getValue);
-    private final FilteredList<Task<?>> runningBackgroundTasks = new FilteredList<>(backgroundTasks, Task::isRunning);
-    private final BooleanBinding anyTaskRunning = Bindings.createBooleanBinding(() -> !runningBackgroundTasks.isEmpty(), runningBackgroundTasks);
-    private final EasyBinding<Boolean> anyTasksThatWillNotBeRecoveredRunning = EasyBind.reduce(backgroundTasksPairs, tasks -> tasks.anyMatch(task -> !task.getKey().willBeRecoveredAutomatically() && task.getValue().isRunning()));
-    private final EasyBinding<Double> tasksProgress = EasyBind.reduce(backgroundTasksPairs, tasks -> tasks.map(Pair::getValue).filter(Task::isRunning).mapToDouble(Task::getProgress).average().orElse(1));
-    private final ObservableMap<String, DialogWindowState> dialogWindowStates = FXCollections.observableHashMap();
-    private final ObservableList<SidePaneType> visibleSidePanes = FXCollections.observableArrayList();
-    private final ObjectProperty<LastAutomaticFieldEditorEdit> lastAutomaticFieldEditorEdit = new SimpleObjectProperty<>();
-    private final ObservableList<String> searchHistory = FXCollections.observableArrayList();
-    private final List<AiChatWindow> aiChatWindows = new ArrayList<>();
-    private final BooleanProperty editorShowing = new SimpleBooleanProperty(false);
+    ObservableList<SidePaneType> getVisibleSidePaneComponents();
 
-    public ObservableList<SidePaneType> getVisibleSidePaneComponents() {
-        return visibleSidePanes;
-    }
+    CustomLocalDragboard getLocalDragboard();
 
-    public CustomLocalDragboard getLocalDragboard() {
-        return localDragboard;
-    }
+    OptionalObjectProperty<LibraryTab> activeTabProperty();
 
-    public ObservableList<BibDatabaseContext> getOpenDatabases() {
-        return openDatabases;
-    }
+    /// The undo journal of the library `context` describes.
+    ///
+    /// Each library has its own, so a caller names the library it is recording against instead of
+    /// holding a journal handed to it when it was built. Which library that is has to be decided
+    /// where the change is made, not where the change lands: a task that finishes after the user
+    /// switched libraries still belongs to the one it ran on.
+    ///
+    /// This is where a library's journal lives, so it hands out the whole of it. A caller that only
+    /// records says so by what it declares — the parameter it passes the journal to, or
+    /// [org.jabref.gui.LibraryTab#getUndoManager], which hands its collaborators the recording half.
+    GuiUndoManager getUndoManager(BibDatabaseContext context);
 
-    public OptionalObjectProperty<BibDatabaseContext> activeDatabaseProperty() {
-        return activeDatabase;
-    }
+    /// Discards the journal of a library that is closing, with the changes it holds and the entries
+    /// those changes keep alive.
+    void removeUndoManager(BibDatabaseContext context);
 
-    public OptionalObjectProperty<LibraryTab> activeTabProperty() {
-        return activeTab;
-    }
+    OptionalObjectProperty<SearchQuery> activeSearchQuery(SearchType type);
 
-    public OptionalObjectProperty<SearchQuery> activeSearchQuery(SearchType type) {
-        return type == SearchType.NORMAL_SEARCH ? activeSearchQuery : activeGlobalSearchQuery;
-    }
+    StringProperty searchQueryProperty();
 
-    public StringProperty searchQueryProperty() {
-        return searchQueryProperty;
-    }
+    IntegerProperty searchResultSize(SearchType type);
 
-    public IntegerProperty searchResultSize(SearchType type) {
-        return type == SearchType.NORMAL_SEARCH ? searchResultSize : globalSearchResultSize;
-    }
+    void setSearchContext(BibDatabaseContext database, SearchContext searchContext);
 
-    public ObservableList<BibEntry> getSelectedEntries() {
-        return selectedEntries;
-    }
+    /// Drops the [SearchContext] of a library that is closing. It holds the search backends and the
+    /// factories that build them, and those capture the tab that created it, so leaving the
+    /// registration behind keeps the whole closed library alive.
+    void removeSearchContext(BibDatabaseContext database);
 
-    public void setSelectedEntries(List<BibEntry> newSelectedEntries) {
-        selectedEntries.setAll(newSelectedEntries);
-    }
+    void setSelectedEntries(List<BibEntry> newSelectedEntries);
 
-    public void setSelectedGroups(BibDatabaseContext context, List<GroupTreeNode> newSelectedGroups) {
-        Objects.requireNonNull(newSelectedGroups);
-        selectedGroups.computeIfAbsent(context.getUid(), k -> FXCollections.observableArrayList()).setAll(newSelectedGroups);
-    }
+    void setSelectedGroups(BibDatabaseContext context, List<GroupTreeNode> newSelectedGroups);
 
-    public ObservableList<GroupTreeNode> getSelectedGroups(BibDatabaseContext context) {
-        return selectedGroups.computeIfAbsent(context.getUid(), k -> FXCollections.observableArrayList());
-    }
+    ObservableList<GroupTreeNode> getSelectedGroups(BibDatabaseContext context);
 
-    public void clearSelectedGroups(BibDatabaseContext context) {
-        selectedGroups.computeIfAbsent(context.getUid(), k -> FXCollections.observableArrayList()).clear();
-    }
+    void clearSelectedGroups(BibDatabaseContext context);
 
-    public void setIndexManager(BibDatabaseContext database, IndexManager indexManager) {
-        indexManagers.put(database.getUid(), indexManager);
-    }
+    void setActiveDatabase(BibDatabaseContext database);
 
-    public Optional<IndexManager> getIndexManager(BibDatabaseContext database) {
-        return Optional.ofNullable(indexManagers.get(database.getUid()));
-    }
+    void replaceActiveDatabase(@NonNull BibDatabaseContext database);
 
-    public Optional<BibDatabaseContext> getActiveDatabase() {
-        return activeDatabase.get();
-    }
+    OptionalObjectProperty<Node> focusOwnerProperty();
 
-    public void setActiveDatabase(BibDatabaseContext database) {
-        if (database == null) {
-            LOGGER.info("No open database detected");
-            activeDatabaseProperty().set(Optional.empty());
-        } else {
-            activeDatabaseProperty().set(Optional.of(database));
-        }
-    }
+    Optional<Node> getFocusOwner();
 
-    public OptionalObjectProperty<Node> focusOwnerProperty() {
-        return focusOwner;
-    }
+    ObservableList<Task<?>> getBackgroundTasks();
 
-    public Optional<Node> getFocusOwner() {
-        return focusOwner.get();
-    }
+    ObservableList<Task<?>> getRunningBackgroundTasks();
 
-    public ObservableList<Task<?>> getBackgroundTasks() {
-        return backgroundTasks;
-    }
+    void addBackgroundTask(BackgroundTask<?> backgroundTask, Task<?> task);
 
-    public ObservableList<Task<?>> getRunningBackgroundTasks() {
-        return runningBackgroundTasks;
-    }
+    ObservableList<Pair<BackgroundTask<?>, Task<?>>> getRunningBackgroundTasksPairs();
 
-    public void addBackgroundTask(BackgroundTask<?> backgroundTask, Task<?> task) {
-        this.backgroundTasksPairs.addFirst(new Pair<>(backgroundTask, task));
-    }
+    EasyBinding<Boolean> getAnyTasksThatWillNotBeRecoveredRunning();
 
-    public BooleanBinding getAnyTaskRunning() {
-        return anyTaskRunning;
-    }
+    DialogWindowState getDialogWindowState(String className);
 
-    public EasyBinding<Boolean> getAnyTasksThatWillNotBeRecoveredRunning() {
-        return anyTasksThatWillNotBeRecoveredRunning;
-    }
+    void setDialogWindowState(String className, DialogWindowState state);
 
-    public EasyBinding<Double> getTasksProgress() {
-        return tasksProgress;
-    }
+    void addSearchHistory(String search);
 
-    public DialogWindowState getDialogWindowState(String className) {
-        return dialogWindowStates.get(className);
-    }
+    ObservableList<String> getWholeSearchHistory();
 
-    public void setDialogWindowState(String className, DialogWindowState state) {
-        dialogWindowStates.put(className, state);
-    }
+    List<String> getLastSearchHistory(int size);
 
-    public ObjectProperty<LastAutomaticFieldEditorEdit> lastAutomaticFieldEditorEditProperty() {
-        return lastAutomaticFieldEditorEdit;
-    }
+    void clearSearchHistory();
 
-    public void setLastAutomaticFieldEditorEdit(LastAutomaticFieldEditorEdit automaticFieldEditorEdit) {
-        lastAutomaticFieldEditorEditProperty().set(automaticFieldEditorEdit);
-    }
+    Optional<AiGroupChatWindow> getAiChatWindowForGroup(BibDatabaseContext context, String groupName);
 
-    public List<String> collectAllDatabasePaths() {
-        List<String> list = new ArrayList<>();
-        getOpenDatabases().stream()
-                          .map(BibDatabaseContext::getDatabasePath)
-                          .forEachOrdered(pathOptional -> pathOptional.ifPresentOrElse(
-                                  path -> list.add(path.toAbsolutePath().toString()),
-                                  () -> list.add("")));
-        return list;
-    }
+    void setAiChatWindowForGroup(BibDatabaseContext context, String groupName, AiGroupChatWindow aiGroupChatWindow);
 
-    public void addSearchHistory(String search) {
-        searchHistory.remove(search);
-        searchHistory.add(search);
-    }
+    void removeAiChatWindowForGroup(BibDatabaseContext context, String groupName);
 
-    public ObservableList<String> getWholeSearchHistory() {
-        return searchHistory;
-    }
+    /// Closes the group chat windows of a library that is closing and releases their registrations.
+    void closeAiChatWindows(BibDatabaseContext context);
 
-    public List<String> getLastSearchHistory(int size) {
-        int sizeSearches = searchHistory.size();
-        if (size < sizeSearches) {
-            return searchHistory.subList(sizeSearches - size, sizeSearches);
-        }
-        return searchHistory;
-    }
+    BooleanProperty getEditorShowing();
 
-    public void clearSearchHistory() {
-        searchHistory.clear();
-    }
+    void setActiveWalkthrough(Walkthrough walkthrough);
 
-    public List<AiChatWindow> getAiChatWindows() {
-        return aiChatWindows;
-    }
+    Optional<Walkthrough> getActiveWalkthrough();
 
-    public BooleanProperty getEditorShowing() {
-        return editorShowing;
-    }
+    BooleanProperty canGoBackProperty();
+
+    BooleanProperty canGoForwardProperty();
 }

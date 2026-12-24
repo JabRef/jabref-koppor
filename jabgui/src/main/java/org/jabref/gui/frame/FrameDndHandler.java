@@ -21,6 +21,7 @@ import org.jabref.gui.StateManager;
 import org.jabref.gui.importer.actions.OpenDatabaseAction;
 import org.jabref.logic.l10n.Localization;
 import org.jabref.logic.util.io.FileUtil;
+import org.jabref.model.database.BibDatabaseContext;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.groups.GroupTreeNode;
 
@@ -63,12 +64,12 @@ public class FrameDndHandler {
                 // drag'n'drop on tabs covered dnd on tabbedPane, so dnd on tabs should contain all dnds on tabbedPane
                 for (Node destinationTabNode : tabPane.lookupAll(".tab")) {
                     destinationTabNode.setOnDragOver(tabDragEvent -> onTabDragOver(event, tabDragEvent, dndIndicator));
-                    destinationTabNode.setOnDragExited(tabDragEvent -> tabPane.getTabs().remove(dndIndicator));
+                    destinationTabNode.setOnDragExited(_ -> tabPane.getTabs().remove(dndIndicator));
                     destinationTabNode.setOnDragDropped(tabDragEvent -> onTabDragDropped(destinationTabNode, tabDragEvent, dndIndicator));
                 }
                 event.consume();
             });
-            scene.get().setOnDragExited(event -> tabPane.getTabs().remove(dndIndicator));
+            scene.get().setOnDragExited(_ -> tabPane.getTabs().remove(dndIndicator));
             scene.get().setOnDragDropped(event -> onSceneDragDropped(event, dndIndicator));
         });
     }
@@ -90,10 +91,12 @@ public class FrameDndHandler {
             }
 
             LibraryTab destinationLibraryTab = null;
-            for (Tab libraryTab : tabPane.getTabs()) {
-                if (libraryTab.getId().equals(destinationTabNode.getId()) &&
-                        !tabPane.getSelectionModel().getSelectedItem().equals(libraryTab)) {
-                    destinationLibraryTab = (LibraryTab) libraryTab;
+            for (Tab tab : tabPane.getTabs()) {
+                if (tab.getId() != null
+                        && tab.getId().equals(destinationTabNode.getId())
+                        && !tabPane.getSelectionModel().getSelectedItem().equals(tab)
+                        && tab instanceof LibraryTab libraryTab) {
+                    destinationLibraryTab = libraryTab;
                     break;
                 }
             }
@@ -103,15 +106,22 @@ public class FrameDndHandler {
                 return;
             }
 
+            boolean success = false;
             if (hasEntries(dragboard)) {
-                List<BibEntry> entryCopies = stateManager.getLocalDragboard().getBibEntries()
-                                                         .stream().map(entry -> (BibEntry) entry.clone())
-                                                         .toList();
-                destinationLibraryTab.dropEntry(entryCopies);
+                List<BibEntry> originalEntries = stateManager.getLocalDragboard().getBibEntries();
+                List<BibEntry> entryCopies = stateManager.getLocalDragboard().getBibEntries().stream()
+                                                         .map(BibEntry::new).toList();
+                BibDatabaseContext sourceBibDatabaseContext = stateManager.getActiveDatabase().orElse(null);
+                TransferMode mode = tabDragEvent.getTransferMode();
+                org.jabref.model.TransferMode modelTransferMode = from(mode);
+                destinationLibraryTab.dropEntry(sourceBibDatabaseContext, originalEntries, entryCopies, modelTransferMode);
+                success = true;
             } else if (hasGroups(dragboard)) {
                 dropGroups(dragboard, destinationLibraryTab);
+                success = true;
             }
 
+            tabDragEvent.setDropCompleted(success);
             tabDragEvent.consume();
         }
     }
@@ -155,7 +165,7 @@ public class FrameDndHandler {
         }
 
         if (tabDragEvent.getDragboard().hasContent(DragAndDropDataFormats.ENTRIES)) {
-            tabDragEvent.acceptTransferModes(TransferMode.COPY);
+            tabDragEvent.acceptTransferModes(TransferMode.COPY_OR_MOVE);
             tabDragEvent.consume();
         }
     }
@@ -188,7 +198,7 @@ public class FrameDndHandler {
 
     private void copyRootNode(LibraryTab destinationLibraryTab) {
         if (destinationLibraryTab.getBibDatabaseContext().getMetaData().getGroups().isPresent()
-            && stateManager.getActiveDatabase().isEmpty()) {
+                && stateManager.getActiveDatabase().isEmpty()) {
             return;
         }
 
@@ -214,7 +224,7 @@ public class FrameDndHandler {
         // add groupTreeNodeToCopy to the parent-- in the first run that will the source/main GroupTreeNode
         GroupTreeNode copiedNode = parent.addSubgroup(groupTreeNodeToCopy.copyNode().getGroup());
         // add all entries of a groupTreeNode to the new library.
-        destinationLibraryTab.dropEntry(groupTreeNodeToCopy.getEntriesInGroup(allEntries));
+        destinationLibraryTab.dropEntry(stateManager.getActiveDatabase().get(), groupTreeNodeToCopy.getEntriesInGroup(allEntries), groupTreeNodeToCopy.getEntriesInGroup(allEntries), org.jabref.model.TransferMode.COPY);
         // List of all children of groupTreeNodeToCopy
         List<GroupTreeNode> children = groupTreeNodeToCopy.getChildren();
 
@@ -234,19 +244,38 @@ public class FrameDndHandler {
         if (!dragboard.hasFiles()) {
             return List.of();
         } else {
-            return dragboard.getFiles().stream().map(File::toPath).filter(FileUtil::isBibFile).collect(Collectors.toList());
+            return dragboard.getFiles().stream().map(File::toPath).filter(this::isAcceptedFile).collect(Collectors.toList());
         }
+    }
+
+    private boolean isAcceptedFile(Path path) {
+        return FileUtil.isBibFile(FileUtil.resolveIfShortcut(path));
     }
 
     private boolean hasGroups(Dragboard dragboard) {
         return !getGroups(dragboard).isEmpty();
     }
 
-    private List<String> getGroups(Dragboard dragboard) {
+    // [impl->req~groups.drag-drop.no-native-deserialization~1]
+    List<String> getGroups(Dragboard dragboard) {
         if (!dragboard.hasContent(DragAndDropDataFormats.GROUP)) {
             return List.of();
         } else {
-            return (List<String>) dragboard.getContent(DragAndDropDataFormats.GROUP);
+            return stateManager.getLocalDragboard().getGroupPaths();
         }
+    }
+
+    private static org.jabref.model.TransferMode from(TransferMode javafxTransferMode) {
+        if (javafxTransferMode == null) {
+            return org.jabref.model.TransferMode.NONE;
+        }
+        return switch (javafxTransferMode) {
+            case COPY ->
+                    org.jabref.model.TransferMode.COPY;
+            case MOVE ->
+                    org.jabref.model.TransferMode.MOVE;
+            case LINK ->
+                    org.jabref.model.TransferMode.NONE;
+        };
     }
 }

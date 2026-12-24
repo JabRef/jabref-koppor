@@ -1,7 +1,8 @@
 package org.jabref.gui.edit;
 
-import java.util.Objects;
+import java.util.List;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.SimpleBooleanProperty;
@@ -10,57 +11,50 @@ import javafx.beans.property.StringProperty;
 
 import org.jabref.gui.AbstractViewModel;
 import org.jabref.gui.LibraryTab;
-import org.jabref.gui.undo.NamedCompound;
-import org.jabref.gui.undo.UndoableFieldChange;
-import org.jabref.logic.l10n.Localization;
+import org.jabref.gui.actions.StandardActions;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.field.Field;
 import org.jabref.model.entry.field.FieldFactory;
+import org.jabref.model.undo.CompoundEdit;
+import org.jabref.model.undo.UndoableFieldChange;
+
+import org.jspecify.annotations.NonNull;
 
 public class ReplaceStringViewModel extends AbstractViewModel {
     private boolean allFieldReplace;
     private String findString;
     private String replaceString;
     private Set<Field> fields;
-    private LibraryTab panel;
+    private final LibraryTab libraryTab;
 
-    private StringProperty findStringProperty = new SimpleStringProperty();
-    private StringProperty replaceStringProperty = new SimpleStringProperty();
-    private StringProperty fieldStringProperty = new SimpleStringProperty();
-    private BooleanProperty allFieldReplaceProperty = new SimpleBooleanProperty();
-    private BooleanProperty selectOnlyProperty = new SimpleBooleanProperty();
+    private final StringProperty findStringProperty = new SimpleStringProperty();
+    private final StringProperty replaceStringProperty = new SimpleStringProperty();
+    private final StringProperty fieldStringProperty = new SimpleStringProperty();
+    private final BooleanProperty allFieldReplaceProperty = new SimpleBooleanProperty();
+    private final BooleanProperty selectOnlyProperty = new SimpleBooleanProperty();
 
-    public ReplaceStringViewModel(LibraryTab libraryTab) {
-        Objects.requireNonNull(libraryTab);
-        this.panel = libraryTab;
+    public ReplaceStringViewModel(@NonNull LibraryTab libraryTab) {
+        this.libraryTab = libraryTab;
     }
 
     public int replace() {
         findString = findStringProperty.getValue();
         replaceString = replaceStringProperty.getValue();
         fields = FieldFactory.parseFieldList(fieldStringProperty.getValue());
-        boolean selOnly = selectOnlyProperty.getValue();
         allFieldReplace = allFieldReplaceProperty.getValue();
 
-        final NamedCompound compound = new NamedCompound(Localization.lang("Replace string"));
-        int counter = 0;
-        if (selOnly) {
-            for (BibEntry bibEntry : this.panel.getSelectedEntries()) {
-                counter += replaceItem(bibEntry, compound);
-            }
-        } else {
-            for (BibEntry bibEntry : this.panel.getDatabase().getEntries()) {
-                counter += replaceItem(bibEntry, compound);
-            }
-        }
-        return counter;
+        List<BibEntry> entries = selectOnlyProperty.getValue()
+                                 ? libraryTab.getSelectedEntries()
+                                 : libraryTab.getDatabase().getEntries();
+        AtomicInteger replacements = new AtomicInteger();
+        libraryTab.getUndoManager().addEdit(StandardActions.REPLACE_ALL.getText(), edit ->
+                entries.forEach(entry -> replacements.addAndGet(replaceItem(entry, edit))));
+        return replacements.get();
     }
 
-    /**
-     * Does the actual operation on a Bibtex entry based on the settings specified in this same dialog. Returns the
-     * number of occurrences replaced.
-     */
-    private int replaceItem(BibEntry entry, NamedCompound compound) {
+    /// Does the actual operation on a Bibtex entry based on the settings specified in this same dialog. Returns the
+    /// number of occurrences replaced.
+    private int replaceItem(BibEntry entry, CompoundEdit compound) {
         int counter = 0;
         if (this.allFieldReplace) {
             for (Field field : entry.getFields()) {
@@ -74,7 +68,7 @@ public class ReplaceStringViewModel extends AbstractViewModel {
         return counter;
     }
 
-    private int replaceField(BibEntry entry, Field field, NamedCompound compound) {
+    private int replaceField(BibEntry entry, Field field, CompoundEdit compound) {
         if (!entry.hasField(field)) {
             return 0;
         }
@@ -90,6 +84,10 @@ public class ReplaceStringViewModel extends AbstractViewModel {
             stringBuilder.append(this.replaceString); // Insert s2
             piv = ind + len1;
         }
+        if (counter == 0) {
+            return 0;
+        }
+
         stringBuilder.append(txt.substring(piv));
         String newStr = stringBuilder.toString();
         entry.setField(field, newStr);

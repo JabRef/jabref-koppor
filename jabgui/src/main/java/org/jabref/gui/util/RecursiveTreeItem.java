@@ -15,10 +15,8 @@ import javafx.util.Callback;
 
 import com.tobiasdiez.easybind.EasyBind;
 
-/**
- * Taken from https://gist.github.com/lestard/011e9ed4433f9eb791a8
- * As CheckBoxTreeItem extends TreeItem, this class will work for both.
- */
+/// Taken from https://gist.github.com/lestard/011e9ed4433f9eb791a8
+/// As CheckBoxTreeItem extends TreeItem, this class will work for both.
 public class RecursiveTreeItem<T> extends CheckBoxTreeItem<T> {
 
     private final Callback<T, BooleanProperty> expandedProperty;
@@ -52,7 +50,7 @@ public class RecursiveTreeItem<T> extends CheckBoxTreeItem<T> {
             bindExpandedProperty(value, expandedProperty);
         }
 
-        valueProperty().addListener((obs, oldValue, newValue) -> {
+        valueProperty().addListener((_, _, newValue) -> {
             if (newValue != null) {
                 addChildrenListener(newValue);
                 bindExpandedProperty(newValue, expandedProperty);

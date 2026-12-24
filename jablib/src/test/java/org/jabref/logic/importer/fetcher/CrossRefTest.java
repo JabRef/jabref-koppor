@@ -9,7 +9,7 @@ import org.jabref.logic.importer.FetcherException;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.field.StandardField;
 import org.jabref.model.entry.types.StandardEntryType;
-import org.jabref.testutils.category.FetcherTest;
+import org.jabref.support.ExternalServicesTest;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-@FetcherTest
+@ExternalServicesTest
 class CrossRefTest {
 
     private CrossRef fetcher;
@@ -80,7 +80,7 @@ class CrossRefTest {
     @Test
     void notAcceptTitleOverThreshold() throws FetcherException {
         BibEntry entry = new BibEntry();
-        entry.setField(StandardField.TITLE, "Towards Application Portability in Platform as a Service-----");
+        entry.setField(StandardField.TITLE, "Towards Application Portability in Platform as a Service xxxxx");
         entry.setField(StandardField.AUTHOR, "Stefan Kolb and Guido Wirtz");
         assertEquals(Optional.empty(), fetcher.findIdentifier(entry));
     }
@@ -121,19 +121,20 @@ class CrossRefTest {
     }
 
     @Test
-    void performSearchByIdFindsPaperWithoutTitle() throws FetcherException {
-        BibEntry entry = new BibEntry(StandardEntryType.Article);
-        entry.setField(StandardField.AUTHOR, "Dominik Wujastyk");
-        entry.setField(StandardField.DOI, "10.1023/a:1003473214310");
-        entry.setField(StandardField.ISSN, "0019-7246");
-        entry.setField(StandardField.PAGES, "172-176");
-        entry.setField(StandardField.VOLUME, "42");
-        entry.setField(StandardField.YEAR, "1999");
-        entry.setField(StandardField.JOURNAL, "Indo-Iranian Journal");
-        entry.setField(StandardField.NUMBER, "2");
-        entry.setField(StandardField.PUBLISHER, "Walter de Gruyter GmbH");
+    void performSearchByIdFindsPaper() throws FetcherException {
+        BibEntry entry = new BibEntry(StandardEntryType.Article)
+                .withField(StandardField.TITLE, "Random Forests")
+                .withField(StandardField.AUTHOR, "Leo Breiman")
+                .withField(StandardField.DOI, "10.1023/a:1010933404324")
+                .withField(StandardField.ISSN, "0885-6125")
+                .withField(StandardField.PAGES, "5-32")
+                .withField(StandardField.VOLUME, "45")
+                .withField(StandardField.YEAR, "2001")
+                .withField(StandardField.JOURNAL, "Machine Learning")
+                .withField(StandardField.NUMBER, "1")
+                .withField(StandardField.PUBLISHER, "Springer Science and Business Media LLC");
 
-        assertEquals(Optional.of(entry), fetcher.performSearchById("10.1023/a:1003473214310"));
+        assertEquals(Optional.of(entry), fetcher.performSearchById("10.1023/a:1010933404324"));
     }
 
     @Test
@@ -146,9 +147,7 @@ class CrossRefTest {
         assertEquals(List.of(), fetcher.performSearch(""));
     }
 
-    /**
-     * reveal fetching error on crossref performSearchById
-     */
+    /// reveal fetching error on crossref performSearchById
     @Test
     void performSearchValidReturnNothingDOI() {
         assertThrows(FetcherClientException.class, () -> fetcher.performSearchById("10.1392/BC1.0"));

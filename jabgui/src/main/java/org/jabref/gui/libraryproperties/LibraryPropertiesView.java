@@ -6,7 +6,7 @@ import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
 
-import org.jabref.gui.theme.ThemeManager;
+import org.jabref.gui.StateManager;
 import org.jabref.gui.util.BaseDialog;
 import org.jabref.gui.util.ControlHelper;
 import org.jabref.logic.l10n.Localization;
@@ -20,7 +20,7 @@ public class LibraryPropertiesView extends BaseDialog<LibraryPropertiesViewModel
     @FXML private TabPane tabPane;
     @FXML private ButtonType saveButton;
 
-    @Inject private ThemeManager themeManager;
+    @Inject private StateManager stateManager;
 
     private final BibDatabaseContext databaseContext;
     private LibraryPropertiesViewModel viewModel;
@@ -32,20 +32,18 @@ public class LibraryPropertiesView extends BaseDialog<LibraryPropertiesViewModel
                   .load()
                   .setAsDialogPane(this);
 
-        ControlHelper.setAction(saveButton, getDialogPane(), event -> savePreferencesAndCloseDialog());
+        ControlHelper.setAction(saveButton, getDialogPane(), _ -> savePreferencesAndCloseDialog());
 
         if (databaseContext.getDatabasePath().isPresent()) {
             setTitle(Localization.lang("%0 - Library properties", databaseContext.getDatabasePath().get().getFileName()));
         } else {
             setTitle(Localization.lang("Library properties"));
         }
-
-        themeManager.updateFontStyle(getDialogPane().getScene());
     }
 
     @FXML
     private void initialize() {
-        viewModel = new LibraryPropertiesViewModel(databaseContext);
+        viewModel = new LibraryPropertiesViewModel(databaseContext, stateManager.getUndoManager(databaseContext));
 
         for (PropertiesTab pane : viewModel.getPropertiesTabs()) {
             ScrollPane scrollPane = new ScrollPane(pane.getBuilder());

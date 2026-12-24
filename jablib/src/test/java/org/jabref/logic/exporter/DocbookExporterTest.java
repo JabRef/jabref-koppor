@@ -20,11 +20,16 @@ import org.jabref.model.metadata.SaveOrder;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.api.parallel.Execution;
+import org.junit.jupiter.api.parallel.ExecutionMode;
+import org.junit.jupiter.api.parallel.ResourceLock;
 import org.mockito.Answers;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.mock;
 
+@Execution(ExecutionMode.SAME_THREAD)
+@ResourceLock("exporter")
 public class DocbookExporterTest {
 
     public BibDatabaseContext databaseContext = new BibDatabaseContext();
@@ -38,7 +43,7 @@ public class DocbookExporterTest {
                 "DocBook 4",
                 "docbook4",
                 "docbook4",
-                null,
+                "",
                 StandardFileType.XML,
                 mock(LayoutFormatterPreferences.class, Answers.RETURNS_DEEP_STUBS),
                 SaveOrder.getDefaultSaveOrder());

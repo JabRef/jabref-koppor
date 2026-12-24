@@ -2,6 +2,8 @@ package org.jabref.logic.formatter.bibtexfields;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -14,28 +16,54 @@ class LatexCleanupFormatterTest {
         formatter = new LatexCleanupFormatter();
     }
 
-    @Test
-    void test() {
-        assertEquals("$\\alpha\\beta$", formatter.format("$\\alpha$$\\beta$"));
-        assertEquals("{VLSI DSP}", formatter.format("{VLSI} {DSP}"));
-        assertEquals("\\textbf{VLSI} {DSP}", formatter.format("\\textbf{VLSI} {DSP}"));
-        assertEquals("A ${\\Delta\\Sigma}$ modulator for {FPGA DSP}",
-                formatter.format("A ${\\Delta}$${\\Sigma}$ modulator for {FPGA} {DSP}"));
+    @ParameterizedTest
+    @CsvSource({
+            // General LaTeX cleanup
+            "$\\alpha\\beta$, $\\alpha$$\\beta$",
+            "{VLSI DSP}, {VLSI} {DSP}",
+            "\\textbf{VLSI} {DSP}, \\textbf{VLSI} {DSP}",
+            "A ${\\Delta\\Sigma}$ modulator for {FPGA DSP}, A ${\\Delta}$${\\Sigma}$ modulator for {FPGA} {DSP}",
+
+            // Preserve and escape percent signs
+            "\\%, %",
+            "\\%, \\%",
+            "50\\%, 50\\%",
+            "\\%\\%, %%",
+            "\\\\\\%, \\\\%",
+            "\\verb|50%| and 60\\%, \\verb|50%| and 60%",
+            "\\url{https://example.org/file%20name}, \\url{https://example.org/file%20name}",
+            "\\url|https://example.org/file%20name| and 50\\%, \\url|https://example.org/file%20name| and 50%",
+            "\\url{https://example.org/{file}%20name} and 50\\%, \\url{https://example.org/{file}%20name} and 50%"
+    })
+    void test(String expected, String oldString) {
+        assertEquals(expected, formatter.format(oldString));
     }
 
     @Test
-    void preservePercentSign() {
-        assertEquals("\\%", formatter.format("%"));
+    void preservesPercentSignsBetweenSupplementaryVerbatimDelimiters() {
+        String delimiter = Character.toString(0xF0000);
+        String verbatim = "\\verb*" + delimiter + "50%" + delimiter;
+
+        assertEquals(verbatim + " and 60\\%", formatter.format(verbatim + " and 60%"));
     }
 
     @Test
-    void escapePercentSignOnlyOnce() {
-        assertEquals("\\%", formatter.format("\\%"));
+    void preservesPercentSignsInVerbatimEnvironments() {
+        assertEquals("\\begin{verbatim}\n50%\n\\end{verbatim}\n60\\%",
+                formatter.format("\\begin{verbatim}\n50%\n\\end{verbatim}\n60%"));
     }
 
     @Test
-    void escapePercentSignOnlnyOnceWithNumber() {
-        assertEquals("50\\%", formatter.format("50\\%"));
+    void preservesBalancedUrlAfterUnterminatedUrl() {
+        assertEquals("\\url{50\\% and \\url{https://example.org/{file}%20name}",
+                formatter.format("\\url{50% and \\url{https://example.org/{file}%20name}"));
+    }
+
+    @Test
+    void preservesPercentSignsInKeysForManualRenaming() {
+        String keys = "\\cite{Smith%2020} and \\label{sec%intro} and \\ref{sec\\%intro}";
+
+        assertEquals(keys + " and 50\\%", formatter.format(keys + " and 50%"));
     }
 
     @Test

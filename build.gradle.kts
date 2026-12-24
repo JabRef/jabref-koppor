@@ -1,21 +1,16 @@
 plugins {
-    id("buildlogic.java-common-conventions")
-
-    id("checkstyle")
-
-    id("com.github.andygoossens.modernizer") version "1.11.0"
-    id("org.openrewrite.rewrite") version "7.6.1"
-
-    id("org.itsallcode.openfasttrace") version "3.0.1"
-
-    id("com.adarshr.test-logger") version "4.0.0"
+    id("org.jabref.gradle.base.repositories")
+    id("org.jabref.gradle.feature.compile") // for openrewrite
+    id("org.jabref.gradle.feature.requirementtracing")
+    id("org.openrewrite.rewrite") version "7.39.0"
+    id("org.cyclonedx.bom") version "3.6.1"
 }
 
 // OpenRewrite should rewrite all sources
 // This is the behavior when applied in the root project (https://docs.openrewrite.org/reference/gradle-plugin-configuration#multi-module-gradle-projects)
 
 dependencies {
-    rewrite(platform("org.openrewrite.recipe:rewrite-recipe-bom:3.8.0"))
+    rewrite(platform("org.openrewrite.recipe:rewrite-recipe-bom:3.37.0"))
     rewrite("org.openrewrite.recipe:rewrite-static-analysis")
     rewrite("org.openrewrite.recipe:rewrite-logging-frameworks")
     rewrite("org.openrewrite.recipe:rewrite-testing-frameworks")
@@ -26,7 +21,8 @@ rewrite {
     activeRecipe("org.jabref.config.rewrite.cleanup")
     exclusion(
         "settings.gradle",
-        "**/generated-sources/**",
+        "**/generated/sources/**",
+        "**/generated-src/**",
         "**/src/main/resources/**",
         "**/src/test/resources/**",
         "**/module-info.java",
@@ -39,74 +35,55 @@ rewrite {
     failOnDryRunResults = true
 }
 
-requirementTracing {
-    inputDirectories.setFrom(files("docs",
-            "jablib/src/main/java", "jablib/src/test/java",
-            "jabkit/src/main/java", "jabkit/src/test/java",
-            "jabgui/src/main/java", "jabgui/src/test/java",
-            "jabsrv/src/main/java", "jabsrv/src/test/java"
-        )
-    )
-    // TODO: Short Tag Importer: https://github.com/itsallcode/openfasttrace-gradle#configuring-the-short-tag-importer
+// OpenRewrite parses with the JDK running Gradle, not with the toolchain.
+// An older JDK's parser mangles Java 25 syntax, e.g., `catch (Throwable _)` becomes `catch (Throwable_ _)`:
+// https://github.com/openrewrite/rewrite-migrate-java/issues/1239
+// A newer JDK fails to parse dozens of files:
+// https://github.com/openrewrite/rewrite/issues/7554
+tasks.matching { it.name.startsWith("rewrite") }.configureEach {
+    doFirst {
+        require(JavaVersion.current() == JavaVersion.VERSION_25) {
+            "OpenRewrite must run on JDK 25 (Gradle runs on ${JavaVersion.current()}). Set JAVA_HOME accordingly."
+        }
+    }
 }
 
-
-subprojects {
-    plugins.apply("checkstyle")
-
-    plugins.apply("com.github.andygoossens.modernizer")
-
-    // Hint from https://stackoverflow.com/a/46533151/873282
-    plugins.apply("com.adarshr.test-logger")
-
-    checkstyle {
-        toolVersion = "10.23.0"
-        configFile = rootProject.file("config/checkstyle/checkstyle.xml")
-    }
-
-    tasks.withType<Checkstyle>().configureEach {
-        reports {
-            xml.required.set(false)
-            html.required.set(true)
-        }
-        source = fileTree("src") { include("**/*.java") }
-    }
-
-    configurations.named("checkstyle") {
-        resolutionStrategy.capabilitiesResolution.withCapability("com.google.collections:google-collections") {
-            select("com.google.guava:guava:0")
-        }
-    }
-
-    modernizer {
-        failOnViolations = true
-        includeTestClasses = true
-        exclusions = setOf(
-            "java/util/Optional.get:()Ljava/lang/Object;"
+requirementTracing {
+    inputDirectories.setFrom(
+        files(
+            "docs",
+            "jablib/src/main/java",
+            "jablib/src/test/java",
+            "jabls/src/main/java",
+            "jabls/src/test/java",
+            "jabkit/src/main/java",
+            "jabkit/src/test/java",
+            "jabgui/src/main/java",
+            "jabgui/src/test/java",
+            "jabsrv/src/main/java",
+            "jabsrv/src/test/java"
         )
-    }
+    )
 
-    testlogger {
-        // See https://github.com/radarsh/gradle-test-logger-plugin#configuration for configuration options
+    filteredArtifactTypes =
+        listOf(
+            "impl",
+            "utest",
+            "model",
+            "guard",
+            "pp",
+            "feat",
+            "req",
+            "adr"
+        )
 
-        theme = com.adarshr.gradle.testlogger.theme.ThemeType.STANDARD
+    filterWantedStatuses =
+        setOf(
+            // Requirements without `Status` field are treated as `approved`.
+            "approved"
+        )
 
-        showPassed = false
-        showSkipped = false
-
-        showCauses = false
-        showStackTraces = false
-    }
-
-    tasks.withType<Test>().configureEach {
-        reports.html.outputLocation.set(file("${reporting.baseDirectory}/${name}"))
-
-        // Enable parallel tests (on desktop).
-        // See https://docs.gradle.org/8.1/userguide/performance.html#execute_tests_in_parallel for details.
-        if (!providers.environmentVariable("CI").isPresent) {
-            maxParallelForks = maxOf(Runtime.getRuntime().availableProcessors() - 1, 1)
-        }
-    }
+    // TODO: Short Tag Importer: https://github.com/itsallcode/openfasttrace-gradle#configuring-the-short-tag-importer
 }
 
 // TODO: "run" should run the GUI, not all modules
@@ -114,4 +91,28 @@ tasks.register("run") {
     group = "application"
     description = "Runs the GUI"
     dependsOn(":jabgui:run")
+}
+
+allprojects {
+    tasks.cyclonedxDirectBom {
+        includeConfigs =
+            listOf("runtimeClasspath")
+        skipConfigs =
+            listOf(
+                "testRuntimeClasspath",
+                "testCompileClasspath",
+                "testImplementation",
+                "rewrite",
+                "mockitoAgent",
+                "antlr"
+            )
+    }
+}
+
+tasks.cyclonedxBom {
+    // Aggregated SBOM configuration
+    projectType = org.cyclonedx.model.Component.Type.APPLICATION
+    includeBuildSystem = true
+    componentVersion = project.version.toString()
+    componentGroup = "org.jabref"
 }

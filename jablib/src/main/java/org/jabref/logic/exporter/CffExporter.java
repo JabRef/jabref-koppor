@@ -10,7 +10,6 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 
 import org.jabref.logic.util.StandardFileType;
@@ -27,6 +26,7 @@ import org.jabref.model.entry.field.UnknownField;
 import org.jabref.model.entry.types.EntryType;
 import org.jabref.model.entry.types.StandardEntryType;
 
+import org.jspecify.annotations.NonNull;
 import org.yaml.snakeyaml.DumperOptions;
 import org.yaml.snakeyaml.Yaml;
 
@@ -66,17 +66,17 @@ public class CffExporter extends Exporter {
     );
 
     public static final Map<EntryType, String> TYPES_MAP = Map.ofEntries(
-        Map.entry(StandardEntryType.Article, "article"),
-        Map.entry(StandardEntryType.Book, "book"),
-        Map.entry(StandardEntryType.Booklet, "pamphlet"),
-        Map.entry(StandardEntryType.Proceedings, "conference"),
-        Map.entry(StandardEntryType.InProceedings, "conference-paper"),
-        Map.entry(StandardEntryType.Misc, "misc"),
-        Map.entry(StandardEntryType.Manual, "manual"),
-        Map.entry(StandardEntryType.Software, "software"),
-        Map.entry(StandardEntryType.Dataset, "dataset"),
-        Map.entry(StandardEntryType.Report, "report"),
-        Map.entry(StandardEntryType.Unpublished, "unpublished")
+            Map.entry(StandardEntryType.Article, "article"),
+            Map.entry(StandardEntryType.Book, "book"),
+            Map.entry(StandardEntryType.Booklet, "pamphlet"),
+            Map.entry(StandardEntryType.Proceedings, "conference"),
+            Map.entry(StandardEntryType.InProceedings, "conference-paper"),
+            Map.entry(StandardEntryType.Misc, "misc"),
+            Map.entry(StandardEntryType.Manual, "manual"),
+            Map.entry(StandardEntryType.Software, "software"),
+            Map.entry(StandardEntryType.Dataset, "dataset"),
+            Map.entry(StandardEntryType.Report, "report"),
+            Map.entry(StandardEntryType.Unpublished, "unpublished")
     );
 
     public CffExporter() {
@@ -84,11 +84,9 @@ public class CffExporter extends Exporter {
     }
 
     @Override
-    public void export(BibDatabaseContext databaseContext, Path file, List<BibEntry> entries) throws SaveException {
-        Objects.requireNonNull(databaseContext);
-        Objects.requireNonNull(file);
-        Objects.requireNonNull(entries);
-
+    public void export(@NonNull BibDatabaseContext databaseContext,
+                       @NonNull Path file,
+                       @NonNull List<BibEntry> entries) throws SaveException {
         // Do not export if no entries to export -- avoids exports with only template text
         if (entries.isEmpty()) {
             return;
@@ -106,22 +104,18 @@ public class CffExporter extends Exporter {
         options.setIndicatorIndent(2);
         Yaml yaml = new Yaml(options);
 
-        BibEntry main = null;
-        boolean mainIsDummy = false;
-        int countOfSoftwareAndDataSetEntries = 0;
-        for (BibEntry entry : entriesToTransform) {
-            if (entry.getType() == StandardEntryType.Software || entry.getType() == StandardEntryType.Dataset) {
-                main = entry;
-                countOfSoftwareAndDataSetEntries++;
-            }
-        }
-        if (countOfSoftwareAndDataSetEntries == 1) {
-            // If there is only one software or dataset entry, use it as the main entry
+        // Find software or dataset entries
+        List<BibEntry> softwareOrDatasetEntries =
+                entriesToTransform.stream()
+                                  .filter(entry ->
+                                          entry.getType() == StandardEntryType.Software || entry.getType() == StandardEntryType.Dataset)
+                                  .toList();
+
+        // If the found software/dataset entries is not only one, then create a dummy main entry holding the given entries
+        boolean mainIsDummy = softwareOrDatasetEntries.size() != 1;
+        BibEntry main = mainIsDummy ? new BibEntry(StandardEntryType.Software) : softwareOrDatasetEntries.getLast();
+        if (!mainIsDummy) {
             entriesToTransform.remove(main);
-        } else {
-            // If there are no software or dataset entries, create a dummy main entry holding the given entries
-            main = new BibEntry(StandardEntryType.Software);
-            mainIsDummy = true;
         }
 
         // Transform main entry to CFF format
@@ -255,11 +249,10 @@ public class CffExporter extends Exporter {
         }
         Date parsedDate = parsedDateOpt.get();
         if (parsedDate.getYear().isPresent() && parsedDate.getMonth().isPresent() && parsedDate.getDay().isPresent()) {
-            data.put("date-released", parsedDate.getNormalized());
+            data.put("date-released", new Date(parsedDate.toTemporalAccessor()).getNormalized());
             return;
         }
         parsedDate.getMonth().ifPresent(month -> data.put("month", month.getNumber()));
         parsedDate.getYear().ifPresent(year -> data.put("year", year));
     }
 }
-

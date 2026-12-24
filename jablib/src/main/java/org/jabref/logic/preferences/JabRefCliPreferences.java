@@ -3,7 +3,6 @@ package org.jabref.logic.preferences;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -17,25 +16,38 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.SequencedSet;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.prefs.BackingStoreException;
 import java.util.prefs.InvalidPreferencesFormatException;
 import java.util.prefs.Preferences;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 import javafx.beans.InvalidationListener;
+import javafx.beans.Observable;
+import javafx.beans.property.BooleanProperty;
+import javafx.beans.property.DoubleProperty;
+import javafx.beans.property.IntegerProperty;
+import javafx.beans.property.ObjectProperty;
+import javafx.beans.property.Property;
+import javafx.beans.property.StringProperty;
+import javafx.beans.value.ChangeListener;
 import javafx.collections.ListChangeListener;
-import javafx.collections.SetChangeListener;
+import javafx.collections.MapChangeListener;
+import javafx.collections.ObservableList;
+import javafx.collections.ObservableMap;
+import javafx.collections.ObservableSet;
 
 import org.jabref.logic.FilePreferences;
 import org.jabref.logic.InternalPreferences;
 import org.jabref.logic.JabRefException;
 import org.jabref.logic.LibraryPreferences;
-import org.jabref.logic.ai.AiDefaultPreferences;
-import org.jabref.logic.ai.AiPreferences;
-import org.jabref.logic.ai.templates.AiTemplate;
+import org.jabref.logic.ai.preferences.AiPreferences;
 import org.jabref.logic.bibtex.FieldPreferences;
 import org.jabref.logic.citationkeypattern.CitationKeyPattern;
 import org.jabref.logic.citationkeypattern.CitationKeyPatternPreferences;
@@ -43,147 +55,155 @@ import org.jabref.logic.citationkeypattern.GlobalCitationKeyPatterns;
 import org.jabref.logic.citationstyle.CSLStyleLoader;
 import org.jabref.logic.citationstyle.CSLStyleUtils;
 import org.jabref.logic.cleanup.CleanupPreferences;
-import org.jabref.logic.cleanup.FieldFormatterCleanups;
+import org.jabref.logic.cleanup.FieldFormatterCleanupActions;
+import org.jabref.logic.cleanup.FieldFormatterCleanupMapper;
 import org.jabref.logic.exporter.BibDatabaseWriter;
 import org.jabref.logic.exporter.ExportPreferences;
 import org.jabref.logic.exporter.MetaDataSerializer;
 import org.jabref.logic.exporter.SelfContainedSaveConfiguration;
 import org.jabref.logic.exporter.TemplateExporter;
+import org.jabref.logic.git.preferences.GitPreferences;
 import org.jabref.logic.importer.ImportException;
-import org.jabref.logic.importer.ImportFormatPreferences;
 import org.jabref.logic.importer.ImporterPreferences;
-import org.jabref.logic.importer.fetcher.ACMPortalFetcher;
-import org.jabref.logic.importer.fetcher.AstrophysicsDataSystem;
-import org.jabref.logic.importer.fetcher.BiodiversityLibrary;
-import org.jabref.logic.importer.fetcher.DBLPFetcher;
-import org.jabref.logic.importer.fetcher.IEEE;
-import org.jabref.logic.importer.fetcher.MrDlibPreferences;
-import org.jabref.logic.importer.fetcher.ScienceDirect;
-import org.jabref.logic.importer.fetcher.SpringerFetcher;
-import org.jabref.logic.importer.fetcher.citation.semanticscholar.SemanticScholarFetcher;
 import org.jabref.logic.importer.fileformat.CustomImporter;
 import org.jabref.logic.importer.plaincitation.PlainCitationParserChoice;
 import org.jabref.logic.importer.util.GrobidPreferences;
 import org.jabref.logic.importer.util.MetaDataParser;
-import org.jabref.logic.journals.JournalAbbreviationPreferences;
+import org.jabref.logic.journals.AbbreviationPreferences;
+import org.jabref.logic.journals.JournalAbbreviationLoader;
 import org.jabref.logic.journals.JournalAbbreviationRepository;
 import org.jabref.logic.l10n.Language;
 import org.jabref.logic.l10n.Localization;
 import org.jabref.logic.layout.LayoutFormatterPreferences;
 import org.jabref.logic.layout.format.NameFormatterPreferences;
+import org.jabref.logic.net.CiteDrivePreferences;
 import org.jabref.logic.net.ProxyPreferences;
 import org.jabref.logic.net.ssl.SSLPreferences;
 import org.jabref.logic.net.ssl.TrustStoreManager;
+import org.jabref.logic.ocr.EngineSelection;
+import org.jabref.logic.ocr.OcrLanguage;
+import org.jabref.logic.ocr.OcrPreferences;
+import org.jabref.logic.ocr.PagesWithTextHandling;
 import org.jabref.logic.openoffice.OpenOfficePreferences;
-import org.jabref.logic.openoffice.style.JStyle;
-import org.jabref.logic.openoffice.style.JStyleLoader;
+import org.jabref.logic.openoffice.bst.BstCitationFormat;
+import org.jabref.logic.openoffice.bst.BstStyle;
+import org.jabref.logic.openoffice.jstyle.JStyle;
 import org.jabref.logic.openoffice.style.OOStyle;
 import org.jabref.logic.os.OS;
-import org.jabref.logic.protectedterms.ProtectedTermsLoader;
+import org.jabref.logic.preferences.KeyringUtil.KeyringSlot;
 import org.jabref.logic.protectedterms.ProtectedTermsPreferences;
+import org.jabref.logic.push.CitationCommandString;
+import org.jabref.logic.push.PushApplications;
+import org.jabref.logic.push.PushToApplicationPreferences;
 import org.jabref.logic.remote.RemotePreferences;
 import org.jabref.logic.search.SearchPreferences;
 import org.jabref.logic.shared.prefs.SharedDatabasePreferences;
-import org.jabref.logic.shared.security.Password;
-import org.jabref.logic.util.BuildInfo;
-import org.jabref.logic.util.Directories;
 import org.jabref.logic.util.Version;
 import org.jabref.logic.util.io.AutoLinkPreferences;
 import org.jabref.logic.util.io.FileHistory;
+import org.jabref.logic.util.strings.StringUtil;
 import org.jabref.logic.xmp.XmpPreferences;
-import org.jabref.model.ai.AiProvider;
-import org.jabref.model.ai.EmbeddingModel;
+import org.jabref.model.ai.llm.AiProvider;
+import org.jabref.model.ai.pipeline.DocumentSplitterKind;
+import org.jabref.model.ai.pipeline.ResponseEngineKind;
+import org.jabref.model.ai.summarization.SummarizatorKind;
+import org.jabref.model.ai.tokenization.TokenEstimatorKind;
 import org.jabref.model.database.BibDatabaseMode;
 import org.jabref.model.entry.BibEntryPreferences;
 import org.jabref.model.entry.BibEntryType;
 import org.jabref.model.entry.BibEntryTypesManager;
 import org.jabref.model.entry.field.Field;
 import org.jabref.model.entry.field.FieldFactory;
-import org.jabref.model.entry.field.InternalField;
-import org.jabref.model.entry.field.StandardField;
 import org.jabref.model.entry.types.EntryType;
 import org.jabref.model.entry.types.EntryTypeFactory;
 import org.jabref.model.metadata.SaveOrder;
 import org.jabref.model.metadata.SelfContainedSaveOrder;
+import org.jabref.model.openoffice.style.CitationType;
 import org.jabref.model.search.SearchDisplayMode;
 import org.jabref.model.search.SearchFlags;
-import org.jabref.model.strings.StringUtil;
 
-import com.github.javakeyring.Keyring;
 import com.github.javakeyring.PasswordAccessException;
 import com.google.common.annotations.VisibleForTesting;
-import com.google.common.base.Splitter;
+import com.nimbusds.oauth2.sdk.ParseException;
+import com.nimbusds.oauth2.sdk.token.RefreshToken;
 import com.tobiasdiez.easybind.EasyBind;
 import jakarta.inject.Singleton;
+import net.minidev.json.JSONObject;
+import net.minidev.json.parser.JSONParser;
+import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
- * The {@code JabRefPreferences} class provides the preferences and their defaults using the JDK {@code java.util.prefs}
- * class.
- * <p>
- * Internally it defines symbols used to pick a value from the {@code java.util.prefs} interface and keeps a hashmap
- * with all the default values.
- * <p>
- * There are still some similar preferences classes ({@link OpenOfficePreferences} and {@link SharedDatabasePreferences}) which also use
- * the {@code java.util.prefs} API.
- * <p>
- * contents of the defaults HashMap that are defined in this class.
- * There are more default parameters in this map which belong to separate preference classes.
- */
+/// The `JabRefPreferences` class provides the preferences and their defaults using
+/// the JDK `java.util.prefs` class.
+///
+/// Internally it defines symbols used to pick a value from the `java.util.prefs`
+/// interface and keeps a hashmap with all the default values.
+///
+/// There are still some similar preferences classes ([OpenOfficePreferences] and
+/// [SharedDatabasePreferences]) which also use the `java.util.prefs` API.
+///
+/// contents of the defaults HashMap that are defined in this class.
+/// There are more default parameters in this map which belong to separate preference classes.
+///
+/// This class is injected into formatter using reflection to avoid tight coupling and
+/// is easier than injecting via constructor due to amount of refactoring
 @Singleton
 public class JabRefCliPreferences implements CliPreferences {
-
     public static final String LANGUAGE = "language";
 
-    public static final String BIBLATEX_DEFAULT_MODE = "biblatexMode";
+    // region LibraryPreferences
+    public static final String LIBRARY_BIBLATEX_DEFAULT_MODE = "biblatexMode";
+    public static final String LIBRARY_REFORMAT_ON_SAVE_AND_EXPORT = "reformatFileOnSaveAndExport";
+    public static final String LIBRARY_AUTO_SAVE = "localAutoSave";
+    public static final String LIBRARY_ADD_IMPORTED_ENTRIES = "addImportedEntries";
+    public static final String LIBRARY_ADD_IMPORTED_ENTRIES_GROUP_NAME = "addImportedEntriesGroupName";
+    // endregion
 
-    public static final String REFORMAT_FILE_ON_SAVE_AND_EXPORT = "reformatFileOnSaveAndExport";
-    public static final String EXPORT_IN_ORIGINAL_ORDER = "exportInOriginalOrder";
-    public static final String EXPORT_IN_SPECIFIED_ORDER = "exportInSpecifiedOrder";
-
+    // region ExportPreferences
+    public static final String LAST_USED_EXPORT = "lastUsedExport";
+    public static final String EXPORT_WORKING_DIRECTORY = "exportWorkingDirectory";
     public static final String EXPORT_PRIMARY_SORT_FIELD = "exportPriSort";
     public static final String EXPORT_PRIMARY_SORT_DESCENDING = "exportPriDescending";
     public static final String EXPORT_SECONDARY_SORT_FIELD = "exportSecSort";
     public static final String EXPORT_SECONDARY_SORT_DESCENDING = "exportSecDescending";
     public static final String EXPORT_TERTIARY_SORT_FIELD = "exportTerSort";
     public static final String EXPORT_TERTIARY_SORT_DESCENDING = "exportTerDescending";
-    public static final String NEWLINE = "newline";
+    public static final String EXPORT_IN_ORIGINAL_ORDER = "exportInOriginalOrder";
+    public static final String EXPORT_IN_SPECIFIED_ORDER = "exportInSpecifiedOrder";
+    // endregion
 
+    // region XmpPreferences
+    public static final String XMP_USE_PRIVACY_FILTER = "useXmpPrivacyFilter";
     public static final String XMP_PRIVACY_FILTERS = "xmpPrivacyFilters";
-    public static final String USE_XMP_PRIVACY_FILTER = "useXmpPrivacyFilter";
-    public static final String DEFAULT_SHOW_SOURCE = "defaultShowSource";
-
-    public static final String AUTO_OPEN_FORM = "autoOpenForm";
-    public static final String IMPORT_WORKING_DIRECTORY = "importWorkingDirectory";
-    public static final String LAST_USED_EXPORT = "lastUsedExport";
-    public static final String EXPORT_WORKING_DIRECTORY = "exportWorkingDirectory";
-    public static final String WORKING_DIRECTORY = "workingDirectory";
-    public static final String BACKUP_DIRECTORY = "backupDirectory";
-    public static final String CREATE_BACKUP = "createBackup";
+    // endregion
 
     public static final String KEYWORD_SEPARATOR = "groupKeywordSeparator";
+    public static final String IMPORT_KEYWORD_DELIMITERS = "importKeywordDelimiters";
+    public static final String IMPORT_KEYWORD_DELIMITER_PARSING_STRATEGY = "importKeywordDelimiterParsingStrategy";
 
     public static final String MEMORY_STICK_MODE = "memoryStickMode";
-    public static final String DEFAULT_ENCODING = "defaultEncoding";
 
-    public static final String ADD_IMPORTED_ENTRIES = "addImportedEntries";
-    public static final String ADD_IMPORTED_ENTRIES_GROUP_NAME = "addImportedEntriesGroupName";
+    // region DOIPreferences
+    public static final String DOI_BASE_URI = "baseDOIURI";
+    public static final String DOI_USE_CUSTOM_URI = "useCustomDOIURI";
+    // endregion
 
-    public static final String BASE_DOI_URI = "baseDOIURI";
-    public static final String USE_CUSTOM_DOI_URI = "useCustomDOIURI";
+    // region OwnerPreferences
+    public static final String OWNER_ENABLE = "useOwner";
+    public static final String OWNER_DEFAULT = "defaultOwner";
+    public static final String OWNER_OVERWRITE = "overwriteOwner";
+    // endregion
 
-    public static final String USE_OWNER = "useOwner";
-    public static final String DEFAULT_OWNER = "defaultOwner";
-    public static final String OVERWRITE_OWNER = "overwriteOwner";
-
-    // Required for migration from pre-v5.3 only
-    public static final String UPDATE_TIMESTAMP = "updateTimestamp";
-    public static final String TIME_STAMP_FIELD = "timeStampField";
-    public static final String TIME_STAMP_FORMAT = "timeStampFormat";
-
-    public static final String ADD_CREATION_DATE = "addCreationDate";
-    public static final String ADD_MODIFICATION_DATE = "addModificationDate";
+    // region TimestampPreferences
+    public static final String TIMESTAMP_ADD_CREATION_DATE = "addCreationDate";
+    public static final String TIMESTAMP_ADD_MODIFICATION_DATE = "addModificationDate";
+    // legacy pre-5.3 fields for library cleanups
+    public static final String TIMESTAMP_DEPRECATED_UPDATE = "updateTimestamp";
+    public static final String TIMESTAMP_DEPRECATED_FIELD = "timeStampField";
+    public static final String TIMESTAMP_DEPRECATED_FORMAT = "timeStampFormat";
+    // endregion
 
     public static final String NON_WRAPPABLE_FIELDS = "nonWrappableFields";
     public static final String RESOLVE_STRINGS_FOR_FIELDS = "resolveStringsForFields";
@@ -197,82 +217,63 @@ public class JabRefCliPreferences implements CliPreferences {
 
     public static final String MERGE_SHOW_ONLY_CHANGED_FIELDS = "mergeShowOnlyChangedFields";
 
-    public static final String SHOW_USER_COMMENTS_FIELDS = "showUserCommentsFields";
-
     public static final String MERGE_APPLY_TO_ALL_ENTRIES = "mergeApplyToAllEntries";
 
     public static final String DUPLICATE_RESOLVER_DECISION_RESULT_ALL_ENTRIES = "duplicateResolverDecisionResult";
 
     public static final String CUSTOM_EXPORT_FORMAT = "customExportFormat";
-    public static final String CUSTOM_IMPORT_FORMAT = "customImportFormat";
-    public static final String KEY_PATTERN_REGEX = "KeyPatternRegex";
-    public static final String KEY_PATTERN_REPLACEMENT = "KeyPatternReplacement";
-    public static final String MAIN_FILE_DIRECTORY = "fileDirectory";
 
     public static final String SEARCH_DISPLAY_MODE = "searchDisplayMode";
     public static final String SEARCH_CASE_SENSITIVE = "caseSensitiveSearch";
     public static final String SEARCH_REG_EXP = "regExpSearch";
     public static final String SEARCH_FULLTEXT = "fulltextSearch";
+    public static final String SEARCH_USE_POSTGRES = "searchUsePostgres";
     public static final String SEARCH_KEEP_SEARCH_STRING = "keepSearchString";
     public static final String SEARCH_KEEP_GLOBAL_WINDOW_ON_TOP = "keepOnTop";
     public static final String SEARCH_WINDOW_HEIGHT = "searchWindowHeight";
     public static final String SEARCH_WINDOW_WIDTH = "searchWindowWidth";
     public static final String SEARCH_WINDOW_DIVIDER_POS = "searchWindowDividerPos";
-    public static final String SEARCH_CATALOGS = "searchCatalogs";
-    public static final String DEFAULT_PLAIN_CITATION_PARSER = "defaultPlainCitationParser";
-    public static final String IMPORTERS_ENABLED = "importersEnabled";
-    public static final String GENERATE_KEY_ON_IMPORT = "generateKeyOnImport";
     public static final String GROBID_ENABLED = "grobidEnabled";
     public static final String GROBID_PREFERENCE = "grobidPreference";
     public static final String GROBID_URL = "grobidURL";
 
-    public static final String DEFAULT_CITATION_KEY_PATTERN = "defaultBibtexKeyPattern";
-    public static final String UNWANTED_CITATION_KEY_CHARACTERS = "defaultUnwantedBibtexKeyCharacters";
-    public static final String CONFIRM_LINKED_FILE_DELETE = "confirmLinkedFileDelete";
-    public static final String TRASH_INSTEAD_OF_DELETE = "trashInsteadOfDelete";
-    public static final String WARN_BEFORE_OVERWRITING_KEY = "warnBeforeOverwritingKey";
-    public static final String AVOID_OVERWRITING_KEY = "avoidOverwritingKey";
-    public static final String AUTOLINK_EXACT_KEY_ONLY = "autolinkExactKeyOnly";
-    public static final String AUTOLINK_FILES_ENABLED = "autoLinkFilesEnabled";
+    // region CitationKeyPreferences
+    public static final String CITATION_KEY_TRANSLITERATE_FIELDS = "transliterateFields";
+    public static final String CITATION_KEY_AVOID_OVERWRITING = "avoidOverwritingKey";
+    public static final String CITATION_KEY_WARN_BEFORE_OVERWRITE = "warnBeforeOverwritingKey";
+    public static final String CITATION_KEY_GENERATE_BEFORE_SAVING = "generateKeysBeforeSaving";
+    public static final String CITATION_KEY_GEN_ALWAYS_ADD_LETTER = "keyGenAlwaysAddLetter";
+    public static final String CITATION_KEY_GEN_FIRST_LETTER_A = "keyGenFirstLetterA";
+    public static final String CITATION_KEY_PATTERN_REGEX = "KeyPatternRegex";
+    public static final String CITATION_KEY_PATTERN_REPLACEMENT = "KeyPatternReplacement";
+    public static final String CITATION_KEY_UNWANTED_CHARACTERS = "defaultUnwantedBibtexKeyCharacters";
+    public static final String CITATION_KEY_DEFAULT_PATTERN = "defaultBibtexKeyPattern";
+    // endregion
 
-    public static final String GENERATE_KEYS_BEFORE_SAVING = "generateKeysBeforeSaving";
-    public static final String KEY_GEN_ALWAYS_ADD_LETTER = "keyGenAlwaysAddLetter";
-    public static final String KEY_GEN_FIRST_LETTER_A = "keyGenFirstLetterA";
-    public static final String ALLOW_INTEGER_EDITION_BIBTEX = "allowIntegerEditionBibtex";
-    public static final String LOCAL_AUTO_SAVE = "localAutoSave";
+    public static final String AUTOLINK_EXACT_KEY_ONLY = "autolinkExactKeyOnly";
     public static final String AUTOLINK_REG_EXP_SEARCH_EXPRESSION_KEY = "regExpSearchExpression";
     public static final String AUTOLINK_USE_REG_EXP_SEARCH_KEY = "useRegExpSearch";
     // bibLocAsPrimaryDir is a misleading antique variable name, we keep it for reason of compatibility
 
-    public static final String STORE_RELATIVE_TO_BIB = "bibLocAsPrimaryDir";
-    public static final String CUSTOM_TAB_NAME = "customTabName_";
-    public static final String CUSTOM_TAB_FIELDS = "customTabFields_";
     public static final String ASK_AUTO_NAMING_PDFS_AGAIN = "AskAutoNamingPDFsAgain";
     public static final String CLEANUP_JOBS = "CleanUpJobs";
     public static final String CLEANUP_FIELD_FORMATTERS_ENABLED = "CleanUpFormattersEnabled";
     public static final String CLEANUP_FIELD_FORMATTERS = "CleanUpFormatters";
-    public static final String IMPORT_FILENAMEPATTERN = "importFileNamePattern";
-    public static final String IMPORT_FILEDIRPATTERN = "importFileDirPattern";
     public static final String NAME_FORMATTER_VALUE = "nameFormatterFormats";
-    public static final String NAME_FORMATER_KEY = "nameFormatterNames";
-    public static final String SHOW_RECOMMENDATIONS = "showRecommendations";
-    public static final String SHOW_AI_SUMMARY = "showAiSummary";
-    public static final String SHOW_AI_CHAT = "showAiChat";
-    public static final String ACCEPT_RECOMMENDATIONS = "acceptRecommendations";
-    public static final String SHOW_LATEX_CITATIONS = "showLatexCitations";
-    public static final String SEND_LANGUAGE_DATA = "sendLanguageData";
-    public static final String SEND_OS_DATA = "sendOSData";
-    public static final String SEND_TIMEZONE_DATA = "sendTimezoneData";
-    public static final String VALIDATE_IN_ENTRY_EDITOR = "validateInEntryEditor";
-    public static final String SHOW_SCITE_TAB = "showSciteTab";
+    public static final String NAME_FORMATTER_KEY = "nameFormatterNames";
 
-    /**
-     * The OpenOffice/LibreOffice connection preferences are: OO_PATH main directory for OO/LO installation, used to detect location on Win/macOS when using manual connect OO_EXECUTABLE_PATH path to soffice-file OO_JARS_PATH directory that contains juh.jar, jurt.jar, ridl.jar, unoil.jar OO_SYNC_WHEN_CITING true if the reference list is updated when adding a new citation OO_SHOW_PANEL true if the OO panel is shown on startup OO_USE_ALL_OPEN_DATABASES true if all databases should be used when citing OO_BIBLIOGRAPHY_STYLE_FILE path to the used style file OO_EXTERNAL_STYLE_FILES list with paths to external style files STYLES_*_* size and position of "Select style" dialog
-     */
+    /// The OpenOffice/LibreOffice connection preferences are: OO_PATH main directory for
+    /// OO/LO installation, used to detect location on Win/macOS when using manual
+    /// connect OO_EXECUTABLE_PATH path to soffice-file OO_JARS_PATH directory that
+    /// contains juh.jar, jurt.jar, ridl.jar, unoil.jar OO_SYNC_WHEN_CITING true if the
+    /// reference list is updated when adding a new citation OO_SHOW_PANEL true if the OO
+    /// panel is shown on startup OO_USE_ALL_OPEN_DATABASES true if all databases should
+    /// be used when citing OO_CURRENT_STYLE path to the selected CSL, JStyle, or BST style file
+    /// OO_EXTERNAL_STYLE_FILES list with paths to external style files STYLES_*_* size
+    /// and position of "Select style" dialog
     public static final String OO_EXECUTABLE_PATH = "ooExecutablePath";
     public static final String OO_SYNC_WHEN_CITING = "syncOOWhenCiting";
     public static final String OO_USE_ALL_OPEN_BASES = "useAllOpenBases";
-    public static final String OO_BIBLIOGRAPHY_STYLE_FILE = "ooBibliographyStyleFile";
     public static final String OO_EXTERNAL_STYLE_FILES = "ooExternalStyleFiles";
     public static final String OO_EXTERNAL_CSL_STYLES = "externalCslStyles";
     public static final String OO_CURRENT_STYLE = "ooCurrentStyle";
@@ -280,12 +281,22 @@ public class JabRefCliPreferences implements CliPreferences {
     public static final String OO_CSL_BIBLIOGRAPHY_TITLE = "cslBibliographyTitle";
     public static final String OO_CSL_BIBLIOGRAPHY_HEADER_FORMAT = "cslBibliographyHeaderFormat";
     public static final String OO_CSL_BIBLIOGRAPHY_BODY_FORMAT = "cslBibliographyBodyFormat";
+    public static final String OO_ADD_SPACE_BEFORE = "ooAddSpaceBefore";
+    public static final String OO_ADD_SPACE_AFTER = "ooAddSpaceAfter";
+    public static final String OO_ZOTERO_COMPATIBILITY_MODE = "ooZoteroCompatibilityMode";
+    public static final String OO_INFER_CSL_STYLE_FROM_DOCUMENT = "ooInferCslStyleFromDocument";
+    public static final String OO_EXTERNAL_BST_STYLES = "externalBstStyles";
+    public static final String OO_PANDOC_PATH = "ooPandocPath";
+    public static final String OO_BST_CITATION_FORMAT = "ooBstCitationFormat";
+    public static final String OO_CITE_SPECIAL_CITATION_TYPE = "ooCiteSpecialCitationType";
 
     // Prefs node for CitationKeyPatterns
     public static final String CITATION_KEY_PATTERNS_NODE = "bibtexkeypatterns";
     // Prefs node for customized entry types
     public static final String CUSTOMIZED_BIBTEX_TYPES = "customizedBibtexTypes";
     public static final String CUSTOMIZED_BIBLATEX_TYPES = "customizedBiblatexTypes";
+    public static final String CUSTOMIZED_BIBTEX_TYPES_V2 = "customizedBibtexTypesV2";
+    public static final String CUSTOMIZED_BIBLATEX_TYPES_V2 = "customizedBiblatexTypesV2";
     // Version
     public static final String VERSION_IGNORED_UPDATE = "versionIgnoreUpdate";
     public static final String VERSION_CHECK_ENABLED = "versionCheck";
@@ -293,44 +304,67 @@ public class JabRefCliPreferences implements CliPreferences {
     // String delimiter
     public static final Character STRINGLIST_DELIMITER = ';';
 
-    // TODO: USed by both importer preferences and workspace preferences
-    protected static final String WARN_ABOUT_DUPLICATES_IN_INSPECTION = "warnAboutDuplicatesInInspection";
+    private static final String DECLINED_CUSTOM_ENTRY_TYPES = "declinedCustomEntryTypes";
 
-    // Helper string
-    protected static final String USER_HOME = System.getProperty("user.home");
+    // region (Linked)FilePreferences
+    private static final String FILES_MAIN_DIRECTORY = "fileDirectory";
+    private static final String FILES_STORE_RELATIVE_TO_BIB = "bibLocAsPrimaryDir";
+    private static final String FILES_AUTO_RENAME_ON_CHANGE = "autoRenameFilesOnChange";
+    private static final String FILES_IMPORT_NAMEPATTERN = "importFileNamePattern";
+    private static final String FILES_IMPORT_DIRPATTERN = "importFileDirPattern";
+    private static final String FILES_DOWNLOAD_LINKED = "downloadLinkedFiles";
+    private static final String IMPORT_DIALOG_DOWNLOAD_LINKED_FILES = "importDialogDownloadLinkedFiles";
+    private static final String FILES_FULLTEXT_INDEX = "fulltextIndexLinkedFiles";
+    private static final String FILES_WORKING_DIRECTORY = "workingDirectory";
 
-    // UI
-    private static final String FONT_FAMILY = "fontFamily";
+    // FixMe: Misplaced
+    private static final String BACKUP_ENABLED = "createBackup";
+    private static final String BACKUP_DIRECTORY = "backupDirectory";
+
+    private static final String FILES_CONFIRM_DELETE_LINKED = "confirmLinkedFileDelete";
+    private static final String FILES_TRASH_INSTEAD_OF_DELETE = "trashInsteadOfDelete";
+    private static final String FILES_ADJUST_FILE_LINKS_ON_TRANSFER = "adjustFileLinksOnTransfer";
+    private static final String FILES_COPY_LINKED_FILES_ON_TRANSFER = "copyLinkedFilesOnTransfer";
+    private static final String FILES_MOVE_LINKED_FILES_ON_TRANSFER = "moveLinkedFilesOnTransfer";
+    private static final String FILES_KEEP_DOWNLOAD_URL = "keepDownloadUrl";
+    private static final String FILES_LAST_USED_DIRECTORY = "lastUsedDirectory";
+    private static final String FILES_OPEN_FILE_EXPLORER_IN_FILE_DIRECTORY = "openFileExplorerInFileDirectory";
+    private static final String FILES_OPEN_FILE_EXPLORER_IN_LAST_USED_DIRECTORY = "openFileExplorerInLastUsedDirectory";
+    // endregion
 
     // region last files opened
     private static final String LAST_EDITED = "lastEdited";
     private static final String LAST_FOCUSED = "lastFocused";
+    private static final String LAST_SHARED_DATABASES = "lastSharedDatabases";
     private static final String RECENT_DATABASES = "recentDatabases";
     // endregion
 
-    // Proxy
+    // region ProxyPreferences
     private static final String PROXY_PORT = "proxyPort";
     private static final String PROXY_HOSTNAME = "proxyHostname";
     private static final String PROXY_USE = "useProxy";
     private static final String PROXY_USE_AUTHENTICATION = "useProxyAuthentication";
     private static final String PROXY_USERNAME = "proxyUsername";
-    private static final String PROXY_PASSWORD = "proxyPassword";
+    // PROXY_PASSWORD = "proxyPassword" handled by KeyRing
     private static final String PROXY_PERSIST_PASSWORD = "persistPassword";
+    // endregion
 
-    // Web search
-    private static final String FETCHER_CUSTOM_KEY_NAMES = "fetcherCustomKeyNames";
-    private static final String FETCHER_CUSTOM_KEY_USES = "fetcherCustomKeyUses";
-    private static final String FETCHER_CUSTOM_KEY_PERSIST = "fetcherCustomKeyPersist";
+    // CiteDrive
+    // RefreshToken
+    private static final String CITE_DRIVE_ENABLED = "citeDriveEnabled";
+    private static final String CITE_DRIVE_PERSIST_TOKEN = "citeDrivePersistToken";
+    private static final String CITE_DRIVE_API_BASE_URL = "citeDriveApiBaseUrl";
+    private static final String CITE_DRIVE_APP_BASE_URL = "citeDriveAppBaseUrl";
 
     // SSL
-    private static final String TRUSTSTORE_PATH = "truststorePath";
+    private static final String SSL_TRUSTSTORE_PATH = "truststorePath";
 
-    // User
-    private static final String USER_ID = "userId";
-
-    // Journal
+    // Abbreviation preferences
+    private static final String DISABLED_EXTERNAL_JOURNAL_LISTS = "disabledExternalJournalLists";
+    private static final String USE_BUILT_IN_JOURNAL_LIST = "useBuiltInJournalList";
     private static final String EXTERNAL_JOURNAL_LISTS = "externalJournalLists";
     private static final String USE_AMS_FJOURNAL = "useAMSFJournal";
+    private static final String ENABLE_MSC_KEYWORD_DESCRIPTIONS = "enableMscKeywordDescriptions";
 
     // Protected terms
     private static final String PROTECTED_TERMS_ENABLED_EXTERNAL = "protectedTermsEnabledExternal";
@@ -340,86 +374,139 @@ public class JabRefCliPreferences implements CliPreferences {
 
     // Dialog states
     private static final String PREFS_EXPORT_PATH = "prefsExportPath";
-    private static final String DOWNLOAD_LINKED_FILES = "downloadLinkedFiles";
-    private static final String FULLTEXT_INDEX_LINKED_FILES = "fulltextIndexLinkedFiles";
-    private static final String KEEP_DOWNLOAD_URL = "keepDownloadUrl";
 
     // Indexes for Strings within stored custom export entries
     private static final int EXPORTER_NAME_INDEX = 0;
     private static final int EXPORTER_FILENAME_INDEX = 1;
     private static final int EXPORTER_EXTENSION_INDEX = 2;
 
-    // Remote
-    private static final String USE_REMOTE_SERVER = "useRemoteServer";
-    private static final String REMOTE_SERVER_PORT = "remoteServerPort";
+    // region RemotePreferences
+    private static final String SERVER_REMOTE_ENABLE = "useRemoteServer";
+    private static final String SERVER_REMOTE_PORT = "remoteServerPort";
+    private static final String SERVER_HTTP_ENABLE = "enableHttpServer";
+    private static final String SERVER_HTTP_PORT = "httpServerPort";
+    private static final String SERVER_LANGUAGE_ENABLE = "enableLanguageServer";
+    private static final String SERVER_LANGUAGE_PORT = "languageServerPort";
+    private static final String SERVER_DIRECT_HTTP_IMPORT = "directHttpImport";
+    // endregion
 
+    // region AiPreferences
     private static final String AI_ENABLED = "aiEnabled";
     private static final String AI_AUTO_GENERATE_EMBEDDINGS = "aiAutoGenerateEmbeddings";
     private static final String AI_AUTO_GENERATE_SUMMARIES = "aiAutoGenerateSummaries";
+    private static final String AI_GENERATE_FOLLOW_UP_QUESTIONS = "aiGenerateFollowUpQuestions";
+    private static final String AI_FOLLOW_UP_QUESTIONS_COUNT = "aiFollowUpQuestionsCount";
+    private static final String AI_FOLLOW_UP_QUESTIONS_TEMPLATE = "aiFollowUpQuestionsTemplate";
     private static final String AI_PROVIDER = "aiProvider";
     private static final String AI_OPEN_AI_CHAT_MODEL = "aiOpenAiChatModel";
     private static final String AI_MISTRAL_AI_CHAT_MODEL = "aiMistralAiChatModel";
     private static final String AI_GEMINI_CHAT_MODEL = "aiGeminiChatModel";
     private static final String AI_HUGGING_FACE_CHAT_MODEL = "aiHuggingFaceChatModel";
-    private static final String AI_GPT_4_ALL_MODEL = "aiGpt4AllChatModel";
     private static final String AI_CUSTOMIZE_SETTINGS = "aiCustomizeSettings";
     private static final String AI_EMBEDDING_MODEL = "aiEmbeddingModel";
     private static final String AI_OPEN_AI_API_BASE_URL = "aiOpenAiApiBaseUrl";
     private static final String AI_MISTRAL_AI_API_BASE_URL = "aiMistralAiApiBaseUrl";
     private static final String AI_GEMINI_API_BASE_URL = "aiGeminiApiBaseUrl";
     private static final String AI_HUGGING_FACE_API_BASE_URL = "aiHuggingFaceApiBaseUrl";
-    private static final String AI_GPT_4_ALL_API_BASE_URL = "aiGpt4AllApiBaseUrl";
-    private static final String AI_SYSTEM_MESSAGE = "aiSystemMessage";
+    private static final String AI_ENABLE_DEBUG_PROVIDER = "aiEnableDebugProvider";
+    private static final String AI_SUMMARIZATOR_KIND = "aiSummarizatorKind";
+    private static final String AI_TOKEN_ESTIMATOR_KIND = "aiTokenEstimatorKind";
     private static final String AI_TEMPERATURE = "aiTemperature";
     private static final String AI_CONTEXT_WINDOW_SIZE = "aiMessageWindowSize";
+    private static final String AI_DOCUMENT_SPLITTER_KIND = "aiDocumentSplitterKind";
     private static final String AI_DOCUMENT_SPLITTER_CHUNK_SIZE = "aiDocumentSplitterChunkSize";
     private static final String AI_DOCUMENT_SPLITTER_OVERLAP_SIZE = "aiDocumentSplitterOverlapSize";
+    private static final String AI_ANSWER_ENGINE_KIND = "aiAnswerEngineKind";
+    private static final String AI_RESPONSE_ENGINE_KIND = "aiResponseEngineKind";
     private static final String AI_RAG_MAX_RESULTS_COUNT = "aiRagMaxResultsCount";
     private static final String AI_RAG_MIN_SCORE = "aiRagMinScore";
 
     private static final String AI_CHATTING_SYSTEM_MESSAGE_TEMPLATE = "aiChattingSystemMessageTemplate";
     private static final String AI_CHATTING_USER_MESSAGE_TEMPLATE = "aiChattingUserMessageTemplate";
     private static final String AI_SUMMARIZATION_CHUNK_SYSTEM_MESSAGE_TEMPLATE = "aiSummarizationChunkSystemMessageTemplate";
-    private static final String AI_SUMMARIZATION_CHUNK_USER_MESSAGE_TEMPLATE = "aiSummarizationChunkUserMessageTemplate";
     private static final String AI_SUMMARIZATION_COMBINE_SYSTEM_MESSAGE_TEMPLATE = "aiSummarizationCombineSystemMessageTemplate";
-    private static final String AI_SUMMARIZATION_COMBINE_USER_MESSAGE_TEMPLATE = "aiSummarizationCombineUserMessageTemplate";
     private static final String AI_CITATION_PARSING_SYSTEM_MESSAGE_TEMPLATE = "aiCitationParsingSystemMessageTemplate";
-    private static final String AI_CITATION_PARSING_USER_MESSAGE_TEMPLATE = "aiCitationParsingUserMessageTemplate";
+    private static final String AI_SUMMARIZATION_FULL_DOCUMENT_SYSTEM_MESSAGE_TEMPLATE = "aiSummarizationFullDocumentSystemMessageTemplate";
+    private static final String AI_MARKDOWN_CHAT_EXPORT_TEMPLATE = "aiMarkdownChatExportTemplate";
+    // endregion
 
-    private static final String LAST_USED_DIRECTORY = "lastUsedDirectory";
+    // region OCR preferences
+    private static final String OCR_ENGINE_SELECTION = "ocrEngineSelection";
+    private static final String OCR_ENGINE_PATH = "ocrEnginePath";
+    private static final String PAGES_WITH_TEXT = "pagesHaveText";
+    private static final String OCR_LANGUAGES = "ocrLanguages";
+    // endregion
 
-    private static final String OPEN_FILE_EXPLORER_IN_FILE_DIRECTORY = "openFileExplorerInFileDirectory";
-    private static final String OPEN_FILE_EXPLORER_IN_LAST_USED_DIRECTORY = "openFileExplorerInLastUsedDirectory";
+    // region Push to application preferences
+    private static final String PUSH_TO_APPLICATION = "pushToApplication";
+    private static final String PUSH_EMACS_ADDITIONAL_PARAMETERS = "emacsParameters";
+    private static final String PUSH_VIM_SERVER = "vimServer";
+    private static final String PUSH_CITE_COMMAND = "citeCommand";
+    /// Synthetic registry key: command paths are persisted under per-application keys (see PUSH_APPLICATIONS_PATHS), not under this key
+    private static final String PUSH_APPLICATIONS_PATHS_KEY = "pushApplicationsCommandPaths";
+
+    private static final Map<PushApplications, String> PUSH_APPLICATIONS_PATHS = Map.of(
+            PushApplications.EMACS, "emacsPath",
+            PushApplications.LYX, "lyxpipe",
+            PushApplications.TEXMAKER, "texmakerPath",
+            PushApplications.TEXSTUDIO, "TeXstudioPath",
+            PushApplications.TEXWORKS, "TeXworksPath",
+            PushApplications.VIM, "vim",
+            PushApplications.WIN_EDT, "winEdtPath",
+            PushApplications.SUBLIME_TEXT, "sublimeTextPath",
+            PushApplications.VSCODE, "VScodePath"
+    );
+    // endregion
+
+    // region ImporterPreferences
+    private static final String IMPORTER_ENABLED = "importersEnabled";
+    private static final String IMPORTER_GENERATE_KEY_ON_IMPORT = "generateKeyOnImport";
+    private static final String IMPORTER_WORKING_DIRECTORY = "importWorkingDirectory";
+    private static final String IMPORTER_WARN_ABOUT_DUPLICATES = "warnAboutDuplicatesInInspection";
+    private static final String IMPORTER_CUSTOM_FORMAT = "customImportFormat";
+    private static final String FETCHER_CUSTOM_KEY_BUNDLE_NAMES = "fetcherCustomKeyBundleNames";
+    private static final String FETCHER_CUSTOM_KEY_NAMES = "fetcherCustomKeyNames";
+    private static final String FETCHER_CUSTOM_KEY_USES = "fetcherCustomKeyUses";
+    private static final String FETCHER_CUSTOM_KEY_PERSIST = "fetcherCustomKeyPersist";
+    private static final String IMPORTER_CATALOGS = "searchCatalogs";
+    private static final String IMPORTER_DEFAULT_PLAIN_CITATION_PARSER = "defaultPlainCitationParser";
+    private static final String IMPORTER_CITATIONS_RELATIONS_STORE_TTL = "citationsRelationsStoreTTL";
+    // endregion
+
+    // region Git
+    private static final String GITHUB_PAT_KEY = "githubPersonalAccessToken";
+    private static final String GITHUB_USERNAME_KEY = "githubUsername";
+    private static final String GITHUB_REMOTE_URL_KEY = "githubRemoteUrl";
+    private static final String GITHUB_REMEMBER_PAT_KEY = "githubRememberPat";
+    private static final String GIT_PULL_INTERVAL_KEY = "gitPullInterval";
+    // endregion
 
     private static final Logger LOGGER = LoggerFactory.getLogger(JabRefCliPreferences.class);
-    private static final Preferences PREFS_NODE = Preferences.userRoot().node("/org/jabref");
 
     // The only instance of this class:
     private static JabRefCliPreferences singleton;
-    /**
-     * HashMap that contains all preferences which are set by default
-     */
-    public final Map<String, Object> defaults = new HashMap<>();
 
-    private final Preferences prefs;
+    private final Preferences preferencesNode;
+    private final boolean resetsGlobalStores;
+    private boolean replayingImportedPreferences;
+    private boolean resettingIsolatedNode;
+    private final Set<KeyringSlot> pendingCredentialSaves = new HashSet<>();
+    private final ThreadLocal<Boolean> publishingCredentials = ThreadLocal.withInitial(() -> false);
 
-    /**
-     * Cache variables
-     */
-    private String userAndHost;
-
+    /// Cache variables
     private LibraryPreferences libraryPreferences;
     private DOIPreferences doiPreferences;
     private OwnerPreferences ownerPreferences;
     private TimestampPreferences timestampPreferences;
     private OpenOfficePreferences openOfficePreferences;
     private ImporterPreferences importerPreferences;
+    private Map<String, String> loadedFetcherKeyBundle = Map.of();
     private GrobidPreferences grobidPreferences;
     private ProtectedTermsPreferences protectedTermsPreferences;
-    private MrDlibPreferences mrDlibPreferences;
     private FilePreferences filePreferences;
     private RemotePreferences remotePreferences;
     private ProxyPreferences proxyPreferences;
+    private CiteDrivePreferences citeDrivePreferences;
     private SSLPreferences sslPreferences;
     private SearchPreferences searchPreferences;
     private AutoLinkPreferences autoLinkPreferences;
@@ -430,294 +517,53 @@ public class JabRefCliPreferences implements CliPreferences {
     private XmpPreferences xmpPreferences;
     private CleanupPreferences cleanupPreferences;
     private CitationKeyPatternPreferences citationKeyPatternPreferences;
-    private JournalAbbreviationPreferences journalAbbreviationPreferences;
+    private AbbreviationPreferences abbreviationPreferences;
     private FieldPreferences fieldPreferences;
     private AiPreferences aiPreferences;
+    private OcrPreferences ocrPreferences;
     private LastFilesOpenedPreferences lastFilesOpenedPreferences;
+    private @Nullable SharedDatabasePreferences sharedDatabasePreferences;
+    private PushToApplicationPreferences pushToApplicationPreferences;
+    private GitPreferences gitPreferences;
 
-    /**
-     * @implNote The constructor is made protected to enforce this as a singleton class:
-     */
-    protected JabRefCliPreferences() {
+    private final List<PreferenceBinding> allBindings = new ArrayList<>();
+
+    private record PreferenceBinding(Observable property, Object defaultValue, String preferencesKey, Runnable importFromStore, Runnable resetToDefaults) {
+    }
+
+    public JabRefCliPreferences() {
+        this(Preferences.userRoot().node("/org/jabref"), true);
+    }
+
+    public JabRefCliPreferences(Preferences preferencesNode) {
+        this(preferencesNode, false);
+    }
+
+    private JabRefCliPreferences(Preferences preferencesNode, boolean resetsGlobalStores) {
+        this.preferencesNode = preferencesNode;
+        this.resetsGlobalStores = resetsGlobalStores;
         try {
-            if (Files.exists(Path.of("jabref.xml"))) {
-                importPreferences(Path.of("jabref.xml"));
+            Path preferencesPath = Path.of("jabref.xml");
+            if (Files.exists(preferencesPath)) {
+                // This overwrites the configured values, which might be undesired by users
+                importPreferencesToBackingStore(preferencesPath);
+                LOGGER.info("Preferences imported from jabref.xml");
             }
         } catch (JabRefException e) {
             LOGGER.warn("Could not import preferences from jabref.xml", e);
         }
-
-        // load user preferences
-        prefs = PREFS_NODE;
 
         // Since some of the preference settings themselves use localized strings, we cannot set the language after
         // the initialization of the preferences in main
         // Otherwise that language framework will be instantiated and more importantly, statically initialized preferences
         // will never be translated.
         Localization.setLanguage(getLanguage());
-
-        defaults.put(SEARCH_DISPLAY_MODE, Boolean.TRUE);
-        defaults.put(SEARCH_CASE_SENSITIVE, Boolean.FALSE);
-        defaults.put(SEARCH_REG_EXP, Boolean.FALSE);
-        defaults.put(SEARCH_FULLTEXT, Boolean.FALSE);
-        defaults.put(SEARCH_KEEP_SEARCH_STRING, Boolean.FALSE);
-        defaults.put(SEARCH_KEEP_GLOBAL_WINDOW_ON_TOP, Boolean.TRUE);
-        defaults.put(SEARCH_WINDOW_HEIGHT, 176.0);
-        defaults.put(SEARCH_WINDOW_WIDTH, 600.0);
-        defaults.put(SEARCH_WINDOW_DIVIDER_POS, 0.5);
-        defaults.put(SEARCH_CATALOGS, convertListToString(List.of(
-                ACMPortalFetcher.FETCHER_NAME,
-                SpringerFetcher.FETCHER_NAME,
-                DBLPFetcher.FETCHER_NAME,
-                IEEE.FETCHER_NAME)));
-        defaults.put(DEFAULT_PLAIN_CITATION_PARSER, PlainCitationParserChoice.RULE_BASED.name());
-        defaults.put(IMPORTERS_ENABLED, Boolean.TRUE);
-        defaults.put(GENERATE_KEY_ON_IMPORT, Boolean.TRUE);
-
-        defaults.put(ADD_IMPORTED_ENTRIES, Boolean.FALSE);
-        defaults.put(ADD_IMPORTED_ENTRIES_GROUP_NAME, Localization.lang("Imported entries"));
-
-        // region: Grobid
-        defaults.put(GROBID_ENABLED, Boolean.FALSE);
-        defaults.put(GROBID_PREFERENCE, Boolean.FALSE);
-        defaults.put(GROBID_URL, "http://grobid.jabref.org:8070");
-        // endregion
-
-        defaults.put(BIBLATEX_DEFAULT_MODE, Boolean.FALSE);
-
-        defaults.put(USE_CUSTOM_DOI_URI, Boolean.FALSE);
-        defaults.put(BASE_DOI_URI, "https://doi.org");
-
-        if (OS.OS_X) {
-            defaults.put(FONT_FAMILY, "SansSerif");
-        } else {
-            // Linux
-            defaults.put(FONT_FAMILY, "SansSerif");
-        }
-
-        defaults.put(KEY_PATTERN_REGEX, "");
-        defaults.put(KEY_PATTERN_REPLACEMENT, "");
-
-        // Proxy
-        defaults.put(PROXY_USE, Boolean.FALSE);
-        defaults.put(PROXY_HOSTNAME, "");
-        defaults.put(PROXY_PORT, "80");
-        defaults.put(PROXY_USE_AUTHENTICATION, Boolean.FALSE);
-        defaults.put(PROXY_USERNAME, "");
-        defaults.put(PROXY_PASSWORD, "");
-        defaults.put(PROXY_PERSIST_PASSWORD, Boolean.FALSE);
-
-        // SSL
-        defaults.put(TRUSTSTORE_PATH, Directories
-                .getSslDirectory()
-                .resolve("truststore.jks").toString());
-
-        // system locale as default
-        defaults.put(LANGUAGE, Locale.getDefault().getLanguage());
-
-        defaults.put(REFORMAT_FILE_ON_SAVE_AND_EXPORT, Boolean.FALSE);
-
-        // export order
-        defaults.put(EXPORT_IN_ORIGINAL_ORDER, Boolean.TRUE);
-        defaults.put(EXPORT_IN_SPECIFIED_ORDER, Boolean.FALSE);
-
-        // export order: if EXPORT_IN_SPECIFIED_ORDER, then use following criteria
-        defaults.put(EXPORT_PRIMARY_SORT_FIELD, InternalField.KEY_FIELD.getName());
-        defaults.put(EXPORT_PRIMARY_SORT_DESCENDING, Boolean.FALSE);
-        defaults.put(EXPORT_SECONDARY_SORT_FIELD, StandardField.AUTHOR.getName());
-        defaults.put(EXPORT_SECONDARY_SORT_DESCENDING, Boolean.FALSE);
-        defaults.put(EXPORT_TERTIARY_SORT_FIELD, StandardField.TITLE.getName());
-        defaults.put(EXPORT_TERTIARY_SORT_DESCENDING, Boolean.FALSE);
-
-        defaults.put(NEWLINE, System.lineSeparator());
-
-        defaults.put(XMP_PRIVACY_FILTERS, "pdf;timestamp;keywords;owner;note;review");
-        defaults.put(USE_XMP_PRIVACY_FILTER, Boolean.FALSE);
-        defaults.put(WORKING_DIRECTORY, USER_HOME);
-        defaults.put(EXPORT_WORKING_DIRECTORY, USER_HOME);
-        defaults.put(LAST_USED_DIRECTORY, getDefaultPath().toString());
-
-        defaults.put(CREATE_BACKUP, Boolean.TRUE);
-
-        // Remembers working directory of last import
-        defaults.put(IMPORT_WORKING_DIRECTORY, USER_HOME);
-        defaults.put(PREFS_EXPORT_PATH, USER_HOME);
-        defaults.put(AUTO_OPEN_FORM, Boolean.TRUE);
-        defaults.put(DEFAULT_SHOW_SOURCE, Boolean.FALSE);
-
-        defaults.put(SHOW_USER_COMMENTS_FIELDS, Boolean.TRUE);
-
-        defaults.put(SHOW_RECOMMENDATIONS, Boolean.TRUE);
-        defaults.put(SHOW_AI_CHAT, Boolean.TRUE);
-        defaults.put(SHOW_AI_SUMMARY, Boolean.TRUE);
-        defaults.put(ACCEPT_RECOMMENDATIONS, Boolean.FALSE);
-        defaults.put(SHOW_LATEX_CITATIONS, Boolean.TRUE);
-        defaults.put(SHOW_SCITE_TAB, Boolean.TRUE);
-        defaults.put(SEND_LANGUAGE_DATA, Boolean.FALSE);
-        defaults.put(SEND_OS_DATA, Boolean.FALSE);
-        defaults.put(SEND_TIMEZONE_DATA, Boolean.FALSE);
-        defaults.put(VALIDATE_IN_ENTRY_EDITOR, Boolean.TRUE);
-        defaults.put(KEYWORD_SEPARATOR, ", ");
-        defaults.put(DEFAULT_ENCODING, StandardCharsets.UTF_8.name());
-        defaults.put(DEFAULT_OWNER, System.getProperty("user.name"));
-        defaults.put(MEMORY_STICK_MODE, Boolean.FALSE);
-
-        defaults.put(PROTECTED_TERMS_ENABLED_INTERNAL, convertListToString(ProtectedTermsLoader.getInternalLists()));
-        defaults.put(PROTECTED_TERMS_DISABLED_INTERNAL, "");
-        defaults.put(PROTECTED_TERMS_ENABLED_EXTERNAL, "");
-        defaults.put(PROTECTED_TERMS_DISABLED_EXTERNAL, "");
-
-        // OpenOffice/LibreOffice
-        if (OS.WINDOWS) {
-            defaults.put(OO_EXECUTABLE_PATH, OpenOfficePreferences.DEFAULT_WIN_EXEC_PATH);
-        } else if (OS.OS_X) {
-            defaults.put(OO_EXECUTABLE_PATH, OpenOfficePreferences.DEFAULT_OSX_EXEC_PATH);
-        } else { // Linux
-            defaults.put(OO_EXECUTABLE_PATH, OpenOfficePreferences.DEFAULT_LINUX_EXEC_PATH);
-        }
-
-        defaults.put(OO_SYNC_WHEN_CITING, Boolean.FALSE);
-        defaults.put(OO_ALWAYS_ADD_CITED_ON_PAGES, Boolean.FALSE);
-        defaults.put(OO_USE_ALL_OPEN_BASES, Boolean.TRUE);
-        defaults.put(OO_BIBLIOGRAPHY_STYLE_FILE, JStyleLoader.DEFAULT_AUTHORYEAR_STYLE_PATH);
-        defaults.put(OO_EXTERNAL_STYLE_FILES, "");
-        defaults.put(OO_CURRENT_STYLE, CSLStyleLoader.getDefaultStyle().getPath()); // Default CSL Style is IEEE
-        defaults.put(OO_CSL_BIBLIOGRAPHY_TITLE, "References");
-        defaults.put(OO_CSL_BIBLIOGRAPHY_HEADER_FORMAT, "Heading 2");
-        defaults.put(OO_CSL_BIBLIOGRAPHY_BODY_FORMAT, "Text body");
-        defaults.put(OO_EXTERNAL_CSL_STYLES, "");
-
-        defaults.put(FETCHER_CUSTOM_KEY_NAMES, "Springer;IEEEXplore;SAO/NASA ADS;ScienceDirect;Biodiversity Heritage");
-        defaults.put(FETCHER_CUSTOM_KEY_USES, "FALSE;FALSE;FALSE;FALSE;FALSE");
-        defaults.put(FETCHER_CUSTOM_KEY_PERSIST, Boolean.FALSE);
-
-        defaults.put(USE_OWNER, Boolean.FALSE);
-        defaults.put(OVERWRITE_OWNER, Boolean.FALSE);
-        defaults.put(AVOID_OVERWRITING_KEY, Boolean.FALSE);
-        defaults.put(WARN_BEFORE_OVERWRITING_KEY, Boolean.TRUE);
-        defaults.put(CONFIRM_LINKED_FILE_DELETE, Boolean.TRUE);
-        defaults.put(KEEP_DOWNLOAD_URL, Boolean.TRUE);
-        defaults.put(OPEN_FILE_EXPLORER_IN_FILE_DIRECTORY, Boolean.TRUE);
-        defaults.put(OPEN_FILE_EXPLORER_IN_LAST_USED_DIRECTORY, Boolean.FALSE);
-        defaults.put(DEFAULT_CITATION_KEY_PATTERN, "[auth][year]");
-        defaults.put(UNWANTED_CITATION_KEY_CHARACTERS, "-`ʹ:!;?^$");
-        defaults.put(RESOLVE_STRINGS_FOR_FIELDS, "author;booktitle;editor;editora;editorb;editorc;institution;issuetitle;journal;journalsubtitle;journaltitle;mainsubtitle;month;publisher;shortauthor;shorteditor;subtitle;titleaddon");
-        defaults.put(DO_NOT_RESOLVE_STRINGS, Boolean.FALSE);
-        defaults.put(NON_WRAPPABLE_FIELDS, "pdf;ps;url;doi;file;isbn;issn");
-        defaults.put(WARN_ABOUT_DUPLICATES_IN_INSPECTION, Boolean.TRUE);
-        defaults.put(ADD_CREATION_DATE, Boolean.FALSE);
-        defaults.put(ADD_MODIFICATION_DATE, Boolean.FALSE);
-
-        defaults.put(UPDATE_TIMESTAMP, Boolean.FALSE);
-        defaults.put(TIME_STAMP_FIELD, StandardField.TIMESTAMP.getName());
-        // default time stamp follows ISO-8601. Reason: https://xkcd.com/1179/
-        defaults.put(TIME_STAMP_FORMAT, "yyyy-MM-dd");
-
-        defaults.put(GENERATE_KEYS_BEFORE_SAVING, Boolean.FALSE);
-
-        defaults.put(USE_REMOTE_SERVER, Boolean.TRUE);
-        defaults.put(REMOTE_SERVER_PORT, 6050);
-
-        defaults.put(EXTERNAL_JOURNAL_LISTS, "");
-        defaults.put(USE_AMS_FJOURNAL, true);
-        defaults.put(LAST_USED_EXPORT, "");
-
-        defaults.put(STORE_RELATIVE_TO_BIB, Boolean.TRUE);
-
-        defaults.put(AUTOLINK_EXACT_KEY_ONLY, Boolean.FALSE);
-        defaults.put(AUTOLINK_FILES_ENABLED, Boolean.TRUE);
-        defaults.put(LOCAL_AUTO_SAVE, Boolean.FALSE);
-        defaults.put(ALLOW_INTEGER_EDITION_BIBTEX, Boolean.FALSE);
-        // Curly brackets ({}) are the default delimiters, not quotes (") as these cause trouble when they appear within the field value:
-        // Currently, JabRef does not escape them
-        defaults.put(KEY_GEN_FIRST_LETTER_A, Boolean.TRUE);
-        defaults.put(KEY_GEN_ALWAYS_ADD_LETTER, Boolean.FALSE);
-
-        defaults.put(ASK_AUTO_NAMING_PDFS_AGAIN, Boolean.TRUE);
-        defaults.put(CLEANUP_JOBS, convertListToString(getDefaultCleanupJobs().stream().map(Enum::name).toList()));
-        defaults.put(CLEANUP_FIELD_FORMATTERS_ENABLED, Boolean.FALSE);
-        defaults.put(CLEANUP_FIELD_FORMATTERS, FieldFormatterCleanups.getMetaDataString(FieldFormatterCleanups.DEFAULT_SAVE_ACTIONS, OS.NEWLINE));
-
-        // use citation key appended with filename as default pattern
-        defaults.put(IMPORT_FILENAMEPATTERN, FilePreferences.DEFAULT_FILENAME_PATTERNS[1]);
-        // Default empty String to be backwards compatible
-        defaults.put(IMPORT_FILEDIRPATTERN, "");
-        // Download files by default
-        defaults.put(DOWNLOAD_LINKED_FILES, true);
-        // Create Fulltext-Index by default
-        defaults.put(FULLTEXT_INDEX_LINKED_FILES, true);
-
-        String defaultExpression = "**/.*[citationkey].*\\\\.[extension]";
-        defaults.put(AUTOLINK_REG_EXP_SEARCH_EXPRESSION_KEY, defaultExpression);
-        defaults.put(AUTOLINK_USE_REG_EXP_SEARCH_KEY, Boolean.FALSE);
-
-        // version check defaults
-        defaults.put(VERSION_IGNORED_UPDATE, "");
-        defaults.put(VERSION_CHECK_ENABLED, Boolean.TRUE);
-
-        setLanguageDependentDefaultValues();
-
-        // region last files opened
-        defaults.put(RECENT_DATABASES, "");
-        defaults.put(LAST_FOCUSED, "");
-        defaults.put(LAST_EDITED, "");
-        // endregion
-
-        // region:AI
-        defaults.put(AI_ENABLED, AiDefaultPreferences.ENABLE_CHAT);
-        defaults.put(AI_AUTO_GENERATE_EMBEDDINGS, AiDefaultPreferences.AUTO_GENERATE_EMBEDDINGS);
-        defaults.put(AI_AUTO_GENERATE_SUMMARIES, AiDefaultPreferences.AUTO_GENERATE_SUMMARIES);
-        defaults.put(AI_PROVIDER, AiDefaultPreferences.PROVIDER.name());
-        defaults.put(AI_OPEN_AI_CHAT_MODEL, AiDefaultPreferences.CHAT_MODELS.get(AiProvider.OPEN_AI).getName());
-        defaults.put(AI_MISTRAL_AI_CHAT_MODEL, AiDefaultPreferences.CHAT_MODELS.get(AiProvider.MISTRAL_AI).getName());
-        defaults.put(AI_GEMINI_CHAT_MODEL, AiDefaultPreferences.CHAT_MODELS.get(AiProvider.GEMINI).getName());
-        defaults.put(AI_HUGGING_FACE_CHAT_MODEL, AiDefaultPreferences.CHAT_MODELS.get(AiProvider.HUGGING_FACE).getName());
-        defaults.put(AI_GPT_4_ALL_MODEL, AiDefaultPreferences.CHAT_MODELS.get(AiProvider.GPT4ALL).getName());
-        defaults.put(AI_CUSTOMIZE_SETTINGS, AiDefaultPreferences.CUSTOMIZE_SETTINGS);
-        defaults.put(AI_EMBEDDING_MODEL, AiDefaultPreferences.EMBEDDING_MODEL.name());
-        defaults.put(AI_OPEN_AI_API_BASE_URL, AiProvider.OPEN_AI.getApiUrl());
-        defaults.put(AI_MISTRAL_AI_API_BASE_URL, AiProvider.MISTRAL_AI.getApiUrl());
-        defaults.put(AI_GEMINI_API_BASE_URL, AiProvider.GEMINI.getApiUrl());
-        defaults.put(AI_HUGGING_FACE_API_BASE_URL, AiProvider.HUGGING_FACE.getApiUrl());
-        defaults.put(AI_GPT_4_ALL_API_BASE_URL, AiProvider.GPT4ALL.getApiUrl());
-        defaults.put(AI_SYSTEM_MESSAGE, AiDefaultPreferences.SYSTEM_MESSAGE);
-        defaults.put(AI_TEMPERATURE, AiDefaultPreferences.TEMPERATURE);
-        defaults.put(AI_CONTEXT_WINDOW_SIZE, AiDefaultPreferences.getContextWindowSize(AiDefaultPreferences.PROVIDER, AiDefaultPreferences.CHAT_MODELS.get(AiDefaultPreferences.PROVIDER).getName()));
-        defaults.put(AI_DOCUMENT_SPLITTER_CHUNK_SIZE, AiDefaultPreferences.DOCUMENT_SPLITTER_CHUNK_SIZE);
-        defaults.put(AI_DOCUMENT_SPLITTER_OVERLAP_SIZE, AiDefaultPreferences.DOCUMENT_SPLITTER_OVERLAP);
-        defaults.put(AI_RAG_MAX_RESULTS_COUNT, AiDefaultPreferences.RAG_MAX_RESULTS_COUNT);
-        defaults.put(AI_RAG_MIN_SCORE, AiDefaultPreferences.RAG_MIN_SCORE);
-
-        // region:AI templates
-        defaults.put(AI_CHATTING_SYSTEM_MESSAGE_TEMPLATE, AiDefaultPreferences.TEMPLATES.get(AiTemplate.CHATTING_SYSTEM_MESSAGE));
-        defaults.put(AI_CHATTING_USER_MESSAGE_TEMPLATE, AiDefaultPreferences.TEMPLATES.get(AiTemplate.CHATTING_USER_MESSAGE));
-        defaults.put(AI_SUMMARIZATION_CHUNK_SYSTEM_MESSAGE_TEMPLATE, AiDefaultPreferences.TEMPLATES.get(AiTemplate.SUMMARIZATION_CHUNK_SYSTEM_MESSAGE));
-        defaults.put(AI_SUMMARIZATION_CHUNK_USER_MESSAGE_TEMPLATE, AiDefaultPreferences.TEMPLATES.get(AiTemplate.SUMMARIZATION_CHUNK_USER_MESSAGE));
-        defaults.put(AI_SUMMARIZATION_COMBINE_SYSTEM_MESSAGE_TEMPLATE, AiDefaultPreferences.TEMPLATES.get(AiTemplate.SUMMARIZATION_COMBINE_SYSTEM_MESSAGE));
-        defaults.put(AI_SUMMARIZATION_COMBINE_USER_MESSAGE_TEMPLATE, AiDefaultPreferences.TEMPLATES.get(AiTemplate.SUMMARIZATION_COMBINE_USER_MESSAGE));
-        defaults.put(AI_CITATION_PARSING_SYSTEM_MESSAGE_TEMPLATE, AiDefaultPreferences.TEMPLATES.get(AiTemplate.CITATION_PARSING_SYSTEM_MESSAGE));
-        defaults.put(AI_CITATION_PARSING_USER_MESSAGE_TEMPLATE, AiDefaultPreferences.TEMPLATES.get(AiTemplate.CITATION_PARSING_USER_MESSAGE));
-        // endregion
-
-        // endregion
     }
 
-    public void setLanguageDependentDefaultValues() {
-        // Entry editor tab 0:
-        defaults.put(CUSTOM_TAB_NAME + "_def0", Localization.lang("General"));
-        String fieldNames = FieldFactory.getDefaultGeneralFields().stream().map(Field::getName).collect(Collectors.joining(STRINGLIST_DELIMITER.toString()));
-        defaults.put(CUSTOM_TAB_FIELDS + "_def0", fieldNames);
-
-        // Entry editor tab 1:
-        defaults.put(CUSTOM_TAB_FIELDS + "_def1", StandardField.ABSTRACT.getName());
-        defaults.put(CUSTOM_TAB_NAME + "_def1", Localization.lang("Abstract"));
-    }
-
-    /**
-     * @deprecated Never ever add a call to this method. There should be only one caller.
-     *             All other usages should get the preferences passed (or injected).
-     *             The JabRef team leaves the {@code @deprecated} annotation to have IntelliJ listing this method with a strike-through.
-     */
+    /// @deprecated Never ever add a call to this method. There should be only one
+    /// caller. All other usages should get the preferences passed (or injected). The
+    /// JabRef team leaves the `@deprecated` annotation to have IntelliJ listing
+    /// this method with a strike-through.
     @Deprecated
     public static JabRefCliPreferences getInstance() {
         if (JabRefCliPreferences.singleton == null) {
@@ -726,9 +572,7 @@ public class JabRefCliPreferences implements CliPreferences {
         return JabRefCliPreferences.singleton;
     }
 
-    //*************************************************************************************************************
-    // Common serializer logic
-    //*************************************************************************************************************
+    // region Common serializer logic
 
     @VisibleForTesting
     static String convertListToString(List<String> value) {
@@ -738,102 +582,87 @@ public class JabRefCliPreferences implements CliPreferences {
     @VisibleForTesting
     static List<String> convertStringToList(String toConvert) {
         if (StringUtil.isBlank(toConvert)) {
-            return List.of();
+            // list needs to be mutable in observable preferences
+            return new ArrayList<>();
         }
 
-        return Splitter.on(STRINGLIST_DELIMITER).splitToList(toConvert);
-    }
-
-    //*************************************************************************************************************
-    // Backingstore access logic
-    //*************************************************************************************************************
-
-    /**
-     * Check whether a key is set (differently from null).
-     *
-     * @param key The key to check.
-     * @return true if the key is set, false otherwise.
-     */
-    public boolean hasKey(String key) {
-        return prefs.get(key, null) != null;
-    }
-
-    public String get(String key) {
-        return prefs.get(key, (String) defaults.get(key));
-    }
-
-    public String getEmptyIsDefault(String key) {
-        String defaultValue = (String) defaults.get(key);
-        String result = prefs.get(key, defaultValue);
-        if ("".equals(result)) {
-            return defaultValue;
+        List<String> result = new ArrayList<>();
+        StringBuilder element = new StringBuilder();
+        for (int i = 0; i < toConvert.length(); i++) {
+            char character = toConvert.charAt(i);
+            if (character == '\\' && i + 1 < toConvert.length()) {
+                char next = toConvert.charAt(i + 1);
+                if (next == '\\' || next == STRINGLIST_DELIMITER) {
+                    element.append(next);
+                    i++;
+                    continue;
+                }
+            }
+            if (character == STRINGLIST_DELIMITER) {
+                result.add(element.toString());
+                element.setLength(0);
+            } else {
+                element.append(character);
+            }
         }
+        result.add(element.toString());
         return result;
     }
+    // endregion
 
-    public Optional<String> getAsOptional(String key) {
-        return Optional.ofNullable(prefs.get(key, (String) defaults.get(key)));
+    // region Backingstore access logic
+
+    /// Check whether a key is set (differently from null).
+    ///
+    /// @param key The key to check.
+    /// @return true if the key is set, false otherwise.
+    public boolean hasKey(String key) {
+        return preferencesNode.get(key, null) != null;
     }
 
     public String get(String key, String def) {
-        return prefs.get(key, def);
-    }
-
-    public boolean getBoolean(String key) {
-        return prefs.getBoolean(key, getBooleanDefault(key));
+        return preferencesNode.get(key, def);
     }
 
     public boolean getBoolean(String key, boolean def) {
-        return prefs.getBoolean(key, def);
+        return preferencesNode.getBoolean(key, def);
     }
 
-    private boolean getBooleanDefault(String key) {
-        return (Boolean) defaults.get(key);
+    public int getInt(String key, int def) {
+        return preferencesNode.getInt(key, def);
     }
 
-    public int getInt(String key) {
-        return prefs.getInt(key, getIntDefault(key));
-    }
-
-    public double getDouble(String key) {
-        return prefs.getDouble(key, getDoubleDefault(key));
-    }
-
-    public int getIntDefault(String key) {
-        return (Integer) defaults.get(key);
-    }
-
-    private double getDoubleDefault(String key) {
-        return ((Number) defaults.get(key)).doubleValue();
+    public double getDouble(String key, double def) {
+        return preferencesNode.getDouble(key, def);
     }
 
     public void put(String key, String value) {
-        prefs.put(key, value);
+        preferencesNode.put(key, value);
     }
 
     public void putBoolean(String key, boolean value) {
-        prefs.putBoolean(key, value);
+        preferencesNode.putBoolean(key, value);
     }
 
     public void putInt(String key, int value) {
-        prefs.putInt(key, value);
+        preferencesNode.putInt(key, value);
     }
 
     public void putInt(String key, Number value) {
-        prefs.putInt(key, value.intValue());
+        preferencesNode.putInt(key, value.intValue());
     }
 
     public void putDouble(String key, double value) {
-        prefs.putDouble(key, value);
+        preferencesNode.putDouble(key, value);
     }
 
     protected void remove(String key) {
-        prefs.remove(key);
+        preferencesNode.remove(key);
     }
 
-    /**
-     * Puts a list of strings into the Preferences, by linking its elements with a STRINGLIST_DELIMITER into a single string. Escape characters make the process transparent even if strings contains a STRINGLIST_DELIMITER.
-     */
+    /// Puts a list of strings into the Preferences, by linking its elements with a
+    /// STRINGLIST_DELIMITER into a single string. Escape characters make the process
+    /// transparent even if strings contains a STRINGLIST_DELIMITER.
     public void putStringList(String key, List<String> value) {
         if (value == null) {
             remove(key);
@@ -843,46 +672,30 @@ public class JabRefCliPreferences implements CliPreferences {
         put(key, convertListToString(value));
     }
 
-    /**
-     * Returns a List of Strings containing the chosen columns.
-     */
+    /// Returns a List of Strings containing the chosen columns.
     public List<String> getStringList(String key) {
-        return convertStringToList(get(key));
+        return convertStringToList(get(key, ""));
     }
 
-    /**
-     * Returns a Path
-     */
+    /// Returns a Sequenced Set of Fields.
+    public SequencedSet<Field> getFieldSequencedSet(String key, ObservableSet<Field> def) {
+        return FieldFactory.parseFieldList(get(key, FieldFactory.serializeFieldsList(def)));
+    }
+
+    /// Returns a Path
     private Path getPath(String key, Path defaultValue) {
-        String rawPath = get(key);
+        String rawPath = get(key, "");
         return StringUtil.isNotBlank(rawPath) ? Path.of(rawPath) : defaultValue;
     }
 
-    /**
-     * Clear all preferences.
-     *
-     * @throws BackingStoreException if JabRef is unable to write to the registry/the preferences storage
-     */
-    @Override
-    public void clear() throws BackingStoreException {
-        clearAllBibEntryTypes();
-        clearCitationKeyPatterns();
-        clearTruststoreFromCustomCertificates();
-        clearCustomFetcherKeys();
-        prefs.clear();
-        new SharedDatabasePreferences().clear();
-    }
-
     private void clearTruststoreFromCustomCertificates() {
-        TrustStoreManager trustStoreManager = new TrustStoreManager(Path.of(defaults.get(TRUSTSTORE_PATH).toString()));
+        TrustStoreManager trustStoreManager = new TrustStoreManager(SSLPreferences.getDefault().getTruststorePath());
         trustStoreManager.clearCustomCertificates();
     }
 
-    /**
-     * Removes the given key from the preferences.
-     *
-     * @throws IllegalArgumentException if the key does not exist
-     */
+    /// Removes the given key from the preferences.
+    ///
+    /// @throws IllegalArgumentException if the key does not exist
     @Override
     public void deleteKey(String key) throws IllegalArgumentException {
         String keyTrimmed = key.trim();
@@ -893,12 +706,20 @@ public class JabRefCliPreferences implements CliPreferences {
         }
     }
 
-    /**
-     * Calling this method will write all preferences into the preference store.
-     */
+    /// Calling this method will write all preferences into the preference store.
     @Override
     public void flush() {
-        if (getBoolean(MEMORY_STICK_MODE)) {
+        prepareFlush().run();
+    }
+
+    @Override
+    public Runnable prepareFlush() {
+        boolean memoryStickMode = getInternalPreferences().isMemoryStickMode();
+        return () -> flush(memoryStickMode);
+    }
+
+    private void flush(boolean memoryStickMode) {
+        if (memoryStickMode) {
             try {
                 exportPreferences(Path.of("jabref.xml"));
             } catch (JabRefException e) {
@@ -906,91 +727,418 @@ public class JabRefCliPreferences implements CliPreferences {
             }
         }
         try {
-            prefs.flush();
+            preferencesNode.flush();
         } catch (BackingStoreException ex) {
             LOGGER.warn("Cannot communicate with backing store", ex);
+        }
+    }
+
+    /// General binding primitive that all scalar `bind*` helpers delegate to. Registers the property in [#allBindings]
+    /// and starts persisting its changes.
+    ///
+    /// @param persistListener writes value changes to the backing store
+    /// @param importFromStore loads the stored value (or the default) into the property
+    /// @param resetToDefaults restores the property to its default value
+    protected <T> void bindCustom(Property<T> property,
+                                  String key,
+                                  T defaultValue,
+                                  ChangeListener<? super T> persistListener,
+                                  Runnable importFromStore,
+                                  Runnable resetToDefaults) {
+        EasyBind.listen(property, persistListener);
+        allBindings.add(new PreferenceBinding(
+                property,
+                defaultValue,
+                key,
+                importFromStore,
+                resetToDefaults));
+    }
+
+    protected void bindBoolean(BooleanProperty property, String key, boolean defaultValue) {
+        bindCustom(property, key, defaultValue,
+                (_, _, v) -> putBoolean(key, v),
+                () -> property.set(getBoolean(key, defaultValue)),
+                () -> property.set(defaultValue));
+    }
+
+    /// Binds a boolean persisted inverted: the backing store holds `!property`. Useful for legacy keys whose stored
+    /// meaning is the negation of the property (e.g. a `useDefault…` key backing a `useCustom…` property). The property
+    /// (not its stored form) is the binding's reporting value in [#getPreferences()] and [#getDefaults()]. Should not
+    /// be used for new preference options.
+    protected void bindBooleanInverted(BooleanProperty property, String key, boolean defaultValue) {
+        bindCustom(property, key, defaultValue,
+                (_, _, v) -> putBoolean(key, !v),
+                () -> property.set(!getBoolean(key, !defaultValue)),
+                () -> property.set(defaultValue));
+    }
+
+    protected void bindInt(IntegerProperty property, String key, int defaultValue) {
+        bindCustom(property, key, defaultValue,
+                (_, _, v) -> putInt(key, v),
+                () -> property.set(getInt(key, defaultValue)),
+                () -> property.set(defaultValue));
+    }
+
+    protected void bindDouble(DoubleProperty property, String key, double defaultValue) {
+        bindCustom(property, key, defaultValue,
+                (_, _, v) -> putDouble(key, v.doubleValue()),
+                () -> property.set(getDouble(key, defaultValue)),
+                () -> property.set(defaultValue));
+    }
+
+    protected void bindString(StringProperty property, String key, String defaultValue) {
+        bindCustom(property, key, defaultValue,
+                (_, _, v) -> put(key, v),
+                () -> property.set(get(key, defaultValue)),
+                () -> property.set(defaultValue));
+    }
+
+    /// Binds an object-valued property persisted as a String.
+    ///
+    /// @param serializer   converts a value to its stored String form
+    /// @param deserializer reconstructs a value from its stored String form
+    protected <T> void bindObject(ObjectProperty<T> property,
+                                  String key,
+                                  T defaultValue,
+                                  Function<T, String> serializer,
+                                  Function<String, T> deserializer) {
+        bindCustom(property, key, defaultValue,
+                (_, _, v) -> put(key, serializer.apply(v)),
+                () -> property.set(deserializer.apply(get(key, serializer.apply(defaultValue)))),
+                () -> property.set(defaultValue));
+    }
+
+    /// Binds a path-valued property persisted as a String (null as ""). A blank stored value falls back to the default
+    /// (see [#getPath]).
+    private void bindPath(ObjectProperty<@Nullable Path> property, String key, @Nullable Path defaultValue) {
+        bindCustom(property, key, defaultValue,
+                (_, _, newValue) -> put(key, newValue != null ? newValue.toString() : ""),
+                () -> property.set(getPath(key, defaultValue)),
+                () -> property.set(defaultValue));
+    }
+
+    /// Binds an enum-valued property persisted as a set of mutually exclusive boolean keys, one per `flag`. On change,
+    /// each flag is stored `true` only for the selected value, so selecting `implicitValue` stores all flags `false`.
+    /// Loading and resetting delegate to [#readExclusiveFlags]; the first flag's key is the binding's reporting key
+    /// in [#getPreferences()] and [#getDefaults()].
+    ///
+    /// @param defaultValue  reported as the default, restored on reset, and returned on load when no flag was ever stored
+    /// @param implicitValue the value owning no key, encoded as all flags `false`
+    /// @param flags         the backing-store key for each non-implicit value, in load lookup order (first match wins)
+    @SafeVarargs
+    protected final <T> void bindExclusiveFlags(ObjectProperty<T> property, T defaultValue, T implicitValue, Map.Entry<String, T>... flags) {
+        bindCustom(property, flags[0].getKey(), defaultValue,
+                (_, _, newValue) -> {
+                    for (Map.Entry<String, T> flag : flags) {
+                        putBoolean(flag.getKey(), newValue == flag.getValue());
+                    }
+                },
+                () -> property.set(readExclusiveFlags(defaultValue, implicitValue, flags)),
+                () -> property.set(defaultValue));
+    }
+
+    /// Reads an enum persisted as mutually exclusive boolean keys (see [#bindExclusiveFlags]). Returns `defaultValue`
+    /// when no flag key was ever stored; otherwise the first flag stored `true` (in `flags` order), or `implicitValue`
+    /// when all are `false`. An earlier `true` flag wins, so the non-canonical "multiple true" state resolves to the
+    /// first match rather than failing.
+    ///
+    /// @param defaultValue  returned when none of the flag keys exist
+    /// @param implicitValue returned when all flag keys are stored `false`
+    /// @param flags         the backing-store key for each non-implicit value, in lookup order (first match wins)
+    /// @return the stored enum value, or `defaultValue`/`implicitValue` per the rules above
+    @SafeVarargs
+    protected final <T> T readExclusiveFlags(T defaultValue, T implicitValue, Map.Entry<String, T>... flags) {
+        boolean anyStored = false;
+        for (Map.Entry<String, T> flag : flags) {
+            if (hasKey(flag.getKey())) {
+                anyStored = true;
+                break;
+            }
+        }
+        if (!anyStored) {
+            return defaultValue;
+        }
+        for (Map.Entry<String, T> flag : flags) {
+            if (getBoolean(flag.getKey(), false)) {
+                return flag.getValue();
+            }
+        }
+        return implicitValue;
+    }
+
+    /// Binds a map-valued property. Unlike the scalar helpers, persistence is delegated to `serializer`, since entries
+    /// may be stored under several backing-store keys.
+    ///
+    /// @param serializer   persists individual entry changes to the backing store
+    /// @param deserializer reads the stored map, falling back to `defaultMap` for missing entries
+    protected <K, V> void bindMap(ObservableMap<K, V> map,
+                                  String key,
+                                  Map<K, V> defaultMap,
+                                  MapChangeListener<? super K, ? super V> serializer,
+                                  Function<Map<K, V>, Map<K, V>> deserializer) {
+        Map<K, V> defaultCopy = Map.copyOf(defaultMap);
+        map.addListener(serializer);
+        allBindings.add(new PreferenceBinding(
+                map,
+                defaultCopy,
+                key,
+                () -> {
+                    map.clear();
+                    map.putAll(deserializer.apply(defaultCopy));
+                },
+                () -> {
+                    map.clear();
+                    map.putAll(defaultCopy);
+                }));
+    }
+
+    /// Binds an observable list with caller-supplied persistence; the general primitive behind the other
+    /// [#bindCustomList]. Entries may be stored under one or several backing-store keys (e.g. a numbered series).
+    /// Persistence is wholesale: `persist` runs on every change and rewrites the entire stored representation. Compare
+    /// [#bindMap], which persists entries individually under per-entry keys.
+    ///
+    /// @param key           the binding's reporting key in [#getPreferences()] and [#getDefaults()]
+    /// @param defaultList   restored on reset and reported as the default
+    /// @param persist       rewrites the whole list to the backing store; receives the bound list, runs on every change
+    /// @param loadFromStore reads the stored list, falling back to `defaultList` for absent entries
+    protected <T> void bindCustomList(ObservableList<T> list,
+                                      String key,
+                                      List<T> defaultList,
+                                      Consumer<? super ObservableList<T>> persist,
+                                      Supplier<? extends Collection<? extends T>> loadFromStore) {
+        List<T> defaultCopy = List.copyOf(defaultList);
+        list.addListener((InvalidationListener) _ -> persist.accept(list));
+        allBindings.add(new PreferenceBinding(
+                list,
+                defaultCopy,
+                key,
+                () -> list.setAll(loadFromStore.get()),
+                () -> list.setAll(defaultCopy)));
+    }
+
+    /// Binds an observable list persisted as a single String. The callbacks are pure transforms; the backing-store
+    /// read/write is performed here (delegating to the primitive [#bindCustomList]).
+    ///
+    /// @param serializer   converts the list to its stored String form
+    /// @param deserializer reconstructs the list elements from their stored String form
+    private <T> void bindCustomList(ObservableList<T> list,
+                                    String key,
+                                    List<T> defaultList,
+                                    Function<List<T>, String> serializer,
+                                    Function<String, ? extends Collection<T>> deserializer) {
+        bindCustomList(list, key, defaultList,
+                boundList -> put(key, serializer.apply(boundList)),
+                () -> deserializer.apply(get(key, serializer.apply(defaultList))));
+    }
+
+    /// Binds an observable list of paths persisted as a single delimited String (each path via [Path#toString], read
+    /// back via [Path#of]). Paths are stored verbatim; any normalization (e.g. to absolute paths) is the caller's job.
+    ///
+    /// @param key         the binding's reporting key in [#getPreferences()] and [#getDefaults()]
+    /// @param defaultList restored on reset and reported as the default
+    protected void bindPathList(ObservableList<Path> list, String key, List<Path> defaultList) {
+        bindCustomList(list, key, defaultList,
+                paths -> convertListToString(paths.stream().map(Path::toString).toList()),
+                stored -> convertStringToList(stored).stream().map(Path::of).toList());
+    }
+
+    /// Binds an observable set; the set counterpart of the primitive [#bindCustomList]. Persistence and loading are
+    /// delegated to the callbacks, so entries may be stored under one or several backing-store keys. Persistence is
+    /// wholesale: `serializer` runs on every change and rewrites the entire stored representation.
+    ///
+    /// @param key          the binding's reporting key in [#getPreferences()] and [#getDefaults()]
+    /// @param defaultSet   restored on reset and reported as the default
+    /// @param serializer   rewrites the whole set to the backing store; receives the bound set, runs on every change
+    /// @param deserializer reads the stored set, falling back to `defaultSet` for absent entries
+    protected <T> void bindSet(ObservableSet<T> set,
+                               String key,
+                               Set<T> defaultSet,
+                               Consumer<? super ObservableSet<T>> serializer,
+                               Supplier<? extends Collection<? extends T>> deserializer) {
+        Set<T> defaultCopy = Set.copyOf(defaultSet);
+        set.addListener((InvalidationListener) _ -> serializer.accept(set));
+        allBindings.add(new PreferenceBinding(
+                set,
+                defaultCopy,
+                key,
+                () -> {
+                    set.clear();
+                    set.addAll(deserializer.get());
+                },
+                () -> {
+                    set.clear();
+                    set.addAll(defaultCopy);
+                }));
+    }
+
+    /// Persist-only binding for secrets kept in the system keyring rather than the backing store. Registers no
+    /// [PreferenceBinding], so the value is excluded from [#getPreferences()] and [#getDefaults()]; loading and
+    /// resetting are owned by the accompanying persist flag, whose binding also clears the keyring when persistence
+    /// is turned off.
+    ///
+    /// @param slot          the keyring location to write to
+    /// @param shouldPersist gate evaluated on every change; the value is written only while it returns true
+    private void bindToKeyring(StringProperty property, KeyringSlot slot, BooleanSupplier shouldPersist) {
+        EasyBind.listen(property, (_, _, newValue) -> {
+            if (!publishingCredentials.get() && shouldPersist.getAsBoolean()) {
+                writeKeyring(slot, newValue);
+            }
+        });
+    }
+
+    private KeyringUtil keyring() {
+        return new KeyringUtil(() -> getInternalPreferences().getUserHostInfo().getUserHostString());
+    }
+
+    private Optional<String> readKeyring(KeyringSlot slot) {
+        return resettingIsolatedNode ? Optional.empty() : keyring().read(slot);
+    }
+
+    private void writeKeyring(KeyringSlot slot, String secret) {
+        if (resettingIsolatedNode) {
+            return;
+        }
+        try {
+            keyring().write(slot, secret);
+        } catch (PasswordAccessException ex) {
+            LOGGER.warn("Could not update keyring entries", ex);
+        }
+    }
+
+    @Override
+    public Optional<CredentialSave> prepareProxyPasswordSave(String password, CredentialPersistence persistence) {
+        ProxyPreferences proxy = getProxyPreferences();
+        return prepareStringCredentialSave(KeyringSlot.PROXY_PASSWORD, proxy.passwordProperty(),
+                proxy.persistPasswordProperty(), password, persistence);
+    }
+
+    @Override
+    public Optional<CredentialSave> prepareGitHubTokenSave(String token, CredentialPersistence persistence) {
+        GitPreferences git = getGitPreferences();
+        return prepareStringCredentialSave(KeyringSlot.GITHUB_PAT, git.patProperty(),
+                git.rememberPatProperty(), token, persistence);
+    }
+
+    private Optional<CredentialSave> prepareStringCredentialSave(KeyringSlot slot, StringProperty value,
+                                                                 BooleanProperty stored, String secret, CredentialPersistence persistence) {
+        boolean persist = persistence == CredentialPersistence.SAVE;
+        boolean wasPersisted = stored.get();
+        if (persist == wasPersisted && secret.equals(value.get()) && !pendingCredentialSaves.contains(slot)) {
+            return Optional.empty();
+        }
+        KeyringUtil keyring = keyring();
+        return Optional.of(() -> {
+            if (wasPersisted || (persist && StringUtil.isNotBlank(secret))) {
+                try {
+                    if (persist && StringUtil.isNotBlank(secret)) {
+                        keyring.write(slot, secret);
+                    } else {
+                        keyring.clearCredential(slot);
+                    }
+                } catch (PasswordAccessException ex) {
+                    throw new CredentialSaveException(ex, () -> {
+                        if (persist == wasPersisted) {
+                            pendingCredentialSaves.add(slot);
+                        } else {
+                            pendingCredentialSaves.remove(slot);
+                        }
+                        publishCredentials(() -> value.set(secret));
+                    });
+                }
+            }
+            return CredentialCommit.of(() -> publishCredentials(() -> {
+                stored.set(persist);
+                value.set(secret);
+                pendingCredentialSaves.remove(slot);
+            }));
+        });
+    }
+
+    /// Applies credential preferences after any required keyring operation.
+    /// Binding callbacks still store ordinary preferences.
+    /// Keyring callbacks on this thread skip the duplicate write during publication.
+    private void publishCredentials(Runnable update) {
+        boolean previouslyPublishing = publishingCredentials.get();
+        publishingCredentials.set(true);
+        try {
+            update.run();
+        } finally {
+            if (!previouslyPublishing) {
+                publishingCredentials.remove();
+            }
         }
     }
 
     @Override
     public Map<String, Object> getPreferences() {
         Map<String, Object> result = new HashMap<>();
-
-        try {
-            addPrefsRecursively(this.prefs, result);
-        } catch (BackingStoreException e) {
-            LOGGER.info("could not retrieve preference keys", e);
-        }
+        allBindings.forEach(binding -> result.put(binding.preferencesKey, getObject(binding.property())));
         return result;
+    }
+
+    private Object getObject(Observable observable) {
+        return switch (observable) {
+            case BooleanProperty booleanProperty ->
+                    booleanProperty.get();
+            case IntegerProperty integerProperty ->
+                    integerProperty.get();
+            case DoubleProperty doubleProperty ->
+                    doubleProperty.get();
+            case StringProperty stringProperty ->
+                    stringProperty.get();
+            case ObservableList<?> observableList ->
+                    observableList;
+            case ObservableSet<?> observableSet ->
+                    observableSet;
+            case ObservableMap<?, ?> observableMap ->
+                    observableMap;
+            case ObjectProperty<?> objectProperty ->
+                    objectProperty.get();
+            case null,
+                 default ->
+                    null;
+        };
     }
 
     @Override
     public Map<String, Object> getDefaults() {
-        return defaults;
+        Map<String, Object> result = new HashMap<>();
+        allBindings.forEach(binding -> result.put(binding.preferencesKey, binding.defaultValue()));
+        return result;
     }
 
-    private void addPrefsRecursively(Preferences prefs, Map<String, Object> result) throws BackingStoreException {
-        for (String key : prefs.keys()) {
-            result.put(key, getObject(prefs, key));
-        }
-        for (String child : prefs.childrenNames()) {
-            addPrefsRecursively(prefs.node(child), result);
-        }
-    }
-
-    private Object getObject(Preferences prefs, String key) {
-        try {
-            return prefs.get(key, (String) defaults.get(key));
-        } catch (ClassCastException e) {
-            try {
-                return prefs.getBoolean(key, getBooleanDefault(key));
-            } catch (ClassCastException e2) {
-                try {
-                    return prefs.getInt(key, getIntDefault(key));
-                } catch (ClassCastException e3) {
-                    return prefs.getDouble(key, getDoubleDefault(key));
-                }
-            }
-        }
-    }
-
-    /**
-     * Returns a list of Strings stored by key+N with N being an incrementing number
-     */
+    /// Returns a list of Strings stored by key+N with N being an incrementing number
     protected List<String> getSeries(String key) {
         int i = 0;
         List<String> series = new ArrayList<>();
         String item;
-        while (!StringUtil.isBlank(item = get(key + i))) {
+        while (!StringUtil.isBlank(item = get(key + i, null))) {
             series.add(item);
             i++;
         }
         return series;
     }
 
-    /**
-     * Removes all entries keyed by prefix+number, where number is equal to or higher than the given number.
-     *
-     * @param number or higher.
-     */
+    /// Removes all entries keyed by prefix+number, where number is equal to or higher
+    /// than the given number.
+    ///
+    /// @param number or higher.
     protected void purgeSeries(String prefix, int number) {
         int n = number;
-        while (get(prefix + n) != null) {
+        while (get(prefix + n, null) != null) {
             remove(prefix + n);
             n++;
         }
     }
 
-    /**
-     * Exports Preferences to an XML file.
-     *
-     * @param path Path to export to
-     */
+    /// Exports Preferences to an XML file.
+    ///
+    /// @param path Path to export to
     @Override
     public void exportPreferences(Path path) throws JabRefException {
         LOGGER.debug("Exporting preferences {}", path.toAbsolutePath());
         try (OutputStream os = Files.newOutputStream(path)) {
-            prefs.exportSubtree(os);
+            preferencesNode.exportSubtree(os);
         } catch (BackingStoreException
                  | IOException ex) {
             throw new JabRefException(
@@ -1000,18 +1148,119 @@ public class JabRefCliPreferences implements CliPreferences {
         }
     }
 
-    /**
-     * Imports Preferences from an XML file.
-     *
-     * @param file Path of file to import from
-     * @throws JabRefException thrown if importing the preferences failed due to an InvalidPreferencesFormatException or an IOException
-     */
+    /// Clear all preferences.
+    ///
+    /// @throws BackingStoreException if JabRef is unable to write to the registry/the preference storage
     @Override
-    public void importPreferences(Path file) throws JabRefException {
-        try (InputStream is = Files.newInputStream(file)) {
+    public void clear() throws BackingStoreException {
+        boolean wasResettingIsolatedNode = resettingIsolatedNode;
+        resettingIsolatedNode = !resetsGlobalStores;
+        try {
+            if (resetsGlobalStores) {
+                clearGlobalStores();
+            }
+            clearPreferencesNode();
+        } finally {
+            resettingIsolatedNode = wasResettingIsolatedNode;
+        }
+    }
+
+    private void clearGlobalStores() throws BackingStoreException {
+        clearTruststoreFromCustomCertificates();
+        clearCustomFetcherKeys();
+        getSharedDatabasePreferences().clearAllConnections();
+    }
+
+    private void clearPreferencesNode() throws BackingStoreException {
+        clearAllBibEntryTypes();
+        removeDeclinedCustomEntryTypes();
+        clearCitationKeyPatterns();
+        preferencesNode.clear();
+
+        initializeAll();
+
+        allBindings.forEach(binding -> binding.resetToDefaults().run());
+
+        // CiteDrive preferences are not registered in allBindings (they persist via the keyring), so reset them explicitly.
+        getCiteDrivePreferences().setAll(CiteDrivePreferences.getDefault());
+    }
+
+    /// Imports Preferences from an XML file.
+    ///
+    /// @param path Path of file to import from
+    /// @throws JabRefException thrown if importing the preferences failed due to an InvalidPreferencesFormatException or an IOException
+    @Override
+    public void importPreferences(Path path) throws JabRefException {
+        // The bundle metadata describes the local keyring rather than the source of the XML file.
+        Optional<String> localBundleNames = Optional.ofNullable(preferencesNode.get(FETCHER_CUSTOM_KEY_BUNDLE_NAMES, null));
+        importPreferencesToBackingStore(path);
+        localBundleNames.ifPresentOrElse(
+                value -> put(FETCHER_CUSTOM_KEY_BUNDLE_NAMES, value),
+                () -> remove(FETCHER_CUSTOM_KEY_BUNDLE_NAMES));
+
+        initializeAll();
+
+        // [impl->req~keyring.api-key-import~1]
+        replayingImportedPreferences = true;
+        try {
+            allBindings.forEach(binding -> binding.importFromStore().run());
+
+            // CiteDrive preferences are not registered in allBindings (the token lives in the keyring), so reload them explicitly.
+            getCiteDrivePreferences().setAll(getCiteDrivePreferencesFromBackingStore(CiteDrivePreferences.getDefault()));
+        } finally {
+            replayingImportedPreferences = false;
+        }
+
+        // The XML supplies metadata only. Keep the local bundle when persistence is enabled.
+        if (!getImporterPreferences().shouldPersistCustomKeys()) {
+            clearCustomFetcherKeys();
+        }
+    }
+
+    /// Instantiates every preference group so its bindings are registered in [#allBindings] before a bulk reset/import
+    /// runs. Overridden by subclasses to additionally register their own preference groups.
+    protected void initializeAll() {
+        getInternalPreferences();
+        getFieldPreferences();
+        getFilePreferences();
+        getProxyPreferences();
+        getLibraryPreferences();
+        getDOIPreferences();
+        getOwnerPreferences();
+        getTimestampPreferences();
+        getRemotePreferences();
+        getPushToApplicationPreferences();
+        getAbbreviationPreferences();
+        getGitPreferences();
+        getSSLPreferences();
+        getBibEntryPreferences();
+        getCitationKeyPatternPreferences();
+        getAutoLinkPreferences();
+        getExportPreferences();
+        getCleanupPreferences();
+        getLastFilesOpenedPreferences();
+        getAiPreferences();
+        getOcrPreferences();
+        getSearchPreferences();
+        getXmpPreferences();
+        getProtectedTermsPreferences();
+        getNameFormatterPreferences();
+        getImporterPreferences();
+        getGrobidPreferences();
+        getOpenOfficePreferences(JournalAbbreviationLoader.loadRepository(getAbbreviationPreferences()));
+    }
+
+    private void importPreferencesToBackingStore(Path path) throws JabRefException {
+        LOGGER.debug("Importing preferences {}", path.toAbsolutePath());
+        // Importing merges into the current preferences, but the declined decisions must come from the imported file only.
+        // They are restored if the file cannot be imported.
+        Set<String> declinedBeforeImport = getDeclinedCustomEntryTypes();
+        removeDeclinedCustomEntryTypes();
+        try (InputStream is = Files.newInputStream(path)) {
             Preferences.importPreferences(is);
-        } catch (InvalidPreferencesFormatException
-                 | IOException ex) {
+        } catch (InvalidPreferencesFormatException | IOException ex) {
+            removeDeclinedCustomEntryTypes();
+            addDeclinedCustomEntryTypes(declinedBeforeImport);
             throw new JabRefException(
                     "Could not import preferences",
                     Localization.lang("Could not import preferences"),
@@ -1019,40 +1268,111 @@ public class JabRefCliPreferences implements CliPreferences {
         }
     }
 
-    //*************************************************************************************************************
-    // ToDo: Cleanup
-    //*************************************************************************************************************
-
-    @Override
-    public LayoutFormatterPreferences getLayoutFormatterPreferences() {
-        return new LayoutFormatterPreferences(
-                getNameFormatterPreferences(),
-                getDOIPreferences(),
-                getFilePreferences().mainFileDirectoryProperty());
+    private void removeDeclinedCustomEntryTypes() {
+        try {
+            preferencesNode.node(DECLINED_CUSTOM_ENTRY_TYPES).removeNode();
+        } catch (BackingStoreException e) {
+            LOGGER.info("Clearing declined custom entry types failed.", e);
+        }
     }
 
+    protected Language getLanguage() {
+        return Language.getLanguageFor(get(LANGUAGE, Locale.getDefault().getLanguage()));
+    }
+
+    // region JournalAbbreviationPreferences
     @Override
-    public JournalAbbreviationPreferences getJournalAbbreviationPreferences() {
-        if (journalAbbreviationPreferences != null) {
-            return journalAbbreviationPreferences;
+    public AbbreviationPreferences getAbbreviationPreferences() {
+        if (abbreviationPreferences != null) {
+            return abbreviationPreferences;
         }
 
-        journalAbbreviationPreferences = new JournalAbbreviationPreferences(
-                getStringList(EXTERNAL_JOURNAL_LISTS),
-                getBoolean(USE_AMS_FJOURNAL));
+        AbbreviationPreferences defaultValues = AbbreviationPreferences.getDefault();
 
-        journalAbbreviationPreferences.getExternalJournalLists().addListener((InvalidationListener) _ ->
-                putStringList(EXTERNAL_JOURNAL_LISTS, journalAbbreviationPreferences.getExternalJournalLists()));
-        EasyBind.listen(journalAbbreviationPreferences.useFJournalFieldProperty(),
-                (_, _, newValue) -> putBoolean(USE_AMS_FJOURNAL, newValue));
+        abbreviationPreferences = new AbbreviationPreferences(
+                convertStringToList(get(EXTERNAL_JOURNAL_LISTS, convertListToString(defaultValues.getExternalJournalLists()))),
+                getBoolean(USE_AMS_FJOURNAL, defaultValues.useFJournalFieldProperty().get()),
+                getBoolean(ENABLE_MSC_KEYWORD_DESCRIPTIONS, defaultValues.shouldEnableMscKeywordDescriptions())
+        );
 
-        return journalAbbreviationPreferences;
+        abbreviationPreferences.setUseBuiltInJournalList(getBoolean(USE_BUILT_IN_JOURNAL_LIST, true));
+        bindBoolean(abbreviationPreferences.useBuiltInJournalListProperty(), USE_BUILT_IN_JOURNAL_LIST, true);
+
+        abbreviationPreferences.setDisabledExternalJournalLists(convertStringToList(get(DISABLED_EXTERNAL_JOURNAL_LISTS,
+                convertListToString(defaultValues.getDisabledExternalJournalLists()))));
+        bindCustomList(abbreviationPreferences.getDisabledExternalJournalLists(), DISABLED_EXTERNAL_JOURNAL_LISTS, defaultValues.getDisabledExternalJournalLists(),
+                JabRefCliPreferences::convertListToString, JabRefCliPreferences::convertStringToList);
+
+        bindCustomList(abbreviationPreferences.getExternalJournalLists(), EXTERNAL_JOURNAL_LISTS, defaultValues.getExternalJournalLists(),
+                JabRefCliPreferences::convertListToString, JabRefCliPreferences::convertStringToList);
+        bindBoolean(abbreviationPreferences.useFJournalFieldProperty(), USE_AMS_FJOURNAL, defaultValues.useFJournalFieldProperty().get());
+        bindBoolean(abbreviationPreferences.shouldEnableMscKeywordDescriptionsProperty(), ENABLE_MSC_KEYWORD_DESCRIPTIONS, defaultValues.shouldEnableMscKeywordDescriptions());
+
+        return abbreviationPreferences;
+    }
+    // endregion
+
+    // region PushToApplicationPreferences
+    public PushToApplicationPreferences getPushToApplicationPreferences() {
+        if (pushToApplicationPreferences != null) {
+            return pushToApplicationPreferences;
+        }
+
+        PushToApplicationPreferences defaultValues = PushToApplicationPreferences.getDefault();
+
+        pushToApplicationPreferences = new PushToApplicationPreferences(
+                get(PUSH_TO_APPLICATION, defaultValues.getActiveApplicationName()),
+                readPushToApplicationPath(defaultValues.getCommandPaths()),
+                get(PUSH_EMACS_ADDITIONAL_PARAMETERS, defaultValues.getEmacsArguments()),
+                get(PUSH_VIM_SERVER, defaultValues.getVimServer()),
+                CitationCommandString.from(get(PUSH_CITE_COMMAND, defaultValues.getCiteCommand().toString()))
+        );
+
+        bindString(pushToApplicationPreferences.activeApplicationNameProperty(), PUSH_TO_APPLICATION, defaultValues.getActiveApplicationName());
+        bindString(pushToApplicationPreferences.emacsArgumentsProperty(), PUSH_EMACS_ADDITIONAL_PARAMETERS, defaultValues.getEmacsArguments());
+        bindString(pushToApplicationPreferences.vimServerProperty(), PUSH_VIM_SERVER, defaultValues.getVimServer());
+        bindObject(pushToApplicationPreferences.citeCommandProperty(), PUSH_CITE_COMMAND, defaultValues.getCiteCommand(),
+                CitationCommandString::toString, CitationCommandString::from);
+
+        // Command paths are persisted under per-application keys (see storePushToApplicationPath), not under a single preferences key
+        this.<String, String>bindMap(pushToApplicationPreferences.getCommandPaths(), PUSH_APPLICATIONS_PATHS_KEY, defaultValues.getCommandPaths(),
+                this::storePushToApplicationPath, this::readPushToApplicationPath);
+
+        return pushToApplicationPreferences;
     }
 
-    //*************************************************************************************************************
-    // CustomEntryTypes
-    //*************************************************************************************************************
+    /// An empty string is used as the default value to ensure that an installation of a tool leads to the new path
+    /// (instead of leaving the empty one). Reason: an empty string is returned by org.jabref.gui.desktop.os.Windows.
+    /// detectProgramPath if the program is not found. That path is stored in the preferences.
+    private Map<String, String> readPushToApplicationPath(Map<String, String> defaults) {
+        Map<String, String> commands = new HashMap<>();
 
+        PUSH_APPLICATIONS_PATHS.forEach((app, key) -> {
+            String value = get(key, defaults.getOrDefault(key, ""));
+            commands.put(app.getDisplayName(), value);
+        });
+
+        return commands;
+    }
+
+    private void storePushToApplicationPath(MapChangeListener.Change<? extends String, ? extends String> change) {
+        // is only for the preferences and therefore is okay to throw NoSuchElementException
+        PushApplications app = PushApplications.getApplicationByDisplayName(change.getKey()).get();
+        String key = PUSH_APPLICATIONS_PATHS.get(app);
+
+        if (key == null) {
+            return;
+        }
+
+        if (change.wasRemoved() || (change.wasAdded() && "".equals(change.getValueAdded()))) {
+            remove(key);
+        } else if (change.wasAdded()) {
+            put(key, change.getValueAdded());
+        }
+    }
+    // endregion
+
+    // region CustomEntryTypes
     @Override
     public BibEntryTypesManager getCustomEntryTypesRepository() {
         BibEntryTypesManager bibEntryTypesManager = new BibEntryTypesManager();
@@ -1062,17 +1382,31 @@ public class JabRefCliPreferences implements CliPreferences {
     }
 
     private List<BibEntryType> getBibEntryTypes(BibDatabaseMode bibDatabaseMode) {
-        List<BibEntryType> storedEntryTypes = new ArrayList<>();
-        Preferences prefsNode = getPrefsNodeForCustomizedEntryTypes(bibDatabaseMode);
+        Map<String, BibEntryType> storedEntryTypes = new HashMap<>();
+        addEntryTypesFromPreferences(getPrefsNodeForCustomizedEntryTypesV2(bibDatabaseMode), storedEntryTypes, true, "v2");
+        addEntryTypesFromPreferences(getPrefsNodeForCustomizedEntryTypes(bibDatabaseMode), storedEntryTypes, false, "v1");
+        return new ArrayList<>(storedEntryTypes.values());
+    }
+
+    private void addEntryTypesFromPreferences(Preferences prefsNode,
+                                              Map<String, BibEntryType> storedEntryTypes,
+                                              boolean allowOverWrite,
+                                              String versionLabel) {
         try {
             Arrays.stream(prefsNode.keys())
                   .map(key -> prefsNode.get(key, null))
                   .filter(Objects::nonNull)
-                  .forEach(typeString -> MetaDataParser.parseCustomEntryType(typeString).ifPresent(storedEntryTypes::add));
+                  .forEach(typeString -> MetaDataParser.parseCustomEntryType(typeString).ifPresent(entryType -> {
+                      String entryTypeName = entryType.getType().getName();
+                      if (allowOverWrite) {
+                          storedEntryTypes.put(entryTypeName, entryType);
+                      } else {
+                          storedEntryTypes.putIfAbsent(entryTypeName, entryType);
+                      }
+                  }));
         } catch (BackingStoreException e) {
-            LOGGER.info("Parsing customized entry types failed.", e);
+            LOGGER.info("Parsing customized entry types ({}) failed.", versionLabel, e);
         }
-        return storedEntryTypes;
     }
 
     private void clearAllBibEntryTypes() {
@@ -1083,9 +1417,12 @@ public class JabRefCliPreferences implements CliPreferences {
 
     private void clearBibEntryTypes(BibDatabaseMode mode) {
         try {
-            Preferences prefsNode = getPrefsNodeForCustomizedEntryTypes(mode);
-            prefsNode.clear();
-            prefsNode.flush();
+            Preferences v1Node = getPrefsNodeForCustomizedEntryTypes(mode);
+            v1Node.clear();
+            v1Node.flush();
+            Preferences v2Node = getPrefsNodeForCustomizedEntryTypesV2(mode);
+            v2Node.clear();
+            v2Node.flush();
         } catch (BackingStoreException e) {
             LOGGER.error("Resetting customized entry types failed.", e);
         }
@@ -1099,221 +1436,470 @@ public class JabRefCliPreferences implements CliPreferences {
     }
 
     private void storeBibEntryTypes(Collection<BibEntryType> bibEntryTypes, BibDatabaseMode bibDatabaseMode) {
-        Preferences prefsNode = getPrefsNodeForCustomizedEntryTypes(bibDatabaseMode);
+        Preferences prefsNodev1 = getPrefsNodeForCustomizedEntryTypes(bibDatabaseMode);
+        Preferences prefsNodev2 = getPrefsNodeForCustomizedEntryTypesV2(bibDatabaseMode);
 
         try {
             // clear old custom types
             clearBibEntryTypes(bibDatabaseMode);
 
             // store current custom types
-            bibEntryTypes.forEach(type -> prefsNode.put(type.getType().getName(), MetaDataSerializer.serializeCustomEntryTypes(type)));
+            bibEntryTypes.forEach(type -> prefsNodev1.put(type.getType().getName(), MetaDataSerializer.serializeCustomEntryTypes(type)));
+            bibEntryTypes.forEach(type -> prefsNodev2.put(type.getType().getName(), MetaDataSerializer.serializeCustomEntryTypesV2(type)));
 
-            prefsNode.flush();
+            prefsNodev1.flush();
+            prefsNodev2.flush();
         } catch (BackingStoreException e) {
             LOGGER.info("Updating stored custom entry types failed.", e);
         }
     }
 
-    private static Preferences getPrefsNodeForCustomizedEntryTypes(BibDatabaseMode mode) {
-        return mode == BibDatabaseMode.BIBTEX
-                ? PREFS_NODE.node(CUSTOMIZED_BIBTEX_TYPES)
-                : PREFS_NODE.node(CUSTOMIZED_BIBLATEX_TYPES);
+    @Override
+    public Set<String> getDeclinedCustomEntryTypes() {
+        try {
+            return Set.of(preferencesNode.node(DECLINED_CUSTOM_ENTRY_TYPES).keys());
+        } catch (BackingStoreException e) {
+            LOGGER.info("Reading declined custom entry types failed.", e);
+            return Set.of();
+        }
     }
 
-    //*************************************************************************************************************
-    // Misc
-    //*************************************************************************************************************
+    /// Stores each fingerprint as a key without a value: a key is limited to 80 characters, a value to 8192.
+    @Override
+    public void addDeclinedCustomEntryTypes(Collection<String> declinedEntryTypes) {
+        Preferences node = preferencesNode.node(DECLINED_CUSTOM_ENTRY_TYPES);
+        declinedEntryTypes.forEach(declined -> node.put(declined, ""));
+        try {
+            node.flush();
+        } catch (BackingStoreException e) {
+            LOGGER.info("Storing declined custom entry types failed.", e);
+        }
+    }
 
+    private Preferences getPrefsNodeForCustomizedEntryTypes(BibDatabaseMode mode) {
+        return mode == BibDatabaseMode.BIBTEX
+               ? preferencesNode.node(CUSTOMIZED_BIBTEX_TYPES)
+               : preferencesNode.node(CUSTOMIZED_BIBLATEX_TYPES);
+    }
+
+    private Preferences getPrefsNodeForCustomizedEntryTypesV2(BibDatabaseMode mode) {
+        return mode == BibDatabaseMode.BIBTEX
+               ? preferencesNode.node(CUSTOMIZED_BIBTEX_TYPES_V2)
+               : preferencesNode.node(CUSTOMIZED_BIBLATEX_TYPES_V2);
+    }
+    // endregion
+
+    // region LibraryPreferences
     @Override
     public LibraryPreferences getLibraryPreferences() {
         if (libraryPreferences != null) {
             return libraryPreferences;
         }
 
-        libraryPreferences = new LibraryPreferences(
-                getBoolean(BIBLATEX_DEFAULT_MODE) ? BibDatabaseMode.BIBLATEX : BibDatabaseMode.BIBTEX,
-                getBoolean(REFORMAT_FILE_ON_SAVE_AND_EXPORT),
-                getBoolean(LOCAL_AUTO_SAVE),
-                getBoolean(ADD_IMPORTED_ENTRIES),
-                get(ADD_IMPORTED_ENTRIES_GROUP_NAME));
+        LibraryPreferences defaultValues = LibraryPreferences.getDefault();
 
-        EasyBind.listen(libraryPreferences.defaultBibDatabaseModeProperty(), (_, _, newValue) -> putBoolean(BIBLATEX_DEFAULT_MODE, newValue == BibDatabaseMode.BIBLATEX));
-        EasyBind.listen(libraryPreferences.alwaysReformatOnSaveProperty(), (_, _, newValue) -> putBoolean(REFORMAT_FILE_ON_SAVE_AND_EXPORT, newValue));
-        EasyBind.listen(libraryPreferences.autoSaveProperty(), (_, _, newValue) -> putBoolean(LOCAL_AUTO_SAVE, newValue));
-        EasyBind.listen(libraryPreferences.addImportedEntriesProperty(), (_, _, newValue) -> putBoolean(ADD_IMPORTED_ENTRIES, newValue));
-        EasyBind.listen(libraryPreferences.addImportedEntriesGroupNameProperty(), (_, _, newValue) -> put(ADD_IMPORTED_ENTRIES_GROUP_NAME, newValue));
+        libraryPreferences = new LibraryPreferences(
+                getBoolean(LIBRARY_BIBLATEX_DEFAULT_MODE, defaultValues.getDefaultBibDatabaseMode() == BibDatabaseMode.BIBLATEX) ? BibDatabaseMode.BIBLATEX : BibDatabaseMode.BIBTEX,
+                getBoolean(LIBRARY_REFORMAT_ON_SAVE_AND_EXPORT, defaultValues.shouldAlwaysReformatOnSave()),
+                getBoolean(LIBRARY_AUTO_SAVE, defaultValues.shouldAutoSave()),
+                getBoolean(LIBRARY_ADD_IMPORTED_ENTRIES, defaultValues.shouldAddImportedEntries()),
+                get(LIBRARY_ADD_IMPORTED_ENTRIES_GROUP_NAME, defaultValues.getAddImportedEntriesGroupName()));
+
+        // defaultBibDatabaseMode is persisted as a single boolean: BIBLATEX owns the key, BIBTEX is the implicit (false) value.
+        bindExclusiveFlags(libraryPreferences.defaultBibDatabaseModeProperty(),
+                defaultValues.getDefaultBibDatabaseMode(),
+                BibDatabaseMode.BIBTEX,
+                Map.entry(LIBRARY_BIBLATEX_DEFAULT_MODE, BibDatabaseMode.BIBLATEX));
+        bindBoolean(libraryPreferences.alwaysReformatOnSaveProperty(), LIBRARY_REFORMAT_ON_SAVE_AND_EXPORT, defaultValues.shouldAlwaysReformatOnSave());
+        bindBoolean(libraryPreferences.autoSaveProperty(), LIBRARY_AUTO_SAVE, defaultValues.shouldAutoSave());
+        bindBoolean(libraryPreferences.addImportedEntriesProperty(), LIBRARY_ADD_IMPORTED_ENTRIES, defaultValues.shouldAddImportedEntries());
+        bindString(libraryPreferences.addImportedEntriesGroupNameProperty(), LIBRARY_ADD_IMPORTED_ENTRIES_GROUP_NAME, defaultValues.getAddImportedEntriesGroupName());
 
         return libraryPreferences;
     }
+    // endregion
 
+    // region DOIPreferences
     @Override
     public DOIPreferences getDOIPreferences() {
         if (doiPreferences != null) {
             return doiPreferences;
         }
 
-        doiPreferences = new DOIPreferences(
-                getBoolean(USE_CUSTOM_DOI_URI),
-                get(BASE_DOI_URI));
+        DOIPreferences defaultValues = DOIPreferences.getDefault();
 
-        EasyBind.listen(doiPreferences.useCustomProperty(), (_, _, newValue) -> putBoolean(USE_CUSTOM_DOI_URI, newValue));
-        EasyBind.listen(doiPreferences.defaultBaseURIProperty(), (_, _, newValue) -> put(BASE_DOI_URI, newValue));
+        doiPreferences = new DOIPreferences(
+                getBoolean(DOI_USE_CUSTOM_URI, defaultValues.shouldUseCustom()),
+                get(DOI_BASE_URI, defaultValues.getDefaultBaseURI()));
+
+        bindBoolean(doiPreferences.useCustomProperty(), DOI_USE_CUSTOM_URI, defaultValues.shouldUseCustom());
+        bindString(doiPreferences.defaultBaseURIProperty(), DOI_BASE_URI, defaultValues.getDefaultBaseURI());
 
         return doiPreferences;
     }
+    // endregion
 
+    // region OwnerPreferences
     @Override
     public OwnerPreferences getOwnerPreferences() {
         if (ownerPreferences != null) {
             return ownerPreferences;
         }
 
+        OwnerPreferences defaultValues = OwnerPreferences.getDefault();
+
         ownerPreferences = new OwnerPreferences(
-                getBoolean(USE_OWNER),
-                get(DEFAULT_OWNER),
-                getBoolean(OVERWRITE_OWNER));
+                getBoolean(OWNER_ENABLE, defaultValues.shouldUseOwner()),
+                get(OWNER_DEFAULT, defaultValues.getDefaultOwner()),
+                getBoolean(OWNER_OVERWRITE, defaultValues.shouldOverwriteOwner()));
 
-        EasyBind.listen(ownerPreferences.useOwnerProperty(), (_, _, newValue) -> putBoolean(USE_OWNER, newValue));
-        EasyBind.listen(ownerPreferences.defaultOwnerProperty(), (_, _, newValue) -> {
-            put(DEFAULT_OWNER, newValue);
-            // trigger re-determination of userAndHost and the dependent preferences
-            userAndHost = null;
-
-            // this propagates down to filePreferences
-            getInternalPreferences().getUserAndHostProperty().setValue(newValue);
-        });
-        EasyBind.listen(ownerPreferences.overwriteOwnerProperty(), (_, _, newValue) -> putBoolean(OVERWRITE_OWNER, newValue));
+        bindBoolean(ownerPreferences.useOwnerProperty(), OWNER_ENABLE, defaultValues.shouldUseOwner());
+        bindCustom(ownerPreferences.defaultOwnerProperty(), OWNER_DEFAULT, defaultValues.getDefaultOwner(),
+                (_, _, newValue) -> {
+                    put(OWNER_DEFAULT, newValue);
+                    getInternalPreferences().setUserHostInfo(OS.getUserHostInfo(newValue));
+                },
+                () -> {
+                    String owner = get(OWNER_DEFAULT, defaultValues.getDefaultOwner());
+                    ownerPreferences.defaultOwnerProperty().set(owner);
+                    getInternalPreferences().setUserHostInfo(OS.getUserHostInfo(owner));
+                },
+                () -> {
+                    ownerPreferences.defaultOwnerProperty().set(defaultValues.getDefaultOwner());
+                    getInternalPreferences().setUserHostInfo(OS.getUserHostInfo(defaultValues.getDefaultOwner()));
+                });
+        bindBoolean(ownerPreferences.overwriteOwnerProperty(), OWNER_OVERWRITE, defaultValues.shouldOverwriteOwner());
 
         return ownerPreferences;
     }
+    // endregion
 
+    // region TimestampPreferences
     @Override
     public TimestampPreferences getTimestampPreferences() {
         if (timestampPreferences != null) {
             return timestampPreferences;
         }
 
-        timestampPreferences = new TimestampPreferences(
-                getBoolean(ADD_CREATION_DATE),
-                getBoolean(ADD_MODIFICATION_DATE),
-                getBoolean(UPDATE_TIMESTAMP),
-                FieldFactory.parseField(get(TIME_STAMP_FIELD)),
-                get(TIME_STAMP_FORMAT));
+        TimestampPreferences defaultValues = TimestampPreferences.getDefault();
 
-        EasyBind.listen(timestampPreferences.addCreationDateProperty(), (_, _, newValue) -> putBoolean(ADD_CREATION_DATE, newValue));
-        EasyBind.listen(timestampPreferences.addModificationDateProperty(), (_, _, newValue) -> putBoolean(ADD_MODIFICATION_DATE, newValue));
+        timestampPreferences = new TimestampPreferences(
+                getBoolean(TIMESTAMP_ADD_CREATION_DATE, defaultValues.shouldAddCreationDate()),
+                getBoolean(TIMESTAMP_ADD_MODIFICATION_DATE, defaultValues.shouldAddModificationDate()),
+
+                // legacy pre-5.3 fields for library cleanups
+                getBoolean(TIMESTAMP_DEPRECATED_UPDATE, defaultValues.shouldUpdateTimestamp()),
+                FieldFactory.parseField(get(TIMESTAMP_DEPRECATED_FIELD, defaultValues.getTimestampField().getName())),
+                get(TIMESTAMP_DEPRECATED_FORMAT, defaultValues.getTimestampFormat()));
+
+        bindBoolean(timestampPreferences.addCreationDateProperty(), TIMESTAMP_ADD_CREATION_DATE, defaultValues.shouldAddCreationDate());
+        bindBoolean(timestampPreferences.addModificationDateProperty(), TIMESTAMP_ADD_MODIFICATION_DATE, defaultValues.shouldAddModificationDate());
 
         return timestampPreferences;
     }
+    // endregion
 
-    //*************************************************************************************************************
-    // Network preferences
-    //*************************************************************************************************************
-
+    // region RemotePreferences
     @Override
     public RemotePreferences getRemotePreferences() {
         if (remotePreferences != null) {
             return remotePreferences;
         }
 
-        remotePreferences = new RemotePreferences(
-                getInt(REMOTE_SERVER_PORT),
-                getBoolean(USE_REMOTE_SERVER));
+        RemotePreferences defaultValues = RemotePreferences.getDefault();
 
-        EasyBind.listen(remotePreferences.portProperty(), (_, _, newValue) -> putInt(REMOTE_SERVER_PORT, newValue));
-        EasyBind.listen(remotePreferences.useRemoteServerProperty(), (_, _, newValue) -> putBoolean(USE_REMOTE_SERVER, newValue));
+        remotePreferences = new RemotePreferences(
+                getBoolean(SERVER_REMOTE_ENABLE, defaultValues.shouldEnableRemoteServer()),
+                getInt(SERVER_REMOTE_PORT, defaultValues.getRemoteServerPort()),
+                getBoolean(SERVER_HTTP_ENABLE, defaultValues.shouldEnableHttpServer()),
+                getInt(SERVER_HTTP_PORT, defaultValues.getHttpServerPort()),
+                getBoolean(SERVER_LANGUAGE_ENABLE, defaultValues.shouldEnableLanguageServer()),
+                getInt(SERVER_LANGUAGE_PORT, defaultValues.getLanguageServerPort()),
+                getBoolean(SERVER_DIRECT_HTTP_IMPORT, defaultValues.directHttpImport()));
+
+        bindInt(remotePreferences.remoteServerPortProperty(), SERVER_REMOTE_PORT, defaultValues.getRemoteServerPort());
+        bindBoolean(remotePreferences.enableRemoteServerProperty(), SERVER_REMOTE_ENABLE, defaultValues.shouldEnableRemoteServer());
+        bindInt(remotePreferences.httpServerPortProperty(), SERVER_HTTP_PORT, defaultValues.getHttpServerPort());
+        bindBoolean(remotePreferences.enableHttpServerProperty(), SERVER_HTTP_ENABLE, defaultValues.shouldEnableHttpServer());
+        bindInt(remotePreferences.languageServerPortProperty(), SERVER_LANGUAGE_PORT, defaultValues.getLanguageServerPort());
+        bindBoolean(remotePreferences.enableLanguageServerProperty(), SERVER_LANGUAGE_ENABLE, defaultValues.shouldEnableLanguageServer());
+        bindBoolean(remotePreferences.directHttpImportProperty(), SERVER_DIRECT_HTTP_IMPORT, defaultValues.directHttpImport());
 
         return remotePreferences;
     }
+    // endregion
 
+    // region ProxyPreferences
     @Override
     public ProxyPreferences getProxyPreferences() {
         if (proxyPreferences != null) {
             return proxyPreferences;
         }
 
-        proxyPreferences = new ProxyPreferences(
-                getBoolean(PROXY_USE),
-                get(PROXY_HOSTNAME),
-                get(PROXY_PORT),
-                getBoolean(PROXY_USE_AUTHENTICATION),
-                get(PROXY_USERNAME),
-                getProxyPassword(),
-                getBoolean(PROXY_PERSIST_PASSWORD));
+        ProxyPreferences defaultValues = ProxyPreferences.getDefault();
+        boolean persistPassword = getBoolean(PROXY_PERSIST_PASSWORD, defaultValues.shouldPersistPassword());
 
-        EasyBind.listen(proxyPreferences.useProxyProperty(), (_, _, newValue) -> putBoolean(PROXY_USE, newValue));
-        EasyBind.listen(proxyPreferences.hostnameProperty(), (_, _, newValue) -> put(PROXY_HOSTNAME, newValue));
-        EasyBind.listen(proxyPreferences.portProperty(), (_, _, newValue) -> put(PROXY_PORT, newValue));
-        EasyBind.listen(proxyPreferences.useAuthenticationProperty(), (_, _, newValue) -> putBoolean(PROXY_USE_AUTHENTICATION, newValue));
-        EasyBind.listen(proxyPreferences.usernameProperty(), (_, _, newValue) -> put(PROXY_USERNAME, newValue));
-        EasyBind.listen(proxyPreferences.passwordProperty(), (_, _, newValue) -> setProxyPassword(newValue));
-        EasyBind.listen(proxyPreferences.persistPasswordProperty(), (_, _, newValue) -> {
-            putBoolean(PROXY_PERSIST_PASSWORD, newValue);
-            if (!newValue) {
-                try (final Keyring keyring = Keyring.create()) {
-                    keyring.deletePassword("org.jabref", "proxy");
-                } catch (Exception ex) {
-                    LOGGER.warn("Unable to remove proxy credentials");
-                }
-            }
-        });
+        proxyPreferences = new ProxyPreferences(
+                getBoolean(PROXY_USE, defaultValues.shouldUseProxy()),
+                get(PROXY_HOSTNAME, defaultValues.getHostname()),
+                get(PROXY_PORT, defaultValues.getPort()),
+                getBoolean(PROXY_USE_AUTHENTICATION, defaultValues.shouldUseAuthentication()),
+                get(PROXY_USERNAME, defaultValues.getUsername()),
+                persistPassword ? readKeyring(KeyringSlot.PROXY_PASSWORD).orElse(defaultValues.getPassword())
+                                : defaultValues.getPassword(),
+                persistPassword);
+
+        bindBoolean(proxyPreferences.useProxyProperty(), PROXY_USE, defaultValues.shouldUseProxy());
+        bindString(proxyPreferences.hostnameProperty(), PROXY_HOSTNAME, defaultValues.getHostname());
+        bindString(proxyPreferences.portProperty(), PROXY_PORT, defaultValues.getPort());
+        bindBoolean(proxyPreferences.useAuthenticationProperty(), PROXY_USE_AUTHENTICATION, defaultValues.shouldUseAuthentication());
+        bindString(proxyPreferences.usernameProperty(), PROXY_USERNAME, defaultValues.getUsername());
+        bindToKeyring(proxyPreferences.passwordProperty(), KeyringSlot.PROXY_PASSWORD, proxyPreferences::shouldPersistPassword);
+        bindCustom(proxyPreferences.persistPasswordProperty(), PROXY_PERSIST_PASSWORD, defaultValues.shouldPersistPassword(),
+                (_, _, newValue) -> {
+                    putBoolean(PROXY_PERSIST_PASSWORD, newValue);
+                    if (!publishingCredentials.get() && !newValue) {
+                        writeKeyring(KeyringSlot.PROXY_PASSWORD, "");
+                    }
+                },
+                () -> {
+                    boolean shouldPersist = getBoolean(PROXY_PERSIST_PASSWORD, defaultValues.shouldPersistPassword());
+                    proxyPreferences.persistPasswordProperty().set(shouldPersist);
+                    proxyPreferences.passwordProperty().set(
+                            shouldPersist ? readKeyring(KeyringSlot.PROXY_PASSWORD).orElse(defaultValues.getPassword())
+                                          : defaultValues.getPassword());
+                },
+                () -> {
+                    proxyPreferences.persistPasswordProperty().set(defaultValues.shouldPersistPassword());
+                    proxyPreferences.passwordProperty().set(defaultValues.getPassword());
+                });
 
         return proxyPreferences;
     }
+    // endregion
 
-    private String getProxyPassword() {
-        if (getBoolean(PROXY_PERSIST_PASSWORD)) {
-            try (final Keyring keyring = Keyring.create()) {
-                return new Password(
-                        keyring.getPassword("org.jabref", "proxy"),
-                        getInternalPreferences().getUserAndHost())
-                        .decrypt();
-            } catch (PasswordAccessException ex) {
-                LOGGER.warn("JabRef uses proxy password from key store but no password is stored");
-            } catch (Exception ex) {
-                LOGGER.warn("JabRef could not open the key store", ex);
-            }
-        }
-        return (String) defaults.get(PROXY_PASSWORD);
-    }
-
-    private void setProxyPassword(String password) {
-        if (getProxyPreferences().shouldPersistPassword()) {
-            try (final Keyring keyring = Keyring.create()) {
-                if (StringUtil.isBlank(password)) {
-                    keyring.deletePassword("org.jabref", "proxy");
-                } else {
-                    keyring.setPassword("org.jabref", "proxy", new Password(
-                            password.trim(),
-                            getInternalPreferences().getUserAndHost())
-                            .encrypt());
-                }
-            } catch (Exception ex) {
-                LOGGER.warn("Unable to open key store", ex);
-            }
-        }
-    }
-
+    // region SSLPreferences
     @Override
     public SSLPreferences getSSLPreferences() {
         if (sslPreferences != null) {
             return sslPreferences;
         }
 
+        SSLPreferences defaultValues = SSLPreferences.getDefault();
+
         sslPreferences = new SSLPreferences(
-                get(TRUSTSTORE_PATH)
-        );
+                Path.of(get(SSL_TRUSTSTORE_PATH, defaultValues.getTruststorePath().toString())));
+
+        bindObject(sslPreferences.truststorePathProperty(), SSL_TRUSTSTORE_PATH, defaultValues.getTruststorePath(),
+                Path::toString, Path::of);
 
         return sslPreferences;
     }
+    // endregion
 
-    //*************************************************************************************************************
-    // CitationKeyPatternPreferences
-    //*************************************************************************************************************
+    // region CitationKeyPatternPreferences
+    @Override
+    public CitationKeyPatternPreferences getCitationKeyPatternPreferences() {
+        if (citationKeyPatternPreferences != null) {
+            return citationKeyPatternPreferences;
+        }
 
-    private GlobalCitationKeyPatterns getGlobalCitationKeyPattern() {
-        GlobalCitationKeyPatterns citationKeyPattern = GlobalCitationKeyPatterns.fromPattern(get(DEFAULT_CITATION_KEY_PATTERN));
-        Preferences preferences = PREFS_NODE.node(CITATION_KEY_PATTERNS_NODE);
+        CitationKeyPatternPreferences defaultValues = CitationKeyPatternPreferences.getDefault();
+
+        citationKeyPatternPreferences = new CitationKeyPatternPreferences(
+                getBoolean(CITATION_KEY_TRANSLITERATE_FIELDS, defaultValues.shouldTransliterateFieldsForCitationKey()),
+                getBoolean(CITATION_KEY_AVOID_OVERWRITING, defaultValues.shouldAvoidOverwriteCiteKey()),
+                getBoolean(CITATION_KEY_WARN_BEFORE_OVERWRITE, defaultValues.shouldWarnBeforeOverwriteCiteKey()),
+                getBoolean(CITATION_KEY_GENERATE_BEFORE_SAVING, defaultValues.shouldGenerateCiteKeysBeforeSaving()),
+                readExclusiveFlags(defaultValues.getKeySuffix(),
+                        CitationKeyPatternPreferences.KeySuffix.SECOND_WITH_B,
+                        Map.entry(CITATION_KEY_GEN_ALWAYS_ADD_LETTER, CitationKeyPatternPreferences.KeySuffix.ALWAYS),
+                        Map.entry(CITATION_KEY_GEN_FIRST_LETTER_A, CitationKeyPatternPreferences.KeySuffix.SECOND_WITH_A)),
+                get(CITATION_KEY_PATTERN_REGEX, defaultValues.getKeyPatternRegex()),
+                get(CITATION_KEY_PATTERN_REPLACEMENT, defaultValues.getKeyPatternReplacement()),
+                get(CITATION_KEY_UNWANTED_CHARACTERS, defaultValues.getUnwantedCharacters()),
+                getGlobalCitationKeyPattern(defaultValues),
+                getBibEntryPreferences().keywordSeparatorProperty());
+
+        bindBoolean(citationKeyPatternPreferences.shouldTransliterateFieldsForCitationKeyProperty(), CITATION_KEY_TRANSLITERATE_FIELDS, defaultValues.shouldTransliterateFieldsForCitationKey());
+        bindBoolean(citationKeyPatternPreferences.shouldAvoidOverwriteCiteKeyProperty(), CITATION_KEY_AVOID_OVERWRITING, defaultValues.shouldAvoidOverwriteCiteKey());
+        bindBoolean(citationKeyPatternPreferences.shouldWarnBeforeOverwriteCiteKeyProperty(), CITATION_KEY_WARN_BEFORE_OVERWRITE, defaultValues.shouldWarnBeforeOverwriteCiteKey());
+        bindBoolean(citationKeyPatternPreferences.shouldGenerateCiteKeysBeforeSavingProperty(), CITATION_KEY_GENERATE_BEFORE_SAVING, defaultValues.shouldGenerateCiteKeysBeforeSaving());
+        bindString(citationKeyPatternPreferences.keyPatternRegexProperty(), CITATION_KEY_PATTERN_REGEX, defaultValues.getKeyPatternRegex());
+        bindString(citationKeyPatternPreferences.keyPatternReplacementProperty(), CITATION_KEY_PATTERN_REPLACEMENT, defaultValues.getKeyPatternReplacement());
+        bindString(citationKeyPatternPreferences.unwantedCharactersProperty(), CITATION_KEY_UNWANTED_CHARACTERS, defaultValues.getUnwantedCharacters());
+
+        // KeySuffix is persisted across two boolean keys; SECOND_WITH_B owns no key (the absence of both).
+        bindExclusiveFlags(citationKeyPatternPreferences.keySuffixProperty(),
+                defaultValues.getKeySuffix(),
+                CitationKeyPatternPreferences.KeySuffix.SECOND_WITH_B,
+                Map.entry(CITATION_KEY_GEN_ALWAYS_ADD_LETTER, CitationKeyPatternPreferences.KeySuffix.ALWAYS),
+                Map.entry(CITATION_KEY_GEN_FIRST_LETTER_A, CitationKeyPatternPreferences.KeySuffix.SECOND_WITH_A));
+
+        // KeyPatterns are persisted in a dedicated child node, so they need a custom binding.
+        bindCustom(citationKeyPatternPreferences.keyPatternsProperty(), CITATION_KEY_DEFAULT_PATTERN, defaultValues.getKeyPatterns(),
+                (_, _, newValue) -> storeGlobalCitationKeyPattern(newValue),
+                () -> citationKeyPatternPreferences.keyPatternsProperty().set(getGlobalCitationKeyPattern(defaultValues)),
+                () -> citationKeyPatternPreferences.keyPatternsProperty().set(defaultValues.getKeyPatterns()));
+
+        return citationKeyPatternPreferences;
+    }
+
+    // region: CiteDrive Preferences
+    @Override
+    public CiteDrivePreferences getCiteDrivePreferences() {
+        if (citeDrivePreferences != null) {
+            return citeDrivePreferences;
+        }
+
+        citeDrivePreferences = getCiteDrivePreferencesFromBackingStore(CiteDrivePreferences.getDefault());
+
+        EasyBind.listen(citeDrivePreferences.persistRefreshTokenProperty(), (_, _, newValue) -> {
+            putBoolean(CITE_DRIVE_PERSIST_TOKEN, newValue);
+            if (!publishingCredentials.get()) {
+                setCiteDriveToken(newValue ? citeDrivePreferences.getRefreshToken() : null);
+            }
+        });
+
+        EasyBind.listen(citeDrivePreferences.enabledProperty(), (_, _, newValue) -> putBoolean(CITE_DRIVE_ENABLED, newValue));
+        EasyBind.listen(citeDrivePreferences.apiBaseUrlProperty(), (_, _, newValue) -> put(CITE_DRIVE_API_BASE_URL, newValue));
+        EasyBind.listen(citeDrivePreferences.appBaseUrlProperty(), (_, _, newValue) -> put(CITE_DRIVE_APP_BASE_URL, newValue));
+
+        EasyBind.listen(citeDrivePreferences.getRefreshTokenProperty(), (_, _, newValue) -> {
+            if (!publishingCredentials.get() && citeDrivePreferences.shouldPersistRefreshToken()) {
+                setCiteDriveToken(newValue);
+            }
+        });
+
+        return citeDrivePreferences;
+    }
+
+    @Override
+    public Optional<CredentialSave> prepareCiteDriveTokenSave(String apiBaseUrl, CredentialPersistence persistence) {
+        CiteDrivePreferences citeDrive = getCiteDrivePreferences();
+        boolean persist = persistence == CredentialPersistence.SAVE;
+        boolean wasPersisted = citeDrive.shouldPersistRefreshToken();
+        boolean serverChanged = !apiBaseUrl.equals(citeDrive.getApiBaseUrl());
+        if (!serverChanged && persist == wasPersisted) {
+            return Optional.empty();
+        }
+        if (persist && !serverChanged) {
+            return Optional.of(prepareCiteDrivePersistence(citeDrive, apiBaseUrl, false));
+        }
+
+        return Optional.of(() -> {
+            if (wasPersisted) {
+                try {
+                    KeyringUtil.clearCiteDriveToken();
+                } catch (Exception ex) {
+                    throw new JabRefException("Could not clear CiteDrive token from keyring", ex);
+                }
+            }
+            return CredentialCommit.of(() -> publishCredentials(() -> {
+                citeDrive.setPersistRefreshToken(persist);
+                citeDrive.setApiBaseUrl(apiBaseUrl);
+            }));
+        });
+    }
+
+    private CredentialSave prepareCiteDrivePersistence(CiteDrivePreferences citeDrive, String apiBaseUrl, boolean wroteToken) {
+        return () -> {
+            Optional<RefreshToken> token = Optional.ofNullable(citeDrive.getRefreshToken());
+            try {
+                if (token.isPresent()) {
+                    KeyringUtil.writeCiteDriveToken(serializeCiteDriveToken(token.orElseThrow(), apiBaseUrl));
+                } else if (wroteToken) {
+                    KeyringUtil.clearCiteDriveToken();
+                }
+            } catch (Exception ex) {
+                throw new JabRefException("Could not save CiteDrive token in keyring", ex);
+            }
+            return () -> {
+                synchronized (citeDrive) {
+                    if (!token.equals(Optional.ofNullable(citeDrive.getRefreshToken()))) {
+                        return Optional.of(prepareCiteDrivePersistence(citeDrive, apiBaseUrl, token.isPresent()));
+                    }
+                    publishCredentials(() -> citeDrive.setPersistRefreshToken(true));
+                    return Optional.empty();
+                }
+            };
+        };
+    }
+
+    private CiteDrivePreferences getCiteDrivePreferencesFromBackingStore(CiteDrivePreferences defaults) {
+        boolean persistToken = getBoolean(CITE_DRIVE_PERSIST_TOKEN, defaults.shouldPersistRefreshToken());
+        String apiBaseUrl = get(CITE_DRIVE_API_BASE_URL, defaults.getApiBaseUrl());
+        return new CiteDrivePreferences(
+                getBoolean(CITE_DRIVE_ENABLED, defaults.isEnabled()),
+                persistToken ? getCiteDriveToken(apiBaseUrl) : null,
+                persistToken,
+                apiBaseUrl,
+                get(CITE_DRIVE_APP_BASE_URL, defaults.getAppBaseUrl())
+        );
+    }
+
+    /// The refresh token lives in the system keyring only: never in the preferences, which can be exported as plain text
+    private @Nullable RefreshToken getCiteDriveToken(String apiBaseUrl) {
+        if (resettingIsolatedNode) {
+            return null;
+        }
+        try {
+            return parseCiteDriveToken(KeyringUtil.readCiteDriveToken(), apiBaseUrl);
+        } catch (PasswordAccessException _) {
+            LOGGER.debug("No CiteDrive token stored in keyring");
+        } catch (Exception ex) {
+            LOGGER.warn("Unable to read CiteDrive token from keyring", ex);
+        }
+        return null;
+    }
+
+    /// If the keyring is not available, the token is kept in memory only (login needed after restart)
+    private void setCiteDriveToken(@Nullable RefreshToken refreshToken) {
+        if (resettingIsolatedNode) {
+            return;
+        }
+        try {
+            if (refreshToken == null) {
+                KeyringUtil.clearCiteDriveToken();
+            } else {
+                KeyringUtil.writeCiteDriveToken(serializeCiteDriveToken(refreshToken, citeDrivePreferences.getApiBaseUrl()));
+            }
+        } catch (PasswordAccessException _) {
+            LOGGER.debug("No CiteDrive token stored in keyring, nothing to remove");
+        } catch (Exception ex) {
+            LOGGER.warn("Unable to update CiteDrive token in keyring", ex);
+        }
+    }
+
+    static String serializeCiteDriveToken(RefreshToken refreshToken, String apiBaseUrl) {
+        JSONObject json = refreshToken.toJSONObject();
+        json.put("api_base_url", apiBaseUrl);
+        return json.toJSONString();
+    }
+
+    // [impl->req~citedrive.credentials.server~1]
+    static @Nullable RefreshToken parseCiteDriveToken(@Nullable String json, String apiBaseUrl) {
+        if (StringUtil.isBlank(json)) {
+            return null;
+        }
+
+        try {
+            JSONObject jsonObject = (JSONObject) new JSONParser(JSONParser.MODE_PERMISSIVE).parse(json);
+            if (!apiBaseUrl.equals(jsonObject.get("api_base_url"))) {
+                return null;
+            }
+            return RefreshToken.parse(jsonObject);
+        } catch (ParseException | net.minidev.json.parser.ParseException e) {
+            LOGGER.warn("Invalid CiteDrive refresh token JSON", e);
+            return null;
+        }
+    }
+    // endRegion: CiteDrive Preferences
+
+    private @NonNull GlobalCitationKeyPatterns getGlobalCitationKeyPattern(CitationKeyPatternPreferences defaults) {
+        GlobalCitationKeyPatterns citationKeyPattern = GlobalCitationKeyPatterns.fromPattern(
+                get(CITATION_KEY_DEFAULT_PATTERN, defaults.getKeyPatterns().getDefaultValue().stringRepresentation()));
+        Preferences preferences = preferencesNode.node(CITATION_KEY_PATTERNS_NODE);
         try {
             String[] keys = preferences.keys();
             for (String key : keys) {
@@ -1332,13 +1918,13 @@ public class JabRefCliPreferences implements CliPreferences {
     public void storeGlobalCitationKeyPattern(GlobalCitationKeyPatterns pattern) {
         if ((pattern.getDefaultValue() == null)
                 || pattern.getDefaultValue().equals(CitationKeyPattern.NULL_CITATION_KEY_PATTERN)) {
-            put(DEFAULT_CITATION_KEY_PATTERN, "");
+            put(CITATION_KEY_DEFAULT_PATTERN, "");
         } else {
-            put(DEFAULT_CITATION_KEY_PATTERN, pattern.getDefaultValue().stringRepresentation());
+            put(CITATION_KEY_DEFAULT_PATTERN, pattern.getDefaultValue().stringRepresentation());
         }
 
-        // Store overridden definitions to Preferences.
-        Preferences preferences = PREFS_NODE.node(CITATION_KEY_PATTERNS_NODE);
+        // Store overridden definitions in Preferences.
+        Preferences preferences = preferencesNode.node(CITATION_KEY_PATTERNS_NODE);
         try {
             preferences.clear(); // We remove all old entries.
         } catch (BackingStoreException ex) {
@@ -1354,291 +1940,257 @@ public class JabRefCliPreferences implements CliPreferences {
     }
 
     private void clearCitationKeyPatterns() throws BackingStoreException {
-        Preferences preferences = PREFS_NODE.node(CITATION_KEY_PATTERNS_NODE);
+        Preferences preferences = preferencesNode.node(CITATION_KEY_PATTERNS_NODE);
         preferences.clear();
-        getCitationKeyPatternPreferences().setKeyPatterns(getGlobalCitationKeyPattern());
     }
+    // endregion
 
-    @Override
-    public CitationKeyPatternPreferences getCitationKeyPatternPreferences() {
-        if (citationKeyPatternPreferences != null) {
-            return citationKeyPatternPreferences;
-        }
-
-        citationKeyPatternPreferences = new CitationKeyPatternPreferences(
-                getBoolean(AVOID_OVERWRITING_KEY),
-                getBoolean(WARN_BEFORE_OVERWRITING_KEY),
-                getBoolean(GENERATE_KEYS_BEFORE_SAVING),
-                getKeySuffix(),
-                get(KEY_PATTERN_REGEX),
-                get(KEY_PATTERN_REPLACEMENT),
-                get(UNWANTED_CITATION_KEY_CHARACTERS),
-                getGlobalCitationKeyPattern(),
-                (String) defaults.get(DEFAULT_CITATION_KEY_PATTERN),
-                getBibEntryPreferences().keywordSeparatorProperty());
-
-        EasyBind.listen(citationKeyPatternPreferences.shouldAvoidOverwriteCiteKeyProperty(),
-                (_, _, newValue) -> putBoolean(AVOID_OVERWRITING_KEY, newValue));
-        EasyBind.listen(citationKeyPatternPreferences.shouldWarnBeforeOverwriteCiteKeyProperty(),
-                (_, _, newValue) -> putBoolean(WARN_BEFORE_OVERWRITING_KEY, newValue));
-        EasyBind.listen(citationKeyPatternPreferences.shouldGenerateCiteKeysBeforeSavingProperty(),
-                (_, _, newValue) -> putBoolean(GENERATE_KEYS_BEFORE_SAVING, newValue));
-        EasyBind.listen(citationKeyPatternPreferences.keySuffixProperty(), (_, _, newValue) -> {
-            putBoolean(KEY_GEN_ALWAYS_ADD_LETTER, newValue == CitationKeyPatternPreferences.KeySuffix.ALWAYS);
-            putBoolean(KEY_GEN_FIRST_LETTER_A, newValue == CitationKeyPatternPreferences.KeySuffix.SECOND_WITH_A);
-        });
-        EasyBind.listen(citationKeyPatternPreferences.keyPatternRegexProperty(),
-                (_, _, newValue) -> put(KEY_PATTERN_REGEX, newValue));
-        EasyBind.listen(citationKeyPatternPreferences.keyPatternReplacementProperty(),
-                (_, _, newValue) -> put(KEY_PATTERN_REPLACEMENT, newValue));
-        EasyBind.listen(citationKeyPatternPreferences.unwantedCharactersProperty(),
-                (_, _, newValue) -> put(UNWANTED_CITATION_KEY_CHARACTERS, newValue));
-        EasyBind.listen(citationKeyPatternPreferences.keyPatternsProperty(),
-                (_, _, newValue) -> storeGlobalCitationKeyPattern(newValue));
-
-        return citationKeyPatternPreferences;
-    }
-
-    private CitationKeyPatternPreferences.KeySuffix getKeySuffix() {
-        CitationKeyPatternPreferences.KeySuffix keySuffix =
-                CitationKeyPatternPreferences.KeySuffix.SECOND_WITH_B;
-        if (getBoolean(KEY_GEN_ALWAYS_ADD_LETTER)) {
-            keySuffix = CitationKeyPatternPreferences.KeySuffix.ALWAYS;
-        } else if (getBoolean(KEY_GEN_FIRST_LETTER_A)) {
-            keySuffix = CitationKeyPatternPreferences.KeySuffix.SECOND_WITH_A;
-        }
-        return keySuffix;
-    }
-
-    //*************************************************************************************************************
-    // BibEntryPreferences
-    //*************************************************************************************************************
-
+    // region BibEntryPreferences
     @Override
     public BibEntryPreferences getBibEntryPreferences() {
         if (bibEntryPreferences != null) {
             return bibEntryPreferences;
         }
 
-        bibEntryPreferences = new BibEntryPreferences(
-                get(KEYWORD_SEPARATOR).charAt(0)
-        );
+        BibEntryPreferences defaultValues = BibEntryPreferences.getDefault();
 
-        EasyBind.listen(bibEntryPreferences.keywordSeparatorProperty(), (_, _, newValue) -> put(KEYWORD_SEPARATOR, String.valueOf(newValue)));
+        bibEntryPreferences = new BibEntryPreferences(
+                get(KEYWORD_SEPARATOR, String.valueOf(defaultValues.getKeywordSeparator())).charAt(0),
+                get(IMPORT_KEYWORD_DELIMITERS, defaultValues.getImportKeywordDelimiters()),
+                BibEntryPreferences.ImportDelimiterParsingStrategy.valueOf(get(
+                        IMPORT_KEYWORD_DELIMITER_PARSING_STRATEGY,
+                        defaultValues.getImportDelimiterParsingStrategy().name())));
+
+        bindObject(bibEntryPreferences.keywordSeparatorProperty(), KEYWORD_SEPARATOR, defaultValues.getKeywordSeparator(),
+                String::valueOf, separator -> separator.charAt(0));
+        bindString(bibEntryPreferences.importKeywordDelimitersProperty(), IMPORT_KEYWORD_DELIMITERS, defaultValues.getImportKeywordDelimiters());
+        bindObject(bibEntryPreferences.importDelimiterParsingStrategyProperty(),
+                IMPORT_KEYWORD_DELIMITER_PARSING_STRATEGY,
+                defaultValues.getImportDelimiterParsingStrategy(),
+                BibEntryPreferences.ImportDelimiterParsingStrategy::name,
+                BibEntryPreferences.ImportDelimiterParsingStrategy::valueOf);
 
         return bibEntryPreferences;
     }
+    // endregion
 
-    //*************************************************************************************************************
-    // InternalPreferences
-    //*************************************************************************************************************
-
-    protected Path getDefaultPath() {
-        return Path.of("/");
-    }
-
+    // region InternalPreferences
     @Override
     public InternalPreferences getInternalPreferences() {
         if (internalPreferences != null) {
             return internalPreferences;
         }
 
-        internalPreferences = new InternalPreferences(
-                Version.parse(get(VERSION_IGNORED_UPDATE)),
-                getBoolean(VERSION_CHECK_ENABLED),
-                getPath(PREFS_EXPORT_PATH, getDefaultPath()),
-                getUserAndHost(),
-                getBoolean(MEMORY_STICK_MODE));
+        InternalPreferences defaultValues = InternalPreferences.getDefault();
 
-        EasyBind.listen(internalPreferences.ignoredVersionProperty(),
-                (_, _, newValue) -> put(VERSION_IGNORED_UPDATE, newValue.toString()));
-        EasyBind.listen(internalPreferences.versionCheckEnabledProperty(),
-                (_, _, newValue) -> putBoolean(VERSION_CHECK_ENABLED, newValue));
-        EasyBind.listen(internalPreferences.lastPreferencesExportPathProperty(),
-                (_, _, newValue) -> put(PREFS_EXPORT_PATH, newValue.toString()));
-        // user is a static value, should only be changed for debugging
-        EasyBind.listen(internalPreferences.memoryStickModeProperty(), (_, _, newValue) -> {
-            putBoolean(MEMORY_STICK_MODE, newValue);
-            if (!newValue) {
-                try {
-                    Files.deleteIfExists(Path.of("jabref.xml"));
-                } catch (IOException e) {
-                    LOGGER.warn("Error accessing filesystem", e);
-                }
-            }
-        });
+        internalPreferences = new InternalPreferences(
+                Version.parse(get(VERSION_IGNORED_UPDATE, defaultValues.getIgnoredVersion().toString())),
+                getBoolean(VERSION_CHECK_ENABLED, defaultValues.isVersionCheckEnabled()),
+                getPath(PREFS_EXPORT_PATH, defaultValues.getLastPreferencesExportPath()),
+                // userHostInfo is derived from the owner and persisted/restored by the OwnerPreferences binding
+                OS.getUserHostInfo(get(OWNER_DEFAULT, OwnerPreferences.getDefault().getDefaultOwner())),
+                getBoolean(MEMORY_STICK_MODE, defaultValues.isMemoryStickMode()));
+
+        bindObject(internalPreferences.ignoredVersionProperty(), VERSION_IGNORED_UPDATE, defaultValues.getIgnoredVersion(),
+                Version::toString, Version::parse);
+        bindBoolean(internalPreferences.versionCheckEnabledProperty(), VERSION_CHECK_ENABLED, defaultValues.isVersionCheckEnabled());
+        bindCustom(internalPreferences.lastPreferencesExportPathProperty(), PREFS_EXPORT_PATH, defaultValues.getLastPreferencesExportPath(),
+                (_, _, newValue) -> put(PREFS_EXPORT_PATH, newValue.toString()),
+                () -> internalPreferences.lastPreferencesExportPathProperty().set(getPath(PREFS_EXPORT_PATH, defaultValues.getLastPreferencesExportPath())),
+                () -> internalPreferences.lastPreferencesExportPathProperty().set(defaultValues.getLastPreferencesExportPath()));
+        bindCustom(internalPreferences.memoryStickModeProperty(), MEMORY_STICK_MODE, defaultValues.isMemoryStickMode(),
+                (_, _, newValue) -> {
+                    putBoolean(MEMORY_STICK_MODE, newValue);
+                    if (!newValue) {
+                        try {
+                            Files.deleteIfExists(Path.of("jabref.xml"));
+                        } catch (IOException e) {
+                            LOGGER.warn("Error accessing filesystem", e);
+                        }
+                    }
+                },
+                () -> internalPreferences.memoryStickModeProperty().set(getBoolean(MEMORY_STICK_MODE, defaultValues.isMemoryStickMode())),
+                () -> internalPreferences.memoryStickModeProperty().set(defaultValues.isMemoryStickMode()));
 
         return internalPreferences;
     }
+    // endregion
 
-    private String getUserAndHost() {
-        if (StringUtil.isNotBlank(userAndHost)) {
-            return userAndHost;
-        }
-        userAndHost = get(DEFAULT_OWNER) + '-' + OS.getHostName();
-        return userAndHost;
-    }
-
-    protected Language getLanguage() {
-        return Stream.of(Language.values())
-                     .filter(language -> language.getId().equalsIgnoreCase(get(LANGUAGE)))
-                     .findFirst()
-                     .orElse(Language.ENGLISH);
-    }
-
+    // region FieldPreferences
     @Override
     public FieldPreferences getFieldPreferences() {
         if (fieldPreferences != null) {
             return fieldPreferences;
         }
 
-        fieldPreferences = new FieldPreferences(
-                !getBoolean(DO_NOT_RESOLVE_STRINGS), // mind the !
-                getStringList(RESOLVE_STRINGS_FOR_FIELDS).stream()
-                                                         .map(FieldFactory::parseField)
-                                                         .collect(Collectors.toList()),
-                getStringList(NON_WRAPPABLE_FIELDS).stream()
-                                                   .map(FieldFactory::parseField)
-                                                   .collect(Collectors.toList()));
+        FieldPreferences defaultValues = FieldPreferences.getDefault();
 
-        EasyBind.listen(fieldPreferences.resolveStringsProperty(), (_, _, newValue) -> putBoolean(DO_NOT_RESOLVE_STRINGS, !newValue));
-        fieldPreferences.getResolvableFields().addListener((InvalidationListener) _ ->
-                put(RESOLVE_STRINGS_FOR_FIELDS, FieldFactory.serializeFieldsList(fieldPreferences.getResolvableFields())));
-        fieldPreferences.getNonWrappableFields().addListener((InvalidationListener) _ ->
-                put(NON_WRAPPABLE_FIELDS, FieldFactory.serializeFieldsList(fieldPreferences.getNonWrappableFields())));
+        fieldPreferences = new FieldPreferences(
+                !getBoolean(DO_NOT_RESOLVE_STRINGS, !defaultValues.shouldResolveStrings()),
+                List.copyOf(FieldFactory.parseFieldList(get(RESOLVE_STRINGS_FOR_FIELDS,
+                        FieldFactory.serializeFieldsList(defaultValues.getResolvableFields())))),
+                List.copyOf(FieldFactory.parseFieldList(get(NON_WRAPPABLE_FIELDS,
+                        FieldFactory.serializeFieldsList(defaultValues.getNonWrappableFields())))));
+
+        bindBooleanInverted(fieldPreferences.resolveStringsProperty(), DO_NOT_RESOLVE_STRINGS, defaultValues.shouldResolveStrings());
+        bindCustomList(fieldPreferences.getResolvableFields(), RESOLVE_STRINGS_FOR_FIELDS, List.copyOf(defaultValues.getResolvableFields()),
+                FieldFactory::serializeFieldsList, FieldFactory::parseFieldList);
+        bindCustomList(fieldPreferences.getNonWrappableFields(), NON_WRAPPABLE_FIELDS, List.copyOf(defaultValues.getNonWrappableFields()),
+                FieldFactory::serializeFieldsList, FieldFactory::parseFieldList);
 
         return fieldPreferences;
     }
+    // endregion
 
-    //*************************************************************************************************************
-    // Linked files preferences
-    //*************************************************************************************************************
-
-    protected boolean moveToTrashSupported() {
-        return false;
-    }
-
+    // region (Linked)FilePreferences
     @Override
     public FilePreferences getFilePreferences() {
         if (filePreferences != null) {
             return filePreferences;
         }
 
-        filePreferences = new FilePreferences(
-                getInternalPreferences().getUserAndHost(),
-                getPath(MAIN_FILE_DIRECTORY, getDefaultPath()).toString(),
-                getBoolean(STORE_RELATIVE_TO_BIB),
-                get(IMPORT_FILENAMEPATTERN),
-                get(IMPORT_FILEDIRPATTERN),
-                getBoolean(DOWNLOAD_LINKED_FILES),
-                getBoolean(FULLTEXT_INDEX_LINKED_FILES),
-                Path.of(get(WORKING_DIRECTORY)),
-                getBoolean(CREATE_BACKUP),
-                // We choose the data directory, because a ".bak" file should survive cache cleanups
-                getPath(BACKUP_DIRECTORY, Directories.getBackupDirectory()),
-                getBoolean(CONFIRM_LINKED_FILE_DELETE),
-                // We make use of the fallback, because we need AWT being initialized, which is not the case at the constructor JabRefPreferences()
-                getBoolean(TRASH_INSTEAD_OF_DELETE, moveToTrashSupported()),
-                getBoolean(KEEP_DOWNLOAD_URL),
-                getPath(LAST_USED_DIRECTORY, getDefaultPath()),
-                getBoolean(OPEN_FILE_EXPLORER_IN_FILE_DIRECTORY),
-                getBoolean(OPEN_FILE_EXPLORER_IN_LAST_USED_DIRECTORY));
+        FilePreferences defaultValues = FilePreferences.getDefault();
 
-        EasyBind.listen(getInternalPreferences().getUserAndHostProperty(), (_, _, newValue) -> filePreferences.getUserAndHostProperty().setValue(newValue));
-        EasyBind.listen(filePreferences.mainFileDirectoryProperty(), (_, _, newValue) -> put(MAIN_FILE_DIRECTORY, newValue));
-        EasyBind.listen(filePreferences.storeFilesRelativeToBibFileProperty(), (_, _, newValue) -> putBoolean(STORE_RELATIVE_TO_BIB, newValue));
-        EasyBind.listen(filePreferences.fileNamePatternProperty(), (_, _, newValue) -> put(IMPORT_FILENAMEPATTERN, newValue));
-        EasyBind.listen(filePreferences.fileDirectoryPatternProperty(), (_, _, newValue) -> put(IMPORT_FILEDIRPATTERN, newValue));
-        EasyBind.listen(filePreferences.downloadLinkedFilesProperty(), (_, _, newValue) -> putBoolean(DOWNLOAD_LINKED_FILES, newValue));
-        EasyBind.listen(filePreferences.fulltextIndexLinkedFilesProperty(), (_, _, newValue) -> putBoolean(FULLTEXT_INDEX_LINKED_FILES, newValue));
-        EasyBind.listen(filePreferences.workingDirectoryProperty(), (_, _, newValue) -> put(WORKING_DIRECTORY, newValue.toString()));
-        EasyBind.listen(filePreferences.createBackupProperty(), (_, _, newValue) -> putBoolean(CREATE_BACKUP, newValue));
-        EasyBind.listen(filePreferences.backupDirectoryProperty(), (_, _, newValue) -> put(BACKUP_DIRECTORY, newValue.toString()));
-        EasyBind.listen(filePreferences.confirmDeleteLinkedFileProperty(), (_, _, newValue) -> putBoolean(CONFIRM_LINKED_FILE_DELETE, newValue));
-        EasyBind.listen(filePreferences.moveToTrashProperty(), (_, _, newValue) -> putBoolean(TRASH_INSTEAD_OF_DELETE, newValue));
-        EasyBind.listen(filePreferences.shouldKeepDownloadUrlProperty(), (_, _, newValue) -> putBoolean(KEEP_DOWNLOAD_URL, newValue));
-        EasyBind.listen(filePreferences.lastUsedDirectoryProperty(), (_, _, newValue) -> put(LAST_USED_DIRECTORY, newValue.toString()));
-        EasyBind.listen(filePreferences.openFileExplorerInFileDirectoryProperty(), (_, _, newValue) -> putBoolean(OPEN_FILE_EXPLORER_IN_FILE_DIRECTORY, newValue));
-        EasyBind.listen(filePreferences.openFileExplorerInLastUsedDirectoryProperty(), (_, _, newValue) -> putBoolean(OPEN_FILE_EXPLORER_IN_LAST_USED_DIRECTORY, newValue));
+        filePreferences = new FilePreferences(
+                getInternalPreferences().getUserAndHostInfoProperty(),
+                getPath(FILES_MAIN_DIRECTORY, defaultValues.mainFileDirectoryProperty().get()),
+                getBoolean(FILES_STORE_RELATIVE_TO_BIB, defaultValues.shouldStoreFilesRelativeToBibFile()),
+                getBoolean(FILES_AUTO_RENAME_ON_CHANGE, defaultValues.shouldAutoRenameFilesOnChange()),
+                get(FILES_IMPORT_NAMEPATTERN, defaultValues.getFileNamePattern()),
+                get(FILES_IMPORT_DIRPATTERN, defaultValues.getFileDirectoryPattern()),
+                getBoolean(FILES_DOWNLOAD_LINKED, defaultValues.shouldDownloadLinkedFiles()),
+                getBoolean(IMPORT_DIALOG_DOWNLOAD_LINKED_FILES, defaultValues.shouldImportDialogDownloadLinkedFiles()),
+                getBoolean(FILES_FULLTEXT_INDEX, defaultValues.shouldFulltextIndexLinkedFiles()),
+                getPath(FILES_WORKING_DIRECTORY, defaultValues.getWorkingDirectory()),
+                getBoolean(BACKUP_ENABLED, defaultValues.shouldCreateBackup()),
+                // Backups should sit in the data directory, because a backup file should survive cache cleanups
+                getPath(BACKUP_DIRECTORY, defaultValues.getBackupDirectory()),
+                getBoolean(FILES_CONFIRM_DELETE_LINKED, defaultValues.confirmDeleteLinkedFile()),
+                getBoolean(FILES_TRASH_INSTEAD_OF_DELETE, defaultValues.moveToTrash()),
+                getBoolean(FILES_ADJUST_FILE_LINKS_ON_TRANSFER, defaultValues.shouldAdjustFileLinksOnTransfer()),
+                getBoolean(FILES_COPY_LINKED_FILES_ON_TRANSFER, defaultValues.shouldCopyLinkedFilesOnTransfer()),
+                getBoolean(FILES_MOVE_LINKED_FILES_ON_TRANSFER, defaultValues.shouldMoveLinkedFilesOnTransfer()),
+                getBoolean(FILES_KEEP_DOWNLOAD_URL, defaultValues.shouldKeepDownloadUrl()),
+                getPath(FILES_LAST_USED_DIRECTORY, defaultValues.getLastUsedDirectory()),
+                getBoolean(FILES_OPEN_FILE_EXPLORER_IN_FILE_DIRECTORY, defaultValues.shouldOpenFileExplorerInFileDirectory()),
+                getBoolean(FILES_OPEN_FILE_EXPLORER_IN_LAST_USED_DIRECTORY, defaultValues.shouldOpenFileExplorerInLastUsedDirectory()));
+
+        bindPath(filePreferences.mainFileDirectoryProperty(), FILES_MAIN_DIRECTORY, defaultValues.mainFileDirectoryProperty().get());
+        bindBoolean(filePreferences.storeFilesRelativeToBibFileProperty(), FILES_STORE_RELATIVE_TO_BIB, defaultValues.shouldStoreFilesRelativeToBibFile());
+        bindBoolean(filePreferences.autoRenameFilesOnChangeProperty(), FILES_AUTO_RENAME_ON_CHANGE, defaultValues.shouldAutoRenameFilesOnChange());
+        bindString(filePreferences.fileNamePatternProperty(), FILES_IMPORT_NAMEPATTERN, defaultValues.getFileNamePattern());
+        bindString(filePreferences.fileDirectoryPatternProperty(), FILES_IMPORT_DIRPATTERN, defaultValues.getFileDirectoryPattern());
+        bindBoolean(filePreferences.downloadLinkedFilesProperty(), FILES_DOWNLOAD_LINKED, defaultValues.shouldDownloadLinkedFiles());
+        bindBoolean(filePreferences.importDialogDownloadLinkedFilesProperty(), IMPORT_DIALOG_DOWNLOAD_LINKED_FILES, defaultValues.shouldImportDialogDownloadLinkedFiles());
+        bindBoolean(filePreferences.fulltextIndexLinkedFilesProperty(), FILES_FULLTEXT_INDEX, defaultValues.shouldFulltextIndexLinkedFiles());
+        bindPath(filePreferences.workingDirectoryProperty(), FILES_WORKING_DIRECTORY, defaultValues.getWorkingDirectory());
+        bindBoolean(filePreferences.createBackupProperty(), BACKUP_ENABLED, defaultValues.shouldCreateBackup());
+        bindPath(filePreferences.backupDirectoryProperty(), BACKUP_DIRECTORY, defaultValues.getBackupDirectory());
+        bindBoolean(filePreferences.confirmDeleteLinkedFileProperty(), FILES_CONFIRM_DELETE_LINKED, defaultValues.confirmDeleteLinkedFile());
+        bindBoolean(filePreferences.moveToTrashProperty(), FILES_TRASH_INSTEAD_OF_DELETE, defaultValues.moveToTrash());
+        bindBoolean(filePreferences.adjustFileLinksOnTransferProperty(), FILES_ADJUST_FILE_LINKS_ON_TRANSFER, defaultValues.shouldAdjustFileLinksOnTransfer());
+        bindBoolean(filePreferences.copyLinkedFilesOnTransferProperty(), FILES_COPY_LINKED_FILES_ON_TRANSFER, defaultValues.shouldCopyLinkedFilesOnTransfer());
+        bindBoolean(filePreferences.moveLinkedFilesOnTransferPropertyProperty(), FILES_MOVE_LINKED_FILES_ON_TRANSFER, defaultValues.shouldMoveLinkedFilesOnTransfer());
+        bindBoolean(filePreferences.shouldKeepDownloadUrlProperty(), FILES_KEEP_DOWNLOAD_URL, defaultValues.shouldKeepDownloadUrl());
+        bindPath(filePreferences.lastUsedDirectoryProperty(), FILES_LAST_USED_DIRECTORY, defaultValues.getLastUsedDirectory());
+        bindBoolean(filePreferences.openFileExplorerInFileDirectoryProperty(), FILES_OPEN_FILE_EXPLORER_IN_FILE_DIRECTORY, defaultValues.shouldOpenFileExplorerInFileDirectory());
+        bindBoolean(filePreferences.openFileExplorerInLastUsedDirectoryProperty(), FILES_OPEN_FILE_EXPLORER_IN_LAST_USED_DIRECTORY, defaultValues.shouldOpenFileExplorerInLastUsedDirectory());
 
         return filePreferences;
     }
+    // endregion
 
+    // region AutoLinkPreferences
     @Override
     public AutoLinkPreferences getAutoLinkPreferences() {
         if (autoLinkPreferences != null) {
             return autoLinkPreferences;
         }
 
+        AutoLinkPreferences defaultValues = AutoLinkPreferences.getDefault();
+
+        // citationKeyDependency is persisted across two boolean keys; START owns no key (the absence of both).
         autoLinkPreferences = new AutoLinkPreferences(
-                getAutoLinkKeyDependency(),
-                get(AUTOLINK_REG_EXP_SEARCH_EXPRESSION_KEY),
-                getBoolean(ASK_AUTO_NAMING_PDFS_AGAIN),
+                readExclusiveFlags(defaultValues.getCitationKeyDependency(),
+                        AutoLinkPreferences.CitationKeyDependency.START,
+                        Map.entry(AUTOLINK_EXACT_KEY_ONLY, AutoLinkPreferences.CitationKeyDependency.EXACT),
+                        Map.entry(AUTOLINK_USE_REG_EXP_SEARCH_KEY, AutoLinkPreferences.CitationKeyDependency.REGEX)),
+                get(AUTOLINK_REG_EXP_SEARCH_EXPRESSION_KEY, defaultValues.getRegularExpression()),
+                getBoolean(ASK_AUTO_NAMING_PDFS_AGAIN, defaultValues.shouldAskAutoNamingPdfs()),
                 bibEntryPreferences.keywordSeparatorProperty());
 
-        EasyBind.listen(autoLinkPreferences.citationKeyDependencyProperty(), (_, _, newValue) -> {
-            // Starts bibtex only omitted, as it is not being saved
-            putBoolean(AUTOLINK_EXACT_KEY_ONLY, newValue == AutoLinkPreferences.CitationKeyDependency.EXACT);
-            putBoolean(AUTOLINK_USE_REG_EXP_SEARCH_KEY, newValue == AutoLinkPreferences.CitationKeyDependency.REGEX);
-        });
-        EasyBind.listen(autoLinkPreferences.askAutoNamingPdfsProperty(),
-                (_, _, newValue) -> putBoolean(ASK_AUTO_NAMING_PDFS_AGAIN, newValue));
-        EasyBind.listen(autoLinkPreferences.regularExpressionProperty(),
-                (_, _, newValue) -> put(AUTOLINK_REG_EXP_SEARCH_EXPRESSION_KEY, newValue));
+        bindExclusiveFlags(autoLinkPreferences.citationKeyDependencyProperty(),
+                defaultValues.getCitationKeyDependency(), AutoLinkPreferences.CitationKeyDependency.START,
+                Map.entry(AUTOLINK_EXACT_KEY_ONLY, AutoLinkPreferences.CitationKeyDependency.EXACT),
+                Map.entry(AUTOLINK_USE_REG_EXP_SEARCH_KEY, AutoLinkPreferences.CitationKeyDependency.REGEX));
+        bindString(autoLinkPreferences.regularExpressionProperty(), AUTOLINK_REG_EXP_SEARCH_EXPRESSION_KEY, defaultValues.getRegularExpression());
+        bindBoolean(autoLinkPreferences.askAutoNamingPdfsProperty(), ASK_AUTO_NAMING_PDFS_AGAIN, defaultValues.shouldAskAutoNamingPdfs());
 
         return autoLinkPreferences;
     }
+    // endregion
 
-    private AutoLinkPreferences.CitationKeyDependency getAutoLinkKeyDependency() {
-        AutoLinkPreferences.CitationKeyDependency citationKeyDependency =
-                AutoLinkPreferences.CitationKeyDependency.START; // default
-        if (getBoolean(AUTOLINK_EXACT_KEY_ONLY)) {
-            citationKeyDependency = AutoLinkPreferences.CitationKeyDependency.EXACT;
-        } else if (getBoolean(AUTOLINK_USE_REG_EXP_SEARCH_KEY)) {
-            citationKeyDependency = AutoLinkPreferences.CitationKeyDependency.REGEX;
-        }
-        return citationKeyDependency;
-    }
-
-    //*************************************************************************************************************
-    // Import/Export preferences
-    //*************************************************************************************************************
-
+    // region ExportPreferences
     @Override
     public ExportPreferences getExportPreferences() {
         if (exportPreferences != null) {
             return exportPreferences;
         }
 
-        exportPreferences = new ExportPreferences(
-                get(LAST_USED_EXPORT),
-                Path.of(get(EXPORT_WORKING_DIRECTORY)),
-                getExportSaveOrder(),
-                getCustomExportFormats());
+        ExportPreferences defaultValues = ExportPreferences.getDefault();
 
-        EasyBind.listen(exportPreferences.lastExportExtensionProperty(), (_, _, newValue) -> put(LAST_USED_EXPORT, newValue));
-        EasyBind.listen(exportPreferences.exportWorkingDirectoryProperty(), (_, _, newValue) -> put(EXPORT_WORKING_DIRECTORY, newValue.toString()));
-        EasyBind.listen(exportPreferences.exportSaveOrderProperty(), (_, _, newValue) -> storeExportSaveOrder(newValue));
-        exportPreferences.getCustomExporters().addListener((InvalidationListener) _ -> storeCustomExportFormats(exportPreferences.getCustomExporters()));
+        exportPreferences = new ExportPreferences(
+                get(LAST_USED_EXPORT, defaultValues.getLastExportExtension()),
+                Path.of(get(EXPORT_WORKING_DIRECTORY, defaultValues.getExportWorkingDirectory().toString())),
+                getExportSaveOrder(defaultValues.getExportSaveOrder()),
+                getCustomExportFormats(defaultValues.getCustomExporters()));
+
+        bindString(exportPreferences.lastExportExtensionProperty(), LAST_USED_EXPORT, defaultValues.getLastExportExtension());
+        bindObject(exportPreferences.exportWorkingDirectoryProperty(), EXPORT_WORKING_DIRECTORY, defaultValues.getExportWorkingDirectory(),
+                Path::toString, Path::of);
+        // exportSaveOrder is persisted across several backing-store keys, so it needs a custom binding.
+        bindCustom(exportPreferences.exportSaveOrderProperty(), EXPORT_PRIMARY_SORT_FIELD, defaultValues.getExportSaveOrder(),
+                (_, _, newValue) -> storeExportSaveOrder(newValue),
+                () -> exportPreferences.exportSaveOrderProperty().set(getExportSaveOrder(defaultValues.getExportSaveOrder())),
+                () -> exportPreferences.exportSaveOrderProperty().set(defaultValues.getExportSaveOrder()));
+        // customExporters are persisted as a numbered series, so they need a delegated list binding.
+        bindCustomList(exportPreferences.getCustomExporters(), CUSTOM_EXPORT_FORMAT, defaultValues.getCustomExporters(),
+                this::storeCustomExportFormats,
+                () -> getCustomExportFormats(defaultValues.getCustomExporters()));
 
         return exportPreferences;
     }
 
-    protected SaveOrder getExportSaveOrder() {
+    protected SaveOrder getExportSaveOrder(SaveOrder defaults) {
+        List<SaveOrder.SortCriterion> defaultCriteria = defaults.getSortCriteria();
         List<SaveOrder.SortCriterion> sortCriteria = new ArrayList<>();
 
-        if (!"".equals(get(EXPORT_PRIMARY_SORT_FIELD))) {
-            sortCriteria.add(new SaveOrder.SortCriterion(FieldFactory.parseField(get(EXPORT_PRIMARY_SORT_FIELD)), getBoolean(EXPORT_PRIMARY_SORT_DESCENDING)));
+        // OpenRewrite requires strange rewritings, ideally should follow the pattern for SECONDARY and TERTIARY
+        String defaultPrimaryField = defaultCriteria.isEmpty() ? "" : defaultCriteria.getFirst().field().getName();
+        boolean defaultPrimaryDesc = !defaultCriteria.isEmpty() && defaultCriteria.getFirst().descending();
+        String primaryField = get(EXPORT_PRIMARY_SORT_FIELD, defaultPrimaryField);
+        if (!"".equals(primaryField)) {
+            sortCriteria.add(new SaveOrder.SortCriterion(FieldFactory.parseField(primaryField), getBoolean(EXPORT_PRIMARY_SORT_DESCENDING, defaultPrimaryDesc)));
         }
-        if (!"".equals(get(EXPORT_SECONDARY_SORT_FIELD))) {
-            sortCriteria.add(new SaveOrder.SortCriterion(FieldFactory.parseField(get(EXPORT_SECONDARY_SORT_FIELD)), getBoolean(EXPORT_SECONDARY_SORT_DESCENDING)));
+
+        String defaultSecondaryField = defaultCriteria.size() >= 2 ? defaultCriteria.get(1).field().getName() : "";
+        boolean defaultSecondaryDesc = defaultCriteria.size() >= 2 && defaultCriteria.get(1).descending();
+        String secondaryField = get(EXPORT_SECONDARY_SORT_FIELD, defaultSecondaryField);
+        if (!"".equals(secondaryField)) {
+            sortCriteria.add(new SaveOrder.SortCriterion(FieldFactory.parseField(secondaryField), getBoolean(EXPORT_SECONDARY_SORT_DESCENDING, defaultSecondaryDesc)));
         }
-        if (!"".equals(get(EXPORT_TERTIARY_SORT_FIELD))) {
-            sortCriteria.add(new SaveOrder.SortCriterion(FieldFactory.parseField(get(EXPORT_TERTIARY_SORT_FIELD)), getBoolean(EXPORT_TERTIARY_SORT_DESCENDING)));
+
+        String defaultTertiaryField = defaultCriteria.size() >= 3 ? defaultCriteria.get(2).field().getName() : "";
+        boolean defaultTertiaryDesc = defaultCriteria.size() >= 3 && defaultCriteria.get(2).descending();
+        String tertiaryField = get(EXPORT_TERTIARY_SORT_FIELD, defaultTertiaryField);
+        if (!"".equals(tertiaryField)) {
+            sortCriteria.add(new SaveOrder.SortCriterion(FieldFactory.parseField(tertiaryField), getBoolean(EXPORT_TERTIARY_SORT_DESCENDING, defaultTertiaryDesc)));
         }
 
         return new SaveOrder(
-                SaveOrder.OrderType.fromBooleans(getBoolean(EXPORT_IN_SPECIFIED_ORDER), getBoolean(EXPORT_IN_ORIGINAL_ORDER)),
+                SaveOrder.OrderType.fromBooleans(
+                        getBoolean(EXPORT_IN_SPECIFIED_ORDER, defaults.getOrderType() == SaveOrder.OrderType.SPECIFIED),
+                        getBoolean(EXPORT_IN_ORIGINAL_ORDER, defaults.getOrderType() == SaveOrder.OrderType.ORIGINAL)),
                 sortCriteria
         );
     }
@@ -1649,22 +2201,22 @@ public class JabRefCliPreferences implements CliPreferences {
 
         long saveOrderCount = saveOrder.getSortCriteria().size();
         if (saveOrderCount >= 1) {
-            put(EXPORT_PRIMARY_SORT_FIELD, saveOrder.getSortCriteria().getFirst().field.getName());
-            putBoolean(EXPORT_PRIMARY_SORT_DESCENDING, saveOrder.getSortCriteria().getFirst().descending);
+            put(EXPORT_PRIMARY_SORT_FIELD, saveOrder.getSortCriteria().getFirst().field().getName());
+            putBoolean(EXPORT_PRIMARY_SORT_DESCENDING, saveOrder.getSortCriteria().getFirst().descending());
         } else {
             put(EXPORT_PRIMARY_SORT_FIELD, "");
             putBoolean(EXPORT_PRIMARY_SORT_DESCENDING, false);
         }
         if (saveOrderCount >= 2) {
-            put(EXPORT_SECONDARY_SORT_FIELD, saveOrder.getSortCriteria().get(1).field.getName());
-            putBoolean(EXPORT_SECONDARY_SORT_DESCENDING, saveOrder.getSortCriteria().get(1).descending);
+            put(EXPORT_SECONDARY_SORT_FIELD, saveOrder.getSortCriteria().get(1).field().getName());
+            putBoolean(EXPORT_SECONDARY_SORT_DESCENDING, saveOrder.getSortCriteria().get(1).descending());
         } else {
             put(EXPORT_SECONDARY_SORT_FIELD, "");
             putBoolean(EXPORT_SECONDARY_SORT_DESCENDING, false);
         }
         if (saveOrderCount >= 3) {
-            put(EXPORT_TERTIARY_SORT_FIELD, saveOrder.getSortCriteria().get(2).field.getName());
-            putBoolean(EXPORT_TERTIARY_SORT_DESCENDING, saveOrder.getSortCriteria().get(2).descending);
+            put(EXPORT_TERTIARY_SORT_FIELD, saveOrder.getSortCriteria().get(2).field().getName());
+            putBoolean(EXPORT_TERTIARY_SORT_DESCENDING, saveOrder.getSortCriteria().get(2).descending());
         } else {
             put(EXPORT_TERTIARY_SORT_FIELD, "");
             putBoolean(EXPORT_TERTIARY_SORT_DESCENDING, false);
@@ -1673,10 +2225,10 @@ public class JabRefCliPreferences implements CliPreferences {
 
     @Override
     public SelfContainedSaveConfiguration getSelfContainedExportConfiguration() {
-        SaveOrder exportSaveOrder = getExportSaveOrder();
+        SaveOrder exportSaveOrder = getExportSaveOrder(ExportPreferences.getDefault().getExportSaveOrder());
         SelfContainedSaveOrder saveOrder = switch (exportSaveOrder.getOrderType()) {
             case TABLE -> {
-                LOGGER.warn("Table sort order requested, but JabRef is in CLI mode. Falling back to defeault save order");
+                LOGGER.warn("Table sort order requested, but JabRef is in CLI mode. Falling back to default save order");
                 yield SaveOrder.getDefaultSaveOrder();
             }
             case SPECIFIED ->
@@ -1690,23 +2242,28 @@ public class JabRefCliPreferences implements CliPreferences {
                 .shouldAlwaysReformatOnSave());
     }
 
-    private List<TemplateExporter> getCustomExportFormats() {
+    private List<TemplateExporter> getCustomExportFormats(List<TemplateExporter> defaults) {
         LayoutFormatterPreferences layoutPreferences = getLayoutFormatterPreferences();
         SelfContainedSaveConfiguration saveConfiguration = getSelfContainedExportConfiguration();
-        List<TemplateExporter> formats = new ArrayList<>();
+        List<TemplateExporter> formatters = new ArrayList<>();
 
-        for (String toImport : getSeries(CUSTOM_EXPORT_FORMAT)) {
-            List<String> formatData = convertStringToList(toImport);
-            TemplateExporter format = new TemplateExporter(
-                    formatData.getFirst(),
+        List<String> rawFormats = getSeries(CUSTOM_EXPORT_FORMAT);
+        if (rawFormats.isEmpty()) {
+            return defaults;
+        }
+
+        for (String format : rawFormats) {
+            List<String> formatData = convertStringToList(format);
+            TemplateExporter exporter = new TemplateExporter(
+                    formatData.get(EXPORTER_NAME_INDEX),
                     formatData.get(EXPORTER_FILENAME_INDEX),
                     formatData.get(EXPORTER_EXTENSION_INDEX),
                     layoutPreferences,
                     saveConfiguration.getSelfContainedSaveOrder());
-            format.setCustomExport(true);
-            formats.add(format);
+            exporter.setCustomExport(true);
+            formatters.add(exporter);
         }
-        return formats;
+        return formatters;
     }
 
     private void storeCustomExportFormats(List<TemplateExporter> exporters) {
@@ -1724,345 +2281,450 @@ public class JabRefCliPreferences implements CliPreferences {
             purgeSeries(CUSTOM_EXPORT_FORMAT, exporters.size());
         }
     }
+    // endregion
 
-    // region Cleanup preferences
-
+    // region CleanupPreferences
     @Override
     public CleanupPreferences getCleanupPreferences() {
         if (cleanupPreferences != null) {
             return cleanupPreferences;
         }
 
+        CleanupPreferences defaultValues = CleanupPreferences.getDefault();
+
         cleanupPreferences = new CleanupPreferences(
-                EnumSet.copyOf(getStringList(CLEANUP_JOBS).stream()
-                                                          .map(CleanupPreferences.CleanupStep::valueOf)
-                                                          .collect(Collectors.toSet())),
-                new FieldFormatterCleanups(getBoolean(CLEANUP_FIELD_FORMATTERS_ENABLED),
-                        FieldFormatterCleanups.parse(StringUtil.unifyLineBreaks(get(CLEANUP_FIELD_FORMATTERS), ""))));
+                getCleanupActiveJobs(defaultValues.getActiveJobs()),
+                getCleanupFieldFormatters(defaultValues.getFieldFormatterCleanups()));
 
-        cleanupPreferences.getObservableActiveJobs().addListener((SetChangeListener<CleanupPreferences.CleanupStep>) _ ->
-                putStringList(CLEANUP_JOBS, cleanupPreferences.getActiveJobs().stream().map(Enum::name).collect(Collectors.toList())));
+        // activeJobs is persisted as a single string list, removing the key entirely when empty.
+        bindSet(cleanupPreferences.getObservableActiveJobs(), CLEANUP_JOBS, defaultValues.getActiveJobs(),
+                activeJobs -> {
+                    if (activeJobs.isEmpty()) {
+                        remove(CLEANUP_JOBS);
+                    } else {
+                        putStringList(CLEANUP_JOBS, activeJobs.stream()
+                                                              .map(Enum::name)
+                                                              .collect(Collectors.toList()));
+                    }
+                },
+                () -> getCleanupActiveJobs(defaultValues.getActiveJobs()));
 
-        EasyBind.listen(cleanupPreferences.fieldFormatterCleanupsProperty(), (_, _, newValue) -> {
-            putBoolean(CLEANUP_FIELD_FORMATTERS_ENABLED, newValue.isEnabled());
-            put(CLEANUP_FIELD_FORMATTERS, FieldFormatterCleanups.getMetaDataString(newValue.getConfiguredActions(), OS.NEWLINE));
-        });
+        // fieldFormatterCleanups is persisted across two backing-store keys, so it needs a custom binding.
+        bindCustom(cleanupPreferences.fieldFormatterCleanupsProperty(), CLEANUP_FIELD_FORMATTERS_ENABLED, defaultValues.getFieldFormatterCleanups(),
+                (_, _, newValue) -> {
+                    putBoolean(CLEANUP_FIELD_FORMATTERS_ENABLED, newValue.isEnabled());
+                    put(CLEANUP_FIELD_FORMATTERS, FieldFormatterCleanupActions.getMetaDataString(newValue.getConfiguredActions(), OS.NEWLINE));
+                },
+                () -> cleanupPreferences.setFieldFormatterCleanups(getCleanupFieldFormatters(defaultValues.getFieldFormatterCleanups())),
+                () -> cleanupPreferences.setFieldFormatterCleanups(defaultValues.getFieldFormatterCleanups()));
 
         return cleanupPreferences;
     }
 
-    @Override
-    public CleanupPreferences getDefaultCleanupPreset() {
-        return new CleanupPreferences(
-                getDefaultCleanupJobs(),
-                new FieldFormatterCleanups(
-                        (Boolean) defaults.get(CLEANUP_FIELD_FORMATTERS_ENABLED),
-                        FieldFormatterCleanups.parse((String) defaults.get(CLEANUP_FIELD_FORMATTERS))));
+    private Set<CleanupPreferences.CleanupStep> getCleanupActiveJobs(Set<CleanupPreferences.CleanupStep> defaults) {
+        if (!hasKey(CLEANUP_JOBS)) {
+            return EnumSet.copyOf(defaults);
+        }
+        Set<CleanupPreferences.CleanupStep> parsed = getStringList(CLEANUP_JOBS).stream()
+                                                                                .map(CleanupPreferences.CleanupStep::safeValueOf)
+                                                                                .flatMap(Optional::stream)
+                                                                                .collect(Collectors.toSet());
+        return parsed.isEmpty() ? EnumSet.noneOf(CleanupPreferences.CleanupStep.class) : EnumSet.copyOf(parsed);
     }
 
-    private static EnumSet<CleanupPreferences.CleanupStep> getDefaultCleanupJobs() {
-        EnumSet<CleanupPreferences.CleanupStep> activeJobs = EnumSet.allOf(CleanupPreferences.CleanupStep.class);
-        activeJobs.removeAll(EnumSet.of(
-                CleanupPreferences.CleanupStep.CLEAN_UP_UPGRADE_EXTERNAL_LINKS,
-                CleanupPreferences.CleanupStep.MOVE_PDF,
-                CleanupPreferences.CleanupStep.RENAME_PDF_ONLY_RELATIVE_PATHS,
-                CleanupPreferences.CleanupStep.CONVERT_TO_BIBLATEX,
-                CleanupPreferences.CleanupStep.CONVERT_TO_BIBTEX,
-                CleanupPreferences.CleanupStep.CONVERT_MSC_CODES));
-        return activeJobs;
+    private FieldFormatterCleanupActions getCleanupFieldFormatters(FieldFormatterCleanupActions defaults) {
+        return new FieldFormatterCleanupActions(
+                getBoolean(CLEANUP_FIELD_FORMATTERS_ENABLED, defaults.isEnabled()),
+                FieldFormatterCleanupMapper.parseActions(
+                        StringUtil.unifyLineBreaks(get(
+                                        CLEANUP_FIELD_FORMATTERS,
+                                        FieldFormatterCleanupActions.getMetaDataString(defaults.getConfiguredActions(), OS.NEWLINE)),
+                                ""))
+        );
     }
-
     // endregion
 
-    // region last files opened
-
+    // region LastFilesOpenedPreferences
     @Override
     public LastFilesOpenedPreferences getLastFilesOpenedPreferences() {
         if (lastFilesOpenedPreferences != null) {
             return lastFilesOpenedPreferences;
         }
 
-        lastFilesOpenedPreferences = new LastFilesOpenedPreferences(
-                getStringList(LAST_EDITED).stream()
-                                          .map(Path::of)
-                                          .toList(),
-                Path.of(get(LAST_FOCUSED)),
-                getFileHistory());
+        LastFilesOpenedPreferences defaultValues = LastFilesOpenedPreferences.getDefault();
 
-        lastFilesOpenedPreferences.getLastFilesOpened().addListener((ListChangeListener<Path>) change -> {
-            if (change.getList().isEmpty()) {
-                remove(LAST_EDITED);
-            } else {
-                putStringList(LAST_EDITED, lastFilesOpenedPreferences.getLastFilesOpened().stream()
-                                                                     .map(Path::toAbsolutePath)
-                                                                     .map(Path::toString)
-                                                                     .toList());
-            }
-        });
-        EasyBind.listen(lastFilesOpenedPreferences.lastFocusedFileProperty(), (_, _, newValue) -> {
-            if (newValue != null) {
-                put(LAST_FOCUSED, newValue.toAbsolutePath().toString());
-            } else {
-                remove(LAST_FOCUSED);
-            }
-        });
-        lastFilesOpenedPreferences.getFileHistory().addListener((InvalidationListener) _ -> storeFileHistory(lastFilesOpenedPreferences.getFileHistory()));
+        lastFilesOpenedPreferences = new LastFilesOpenedPreferences(
+                getStringList(LAST_EDITED).stream().map(Path::of).toList(),
+                getPath(LAST_FOCUSED, defaultValues.getLastFocusedFile()),
+                getStringList(LAST_SHARED_DATABASES),
+                FileHistory.of(getStringList(RECENT_DATABASES).stream().map(Path::of).toList()));
+
+        bindPathList(lastFilesOpenedPreferences.getLastFilesOpened(), LAST_EDITED, defaultValues.getLastFilesOpened());
+        bindPathList(lastFilesOpenedPreferences.getFileHistory(), RECENT_DATABASES, defaultValues.getFileHistory());
+        bindPath(lastFilesOpenedPreferences.lastFocusedFileProperty(), LAST_FOCUSED, defaultValues.getLastFocusedFile());
+        bindCustomList(lastFilesOpenedPreferences.getLastSharedDatabasesOpened(), LAST_SHARED_DATABASES, defaultValues.getLastSharedDatabasesOpened(),
+                JabRefCliPreferences::convertListToString, JabRefCliPreferences::convertStringToList);
 
         return lastFilesOpenedPreferences;
     }
 
-    private FileHistory getFileHistory() {
-        return FileHistory.of(getStringList(RECENT_DATABASES).stream()
-                                                             .map(Path::of)
-                                                             .toList());
+    /// Kept in its own preferences node rather than bound to keys of this one, see [SharedDatabasePreferences]
+    @Override
+    public SharedDatabasePreferences getSharedDatabasePreferences() {
+        if (sharedDatabasePreferences == null) {
+            sharedDatabasePreferences = new SharedDatabasePreferences();
+        }
+        return sharedDatabasePreferences;
     }
-
-    private void storeFileHistory(FileHistory history) {
-        putStringList(RECENT_DATABASES, history.stream()
-                                               .map(Path::toAbsolutePath)
-                                               .map(Path::toString)
-                                               .toList());
-    }
-
     // endregion
 
-    // region other preferences
-
+    // region AiPreferences
     @Override
     public AiPreferences getAiPreferences() {
         if (aiPreferences != null) {
             return aiPreferences;
         }
 
-        boolean aiEnabled = getBoolean(AI_ENABLED);
+        AiPreferences defaultValues = AiPreferences.getDefault();
+        migrateLegacyAiResponseEngineKind(defaultValues);
+        migrateEmbeddingModelName(defaultValues);
 
         aiPreferences = new AiPreferences(
-                aiEnabled,
-                getBoolean(AI_AUTO_GENERATE_EMBEDDINGS),
-                getBoolean(AI_AUTO_GENERATE_SUMMARIES),
-                AiProvider.valueOf(get(AI_PROVIDER)),
-                get(AI_OPEN_AI_CHAT_MODEL),
-                get(AI_MISTRAL_AI_CHAT_MODEL),
-                get(AI_GEMINI_CHAT_MODEL),
-                get(AI_HUGGING_FACE_CHAT_MODEL),
-                get(AI_GPT_4_ALL_MODEL),
-                getBoolean(AI_CUSTOMIZE_SETTINGS),
-                get(AI_OPEN_AI_API_BASE_URL),
-                get(AI_MISTRAL_AI_API_BASE_URL),
-                get(AI_GEMINI_API_BASE_URL),
-                get(AI_HUGGING_FACE_API_BASE_URL),
-                get(AI_GPT_4_ALL_API_BASE_URL),
-                EmbeddingModel.valueOf(get(AI_EMBEDDING_MODEL)),
-                getDouble(AI_TEMPERATURE),
-                getInt(AI_CONTEXT_WINDOW_SIZE),
-                getInt(AI_DOCUMENT_SPLITTER_CHUNK_SIZE),
-                getInt(AI_DOCUMENT_SPLITTER_OVERLAP_SIZE),
-                getInt(AI_RAG_MAX_RESULTS_COUNT),
-                getDouble(AI_RAG_MIN_SCORE),
-                Map.of(
-                        AiTemplate.CHATTING_SYSTEM_MESSAGE, get(AI_CHATTING_SYSTEM_MESSAGE_TEMPLATE),
-                        AiTemplate.CHATTING_USER_MESSAGE, get(AI_CHATTING_USER_MESSAGE_TEMPLATE),
-                        AiTemplate.SUMMARIZATION_CHUNK_SYSTEM_MESSAGE, get(AI_SUMMARIZATION_CHUNK_SYSTEM_MESSAGE_TEMPLATE),
-                        AiTemplate.SUMMARIZATION_CHUNK_USER_MESSAGE, get(AI_SUMMARIZATION_CHUNK_USER_MESSAGE_TEMPLATE),
-                        AiTemplate.SUMMARIZATION_COMBINE_SYSTEM_MESSAGE, get(AI_SUMMARIZATION_COMBINE_SYSTEM_MESSAGE_TEMPLATE),
-                        AiTemplate.SUMMARIZATION_COMBINE_USER_MESSAGE, get(AI_SUMMARIZATION_COMBINE_USER_MESSAGE_TEMPLATE),
-                        AiTemplate.CITATION_PARSING_SYSTEM_MESSAGE, get(AI_CITATION_PARSING_SYSTEM_MESSAGE_TEMPLATE),
-                        AiTemplate.CITATION_PARSING_USER_MESSAGE, get(AI_CITATION_PARSING_USER_MESSAGE_TEMPLATE)
-                ));
+                getBoolean(AI_ENABLED, defaultValues.getAiFeaturesEnabled()),
+                getBoolean(AI_AUTO_GENERATE_EMBEDDINGS, defaultValues.getAutoGenerateEmbeddings()),
+                getBoolean(AI_AUTO_GENERATE_SUMMARIES, defaultValues.getAutoGenerateSummaries()),
+                AiProvider.safeValueOf(get(AI_PROVIDER, defaultValues.getAiProvider().name())),
+                get(AI_OPEN_AI_CHAT_MODEL, defaultValues.getOpenAiChatModel()),
+                get(AI_MISTRAL_AI_CHAT_MODEL, defaultValues.getMistralAiChatModel()),
+                get(AI_GEMINI_CHAT_MODEL, defaultValues.getGeminiChatModel()),
+                get(AI_HUGGING_FACE_CHAT_MODEL, defaultValues.getHuggingFaceChatModel()),
+                getBoolean(AI_CUSTOMIZE_SETTINGS, defaultValues.getCustomizeExpertSettings()),
+                get(AI_OPEN_AI_API_BASE_URL, defaultValues.getOpenAiApiBaseUrl()),
+                get(AI_MISTRAL_AI_API_BASE_URL, defaultValues.getMistralAiApiBaseUrl()),
+                get(AI_GEMINI_API_BASE_URL, defaultValues.getGeminiApiBaseUrl()),
+                get(AI_HUGGING_FACE_API_BASE_URL, defaultValues.getHuggingFaceApiBaseUrl()),
+                getBoolean(AI_ENABLE_DEBUG_PROVIDER, defaultValues.getEnableAiDebugProvider()),
+                SummarizatorKind.safeValueOf(get(AI_SUMMARIZATOR_KIND, defaultValues.getSummarizatorKind().name())),
+                TokenEstimatorKind.safeValueOf(get(AI_TOKEN_ESTIMATOR_KIND, defaultValues.getTokenEstimatorKind().name())),
+                get(AI_EMBEDDING_MODEL, defaultValues.embeddingModelProperty().get()),
+                getDouble(AI_TEMPERATURE, defaultValues.temperatureProperty().get()),
+                getInt(AI_CONTEXT_WINDOW_SIZE, defaultValues.contextWindowSizeProperty().get()),
+                DocumentSplitterKind.safeValueOf(get(AI_DOCUMENT_SPLITTER_KIND, defaultValues.getDocumentSplitterKind().name())),
+                getInt(AI_DOCUMENT_SPLITTER_CHUNK_SIZE, defaultValues.documentSplitterChunkSizeProperty().get()),
+                getInt(AI_DOCUMENT_SPLITTER_OVERLAP_SIZE, defaultValues.documentSplitterOverlapSizeProperty().get()),
+                ResponseEngineKind.safeValueOf(get(AI_RESPONSE_ENGINE_KIND, defaultValues.getResponseEngineKind().name())),
+                getInt(AI_RAG_MAX_RESULTS_COUNT, defaultValues.ragMaxResultsCountProperty().get()),
+                getDouble(AI_RAG_MIN_SCORE, defaultValues.ragMinScoreProperty().get()),
+                get(AI_CHATTING_SYSTEM_MESSAGE_TEMPLATE, defaultValues.getChattingSystemMessageTemplate()),
+                get(AI_CHATTING_USER_MESSAGE_TEMPLATE, defaultValues.getChattingUserMessageTemplate()),
+                get(AI_SUMMARIZATION_CHUNK_SYSTEM_MESSAGE_TEMPLATE, defaultValues.getSummarizationChunkSystemMessageTemplate()),
+                get(AI_SUMMARIZATION_COMBINE_SYSTEM_MESSAGE_TEMPLATE, defaultValues.getSummarizationCombineSystemMessageTemplate()),
+                get(AI_SUMMARIZATION_FULL_DOCUMENT_SYSTEM_MESSAGE_TEMPLATE, defaultValues.getSummarizationFullDocumentSystemMessageTemplate()),
+                get(AI_CITATION_PARSING_SYSTEM_MESSAGE_TEMPLATE, defaultValues.getCitationParsingSystemMessageTemplate()),
+                get(AI_MARKDOWN_CHAT_EXPORT_TEMPLATE, defaultValues.getMarkdownChatExportTemplate()),
+                getBoolean(AI_GENERATE_FOLLOW_UP_QUESTIONS, defaultValues.getGenerateFollowUpQuestions()),
+                getInt(AI_FOLLOW_UP_QUESTIONS_COUNT, defaultValues.getFollowUpQuestionsCount()),
+                get(AI_FOLLOW_UP_QUESTIONS_TEMPLATE, defaultValues.getFollowUpQuestionsTemplate()));
 
-        EasyBind.listen(aiPreferences.enableAiProperty(), (_, _, newValue) -> putBoolean(AI_ENABLED, newValue));
-        EasyBind.listen(aiPreferences.autoGenerateEmbeddingsProperty(), (_, _, newValue) -> putBoolean(AI_AUTO_GENERATE_EMBEDDINGS, newValue));
-        EasyBind.listen(aiPreferences.autoGenerateSummariesProperty(), (_, _, newValue) -> putBoolean(AI_AUTO_GENERATE_SUMMARIES, newValue));
+        bindBoolean(aiPreferences.aiFeaturesEnabledCurrentlyProperty(), AI_ENABLED, defaultValues.getAiFeaturesEnabled());
+        bindBoolean(aiPreferences.autoGenerateEmbeddingsProperty(), AI_AUTO_GENERATE_EMBEDDINGS, defaultValues.getAutoGenerateEmbeddings());
+        bindBoolean(aiPreferences.autoGenerateSummariesProperty(), AI_AUTO_GENERATE_SUMMARIES, defaultValues.getAutoGenerateSummaries());
 
-        EasyBind.listen(aiPreferences.aiProviderProperty(), (_, _, newValue) -> put(AI_PROVIDER, newValue.name()));
+        bindObject(aiPreferences.aiProviderProperty(), AI_PROVIDER, defaultValues.getAiProvider(), AiProvider::name, AiProvider::safeValueOf);
 
-        EasyBind.listen(aiPreferences.openAiChatModelProperty(), (_, _, newValue) -> put(AI_OPEN_AI_CHAT_MODEL, newValue));
-        EasyBind.listen(aiPreferences.mistralAiChatModelProperty(), (_, _, newValue) -> put(AI_MISTRAL_AI_CHAT_MODEL, newValue));
-        EasyBind.listen(aiPreferences.geminiChatModelProperty(), (_, _, newValue) -> put(AI_GEMINI_CHAT_MODEL, newValue));
-        EasyBind.listen(aiPreferences.huggingFaceChatModelProperty(), (_, _, newValue) -> put(AI_HUGGING_FACE_CHAT_MODEL, newValue));
-        EasyBind.listen(aiPreferences.gpt4AllChatModelProperty(), (_, _, newValue) -> put(AI_GPT_4_ALL_MODEL, newValue));
+        bindString(aiPreferences.openAiChatModelProperty(), AI_OPEN_AI_CHAT_MODEL, defaultValues.getOpenAiChatModel());
+        bindString(aiPreferences.mistralAiChatModelProperty(), AI_MISTRAL_AI_CHAT_MODEL, defaultValues.getMistralAiChatModel());
+        bindString(aiPreferences.geminiChatModelProperty(), AI_GEMINI_CHAT_MODEL, defaultValues.getGeminiChatModel());
+        bindString(aiPreferences.huggingFaceChatModelProperty(), AI_HUGGING_FACE_CHAT_MODEL, defaultValues.getHuggingFaceChatModel());
 
-        EasyBind.listen(aiPreferences.customizeExpertSettingsProperty(), (_, _, newValue) -> putBoolean(AI_CUSTOMIZE_SETTINGS, newValue));
+        bindBoolean(aiPreferences.customizeExpertSettingsProperty(), AI_CUSTOMIZE_SETTINGS, defaultValues.getCustomizeExpertSettings());
 
-        EasyBind.listen(aiPreferences.openAiApiBaseUrlProperty(), (_, _, newValue) -> put(AI_OPEN_AI_API_BASE_URL, newValue));
-        EasyBind.listen(aiPreferences.mistralAiApiBaseUrlProperty(), (_, _, newValue) -> put(AI_MISTRAL_AI_API_BASE_URL, newValue));
-        EasyBind.listen(aiPreferences.geminiApiBaseUrlProperty(), (_, _, newValue) -> put(AI_GEMINI_API_BASE_URL, newValue));
-        EasyBind.listen(aiPreferences.huggingFaceApiBaseUrlProperty(), (_, _, newValue) -> put(AI_HUGGING_FACE_API_BASE_URL, newValue));
-        EasyBind.listen(aiPreferences.gpt4AllApiBaseUrlProperty(), (_, _, newValue) -> put(AI_GPT_4_ALL_API_BASE_URL, newValue));
+        bindString(aiPreferences.openAiApiBaseUrlProperty(), AI_OPEN_AI_API_BASE_URL, defaultValues.getOpenAiApiBaseUrl());
+        bindString(aiPreferences.mistralAiApiBaseUrlProperty(), AI_MISTRAL_AI_API_BASE_URL, defaultValues.getMistralAiApiBaseUrl());
+        bindString(aiPreferences.geminiApiBaseUrlProperty(), AI_GEMINI_API_BASE_URL, defaultValues.getGeminiApiBaseUrl());
+        bindString(aiPreferences.huggingFaceApiBaseUrlProperty(), AI_HUGGING_FACE_API_BASE_URL, defaultValues.getHuggingFaceApiBaseUrl());
 
-        EasyBind.listen(aiPreferences.embeddingModelProperty(), (_, _, newValue) -> put(AI_EMBEDDING_MODEL, newValue.name()));
-        EasyBind.listen(aiPreferences.temperatureProperty(), (_, _, newValue) -> putDouble(AI_TEMPERATURE, newValue.doubleValue()));
-        EasyBind.listen(aiPreferences.contextWindowSizeProperty(), (_, _, newValue) -> putInt(AI_CONTEXT_WINDOW_SIZE, newValue));
-        EasyBind.listen(aiPreferences.documentSplitterChunkSizeProperty(), (_, _, newValue) -> putInt(AI_DOCUMENT_SPLITTER_CHUNK_SIZE, newValue));
-        EasyBind.listen(aiPreferences.documentSplitterOverlapSizeProperty(), (_, _, newValue) -> putInt(AI_DOCUMENT_SPLITTER_OVERLAP_SIZE, newValue));
-        EasyBind.listen(aiPreferences.ragMaxResultsCountProperty(), (_, _, newValue) -> putInt(AI_RAG_MAX_RESULTS_COUNT, newValue));
-        EasyBind.listen(aiPreferences.ragMinScoreProperty(), (_, _, newValue) -> putDouble(AI_RAG_MIN_SCORE, newValue.doubleValue()));
+        bindBoolean(aiPreferences.enableAiDebugProviderProperty(), AI_ENABLE_DEBUG_PROVIDER, defaultValues.getEnableAiDebugProvider());
 
-        EasyBind.listen(aiPreferences.templateProperty(AiTemplate.CHATTING_SYSTEM_MESSAGE), (_, _, newValue) -> put(AI_CHATTING_SYSTEM_MESSAGE_TEMPLATE, newValue));
-        EasyBind.listen(aiPreferences.templateProperty(AiTemplate.CHATTING_USER_MESSAGE), (_, _, newValue) -> put(AI_CHATTING_USER_MESSAGE_TEMPLATE, newValue));
-        EasyBind.listen(aiPreferences.templateProperty(AiTemplate.SUMMARIZATION_CHUNK_SYSTEM_MESSAGE), (_, _, newValue) -> put(AI_SUMMARIZATION_CHUNK_SYSTEM_MESSAGE_TEMPLATE, newValue));
-        EasyBind.listen(aiPreferences.templateProperty(AiTemplate.SUMMARIZATION_CHUNK_USER_MESSAGE), (_, _, newValue) -> put(AI_SUMMARIZATION_CHUNK_USER_MESSAGE_TEMPLATE, newValue));
-        EasyBind.listen(aiPreferences.templateProperty(AiTemplate.SUMMARIZATION_COMBINE_SYSTEM_MESSAGE), (_, _, newValue) -> put(AI_SUMMARIZATION_COMBINE_SYSTEM_MESSAGE_TEMPLATE, newValue));
-        EasyBind.listen(aiPreferences.templateProperty(AiTemplate.SUMMARIZATION_COMBINE_USER_MESSAGE), (_, _, newValue) -> put(AI_SUMMARIZATION_COMBINE_USER_MESSAGE_TEMPLATE, newValue));
-        EasyBind.listen(aiPreferences.templateProperty(AiTemplate.CITATION_PARSING_SYSTEM_MESSAGE), (_, _, newValue) -> put(AI_CITATION_PARSING_SYSTEM_MESSAGE_TEMPLATE, newValue));
-        EasyBind.listen(aiPreferences.templateProperty(AiTemplate.CITATION_PARSING_USER_MESSAGE), (_, _, newValue) -> put(AI_CITATION_PARSING_USER_MESSAGE_TEMPLATE, newValue));
+        bindObject(aiPreferences.summarizatorKindProperty(), AI_SUMMARIZATOR_KIND, defaultValues.getSummarizatorKind(), SummarizatorKind::name, SummarizatorKind::safeValueOf);
+        bindObject(aiPreferences.tokenEstimatorKindProperty(), AI_TOKEN_ESTIMATOR_KIND, defaultValues.getTokenEstimatorKind(), TokenEstimatorKind::name, TokenEstimatorKind::safeValueOf);
+        bindString(aiPreferences.embeddingModelProperty(), AI_EMBEDDING_MODEL, defaultValues.embeddingModelProperty().get());
+        bindDouble(aiPreferences.temperatureProperty(), AI_TEMPERATURE, defaultValues.temperatureProperty().get());
+        bindInt(aiPreferences.contextWindowSizeProperty(), AI_CONTEXT_WINDOW_SIZE, defaultValues.contextWindowSizeProperty().get());
+
+        bindObject(aiPreferences.documentSplitterKindProperty(), AI_DOCUMENT_SPLITTER_KIND, defaultValues.getDocumentSplitterKind(), DocumentSplitterKind::name, DocumentSplitterKind::safeValueOf);
+        bindInt(aiPreferences.documentSplitterChunkSizeProperty(), AI_DOCUMENT_SPLITTER_CHUNK_SIZE, defaultValues.documentSplitterChunkSizeProperty().get());
+        bindInt(aiPreferences.documentSplitterOverlapSizeProperty(), AI_DOCUMENT_SPLITTER_OVERLAP_SIZE, defaultValues.documentSplitterOverlapSizeProperty().get());
+
+        bindObject(aiPreferences.responseEngineKindProperty(), AI_RESPONSE_ENGINE_KIND, defaultValues.getResponseEngineKind(), ResponseEngineKind::name, ResponseEngineKind::safeValueOf);
+        bindInt(aiPreferences.ragMaxResultsCountProperty(), AI_RAG_MAX_RESULTS_COUNT, defaultValues.ragMaxResultsCountProperty().get());
+        bindDouble(aiPreferences.ragMinScoreProperty(), AI_RAG_MIN_SCORE, defaultValues.ragMinScoreProperty().get());
+
+        bindString(aiPreferences.chattingSystemMessageTemplateProperty(), AI_CHATTING_SYSTEM_MESSAGE_TEMPLATE, defaultValues.getChattingSystemMessageTemplate());
+        bindString(aiPreferences.chattingUserMessageTemplateProperty(), AI_CHATTING_USER_MESSAGE_TEMPLATE, defaultValues.getChattingUserMessageTemplate());
+        bindString(aiPreferences.summarizationChunkSystemMessageTemplateProperty(), AI_SUMMARIZATION_CHUNK_SYSTEM_MESSAGE_TEMPLATE, defaultValues.getSummarizationChunkSystemMessageTemplate());
+        bindString(aiPreferences.summarizationCombineSystemMessageTemplateProperty(), AI_SUMMARIZATION_COMBINE_SYSTEM_MESSAGE_TEMPLATE, defaultValues.getSummarizationCombineSystemMessageTemplate());
+        bindString(aiPreferences.summarizationFullDocumentSystemMessageTemplateProperty(), AI_SUMMARIZATION_FULL_DOCUMENT_SYSTEM_MESSAGE_TEMPLATE, defaultValues.getSummarizationFullDocumentSystemMessageTemplate());
+        bindString(aiPreferences.citationParsingSystemMessageTemplateProperty(), AI_CITATION_PARSING_SYSTEM_MESSAGE_TEMPLATE, defaultValues.getCitationParsingSystemMessageTemplate());
+        bindString(aiPreferences.markdownChatExportTemplateProperty(), AI_MARKDOWN_CHAT_EXPORT_TEMPLATE, defaultValues.getMarkdownChatExportTemplate());
+
+        bindBoolean(aiPreferences.generateFollowUpQuestionsProperty(), AI_GENERATE_FOLLOW_UP_QUESTIONS, defaultValues.getGenerateFollowUpQuestions());
+        bindInt(aiPreferences.followUpQuestionsCountProperty(), AI_FOLLOW_UP_QUESTIONS_COUNT, defaultValues.getFollowUpQuestionsCount());
+        bindString(aiPreferences.followUpQuestionsTemplateProperty(), AI_FOLLOW_UP_QUESTIONS_TEMPLATE, defaultValues.getFollowUpQuestionsTemplate());
 
         return aiPreferences;
     }
 
+    private void migrateLegacyAiResponseEngineKind(AiPreferences defaultValues) {
+        if (!hasKey(AI_RESPONSE_ENGINE_KIND) && hasKey(AI_ANSWER_ENGINE_KIND)) {
+            put(AI_RESPONSE_ENGINE_KIND, get(AI_ANSWER_ENGINE_KIND, defaultValues.getResponseEngineKind().name()));
+        }
+    }
+
+    private void migrateEmbeddingModelName(AiPreferences defaultValues) {
+        String currentModel = get(AI_EMBEDDING_MODEL, "");
+        if ("SENTENCE_TRANSFORMERS_ALL_MINILM_L12_V2".equalsIgnoreCase(currentModel)) {
+            put(AI_EMBEDDING_MODEL, "sentence-transformers/all-MiniLM-L12-v2");
+        } else if ("SENTENCE_TRANSFORMERS_ALL_MINILM_L6_V2".equalsIgnoreCase(currentModel)) {
+            put(AI_EMBEDDING_MODEL, "sentence-transformers/all-MiniLM-L6-v2");
+        } else if (StringUtil.isNotBlank(currentModel) && !currentModel.contains("/")) {
+            put(AI_EMBEDDING_MODEL, defaultValues.getEmbeddingModel());
+        }
+    }
+    // endregion
+
+    // region OCR preferences
+    public OcrPreferences getOcrPreferences() {
+        if (ocrPreferences != null) {
+            return ocrPreferences;
+        }
+
+        OcrPreferences defaultValues = OcrPreferences.getDefault();
+
+        List<OcrLanguage> savedLanguages = getStringList(OCR_LANGUAGES).stream()
+                                                                       .map(OcrLanguage::safeValueOf)
+                                                                       .toList();
+
+        List<OcrLanguage> ocrLanguagesToLoad = savedLanguages.isEmpty()
+                                               ? defaultValues.getOcrLanguages()
+                                               : savedLanguages;
+
+        ocrPreferences = new OcrPreferences(
+                get(OCR_ENGINE_PATH, defaultValues.getOcrEnginePath()),
+                PagesWithTextHandling.safeValueOf(get(PAGES_WITH_TEXT, defaultValues.getPagesHaveText().name())),
+                EngineSelection.safeValueOf(get(OCR_ENGINE_SELECTION, defaultValues.getEngineSelection().name())),
+                ocrLanguagesToLoad);
+
+        bindString(ocrPreferences.ocrEnginePathProperty(), OCR_ENGINE_PATH, defaultValues.getOcrEnginePath());
+        bindObject(ocrPreferences.pagesHaveTextProperty(), PAGES_WITH_TEXT, defaultValues.getPagesHaveText(), PagesWithTextHandling::name, PagesWithTextHandling::safeValueOf);
+        bindObject(ocrPreferences.engineSelectionProperty(), OCR_ENGINE_SELECTION, defaultValues.getEngineSelection(), EngineSelection::name, EngineSelection::safeValueOf);
+
+        ocrPreferences.getOcrLanguages().addListener((ListChangeListener<OcrLanguage>) _ ->
+                putStringList(OCR_LANGUAGES, ocrPreferences.getOcrLanguages().stream()
+                                                           .map(OcrLanguage::getCode)
+                                                           .toList()));
+
+        return ocrPreferences;
+    }
+    // endregion
+
+    // region SearchPreferences
     @Override
     public SearchPreferences getSearchPreferences() {
         if (searchPreferences != null) {
             return searchPreferences;
         }
 
-        searchPreferences = new SearchPreferences(
-                getBoolean(SEARCH_DISPLAY_MODE) ? SearchDisplayMode.FILTER : SearchDisplayMode.FLOAT,
-                getBoolean(SEARCH_REG_EXP),
-                getBoolean(SEARCH_CASE_SENSITIVE),
-                getBoolean(SEARCH_FULLTEXT),
-                getBoolean(SEARCH_KEEP_SEARCH_STRING),
-                getBoolean(SEARCH_KEEP_GLOBAL_WINDOW_ON_TOP),
-                getDouble(SEARCH_WINDOW_HEIGHT),
-                getDouble(SEARCH_WINDOW_WIDTH),
-                getDouble(SEARCH_WINDOW_DIVIDER_POS));
+        SearchPreferences defaultValues = SearchPreferences.getDefault();
 
-        searchPreferences.getObservableSearchFlags().addListener((SetChangeListener<SearchFlags>) _ ->
-                putBoolean(SEARCH_FULLTEXT, searchPreferences.getObservableSearchFlags().contains(SearchFlags.FULLTEXT)));
-        EasyBind.listen(searchPreferences.searchDisplayModeProperty(), (_, _, newValue) -> putBoolean(SEARCH_DISPLAY_MODE, newValue == SearchDisplayMode.FILTER));
-        EasyBind.listen(searchPreferences.keepSearchStingProperty(), (_, _, newValue) -> putBoolean(SEARCH_KEEP_SEARCH_STRING, newValue));
-        EasyBind.listen(searchPreferences.keepWindowOnTopProperty(), (_, _, _) -> putBoolean(SEARCH_KEEP_GLOBAL_WINDOW_ON_TOP, searchPreferences.shouldKeepWindowOnTop()));
-        EasyBind.listen(searchPreferences.getSearchWindowHeightProperty(), (_, _, _) -> putDouble(SEARCH_WINDOW_HEIGHT, searchPreferences.getSearchWindowHeight()));
-        EasyBind.listen(searchPreferences.getSearchWindowWidthProperty(), (_, _, _) -> putDouble(SEARCH_WINDOW_WIDTH, searchPreferences.getSearchWindowWidth()));
-        EasyBind.listen(searchPreferences.getSearchWindowDividerPositionProperty(), (_, _, _) -> putDouble(SEARCH_WINDOW_DIVIDER_POS, searchPreferences.getSearchWindowDividerPosition()));
+        searchPreferences = new SearchPreferences(
+                getBoolean(SEARCH_DISPLAY_MODE, defaultValues.getSearchDisplayMode() == SearchDisplayMode.FILTER) ? SearchDisplayMode.FILTER : SearchDisplayMode.FLOAT,
+                getBoolean(SEARCH_REG_EXP, defaultValues.isRegularExpression()),
+                getBoolean(SEARCH_CASE_SENSITIVE, defaultValues.isCaseSensitive()),
+                getBoolean(SEARCH_FULLTEXT, defaultValues.isFulltext()),
+                getBoolean(SEARCH_USE_POSTGRES, defaultValues.shouldUsePostgresSearch()),
+                getBoolean(SEARCH_KEEP_SEARCH_STRING, defaultValues.shouldKeepSearchString()),
+                getBoolean(SEARCH_KEEP_GLOBAL_WINDOW_ON_TOP, defaultValues.shouldKeepWindowOnTop()),
+                getDouble(SEARCH_WINDOW_HEIGHT, defaultValues.getSearchWindowHeight()),
+                getDouble(SEARCH_WINDOW_WIDTH, defaultValues.getSearchWindowWidth()),
+                getDouble(SEARCH_WINDOW_DIVIDER_POS, defaultValues.getSearchWindowDividerPosition()));
+
+        // searchDisplayMode is persisted as a single boolean: FILTER owns the key, FLOAT is the implicit (key=false) value.
+        bindExclusiveFlags(searchPreferences.searchDisplayModeProperty(), defaultValues.getSearchDisplayMode(),
+                SearchDisplayMode.FLOAT,
+                Map.entry(SEARCH_DISPLAY_MODE, SearchDisplayMode.FILTER));
+
+        bindSet(searchPreferences.getObservableSearchFlags(), SEARCH_FULLTEXT, getSearchFlags(defaultValues),
+                flags -> {
+                    // Only the fulltext flag is persisted; the regular expression and case-sensitive flags should always be
+                    // set to default values on startup, as nothing ever writes their keys.
+                    putBoolean(SEARCH_FULLTEXT, flags.contains(SearchFlags.FULLTEXT));
+                },
+                () -> getSearchFlags(defaultValues));
+
+        bindBoolean(searchPreferences.keepSearchStringProperty(), SEARCH_KEEP_SEARCH_STRING, defaultValues.shouldKeepSearchString());
+        bindBoolean(searchPreferences.keepWindowOnTopProperty(), SEARCH_KEEP_GLOBAL_WINDOW_ON_TOP, defaultValues.shouldKeepWindowOnTop());
+        bindDouble(searchPreferences.getSearchWindowHeightProperty(), SEARCH_WINDOW_HEIGHT, defaultValues.getSearchWindowHeight());
+        bindDouble(searchPreferences.getSearchWindowWidthProperty(), SEARCH_WINDOW_WIDTH, defaultValues.getSearchWindowWidth());
+        bindDouble(searchPreferences.getSearchWindowDividerPositionProperty(), SEARCH_WINDOW_DIVIDER_POS, defaultValues.getSearchWindowDividerPosition());
+        bindBoolean(searchPreferences.usePostgresSearchProperty(), SEARCH_USE_POSTGRES, defaultValues.shouldUsePostgresSearch());
 
         return searchPreferences;
     }
 
+    private Set<SearchFlags> getSearchFlags(SearchPreferences defaults) {
+        EnumSet<SearchFlags> flags = EnumSet.noneOf(SearchFlags.class);
+        if (getBoolean(SEARCH_REG_EXP, defaults.isRegularExpression())) {
+            flags.add(SearchFlags.REGULAR_EXPRESSION);
+        }
+        if (getBoolean(SEARCH_CASE_SENSITIVE, defaults.isCaseSensitive())) {
+            flags.add(SearchFlags.CASE_SENSITIVE);
+        }
+        if (getBoolean(SEARCH_FULLTEXT, defaults.isFulltext())) {
+            flags.add(SearchFlags.FULLTEXT);
+        }
+        return flags;
+    }
+    // endregion
+
+    // region XmpPreferences
     @Override
     public XmpPreferences getXmpPreferences() {
         if (xmpPreferences != null) {
             return xmpPreferences;
         }
 
+        XmpPreferences defaultValues = XmpPreferences.getDefault();
+
         xmpPreferences = new XmpPreferences(
-                getBoolean(USE_XMP_PRIVACY_FILTER),
-                getStringList(XMP_PRIVACY_FILTERS).stream().map(FieldFactory::parseField).collect(Collectors.toSet()),
+                getBoolean(XMP_USE_PRIVACY_FILTER, defaultValues.shouldUseXmpPrivacyFilter()),
+                getXmpPrivacyFilter(defaultValues.getXmpPrivacyFilter()),
                 getBibEntryPreferences().keywordSeparatorProperty());
 
-        EasyBind.listen(xmpPreferences.useXmpPrivacyFilterProperty(),
-                (_, _, newValue) -> putBoolean(USE_XMP_PRIVACY_FILTER, newValue));
-        xmpPreferences.getXmpPrivacyFilter().addListener((SetChangeListener<Field>) _ ->
-                putStringList(XMP_PRIVACY_FILTERS, xmpPreferences.getXmpPrivacyFilter().stream()
-                                                                 .map(Field::getName)
-                                                                 .collect(Collectors.toList())));
+        bindBoolean(xmpPreferences.useXmpPrivacyFilterProperty(), XMP_USE_PRIVACY_FILTER, defaultValues.shouldUseXmpPrivacyFilter());
+        bindSet(xmpPreferences.getXmpPrivacyFilter(), XMP_PRIVACY_FILTERS, defaultValues.getXmpPrivacyFilter(),
+                filter -> putStringList(XMP_PRIVACY_FILTERS, filter.stream()
+                                                                   .map(Field::getName)
+                                                                   .collect(Collectors.toList())),
+                () -> getXmpPrivacyFilter(defaultValues.getXmpPrivacyFilter()));
 
         return xmpPreferences;
     }
 
+    private Set<Field> getXmpPrivacyFilter(Set<Field> defaults) {
+        return convertStringToList(get(XMP_PRIVACY_FILTERS,
+                convertListToString(defaults.stream().map(Field::getName).toList())))
+                .stream()
+                .map(FieldFactory::parseField)
+                .collect(Collectors.toSet());
+    }
+    // endregion
+
+    // region NameFormatterPreferences
     @Override
     public NameFormatterPreferences getNameFormatterPreferences() {
         if (nameFormatterPreferences != null) {
             return nameFormatterPreferences;
         }
 
-        nameFormatterPreferences = new NameFormatterPreferences(
-                getStringList(NAME_FORMATER_KEY),
-                getStringList(NAME_FORMATTER_VALUE));
+        NameFormatterPreferences defaultValues = NameFormatterPreferences.getDefault();
 
-        nameFormatterPreferences.getNameFormatterKey().addListener((InvalidationListener) _ ->
-                putStringList(NAME_FORMATER_KEY, nameFormatterPreferences.getNameFormatterKey()));
-        nameFormatterPreferences.getNameFormatterValue().addListener((InvalidationListener) _ ->
-                putStringList(NAME_FORMATTER_VALUE, nameFormatterPreferences.getNameFormatterValue()));
+        nameFormatterPreferences = new NameFormatterPreferences(
+                convertStringToList(get(NAME_FORMATTER_KEY, convertListToString(defaultValues.getNameFormatterKey()))),
+                convertStringToList(get(NAME_FORMATTER_VALUE, convertListToString(defaultValues.getNameFormatterValue()))));
+
+        bindCustomList(nameFormatterPreferences.getNameFormatterKey(), NAME_FORMATTER_KEY, defaultValues.getNameFormatterKey(),
+                JabRefCliPreferences::convertListToString, JabRefCliPreferences::convertStringToList);
+        bindCustomList(nameFormatterPreferences.getNameFormatterValue(), NAME_FORMATTER_VALUE, defaultValues.getNameFormatterValue(),
+                JabRefCliPreferences::convertListToString, JabRefCliPreferences::convertStringToList);
 
         return nameFormatterPreferences;
     }
+    // endregion
 
-    @Override
-    public MrDlibPreferences getMrDlibPreferences() {
-        if (mrDlibPreferences != null) {
-            return mrDlibPreferences;
-        }
-
-        mrDlibPreferences = new MrDlibPreferences(
-                getBoolean(ACCEPT_RECOMMENDATIONS),
-                getBoolean(SEND_LANGUAGE_DATA),
-                getBoolean(SEND_OS_DATA),
-                getBoolean(SEND_TIMEZONE_DATA));
-
-        EasyBind.listen(mrDlibPreferences.acceptRecommendationsProperty(), (_, _, newValue) -> putBoolean(ACCEPT_RECOMMENDATIONS, newValue));
-        EasyBind.listen(mrDlibPreferences.sendLanguageProperty(), (_, _, newValue) -> putBoolean(SEND_LANGUAGE_DATA, newValue));
-        EasyBind.listen(mrDlibPreferences.sendOsProperty(), (_, _, newValue) -> putBoolean(SEND_OS_DATA, newValue));
-        EasyBind.listen(mrDlibPreferences.sendTimezoneProperty(), (_, _, newValue) -> putBoolean(SEND_TIMEZONE_DATA, newValue));
-
-        return mrDlibPreferences;
-    }
-
+    // region ProtectedTermsPreferences
     @Override
     public ProtectedTermsPreferences getProtectedTermsPreferences() {
         if (protectedTermsPreferences != null) {
             return protectedTermsPreferences;
         }
 
-        protectedTermsPreferences = new ProtectedTermsPreferences(
-                getStringList(PROTECTED_TERMS_ENABLED_INTERNAL),
-                getStringList(PROTECTED_TERMS_ENABLED_EXTERNAL),
-                getStringList(PROTECTED_TERMS_DISABLED_INTERNAL),
-                getStringList(PROTECTED_TERMS_DISABLED_EXTERNAL)
-        );
+        ProtectedTermsPreferences defaultValues = ProtectedTermsPreferences.getDefault();
 
-        protectedTermsPreferences.getEnabledExternalTermLists().addListener((InvalidationListener) _ ->
-                putStringList(PROTECTED_TERMS_ENABLED_EXTERNAL, protectedTermsPreferences.getEnabledExternalTermLists()));
-        protectedTermsPreferences.getDisabledExternalTermLists().addListener((InvalidationListener) _ ->
-                putStringList(PROTECTED_TERMS_DISABLED_EXTERNAL, protectedTermsPreferences.getDisabledExternalTermLists()));
-        protectedTermsPreferences.getEnabledInternalTermLists().addListener((InvalidationListener) _ ->
-                putStringList(PROTECTED_TERMS_ENABLED_INTERNAL, protectedTermsPreferences.getEnabledInternalTermLists()));
-        protectedTermsPreferences.getDisabledInternalTermLists().addListener((InvalidationListener) _ ->
-                putStringList(PROTECTED_TERMS_DISABLED_INTERNAL, protectedTermsPreferences.getDisabledInternalTermLists()));
+        protectedTermsPreferences = new ProtectedTermsPreferences(
+                convertStringToList(get(PROTECTED_TERMS_ENABLED_INTERNAL, convertListToString(defaultValues.getEnabledInternalTermLists()))),
+                convertStringToList(get(PROTECTED_TERMS_ENABLED_EXTERNAL, convertListToString(defaultValues.getEnabledExternalTermLists()))),
+                convertStringToList(get(PROTECTED_TERMS_DISABLED_INTERNAL, convertListToString(defaultValues.getDisabledInternalTermLists()))),
+                convertStringToList(get(PROTECTED_TERMS_DISABLED_EXTERNAL, convertListToString(defaultValues.getDisabledExternalTermLists()))));
+
+        bindCustomList(protectedTermsPreferences.getEnabledInternalTermLists(), PROTECTED_TERMS_ENABLED_INTERNAL, defaultValues.getEnabledInternalTermLists(),
+                JabRefCliPreferences::convertListToString, JabRefCliPreferences::convertStringToList);
+        bindCustomList(protectedTermsPreferences.getEnabledExternalTermLists(), PROTECTED_TERMS_ENABLED_EXTERNAL, defaultValues.getEnabledExternalTermLists(),
+                JabRefCliPreferences::convertListToString, JabRefCliPreferences::convertStringToList);
+        bindCustomList(protectedTermsPreferences.getDisabledInternalTermLists(), PROTECTED_TERMS_DISABLED_INTERNAL, defaultValues.getDisabledInternalTermLists(),
+                JabRefCliPreferences::convertListToString, JabRefCliPreferences::convertStringToList);
+        bindCustomList(protectedTermsPreferences.getDisabledExternalTermLists(), PROTECTED_TERMS_DISABLED_EXTERNAL, defaultValues.getDisabledExternalTermLists(),
+                JabRefCliPreferences::convertListToString, JabRefCliPreferences::convertStringToList);
 
         return protectedTermsPreferences;
     }
+    // endregion
 
-    //*************************************************************************************************************
-    // Importer preferences
-    //*************************************************************************************************************
-
+    // region ImporterPreferences
     @Override
     public ImporterPreferences getImporterPreferences() {
         if (importerPreferences != null) {
             return importerPreferences;
         }
 
-        importerPreferences = new ImporterPreferences(
-                getBoolean(IMPORTERS_ENABLED),
-                getBoolean(GENERATE_KEY_ON_IMPORT),
-                Path.of(get(IMPORT_WORKING_DIRECTORY)),
-                getBoolean(WARN_ABOUT_DUPLICATES_IN_INSPECTION),
-                getCustomImportFormats(),
-                getFetcherKeys(),
-                getDefaultFetcherKeys(),
-                getBoolean(FETCHER_CUSTOM_KEY_PERSIST),
-                getStringList(SEARCH_CATALOGS),
-                PlainCitationParserChoice.valueOf(get(DEFAULT_PLAIN_CITATION_PARSER))
-        );
+        ImporterPreferences defaultValues = ImporterPreferences.getDefault();
 
-        EasyBind.listen(importerPreferences.importerEnabledProperty(), (_, _, newValue) -> putBoolean(IMPORTERS_ENABLED, newValue));
-        EasyBind.listen(importerPreferences.generateNewKeyOnImportProperty(), (_, _, newValue) -> putBoolean(GENERATE_KEY_ON_IMPORT, newValue));
-        EasyBind.listen(importerPreferences.importWorkingDirectoryProperty(), (_, _, newValue) -> put(IMPORT_WORKING_DIRECTORY, newValue.toString()));
-        EasyBind.listen(importerPreferences.warnAboutDuplicatesOnImportProperty(), (_, _, newValue) -> putBoolean(WARN_ABOUT_DUPLICATES_IN_INSPECTION, newValue));
-        EasyBind.listen(importerPreferences.persistCustomKeysProperty(), (_, _, newValue) -> putBoolean(FETCHER_CUSTOM_KEY_PERSIST, newValue));
-        importerPreferences.getApiKeys().addListener((InvalidationListener) _ -> storeFetcherKeys(importerPreferences.getApiKeys()));
-        importerPreferences.getCustomImporters().addListener((InvalidationListener) _ -> storeCustomImportFormats(importerPreferences.getCustomImporters()));
-        importerPreferences.getCatalogs().addListener((InvalidationListener) _ -> putStringList(SEARCH_CATALOGS, importerPreferences.getCatalogs()));
-        EasyBind.listen(importerPreferences.defaultPlainCitationParserProperty(), (_, _, newValue) -> put(DEFAULT_PLAIN_CITATION_PARSER, newValue.name()));
+        importerPreferences = new ImporterPreferences(
+                getBoolean(IMPORTER_ENABLED, defaultValues.areImporterEnabled()),
+                getBoolean(IMPORTER_GENERATE_KEY_ON_IMPORT, defaultValues.shouldGenerateNewKeyOnImport()),
+                Path.of(get(IMPORTER_WORKING_DIRECTORY, defaultValues.getImportWorkingDirectory().toString())),
+                getBoolean(IMPORTER_WARN_ABOUT_DUPLICATES, defaultValues.shouldWarnAboutDuplicatesOnImport()),
+                getCustomImportFormats(defaultValues.getCustomImporters()),
+                getFetcherKeys(defaultValues.getApiKeys()),
+                getBoolean(FETCHER_CUSTOM_KEY_PERSIST, defaultValues.shouldPersistCustomKeys()),
+                hasKey(IMPORTER_CATALOGS) ? getStringList(IMPORTER_CATALOGS) : defaultValues.getCatalogs(),
+                getDefaultPlainCitationParser(defaultValues.getDefaultPlainCitationParser()),
+                getInt(IMPORTER_CITATIONS_RELATIONS_STORE_TTL, defaultValues.getCitationsRelationsStoreTTL()),
+                Map.of());
+
+        bindBoolean(importerPreferences.importerEnabledProperty(), IMPORTER_ENABLED, defaultValues.areImporterEnabled());
+        bindBoolean(importerPreferences.generateNewKeyOnImportProperty(), IMPORTER_GENERATE_KEY_ON_IMPORT, defaultValues.shouldGenerateNewKeyOnImport());
+        bindObject(importerPreferences.importWorkingDirectoryProperty(), IMPORTER_WORKING_DIRECTORY, defaultValues.getImportWorkingDirectory(),
+                Path::toString, Path::of);
+        bindBoolean(importerPreferences.warnAboutDuplicatesOnImportProperty(), IMPORTER_WARN_ABOUT_DUPLICATES, defaultValues.shouldWarnAboutDuplicatesOnImport());
+        bindBoolean(importerPreferences.persistCustomKeysProperty(), FETCHER_CUSTOM_KEY_PERSIST, defaultValues.shouldPersistCustomKeys());
+        bindSet(importerPreferences.getApiKeys(), FETCHER_CUSTOM_KEY_NAMES, defaultValues.getApiKeys(),
+                _ -> storeFetcherKeys(importerPreferences),
+                () -> getFetcherKeys(defaultValues.getApiKeys()));
+        EasyBind.listen(importerPreferences.persistCustomKeysProperty(), (_, _, _) -> storeFetcherKeys(importerPreferences));
+        bindSet(importerPreferences.getCustomImporters(), IMPORTER_CUSTOM_FORMAT, defaultValues.getCustomImporters(),
+                this::storeCustomImportFormats,
+                () -> getCustomImportFormats(defaultValues.getCustomImporters()));
+        bindCustomList(importerPreferences.getCatalogs(), IMPORTER_CATALOGS, defaultValues.getCatalogs(),
+                JabRefCliPreferences::convertListToString, JabRefCliPreferences::convertStringToList);
+        // defaultPlainCitationParser falls back to the default on an unparseable stored value, so it needs a custom binding.
+        bindCustom(importerPreferences.defaultPlainCitationParserProperty(), IMPORTER_DEFAULT_PLAIN_CITATION_PARSER, defaultValues.getDefaultPlainCitationParser(),
+                (_, _, newValue) -> put(IMPORTER_DEFAULT_PLAIN_CITATION_PARSER, newValue.name()),
+                () -> importerPreferences.defaultPlainCitationParserProperty().set(getDefaultPlainCitationParser(defaultValues.getDefaultPlainCitationParser())),
+                () -> importerPreferences.defaultPlainCitationParserProperty().set(defaultValues.getDefaultPlainCitationParser()));
+        bindInt(importerPreferences.citationsRelationsStoreTTLProperty(), IMPORTER_CITATIONS_RELATIONS_STORE_TTL, defaultValues.getCitationsRelationsStoreTTL());
 
         return importerPreferences;
     }
 
-    private Set<CustomImporter> getCustomImportFormats() {
+    private Set<CustomImporter> getCustomImportFormats(Set<CustomImporter> defaults) {
+        if (!hasKey(IMPORTER_CUSTOM_FORMAT + "0")) {
+            return defaults;
+        }
+
         Set<CustomImporter> importers = new TreeSet<>();
 
-        for (String toImport : getSeries(CUSTOM_IMPORT_FORMAT)) {
+        for (String toImport : getSeries(IMPORTER_CUSTOM_FORMAT)) {
             List<String> importerString = convertStringToList(toImport);
             try {
                 if (importerString.size() == 2) {
@@ -2081,213 +2743,373 @@ public class JabRefCliPreferences implements CliPreferences {
     }
 
     private void storeCustomImportFormats(Set<CustomImporter> importers) {
-        purgeSeries(CUSTOM_IMPORT_FORMAT, 0);
+        purgeSeries(IMPORTER_CUSTOM_FORMAT, 0);
         CustomImporter[] importersArray = importers.toArray(new CustomImporter[0]);
         for (int i = 0; i < importersArray.length; i++) {
-            putStringList(CUSTOM_IMPORT_FORMAT + i, importersArray[i].getAsStringList());
+            putStringList(IMPORTER_CUSTOM_FORMAT + i, importersArray[i].getAsStringList());
         }
     }
 
-    private Set<FetcherApiKey> getFetcherKeys() {
+    private Set<FetcherApiKey> getFetcherKeys(Set<FetcherApiKey> defaults) {
+        if (!hasKey(FETCHER_CUSTOM_KEY_NAMES) || !hasKey(FETCHER_CUSTOM_KEY_USES)) {
+            return defaults;
+        }
+
         Set<FetcherApiKey> fetcherApiKeys = new HashSet<>();
 
         List<String> names = getStringList(FETCHER_CUSTOM_KEY_NAMES);
         List<String> uses = getStringList(FETCHER_CUSTOM_KEY_USES);
-        List<String> keys = getFetcherKeysFromKeyring(names);
-
-        for (int i = 0; i < names.size(); i++) {
-            fetcherApiKeys.add(new FetcherApiKey(
-                    names.get(i),
-                    // i < uses.size() ? Boolean.parseBoolean(uses.get(i)) : false
-                    (i < uses.size()) && Boolean.parseBoolean(uses.get(i)),
-                    i < keys.size() ? keys.get(i) : ""));
+        if (names.size() != uses.size()) {
+            LOGGER.warn("Could not load fetcher keys from preferences. Will ignore.");
+            return defaults;
         }
-
+        Map<String, String> defaultKeys = defaults.stream().collect(Collectors.toMap(FetcherApiKey::name, FetcherApiKey::key));
+        Map<String, String> keys = getBoolean(FETCHER_CUSTOM_KEY_PERSIST, false)
+                                   ? getFetcherKeysFromKeyring(names) : Map.of();
+        loadedFetcherKeyBundle = Map.copyOf(keys);
+        for (int i = 0; i < names.size(); i++) {
+            String name = names.get(i);
+            fetcherApiKeys.add(new FetcherApiKey(name, Boolean.parseBoolean(uses.get(i)),
+                    keys.getOrDefault(name, defaultKeys.getOrDefault(name, ""))));
+        }
         return fetcherApiKeys;
     }
 
-    private List<String> getFetcherKeysFromKeyring(List<String> names) {
-        List<String> keys = new ArrayList<>();
-
-        try (final Keyring keyring = Keyring.create()) {
-            for (String fetcher : names) {
-                try {
-                    keys.add(new Password(
-                            keyring.getPassword("org.jabref.customapikeys", fetcher),
-                            getInternalPreferences().getUserAndHost())
-                            .decrypt());
-                } catch (PasswordAccessException ex) {
-                    LOGGER.debug("No api key stored for {} fetcher", fetcher);
-                    keys.add("");
-                }
-            }
-        } catch (Exception ex) {
-            LOGGER.warn("JabRef could not open the key store");
-        }
-
-        return keys;
-    }
-
-    private Map<String, String> getDefaultFetcherKeys() {
-        // TODO: We do not want to have a depdency on afterburner.fx (because of huge JavaFX depdencny tree). - Should be rewritten to new DI framework
-        // BuildInfo buildInfo = Injector.instantiateModelOrService(BuildInfo.class);
-        BuildInfo buildInfo = new BuildInfo();
-        if (buildInfo == null) {
-            LOGGER.warn("Could not instantiate BuildInfo.");
+    private Map<String, String> getFetcherKeysFromKeyring(List<String> names) {
+        // [impl->req~keyring.api-key-bundle~1]
+        // [impl->adr~bundle-custom-api-keys~1]
+        // The metadata distinguishes an empty store from an installation that still needs migration.
+        if (resettingIsolatedNode || names.isEmpty()
+                || (hasKey(FETCHER_CUSTOM_KEY_BUNDLE_NAMES) && getStringList(FETCHER_CUSTOM_KEY_BUNDLE_NAMES).isEmpty())) {
             return Map.of();
         }
+        if (hasKey(FETCHER_CUSTOM_KEY_BUNDLE_NAMES)) {
+            return keyring().readFetcherKeyBundle();
+        }
 
-        Map<String, String> keys = new HashMap<>();
-        keys.put(SemanticScholarFetcher.FETCHER_NAME, buildInfo.semanticScholarApiKey);
-        keys.put(AstrophysicsDataSystem.FETCHER_NAME, buildInfo.astrophysicsDataSystemAPIKey);
-        keys.put(BiodiversityLibrary.FETCHER_NAME, buildInfo.biodiversityHeritageApiKey);
-        keys.put(ScienceDirect.FETCHER_NAME, buildInfo.scienceDirectApiKey);
-        keys.put(SpringerFetcher.FETCHER_NAME, buildInfo.springerNatureAPIKey);
-        // SpringerLink uses the same key and fetcher name as SpringerFetcher
-
-        return keys;
+        return migrateFetcherKeys(names);
     }
 
-    private void storeFetcherKeys(Set<FetcherApiKey> fetcherApiKeys) {
+    private Map<String, String> migrateFetcherKeys(List<String> names) {
+        KeyringUtil keyring = keyring();
+        KeyringUtil.FetcherKeyRead read = keyring.readFetcherKeysForMigration(names);
+        if (read.readyToMigrate()) {
+            try {
+                if (read.keys().isEmpty()) {
+                    putStringList(FETCHER_CUSTOM_KEY_BUNDLE_NAMES, List.of());
+                } else {
+                    storeFetcherKeyBundle(read.keys());
+                }
+                keyring.clearIndividualFetcherKeys(read.individualEntriesToClear());
+            } catch (PasswordAccessException ex) {
+                LOGGER.warn("Could not migrate custom API keys to the keyring bundle", ex);
+            }
+        }
+        return read.keys();
+    }
+
+    private void storeFetcherKeyBundle(Map<String, String> keys) throws PasswordAccessException {
+        boolean mayHaveSavedKeys = hasKey(FETCHER_CUSTOM_KEY_BUNDLE_NAMES)
+                                   ? !getStringList(FETCHER_CUSTOM_KEY_BUNDLE_NAMES).isEmpty()
+                                   : hasKey(FETCHER_CUSTOM_KEY_NAMES);
+        if (!keys.isEmpty() || mayHaveSavedKeys) {
+            keyring().writeFetcherKeyBundle(keys);
+        }
+        putStringList(FETCHER_CUSTOM_KEY_BUNDLE_NAMES, keys.keySet().stream().sorted().toList());
+    }
+
+    private void storeFetcherKeys(ImporterPreferences preferences) {
+        if (replayingImportedPreferences || resettingIsolatedNode || publishingCredentials.get()) {
+            return;
+        }
+        try {
+            prepareFetcherKeyStorage(preferences.getApiKeys(), preferences.shouldPersistCustomKeys()).writeKeyring().apply();
+        } catch (JabRefException ex) {
+            LOGGER.warn("Could not update saved custom API keys", ex);
+        }
+    }
+
+    @Override
+    public CredentialSave prepareSavedFetcherApiKeys(Set<FetcherApiKey> apiKeys) {
+        return prepareCredentialSave(apiKeys, true);
+    }
+
+    @Override
+    public CredentialSave prepareSessionFetcherApiKeys(Set<FetcherApiKey> apiKeys) {
+        return prepareCredentialSave(apiKeys, false);
+    }
+
+    private CredentialSave prepareCredentialSave(Set<FetcherApiKey> apiKeys, boolean persist) {
+        Set<FetcherApiKey> requestedKeys = Set.copyOf(apiKeys);
+        ImporterPreferences preferences = getImporterPreferences();
+        CredentialSave save = prepareFetcherKeyStorage(requestedKeys, persist);
+        return () -> {
+            CredentialCommit updateMetadata = save.writeKeyring();
+            return CredentialCommit.of(() -> {
+                updateMetadata.apply();
+                publishCredentials(() -> {
+                    preferences.setPersistCustomKeys(persist);
+                    preferences.setApiKeys(requestedKeys);
+                });
+            });
+        };
+    }
+
+    private CredentialSave prepareFetcherKeyStorage(Set<FetcherApiKey> apiKeys, boolean persist) {
         List<String> names = new ArrayList<>();
         List<String> uses = new ArrayList<>();
-        List<String> keys = new ArrayList<>();
-
-        for (FetcherApiKey apiKey : fetcherApiKeys) {
-            names.add(apiKey.getName());
+        Map<String, String> keys = new HashMap<>();
+        Map<String, String> defaultKeys = ImporterPreferences.getDefault().getApiKeys().stream()
+                                                             .collect(Collectors.toMap(FetcherApiKey::name, FetcherApiKey::key));
+        for (FetcherApiKey apiKey : apiKeys) {
+            names.add(apiKey.name());
             uses.add(String.valueOf(apiKey.shouldUse()));
-            keys.add(apiKey.getKey());
-        }
-
-        putStringList(FETCHER_CUSTOM_KEY_NAMES, names);
-        putStringList(FETCHER_CUSTOM_KEY_USES, uses);
-
-        if (getBoolean(FETCHER_CUSTOM_KEY_PERSIST)) {
-            storeFetcherKeysToKeyring(names, keys);
-        } else {
-            clearCustomFetcherKeys();
-        }
-    }
-
-    private void storeFetcherKeysToKeyring(List<String> names, List<String> keys) {
-        try (final Keyring keyring = Keyring.create()) {
-            for (int i = 0; i < names.size(); i++) {
-                if (StringUtil.isNullOrEmpty(keys.get(i))) {
-                    try {
-                        keyring.deletePassword("org.jabref.customapikeys", names.get(i));
-                    } catch (PasswordAccessException ex) {
-                        // Already removed
-                    }
-                } else {
-                    keyring.setPassword("org.jabref.customapikeys", names.get(i), new Password(
-                            keys.get(i),
-                            getInternalPreferences().getUserAndHost())
-                            .encrypt());
-                }
+            if (StringUtil.isNotBlank(apiKey.key()) && !apiKey.key().equals(defaultKeys.get(apiKey.name()))) {
+                keys.put(apiKey.name(), apiKey.key().trim());
             }
-        } catch (Exception ex) {
-            LOGGER.error("Unable to open key store", ex);
         }
+        Map<String, String> bundle = persist ? Map.copyOf(keys) : Map.of();
+        boolean hasBundleMetadata = hasKey(FETCHER_CUSTOM_KEY_BUNDLE_NAMES);
+        boolean mayHaveSavedKeys = hasBundleMetadata
+                                   ? !getStringList(FETCHER_CUSTOM_KEY_BUNDLE_NAMES).isEmpty()
+                                   : hasKey(FETCHER_CUSTOM_KEY_NAMES) || getBoolean(FETCHER_CUSTOM_KEY_PERSIST, false);
+        List<String> legacyEntries = !persist && !hasBundleMetadata ? getStringList(FETCHER_CUSTOM_KEY_NAMES) : List.of();
+        Map<String, String> expectedBundle = loadedFetcherKeyBundle;
+        boolean checkExistingBundle = persist && hasBundleMetadata && mayHaveSavedKeys;
+        KeyringUtil keyring = keyring();
+        return () -> {
+            try {
+                if (checkExistingBundle) {
+                    keyring.replaceFetcherKeyBundle(expectedBundle, bundle);
+                } else if (!bundle.isEmpty() || mayHaveSavedKeys) {
+                    keyring.writeFetcherKeyBundle(bundle);
+                }
+                keyring.clearIndividualFetcherKeys(legacyEntries);
+            } catch (PasswordAccessException ex) {
+                throw new JabRefException("Could not update saved custom API keys", ex);
+            }
+            return CredentialCommit.of(() -> {
+                loadedFetcherKeyBundle = bundle;
+                putStringList(FETCHER_CUSTOM_KEY_BUNDLE_NAMES, bundle.keySet().stream().sorted().toList());
+                putStringList(FETCHER_CUSTOM_KEY_NAMES, names);
+                putStringList(FETCHER_CUSTOM_KEY_USES, uses);
+            });
+        };
     }
 
     private void clearCustomFetcherKeys() {
-        List<String> names = getStringList(FETCHER_CUSTOM_KEY_NAMES);
-        try (final Keyring keyring = Keyring.create()) {
-            try {
-                for (String name : names) {
-                    keyring.deletePassword("org.jabref.customapikeys", name);
-                }
-            } catch (PasswordAccessException ex) {
-                // nothing to do, no password to remove
-            }
-        } catch (Exception ex) {
-            LOGGER.error("Unable to open key store");
+        try {
+            removeSavedFetcherKeys();
+        } catch (PasswordAccessException ex) {
+            LOGGER.warn("Could not clear saved custom API keys", ex);
         }
     }
 
+    private void removeSavedFetcherKeys() throws PasswordAccessException {
+        if (!hasKey(FETCHER_CUSTOM_KEY_BUNDLE_NAMES)) {
+            KeyringUtil keyring = keyring();
+            keyring.writeFetcherKeyBundle(Map.of());
+            keyring.clearIndividualFetcherKeys(getStringList(FETCHER_CUSTOM_KEY_NAMES));
+        } else if (!getStringList(FETCHER_CUSTOM_KEY_BUNDLE_NAMES).isEmpty()) {
+            keyring().writeFetcherKeyBundle(Map.of());
+        }
+        putStringList(FETCHER_CUSTOM_KEY_BUNDLE_NAMES, List.of());
+    }
+
+    private PlainCitationParserChoice getDefaultPlainCitationParser(PlainCitationParserChoice defaultPlainCitationParser) {
+        try {
+            return PlainCitationParserChoice.valueOf(get(IMPORTER_DEFAULT_PLAIN_CITATION_PARSER, defaultPlainCitationParser.name()));
+        } catch (IllegalArgumentException _) {
+            return defaultPlainCitationParser;
+        }
+    }
+    // endregion
+
+    // region GrobidPreferences
     @Override
     public GrobidPreferences getGrobidPreferences() {
         if (grobidPreferences != null) {
             return grobidPreferences;
         }
 
-        grobidPreferences = new GrobidPreferences(
-                getBoolean(GROBID_ENABLED),
-                getBoolean(GROBID_PREFERENCE),
-                get(GROBID_URL));
+        GrobidPreferences defaultValues = GrobidPreferences.getDefault();
 
-        EasyBind.listen(grobidPreferences.grobidEnabledProperty(), (_, _, newValue) -> putBoolean(GROBID_ENABLED, newValue));
-        EasyBind.listen(grobidPreferences.grobidUseAskedProperty(), (_, _, newValue) -> putBoolean(GROBID_PREFERENCE, newValue));
-        EasyBind.listen(grobidPreferences.grobidURLProperty(), (_, _, newValue) -> put(GROBID_URL, newValue));
+        grobidPreferences = new GrobidPreferences(
+                getBoolean(GROBID_ENABLED, defaultValues.isGrobidEnabled()),
+                getBoolean(GROBID_PREFERENCE, defaultValues.isGrobidUseAsked()),
+                get(GROBID_URL, defaultValues.getGrobidURL()));
+
+        bindBoolean(grobidPreferences.grobidEnabledProperty(), GROBID_ENABLED, defaultValues.isGrobidEnabled());
+        bindBoolean(grobidPreferences.grobidUseAskedProperty(), GROBID_PREFERENCE, defaultValues.isGrobidUseAsked());
+        bindString(grobidPreferences.grobidURLProperty(), GROBID_URL, defaultValues.getGrobidURL());
 
         return grobidPreferences;
     }
-
-    @Override
-    public ImportFormatPreferences getImportFormatPreferences() {
-        return new ImportFormatPreferences(
-                getBibEntryPreferences(),
-                getCitationKeyPatternPreferences(),
-                getFieldPreferences(),
-                getXmpPreferences(),
-                getDOIPreferences(),
-                getGrobidPreferences());
-    }
-
     // endregion
 
+    // region OpenOfficePreferences
     @Override
     public OpenOfficePreferences getOpenOfficePreferences(JournalAbbreviationRepository journalAbbreviationRepository) {
         if (openOfficePreferences != null) {
             return openOfficePreferences;
         }
 
-        String currentStylePath = get(OO_CURRENT_STYLE);
+        OpenOfficePreferences defaultValues = OpenOfficePreferences.getDefault();
 
-        OOStyle currentStyle = CSLStyleLoader.getDefaultStyle(); // Defaults to IEEE CSL Style
+        openOfficePreferences = new OpenOfficePreferences(
+                get(OO_EXECUTABLE_PATH, defaultValues.getExecutablePath()),
+                getBoolean(OO_USE_ALL_OPEN_BASES, defaultValues.getUseAllDatabases()),
+                getBoolean(OO_SYNC_WHEN_CITING, defaultValues.getSyncWhenCiting()),
+                getStringList(OO_EXTERNAL_STYLE_FILES),
+                getCurrentOOStyle(defaultValues.getCurrentStyle(), journalAbbreviationRepository),
+                getBoolean(OO_ALWAYS_ADD_CITED_ON_PAGES, defaultValues.getAlwaysAddCitedOnPages()),
+                get(OO_CSL_BIBLIOGRAPHY_TITLE, defaultValues.getCslBibliographyTitle()),
+                get(OO_CSL_BIBLIOGRAPHY_HEADER_FORMAT, defaultValues.getCslBibliographyHeaderFormat()),
+                get(OO_CSL_BIBLIOGRAPHY_BODY_FORMAT, defaultValues.getCslBibliographyBodyFormat()),
+                getStringList(OO_EXTERNAL_CSL_STYLES),
+                getBoolean(OO_ADD_SPACE_BEFORE, defaultValues.getAddSpaceBefore()),
+                getBoolean(OO_ADD_SPACE_AFTER, defaultValues.getAddSpaceAfter()),
+                getBoolean(OO_ZOTERO_COMPATIBILITY_MODE, defaultValues.getZoteroCompatibilityMode()),
+                getBoolean(OO_INFER_CSL_STYLE_FROM_DOCUMENT, defaultValues.shouldInferCslStyleFromDocument()),
+                getStringList(OO_EXTERNAL_BST_STYLES),
+                get(OO_PANDOC_PATH, defaultValues.getPandocPath()),
+                getBstCitationFormatFromPrefs(defaultValues.getBstCitationFormat()),
+                getCitationTypeFromPrefs(defaultValues.getCiteSpecialCitationType()));
 
-        // Reassign currentStyle based on actual last used CSL style or JStyle
+        bindString(openOfficePreferences.executablePathProperty(), OO_EXECUTABLE_PATH, defaultValues.getExecutablePath());
+        bindBoolean(openOfficePreferences.useAllDatabasesProperty(), OO_USE_ALL_OPEN_BASES, defaultValues.getUseAllDatabases());
+        bindBoolean(openOfficePreferences.alwaysAddCitedOnPagesProperty(), OO_ALWAYS_ADD_CITED_ON_PAGES, defaultValues.getAlwaysAddCitedOnPages());
+        bindBoolean(openOfficePreferences.syncWhenCitingProperty(), OO_SYNC_WHEN_CITING, defaultValues.getSyncWhenCiting());
+        bindBoolean(openOfficePreferences.addSpaceBeforeProperty(), OO_ADD_SPACE_BEFORE, defaultValues.getAddSpaceBefore());
+        bindBoolean(openOfficePreferences.addSpaceAfterProperty(), OO_ADD_SPACE_AFTER, defaultValues.getAddSpaceAfter());
+        bindBoolean(openOfficePreferences.zoteroCompatibilityModeProperty(), OO_ZOTERO_COMPATIBILITY_MODE, defaultValues.getZoteroCompatibilityMode());
+        bindBoolean(openOfficePreferences.inferCslStyleFromDocumentProperty(), OO_INFER_CSL_STYLE_FROM_DOCUMENT, defaultValues.shouldInferCslStyleFromDocument());
+
+        bindCustomList(openOfficePreferences.getExternalJStyles(), OO_EXTERNAL_STYLE_FILES, defaultValues.getExternalJStyles(),
+                JabRefCliPreferences::convertListToString, JabRefCliPreferences::convertStringToList);
+        bindCustomList(openOfficePreferences.getExternalCslStyles(), OO_EXTERNAL_CSL_STYLES, defaultValues.getExternalCslStyles(),
+                JabRefCliPreferences::convertListToString, JabRefCliPreferences::convertStringToList);
+        bindCustomList(openOfficePreferences.getExternalBstStyles(), OO_EXTERNAL_BST_STYLES, defaultValues.getExternalBstStyles(),
+                JabRefCliPreferences::convertListToString, JabRefCliPreferences::convertStringToList);
+        bindString(openOfficePreferences.pandocPathProperty(), OO_PANDOC_PATH, defaultValues.getPandocPath());
+        bindCustom(openOfficePreferences.bstCitationFormatProperty(), OO_BST_CITATION_FORMAT,
+                defaultValues.getBstCitationFormat(),
+                (_, _, newValue) -> put(OO_BST_CITATION_FORMAT, newValue.name()),
+                () -> openOfficePreferences.bstCitationFormatProperty().set(getBstCitationFormatFromPrefs(defaultValues.getBstCitationFormat())),
+                () -> openOfficePreferences.bstCitationFormatProperty().set(defaultValues.getBstCitationFormat()));
+        bindCustom(openOfficePreferences.citeSpecialCitationTypeProperty(), OO_CITE_SPECIAL_CITATION_TYPE,
+                defaultValues.getCiteSpecialCitationType(),
+                (_, _, newValue) -> put(OO_CITE_SPECIAL_CITATION_TYPE, newValue.name()),
+                () -> openOfficePreferences.citeSpecialCitationTypeProperty().set(getCitationTypeFromPrefs(defaultValues.getCiteSpecialCitationType())),
+                () -> openOfficePreferences.citeSpecialCitationTypeProperty().set(defaultValues.getCiteSpecialCitationType()));
+        // currentStyle is persisted as a style path and reconstructed into a CSL style, JStyle, or BST style on load, so it needs a custom binding.
+        bindCustom(openOfficePreferences.currentStyleProperty(), OO_CURRENT_STYLE, defaultValues.getCurrentStyle(),
+                (_, _, newValue) -> put(OO_CURRENT_STYLE, newValue.getPath()),
+                () -> openOfficePreferences.currentStyleProperty().set(getCurrentOOStyle(defaultValues.getCurrentStyle(), journalAbbreviationRepository)),
+                () -> openOfficePreferences.currentStyleProperty().set(defaultValues.getCurrentStyle()));
+
+        bindString(openOfficePreferences.cslBibliographyTitleProperty(), OO_CSL_BIBLIOGRAPHY_TITLE, defaultValues.getCslBibliographyTitle());
+        bindString(openOfficePreferences.cslBibliographyHeaderFormatProperty(), OO_CSL_BIBLIOGRAPHY_HEADER_FORMAT, defaultValues.getCslBibliographyHeaderFormat());
+        bindString(openOfficePreferences.cslBibliographyBodyFormatProperty(), OO_CSL_BIBLIOGRAPHY_BODY_FORMAT, defaultValues.getCslBibliographyBodyFormat());
+
+        return openOfficePreferences;
+    }
+
+    /// Reconstructs the persisted [OOStyle] from its stored path: a CSL style file becomes a [org.jabref.logic.citationstyle.CitationStyle], otherwise
+    /// Handles CSL (`.csl`), BST (`.bst`), and JStyle (`.jstyle`) files.
+    /// Falls back to `defaultStyle` when the path is absent or the style cannot be created.
+    private OOStyle getCurrentOOStyle(OOStyle defaultStyle, JournalAbbreviationRepository journalAbbreviationRepository) {
+        String currentStylePath = get(OO_CURRENT_STYLE, defaultStyle.getPath());
+
         if (CSLStyleUtils.isCitationStyleFile(currentStylePath)) {
-            currentStyle = CSLStyleUtils.createCitationStyleFromFile(currentStylePath)
-                                        .orElse(CSLStyleLoader.getDefaultStyle());
-        } else {
-            // For now, must be a JStyle. In future, make separate cases for JStyles (.jstyle) and BibTeX (.bst) styles
+            return CSLStyleUtils.createCitationStyleFromFile(currentStylePath)
+                                .orElse(CSLStyleLoader.getDefaultStyle());
+        } else if (currentStylePath.endsWith(".bst")) {
             try {
-                currentStyle = new JStyle(currentStylePath, getLayoutFormatterPreferences(), journalAbbreviationRepository);
+                // Internal BST style (classpath resource path starting with /resource/openoffice/)
+                if (currentStylePath.startsWith("/")) {
+                    return BstStyle.createInternal(currentStylePath);
+                }
+                // External BST style (absolute filesystem path)
+                Path bstPath = Path.of(currentStylePath);
+                if (Files.exists(bstPath)) {
+                    return BstStyle.loadExternal(bstPath);
+                }
+                LOGGER.warn("BST style file not found: {}", currentStylePath);
+            } catch (IOException e) {
+                LOGGER.warn("Could not load BST style: {}", currentStylePath, e);
+            }
+        } else if (journalAbbreviationRepository != null) {
+            try {
+                return new JStyle(currentStylePath, getLayoutFormatterPreferences(), journalAbbreviationRepository);
             } catch (IOException ex) {
                 LOGGER.warn("Could not create JStyle", ex);
             }
         }
-
-        openOfficePreferences = new OpenOfficePreferences(
-                get(OO_EXECUTABLE_PATH),
-                getBoolean(OO_USE_ALL_OPEN_BASES),
-                getBoolean(OO_SYNC_WHEN_CITING),
-                getStringList(OO_EXTERNAL_STYLE_FILES),
-                get(OO_BIBLIOGRAPHY_STYLE_FILE),
-                currentStyle,
-                getBoolean(OO_ALWAYS_ADD_CITED_ON_PAGES),
-                get(OO_CSL_BIBLIOGRAPHY_TITLE),
-                get(OO_CSL_BIBLIOGRAPHY_HEADER_FORMAT),
-                get(OO_CSL_BIBLIOGRAPHY_BODY_FORMAT),
-                getStringList(OO_EXTERNAL_CSL_STYLES));
-
-        EasyBind.listen(openOfficePreferences.executablePathProperty(), (_, _, newValue) -> put(OO_EXECUTABLE_PATH, newValue));
-        EasyBind.listen(openOfficePreferences.useAllDatabasesProperty(), (_, _, newValue) -> putBoolean(OO_USE_ALL_OPEN_BASES, newValue));
-        EasyBind.listen(openOfficePreferences.alwaysAddCitedOnPagesProperty(), (_, _, newValue) -> putBoolean(OO_ALWAYS_ADD_CITED_ON_PAGES, newValue));
-        EasyBind.listen(openOfficePreferences.syncWhenCitingProperty(), (_, _, newValue) -> putBoolean(OO_SYNC_WHEN_CITING, newValue));
-
-        openOfficePreferences.getExternalJStyles().addListener((InvalidationListener) _ ->
-                putStringList(OO_EXTERNAL_STYLE_FILES, openOfficePreferences.getExternalJStyles()));
-        openOfficePreferences.getExternalCslStyles().addListener((InvalidationListener) _ ->
-                putStringList(OO_EXTERNAL_CSL_STYLES, openOfficePreferences.getExternalCslStyles()));
-        EasyBind.listen(openOfficePreferences.currentJStyleProperty(), (_, _, newValue) -> put(OO_BIBLIOGRAPHY_STYLE_FILE, newValue));
-        EasyBind.listen(openOfficePreferences.currentStyleProperty(), (_, _, newValue) -> put(OO_CURRENT_STYLE, newValue.getPath()));
-
-        EasyBind.listen(openOfficePreferences.cslBibliographyTitleProperty(), (_, _, newValue) -> put(OO_CSL_BIBLIOGRAPHY_TITLE, newValue));
-        EasyBind.listen(openOfficePreferences.cslBibliographyHeaderFormatProperty(), (_, _, newValue) -> put(OO_CSL_BIBLIOGRAPHY_HEADER_FORMAT, newValue));
-        EasyBind.listen(openOfficePreferences.cslBibliographyBodyFormatProperty(), (_, _, newValue) -> put(OO_CSL_BIBLIOGRAPHY_BODY_FORMAT, newValue));
-
-        return openOfficePreferences;
+        return defaultStyle;
     }
+
+    private BstCitationFormat getBstCitationFormatFromPrefs(BstCitationFormat defaultFormat) {
+        String stored = get(OO_BST_CITATION_FORMAT, defaultFormat.name());
+        try {
+            return BstCitationFormat.valueOf(stored);
+        } catch (IllegalArgumentException _) {
+            return defaultFormat;
+        }
+    }
+
+    private CitationType getCitationTypeFromPrefs(CitationType defaultType) {
+        String stored = get(OO_CITE_SPECIAL_CITATION_TYPE, defaultType.name());
+        try {
+            return CitationType.valueOf(stored);
+        } catch (IllegalArgumentException _) {
+            return defaultType;
+        }
+    }
+    // endregion
+
+    // region GitPreferences
+    @Override
+    public GitPreferences getGitPreferences() {
+        if (gitPreferences != null) {
+            return gitPreferences;
+        }
+
+        GitPreferences defaultValues = GitPreferences.getDefault();
+        boolean rememberPat = getBoolean(GITHUB_REMEMBER_PAT_KEY, defaultValues.getPersistPat());
+
+        gitPreferences = new GitPreferences(
+                get(GITHUB_USERNAME_KEY, defaultValues.getUsername()),
+                rememberPat ? readKeyring(KeyringSlot.GITHUB_PAT).orElse(defaultValues.getPat())
+                            : defaultValues.getPat(),
+                get(GITHUB_REMOTE_URL_KEY, defaultValues.getRepositoryUrl()),
+                rememberPat,
+                getInt(GIT_PULL_INTERVAL_KEY, defaultValues.getPullIntervalInMinutes()));
+
+        bindString(gitPreferences.usernameProperty(), GITHUB_USERNAME_KEY, defaultValues.getUsername());
+        bindString(gitPreferences.repositoryUrlProperty(), GITHUB_REMOTE_URL_KEY, defaultValues.getRepositoryUrl());
+        bindToKeyring(gitPreferences.patProperty(), KeyringSlot.GITHUB_PAT, gitPreferences::getPersistPat);
+        bindInt(gitPreferences.pullIntervalInMinutesProperty(), GIT_PULL_INTERVAL_KEY, defaultValues.getPullIntervalInMinutes());
+        bindCustom(gitPreferences.rememberPatProperty(), GITHUB_REMEMBER_PAT_KEY, defaultValues.getPersistPat(),
+                (_, _, newValue) -> {
+                    putBoolean(GITHUB_REMEMBER_PAT_KEY, newValue);
+                    if (!publishingCredentials.get() && !newValue) {
+                        writeKeyring(KeyringSlot.GITHUB_PAT, "");
+                    }
+                },
+                () -> {
+                    boolean shouldRemember = getBoolean(GITHUB_REMEMBER_PAT_KEY, defaultValues.getPersistPat());
+                    gitPreferences.rememberPatProperty().set(shouldRemember);
+                    gitPreferences.patProperty().set(
+                            shouldRemember ? readKeyring(KeyringSlot.GITHUB_PAT).orElse(defaultValues.getPat())
+                                           : defaultValues.getPat());
+                },
+                () -> {
+                    gitPreferences.rememberPatProperty().set(defaultValues.getPersistPat());
+                    gitPreferences.patProperty().set(defaultValues.getPat());
+                });
+
+        return gitPreferences;
+    }
+    // endregion
 }

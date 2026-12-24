@@ -3,7 +3,6 @@ package org.jabref.logic.integrity;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map.Entry;
-import java.util.Objects;
 import java.util.Set;
 
 import org.jabref.logic.l10n.Localization;
@@ -17,7 +16,7 @@ public class EntryLinkChecker implements EntryChecker {
     private final BibDatabase database;
 
     public EntryLinkChecker(BibDatabase database) {
-        this.database = Objects.requireNonNull(database);
+        this.database = database;
     }
 
     @Override

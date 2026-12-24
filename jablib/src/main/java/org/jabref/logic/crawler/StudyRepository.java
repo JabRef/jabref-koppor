@@ -7,18 +7,26 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
+import org.jabref.logic.JabRefException;
 import org.jabref.logic.citationkeypattern.CitationKeyGenerator;
 import org.jabref.logic.database.DatabaseMerger;
 import org.jabref.logic.exporter.AtomicFileWriter;
+import org.jabref.logic.exporter.BibDatabaseWriter;
 import org.jabref.logic.exporter.BibWriter;
-import org.jabref.logic.exporter.BibtexDatabaseWriter;
 import org.jabref.logic.exporter.SaveException;
 import org.jabref.logic.exporter.SelfContainedSaveConfiguration;
 import org.jabref.logic.git.SlrGitHandler;
+import org.jabref.logic.groups.GroupsFactory;
 import org.jabref.logic.importer.OpenDatabase;
 import org.jabref.logic.importer.SearchBasedFetcher;
 import org.jabref.logic.l10n.Localization;
@@ -27,13 +35,19 @@ import org.jabref.logic.preferences.CliPreferences;
 import org.jabref.logic.util.io.FileNameCleaner;
 import org.jabref.model.database.BibDatabase;
 import org.jabref.model.database.BibDatabaseContext;
+import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.BibEntryTypesManager;
+import org.jabref.model.entry.KeywordList;
+import org.jabref.model.entry.field.StandardField;
+import org.jabref.model.groups.ExplicitGroup;
+import org.jabref.model.groups.GroupHierarchyType;
+import org.jabref.model.groups.GroupTreeNode;
 import org.jabref.model.metadata.SaveOrder;
 import org.jabref.model.metadata.SelfContainedSaveOrder;
 import org.jabref.model.study.FetchResult;
 import org.jabref.model.study.QueryResult;
 import org.jabref.model.study.Study;
-import org.jabref.model.study.StudyDatabase;
+import org.jabref.model.study.StudyCatalog;
 import org.jabref.model.study.StudyQuery;
 import org.jabref.model.util.FileUpdateMonitor;
 
@@ -41,16 +55,16 @@ import org.eclipse.jgit.api.errors.GitAPIException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
- * This class manages all aspects of the study process related to the repository.
- *
- * It includes the parsing of the study definition file (study.bib) into a Study instance,
- * the structured persistence of the crawling results for the study within the file based repository,
- * as well as the sharing, and versioning of results using git.
- */
+/// This class manages all aspects of the study process related to the repository.
+///
+/// It includes the parsing of the study definition file (study.bib) into a Study instance,
+/// the structured persistence of the crawling results for the study within the file based repository,
+/// as well as the sharing, and versioning of results using git.
 public class StudyRepository {
     // Tests work with study.yml
     public static final String STUDY_DEFINITION_FILE_NAME = "study.yml";
+    public static final int DEFAULT_RESULT_LIMIT = 100;
+    public static final String STUDY_LOCK_FILE_NAME = "study-lock.yml";
 
     private static final Logger LOGGER = LoggerFactory.getLogger(StudyRepository.class);
 
@@ -70,16 +84,12 @@ public class StudyRepository {
     private final FileUpdateMonitor fileUpdateMonitor;
     private final BibEntryTypesManager bibEntryTypesManager;
 
-    /**
-     * Creates a study repository.
-     *
-     * @param pathToRepository Where the repository root is located.
-     * @param gitHandler       The git handler that manages any interaction with the remote repository
-     * @throws IllegalArgumentException If the repository root directory does not exist, or the root directory does not
-     *                                  contain the study definition file.
-     * @throws IOException              Thrown if the given repository does not exist, or the study definition file
-     *                                  does not exist
-     */
+    /// Creates a study repository.
+    ///
+    /// @param pathToRepository Where the repository root is located.
+    /// @param gitHandler       The git handler that manages any interaction with the remote repository
+    /// @throws IllegalArgumentException If the repository root directory does not exist, or the root directory does not contain the study definition file.
+    /// @throws IOException              Thrown if the given repository does not exist, or the study definition file does not exist
     public StudyRepository(Path pathToRepository,
                            SlrGitHandler gitHandler,
                            CliPreferences preferences,
@@ -99,7 +109,7 @@ public class StudyRepository {
             gitHandler.createCommitOnCurrentBranch("Save changes before searching.", false);
             gitHandler.checkoutBranch(WORK_BRANCH);
             updateWorkAndSearchBranch();
-        } catch (GitAPIException e) {
+        } catch (GitAPIException _) {
             LOGGER.error("Could not checkout work branch");
         }
         if (Files.notExists(studyDefinitionFile)) {
@@ -121,19 +131,17 @@ public class StudyRepository {
             }
             setUpRepositoryStructureForQueriesAndFetchers();
             gitHandler.createCommitOnCurrentBranch(updateRepositoryStructureMessage, false);
-        } catch (GitAPIException e) {
+        } catch (GitAPIException _) {
             LOGGER.error("Could not checkout search branch.");
         }
         try {
             gitHandler.checkoutBranch(WORK_BRANCH);
-        } catch (GitAPIException e) {
+        } catch (GitAPIException _) {
             LOGGER.error("Could not checkout work branch");
         }
     }
 
-    /**
-     * Returns entries stored in the repository for a certain query and fetcher
-     */
+    /// Returns entries stored in the repository for a certain query and fetcher
     public BibDatabaseContext getFetcherResultEntries(String query, String fetcherName) throws IOException {
         if (Files.exists(getPathToFetcherResultFile(query, fetcherName))) {
             return OpenDatabase.loadDatabase(getPathToFetcherResultFile(query, fetcherName),
@@ -143,9 +151,7 @@ public class StudyRepository {
         return new BibDatabaseContext();
     }
 
-    /**
-     * Returns the merged entries stored in the repository for a certain query
-     */
+    /// Returns the merged entries stored in the repository for a certain query
     public BibDatabaseContext getQueryResultEntries(String query) throws IOException {
         if (Files.exists(getPathToQueryResultFile(query))) {
             return OpenDatabase.loadDatabase(getPathToQueryResultFile(query),
@@ -155,9 +161,7 @@ public class StudyRepository {
         return new BibDatabaseContext();
     }
 
-    /**
-     * Returns the merged entries stored in the repository for all queries
-     */
+    /// Returns the merged entries stored in the repository for all queries
     public BibDatabaseContext getStudyResultEntries() throws IOException {
         if (Files.exists(getPathToStudyResultFile())) {
             return OpenDatabase.loadDatabase(getPathToStudyResultFile(),
@@ -167,21 +171,17 @@ public class StudyRepository {
         return new BibDatabaseContext();
     }
 
-    /**
-     * The study definition file contains all the definitions of a study. This method extracts this study from the yaml study definition file
-     *
-     * @return Returns the BibEntries parsed from the study definition file.
-     * @throws IOException Problem opening the input stream.
-     */
+    /// The study definition file contains all the definitions of a study. This method extracts this study from the yaml study definition file
+    ///
+    /// @return Returns the BibEntries parsed from the study definition file.
+    /// @throws IOException Problem opening the input stream.
     private Study parseStudyFile() throws IOException {
         return new StudyYamlParser().parseStudyYamlFile(studyDefinitionFile);
     }
 
-    /**
-     * Returns all query strings of the study definition
-     *
-     * @return List of all queries as Strings.
-     */
+    /// Returns all query strings of the study definition
+    ///
+    /// @return List of all queries as Strings.
     public List<String> getSearchQueryStrings() {
         return study.getQueries()
                     .parallelStream()
@@ -189,36 +189,56 @@ public class StudyRepository {
                     .collect(Collectors.toList());
     }
 
-    /**
-     * Extracts all active fetchers from the library entries.
-     *
-     * @return List of BibEntries of type Library
-     * @throws IllegalArgumentException If a transformation from Library entry to LibraryDefinition fails
-     */
-    public List<StudyDatabase> getActiveLibraryEntries() throws IllegalArgumentException {
-        return study.getDatabases()
+    /// Returns all query definitions of the study, preserving catalog-specific overrides.
+    public List<StudyQuery> getStudyQueries() {
+        return study.getQueries();
+    }
+
+    /// Extracts all active fetchers from the library entries.
+    ///
+    /// @return List of BibEntries of type Library
+    /// @throws IllegalArgumentException If a transformation from Library entry to LibraryDefinition fails
+    public List<StudyCatalog> getActiveLibraryEntries() throws IllegalArgumentException {
+        return study.getCatalogs()
                     .parallelStream()
-                    .filter(StudyDatabase::isEnabled)
-                    .collect(Collectors.toList());
+                    .filter(StudyCatalog::isEnabled)
+                    .toList();
+    }
+
+    /// Returns the fetchers of all enabled catalogs, catalogs without a matching fetcher are not returned
+    private List<SearchBasedFetcher> getActiveFetchers() {
+        return new StudyCatalogToFetcherConverter(
+                getActiveLibraryEntries(),
+                preferences.getImportFormatPreferences(),
+                preferences.getImporterPreferences()).getActiveFetchers();
+    }
+
+    /// returns the effective result limit per catalog: its own override, else the study wide
+    /// default, else [#DEFAULT_RESULT_LIMIT], keys match catalog names case-insensitively
+    public Map<String, Integer> getResultLimitsPerCatalog() {
+        Map<String, Integer> limits = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        for (StudyCatalog catalog : study.getCatalogs()) {
+            Integer limit = catalog.getMaxResults() != null
+                            ? catalog.getMaxResults()
+                            : study.getMaxResultsPerCatalog();
+            limits.put(catalog.getName(), limit != null ? limit : DEFAULT_RESULT_LIMIT);
+        }
+        return limits;
     }
 
     public Study getStudy() {
         return study;
     }
 
-    /**
-     * Persists the result locally and remotely by following the steps:
-     * Precondition: Currently checking out work branch
-     * <ol>
-     *     <li>Update the work and search branch</li>
-     *     <li>Persist the results on the search branch</li>
-     *     <li>Manually patch the diff of the search branch onto the work branch (as the merging will not work in
-     *     certain cases without a conflict as it is context sensitive. But for this use case we do not need it to be
-     *     context sensitive. So we can just prepend the patch without checking the "context" lines.</li>
-     *     <li>Update the remote tracking branches of the work and search branch</li>
-     * </ol>
-     */
-    public void persist(List<QueryResult> crawlResults) throws IOException, GitAPIException, SaveException {
+    /// Persists the result locally and remotely by following the steps:
+    /// Precondition: Currently checking out work branch
+    /// 1. Update the work and search branch
+    /// 2. Persist the results on the search branch
+    /// 3. Manually patch the diff of the search branch onto the work branch (as the merging will not work in
+    ///    certain cases without a conflict as it is context sensitive. But for this use case we do not need it to be
+    ///    context sensitive. So we can just prepend the patch without checking the "context" lines.
+    /// 4. Update the remote tracking branches of the work and search branch
+    public void persist(List<QueryResult> crawlResults) throws IOException, GitAPIException, SaveException, JabRefException {
         updateWorkAndSearchBranch();
 
         gitHandler.checkoutBranch(SEARCH_BRANCH);
@@ -237,14 +257,14 @@ public class StudyRepository {
             updateRemoteSearchAndWorkBranch();
         } catch (GitAPIException e) {
             LOGGER.error("Updating remote repository failed", e);
+        } catch (JabRefException e) {
+            LOGGER.error("Missing Git credentials", e);
         }
     }
 
-    /**
-     * Update the remote tracking branches of the work and search branches
-     * The currently checked out branch is not changed if the method is executed successfully
-     */
-    private void updateRemoteSearchAndWorkBranch() throws IOException, GitAPIException {
+    /// Update the remote tracking branches of the work and search branches
+    /// The currently checked out branch is not changed if the method is executed successfully
+    private void updateRemoteSearchAndWorkBranch() throws IOException, GitAPIException, JabRefException {
         String currentBranch = gitHandler.getCurrentlyCheckedOutBranch();
 
         // update remote search branch
@@ -258,10 +278,8 @@ public class StudyRepository {
         gitHandler.checkoutBranch(currentBranch);
     }
 
-    /**
-     * Updates the local work and search branches with changes from their tracking remote branches
-     * The currently checked out branch is not changed if the method is executed successfully
-     */
+    /// Updates the local work and search branches with changes from their tracking remote branches
+    /// The currently checked out branch is not changed if the method is executed successfully
     private void updateWorkAndSearchBranch() throws IOException, GitAPIException {
         String currentBranch = gitHandler.getCurrentlyCheckedOutBranch();
 
@@ -276,30 +294,22 @@ public class StudyRepository {
         gitHandler.checkoutBranch(currentBranch);
     }
 
-    /**
-     * Create for each query a folder, and for each fetcher a bib file in the query folder to store its results.
-     */
+    /// Create for each query a folder, and for each fetcher a bib file in the query folder to store its results.
     private void setUpRepositoryStructureForQueriesAndFetchers() throws IOException {
         // Cannot use stream here since IOException has to be thrown
-        StudyCatalogToFetcherConverter converter = new StudyCatalogToFetcherConverter(
-                this.getActiveLibraryEntries(),
-                preferences.getImportFormatPreferences(),
-                preferences.getImporterPreferences());
+        List<SearchBasedFetcher> activeFetchers = getActiveFetchers();
         for (String query : this.getSearchQueryStrings()) {
             createQueryResultFolder(query);
-            converter.getActiveFetchers()
-                     .forEach(searchBasedFetcher -> createFetcherResultFile(query, searchBasedFetcher));
+            activeFetchers.forEach(searchBasedFetcher -> createFetcherResultFile(query, searchBasedFetcher));
             createQueryResultFile(query);
         }
         createStudyResultFile();
     }
 
-    /**
-     * Creates a folder using the query and its corresponding query id.
-     * This folder name is unique for each query, as long as the query id in the study definition is unique for each query.
-     *
-     * @param query The query the folder is created for
-     */
+    /// Creates a folder using the query and its corresponding query id.
+    /// This folder name is unique for each query, as long as the query id in the study definition is unique for each query.
+    ///
+    /// @param query The query the folder is created for
     private void createQueryResultFolder(String query) throws IOException {
         Path queryResultFolder = getPathToQueryDirectory(query);
         createFolder(queryResultFolder);
@@ -336,26 +346,24 @@ public class StudyRepository {
         }
     }
 
-    /**
-     * Returns a string that can be used as a folder name.
-     * This removes all characters from the query that are illegal for directory names.
-     * Structure: ID-trimmed query
-     *
-     * Examples:
-     * Input: '(title: test-title AND abstract: Test)' as a query entry with id 12345678
-     * Output: '12345678 - title= test-title AND abstract= Test'
-     *
-     * Input: 'abstract: Test*' as a query entry with id 87654321
-     * Output: '87654321 - abstract= Test'
-     *
-     * Input: '"test driven"' as a query entry with id 12348765
-     * Output: '12348765 - test driven'
-     *
-     * Note that this method might be similar to {@link org.jabref.logic.util.io.FileUtil#getValidFileName(String)} or {@link org.jabref.logic.util.io.FileNameCleaner#cleanFileName(String)}
-     *
-     * @param query that is trimmed and combined with its query id
-     * @return a unique folder name for any query.
-     */
+    /// Returns a string that can be used as a folder name.
+    /// This removes all characters from the query that are illegal for directory names.
+    /// Structure: ID-trimmed query
+    ///
+    /// Examples:
+    /// Input: '(title: test-title AND abstract: Test)' as a query entry with id 12345678
+    /// Output: '12345678 - title= test-title AND abstract= Test'
+    ///
+    /// Input: 'abstract: Test*' as a query entry with id 87654321
+    /// Output: '87654321 - abstract= Test'
+    ///
+    /// Input: '"test driven"' as a query entry with id 12348765
+    /// Output: '12348765 - test driven'
+    ///
+    /// Note that this method might be similar to [org.jabref.logic.util.io.FileUtil#getValidFileName(String)] or [org.jabref.logic.util.io.FileNameCleaner#cleanFileName(String)]
+    ///
+    /// @param query that is trimmed and combined with its query id
+    /// @return a unique folder name for any query.
     private String trimNameAndAddID(String query) {
         // Replace all field: with field= for folder name
         String trimmedNamed = MATCH_COLON.matcher(query).replaceAll("=");
@@ -369,38 +377,47 @@ public class StudyRepository {
         return id + " - " + trimmedNamed;
     }
 
-    /**
-     * Helper to compute the query id for folder name creation.
-     */
+    /// Helper to compute the query id for folder name creation.
     private String computeIDForQuery(String query) {
         return String.valueOf(query.hashCode());
     }
 
-    /**
-     * Persists the crawling results in the local file based repository.
-     *
-     * @param crawlResults The results that shall be persisted.
-     */
-    private void persistResults(List<QueryResult> crawlResults) throws IOException, SaveException {
+    /// Persists the crawling results in the local file based repository.
+    ///
+    /// @param crawlResults The results that shall be persisted.
+    private void persistResults(List<QueryResult> crawlResults) throws IOException, GitAPIException, SaveException {
         DatabaseMerger merger = new DatabaseMerger(preferences.getBibEntryPreferences().getKeywordSeparator());
         BibDatabase newStudyResultEntries = new BibDatabase();
+        Set<String> allFetcherNames = new LinkedHashSet<>();
 
         for (QueryResult result : crawlResults) {
             BibDatabase queryResultEntries = new BibDatabase();
+
             for (FetchResult fetcherResult : result.getResultsPerFetcher()) {
                 BibDatabase fetcherEntries = fetcherResult.getFetchResult();
-                BibDatabaseContext existingFetcherResult = getFetcherResultEntries(result.getQuery(), fetcherResult.getFetcherName());
+                String fetcherName = fetcherResult.getFetcherName();
+                BibDatabaseContext existingFetcherResult = getFetcherResultEntries(
+                        result.getQuery(), fetcherName);
+
+                allFetcherNames.add(fetcherName);
+
+                // Tag entries with their source fetcher BEFORE any merging
+                tagEntriesWithFetcherGroup(fetcherEntries.getEntries(), fetcherName);
+
+                // Add fetcher group to per-fetcher .bib metadata
+                addFetcherGroupToMetaData(existingFetcherResult, fetcherName);
 
                 // Merge new entries into fetcher result file
                 merger.merge(existingFetcherResult.getDatabase(), fetcherEntries);
 
                 // Create citation keys for all entries that do not have one
                 generateCiteKeys(existingFetcherResult, fetcherEntries);
-
                 // Aggregate each fetcher result into the query result
                 merger.merge(queryResultEntries, fetcherEntries);
 
-                writeResultToFile(getPathToFetcherResultFile(result.getQuery(), fetcherResult.getFetcherName()), existingFetcherResult);
+                writeResultToFile(
+                        getPathToFetcherResultFile(result.getQuery(), fetcherName),
+                        existingFetcherResult);
             }
             BibDatabaseContext existingQueryEntries = getQueryResultEntries(result.getQuery());
 
@@ -416,7 +433,49 @@ public class StudyRepository {
         // Merge new entries into study result file
         merger.merge(existingStudyResultEntries.getDatabase(), newStudyResultEntries);
 
+        // Add all fetcher groups to study result metadata
+        for (String fetcherName : allFetcherNames) {
+            addFetcherGroupToMetaData(existingStudyResultEntries, fetcherName);
+        }
         writeResultToFile(getPathToStudyResultFile(), existingStudyResultEntries);
+
+        writeStudyLockFile();
+    }
+
+    /// Writes the study lock file, it records the exact query sent to each catalog, so a crawl can be reproduced.
+    ///
+    /// The content depends only on the study definition, crawling the same unchanged study again produces identical content.
+    // [impl->req~slr.lock-file~1]
+    private void writeStudyLockFile() throws IOException {
+        new StudyYamlParser().writeStudyYamlFile(buildStudyLock(), repositoryPath.resolve(STUDY_LOCK_FILE_NAME));
+    }
+
+    /// Builds the lock representation of the study.
+    ///
+    /// For each query, the catalog-specific map lists every catalog that is queried with its effective query:
+    /// the catalog-specific override if one is defined for it, otherwise the query string itself.
+    /// Disabled catalogs and catalogs without a matching fetcher are not listed, as no query is sent to them.
+    private Study buildStudyLock() {
+        List<String> catalogNames = getActiveFetchers().stream()
+                                                       .map(SearchBasedFetcher::getName)
+                                                       .toList();
+        List<StudyQuery> lockQueries = study.getQueries().stream()
+                                            .map(query -> toLockQuery(query, catalogNames))
+                                            .toList();
+        Study lock = new Study(study.getAuthors(), study.getTitle(), study.getResearchQuestions(), lockQueries, study.getCatalogs());
+        lock.setMaxResultsPerCatalog(study.getMaxResultsPerCatalog());
+        return lock;
+    }
+
+    private StudyQuery toLockQuery(StudyQuery query, List<String> catalogNames) {
+        Map<String, String> effectiveQueries = new LinkedHashMap<>();
+        for (String catalogName : catalogNames) {
+            effectiveQueries.put(catalogName, query.getCatalogOverride(catalogName).orElse(query.getQuery()));
+        }
+
+        StudyQuery lockQuery = new StudyQuery(query.getQuery());
+        lockQuery.setCatalogSpecific(effectiveQueries);
+        return lockQuery;
     }
 
     private void generateCiteKeys(BibDatabaseContext existingEntries, BibDatabase targetEntries) {
@@ -431,17 +490,52 @@ public class StudyRepository {
                     .withSaveOrder(context.getMetaData().getSaveOrder().map(SelfContainedSaveOrder::of).orElse(SaveOrder.getDefaultSaveOrder()))
                     .withReformatOnSave(preferences.getLibraryPreferences().shouldAlwaysReformatOnSave());
             BibWriter bibWriter = new BibWriter(fileWriter, OS.NEWLINE);
-            BibtexDatabaseWriter databaseWriter = new BibtexDatabaseWriter(
+            BibDatabaseWriter databaseWriter = new BibDatabaseWriter(
                     bibWriter,
                     saveConfiguration,
                     preferences.getFieldPreferences(),
                     preferences.getCitationKeyPatternPreferences(),
                     bibEntryTypesManager);
-            databaseWriter.saveDatabase(context);
+            databaseWriter.writeDatabase(context);
         } catch (UnsupportedCharsetException ex) {
             throw new SaveException(Localization.lang("Character encoding UTF-8 is not supported.", ex));
         } catch (IOException ex) {
             throw new SaveException("Problems saving", ex);
+        }
+    }
+
+    /// Tags each entry's groups field with the fetcher name, preserving any existing groups.
+    private void tagEntriesWithFetcherGroup(Collection<BibEntry> entries, String fetcherName) {
+        char separator = preferences.getBibEntryPreferences().getKeywordSeparator();
+        entries.forEach(entry -> {
+            String existing = entry.getField(StandardField.GROUPS).orElse("");
+            String merged = KeywordList.merge(existing, fetcherName, separator).getAsString(separator);
+            entry.setField(StandardField.GROUPS, merged);
+        });
+    }
+
+    /// Adds a fetcher group node to the database context metadata.
+    /// If the group already exists, does nothing.
+    private void addFetcherGroupToMetaData(BibDatabaseContext context, String fetcherName) {
+        GroupTreeNode rootNode = context.getMetaData()
+                                        .getGroups()
+                                        .orElseGet(() -> {
+                                            GroupTreeNode newRoot = GroupTreeNode.fromGroup(
+                                                    GroupsFactory.createAllEntriesGroup());
+                                            context.getMetaData().setGroups(newRoot);
+                                            return newRoot;
+                                        });
+
+        boolean groupExists = rootNode.getChildren().stream()
+                                      .anyMatch(child -> child.getGroup() instanceof ExplicitGroup
+                                              && child.getGroup().getName().equals(fetcherName));
+
+        if (!groupExists) {
+            ExplicitGroup fetcherGroup = new ExplicitGroup(
+                    fetcherName,
+                    GroupHierarchyType.INDEPENDENT,
+                    preferences.getBibEntryPreferences().getKeywordSeparator());
+            rootNode.addSubgroup(fetcherGroup);
         }
     }
 

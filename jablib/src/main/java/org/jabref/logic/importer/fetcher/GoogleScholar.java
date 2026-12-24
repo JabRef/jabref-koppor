@@ -9,7 +9,6 @@ import java.net.URL;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -28,20 +27,19 @@ import org.jabref.logic.util.URLUtil;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.field.StandardField;
 import org.jabref.model.paging.Page;
+import org.jabref.model.search.query.BaseQueryNode;
 
 import org.apache.hc.core5.net.URIBuilder;
-import org.apache.lucene.queryparser.flexible.core.nodes.QueryNode;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.jsoup.select.Elements;
+import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
- * FulltextFetcher implementation that attempts to find a PDF URL at GoogleScholar.
- * <p>
- * Search String infos: https://scholar.google.com/intl/en/scholar/help.html#searching
- */
+/// FulltextFetcher implementation that attempts to find a PDF URL at GoogleScholar.
+///
+/// Search String infos: https://scholar.google.com/intl/en/scholar/help.html#searching
 public class GoogleScholar implements FulltextFetcher, PagedSearchBasedFetcher {
     private static final Logger LOGGER = LoggerFactory.getLogger(GoogleScholar.class);
 
@@ -53,15 +51,12 @@ public class GoogleScholar implements FulltextFetcher, PagedSearchBasedFetcher {
 
     private final ImportFormatPreferences importFormatPreferences;
 
-    public GoogleScholar(ImportFormatPreferences importFormatPreferences) {
-        Objects.requireNonNull(importFormatPreferences);
+    public GoogleScholar(@NonNull ImportFormatPreferences importFormatPreferences) {
         this.importFormatPreferences = importFormatPreferences;
     }
 
     @Override
-    public Optional<URL> findFullText(BibEntry entry) throws IOException, FetcherException {
-        Objects.requireNonNull(entry);
-
+    public Optional<URL> findFullText(@NonNull BibEntry entry) throws IOException, FetcherException {
         // Search in title
         if (!entry.hasField(StandardField.TITLE)) {
             return Optional.empty();
@@ -135,7 +130,7 @@ public class GoogleScholar implements FulltextFetcher, PagedSearchBasedFetcher {
 
         if (needsCaptcha(content)) {
             // TODO: Remove "null"
-            throw new FetcherException(queryURL, "Fetching from Google Scholar failed: Captacha hit." +
+            throw new FetcherException(queryURL, "Fetching from Google Scholar failed: Captcha hit." +
                     Localization.lang("This might be caused by reaching the traffic limitation of Google Scholar (see 'Help' for details)."), null);
         }
 
@@ -179,9 +174,9 @@ public class GoogleScholar implements FulltextFetcher, PagedSearchBasedFetcher {
     }
 
     @Override
-    public Page<BibEntry> performSearchPaged(QueryNode luceneQuery, int pageNumber) throws FetcherException {
+    public Page<BibEntry> performSearchPaged(BaseQueryNode queryNode, int pageNumber) throws FetcherException {
         ScholarQueryTransformer queryTransformer = new ScholarQueryTransformer();
-        String transformedQuery = queryTransformer.transformLuceneQuery(luceneQuery).orElse("");
+        String transformedQuery = queryTransformer.transformSearchQuery(queryNode).orElse("");
 
         obtainAndModifyCookie();
 
@@ -209,7 +204,7 @@ public class GoogleScholar implements FulltextFetcher, PagedSearchBasedFetcher {
             }
         } catch (IOException e) {
             LOGGER.info("IOException for URL {}", uriBuilder);
-            // if there are too much requests from the same IP adress google is answering with a 503 and redirecting to a captcha challenge
+            // if there are too much requests from the same IP address google is answering with a 503 and redirecting to a captcha challenge
             // The caught IOException looks for example like this:
             // java.io.IOException: Server returned HTTP response code: 503 for URL: https://ipv4.google.com/sorry/index?continue=https://scholar.google.com/scholar%3Fhl%3Den%26btnG%3DSearch%26q%3Dbpmn&hl=en&q=CGMSBI0NBDkYuqy9wAUiGQDxp4NLQCWbIEY1HjpH5zFJhv4ANPGdWj0
             if (e.getMessage().contains("Server returned HTTP response code: 503 for URL")) {
@@ -219,7 +214,7 @@ public class GoogleScholar implements FulltextFetcher, PagedSearchBasedFetcher {
                 URL url;
                 try {
                     url = uriBuilder.build().toURL();
-                } catch (URISyntaxException | MalformedURLException ex) {
+                } catch (URISyntaxException | MalformedURLException _) {
                     throw new FetcherException("Wrong URL syntax", e);
                 }
                 throw new FetcherException(url, "Error while fetching from " + getName(), e);

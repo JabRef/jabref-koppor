@@ -8,7 +8,7 @@ import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.field.StandardField;
 import org.jabref.model.entry.types.StandardEntryType;
 import org.jabref.support.DisabledOnCIServer;
-import org.jabref.testutils.category.FetcherTest;
+import org.jabref.support.ExternalServicesTest;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -17,7 +17,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-@FetcherTest
+@ExternalServicesTest
 @DisabledOnCIServer("Disable on CI Server to not hit the API call limit")
 public class DOABFetcherTest {
     private final DOABFetcher fetcher = new DOABFetcher();
@@ -71,7 +71,8 @@ public class DOABFetcherTest {
                                 .withField(StandardField.LANGUAGE, "English")
                                 .withField(StandardField.KEYWORDS, "Religion, thema EDItEUR::Q Philosophy and Religion::QR Religion and beliefs::QRM Christianity::QRMF Christianity: sacred texts and revered writings::QRMF1 Bibles::QRMF13 New Testaments")
                                 .withField(StandardField.PUBLISHER, "Brill"),
-                        "Four Kingdom Motifs before and beyond the Book of Daniel"
+                        "\"Four Kingdom Motifs before and beyond the Book of Daniel\""
+                        // The title needs to be in quotes in order for and to be parsed correctly here
                 ),
                 Arguments.of(
                         new BibEntry(StandardEntryType.Book)
@@ -98,7 +99,8 @@ public class DOABFetcherTest {
                                 .withField(StandardField.LANGUAGE, "English")
                                 .withField(StandardField.KEYWORDS, "agile, structural equation modelling, information technology, success, models, strategic alignment, complexity, waterfall, project management, quantitative, Agile software development, Change management, Deliverable, Exploratory factor analysis, South Africa, thema EDItEUR::U Computing and Information Technology::UB Information technology: general topics")
                                 .withField(StandardField.PUBLISHER, "AOSIS"),
-                        "The symbiosis between information system project complexity and information system project success"
+                        "\"The symbiosis between information system project complexity and information system project success\""
+                        // The title needs to be in quotes in order for and to be parsed correctly here
                 )
         );
     }

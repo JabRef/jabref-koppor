@@ -1,13 +1,12 @@
 package org.jabref.logic.integrity;
 
-import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
 
 import org.jabref.logic.l10n.Localization;
+import org.jabref.logic.util.strings.StringUtil;
 import org.jabref.model.database.BibDatabaseContext;
-import org.jabref.model.strings.StringUtil;
 
 public class EditionChecker implements ValueChecker {
 
@@ -23,17 +22,15 @@ public class EditionChecker implements ValueChecker {
     private final boolean allowIntegerEdition;
 
     public EditionChecker(BibDatabaseContext bibDatabaseContext, boolean allowIntegerEdition) {
-        this.bibDatabaseContextEdition = Objects.requireNonNull(bibDatabaseContext);
+        this.bibDatabaseContextEdition = bibDatabaseContext;
         this.allowIntegerEdition = allowIntegerEdition;
     }
 
-    /**
-     * Checks, if field contains only an integer or a literal (biblatex mode) Checks, if the first letter is capitalized
-     * (BibTeX mode) biblatex package documentation: The edition of a printed publication. This must be an integer, not
-     * an ordinal. It is also possible to give the edition as a literal string, for example "Third, revised and expanded
-     * edition". Official BibTeX specification: The edition of a book-for example, "Second". This should be an ordinal,
-     * and should have the first letter capitalized.
-     */
+    /// Checks, if field contains only an integer or a literal (biblatex mode) Checks, if the first letter is capitalized
+    /// (BibTeX mode) biblatex package documentation: The edition of a printed publication. This must be an integer, not
+    /// an ordinal. It is also possible to give the edition as a literal string, for example "Third, revised and expanded
+    /// edition". Official BibTeX specification: The edition of a book-for example, "Second". This should be an ordinal,
+    /// and should have the first letter capitalized.
     @Override
     public Optional<String> checkValue(String value) {
         if (StringUtil.isBlank(value)) {
@@ -60,6 +57,6 @@ public class EditionChecker implements ValueChecker {
     }
 
     boolean isFirstCharDigit(String input) {
-        return !StringUtil.isNullOrEmpty(input) && Character.isDigit(input.charAt(0));
+        return !input.isEmpty() && Character.isDigit(input.charAt(0));
     }
 }

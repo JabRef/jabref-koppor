@@ -11,26 +11,28 @@ import java.util.Optional;
 import org.jabref.logic.importer.FetcherException;
 import org.jabref.logic.importer.ImporterPreferences;
 import org.jabref.logic.importer.PagedSearchBasedFetcher;
-import org.jabref.logic.importer.fetcher.citation.semanticscholar.SemanticScholarFetcher;
+import org.jabref.logic.importer.fetcher.citation.semanticscholar.SemanticScholarCitationFetcher;
+import org.jabref.logic.search.query.SearchQueryVisitor;
 import org.jabref.logic.util.BuildInfo;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.field.StandardField;
 import org.jabref.model.entry.types.StandardEntryType;
+import org.jabref.model.paging.Page;
+import org.jabref.model.search.query.SearchQuery;
 import org.jabref.support.DisabledOnCIServer;
-import org.jabref.testutils.category.FetcherTest;
+import org.jabref.support.ExternalServicesTest;
 
 import org.apache.lucene.queryparser.flexible.core.QueryNodeParseException;
-import org.apache.lucene.queryparser.flexible.core.parser.SyntaxParser;
-import org.apache.lucene.queryparser.flexible.standard.parser.StandardSyntaxParser;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-@FetcherTest
+@ExternalServicesTest
 public class SemanticScholarTest implements PagedSearchFetcherTest {
 
     private static final String DOI = "10.23919/IFIPNetworking52078.2021.9472772";
@@ -50,14 +52,14 @@ public class SemanticScholarTest implements PagedSearchFetcherTest {
 
     @BeforeEach
     void setUp() {
-        when(importerPreferences.getApiKey(SemanticScholarFetcher.FETCHER_NAME)).thenReturn(apiKey);
+        when(importerPreferences.getApiKey(SemanticScholarCitationFetcher.FETCHER_NAME)).thenReturn(apiKey);
         fetcher = new SemanticScholar(importerPreferences);
     }
 
     @Test
     void getDocument() throws IOException, FetcherException {
         String source = fetcher.getURLBySource(
-                "https://api.semanticscholar.org/v1/paper/%s".formatted(DOI));
+                "https://api.semanticscholar.org/graph/v1/paper/%s".formatted(DOI));
 
         assertEquals("https://www.semanticscholar.org/paper/7f7b38604a2c167f6d5fb1c5dffcbb127d0525c0", source);
     }
@@ -102,7 +104,7 @@ public class SemanticScholarTest implements PagedSearchFetcherTest {
     @DisabledOnCIServer("CI server is unreliable")
     void fullTextFindByArXiv() throws URISyntaxException, IOException, FetcherException {
         BibEntry entry = new BibEntry().withField(StandardField.EPRINT, "1407.3561")
-                              .withField(StandardField.ARCHIVEPREFIX, "arXiv");
+                                       .withField(StandardField.ARCHIVEPREFIX, "arXiv");
         assertEquals(
                 Optional.of(new URI("https://arxiv.org/pdf/1407.3561.pdf").toURL()),
                 fetcher.findFullText(entry)
@@ -127,9 +129,23 @@ public class SemanticScholarTest implements PagedSearchFetcherTest {
     @Test
     void getURLForQueryWithLucene() throws QueryNodeParseException, MalformedURLException, URISyntaxException {
         String query = "Software engineering";
-        SyntaxParser parser = new StandardSyntaxParser();
-        URL url = fetcher.getURLForQuery(parser.parse(query, "default"), 0);
+        SearchQuery searchQueryObject = new SearchQuery(query);
+        SearchQueryVisitor visitor = new SearchQueryVisitor(searchQueryObject.getSearchFlags());
+        URL url = fetcher.getURLForQuery(visitor.visitStart(searchQueryObject.getContext()), 0);
         assertEquals("https://api.semanticscholar.org/graph/v1/paper/search?query=Software%20engineering&offset=0&limit=20&fields=paperId%2CexternalIds%2Curl%2Ctitle%2Cabstract%2Cvenue%2Cyear%2Cauthors", url.toString());
+    }
+
+    @Test
+    void getURLForRawQuery() throws MalformedURLException, URISyntaxException, FetcherException {
+        String expected = "https://api.semanticscholar.org/graph/v1/paper/search?query=Software%20engineering&offset=0&limit=20&fields=paperId%2CexternalIds%2Curl%2Ctitle%2Cabstract%2Cvenue%2Cyear%2Cauthors";
+        String actual = fetcher.getURLForRawQuery("Software engineering", 0).toString();
+        assertEquals(expected, actual);
+    }
+
+    @Test
+    void performRawSearchQueryPagedWithBlankQueryReturnsEmptyPage() throws FetcherException {
+        Page<BibEntry> result = fetcher.performRawSearchQueryPaged("", 0);
+        assertTrue(result.getContent().isEmpty());
     }
 
     @Test

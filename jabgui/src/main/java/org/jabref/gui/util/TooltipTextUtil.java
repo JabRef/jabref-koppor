@@ -8,9 +8,7 @@ import java.util.regex.Pattern;
 
 import javafx.scene.text.Text;
 
-/**
- * Utility class with static methods for javafx {@link Text} objects
- */
+/// Utility class with static methods for javafx [Text] objects
 public class TooltipTextUtil {
 
     // (?s) tells Java that "." also matches the newline character
@@ -28,13 +26,13 @@ public class TooltipTextUtil {
         Text text = new Text(textString);
         switch (textType) {
             case BOLD:
-                text.getStyleClass().setAll("tooltip-text-bold");
+                text.getStyleClass().setAll("bold");
                 break;
             case ITALIC:
-                text.getStyleClass().setAll("tooltip-text-italic");
+                text.getStyleClass().setAll("italic");
                 break;
             case MONOSPACED:
-                text.getStyleClass().setAll("tooltip-text-monospaced");
+                text.getStyleClass().setAll("font-monospace");
                 break;
             default:
                 break;
@@ -46,10 +44,8 @@ public class TooltipTextUtil {
         return createText(textString, TextType.NORMAL);
     }
 
-    /**
-     * Creates a list of Text elements respecting <code>tt</code> and <code>b</code> markers.
-     * Nesting of these markers is not possible.
-     */
+    /// Creates a list of Text elements respecting `tt` and `b` markers.
+    /// Nesting of these markers is not possible.
     public static List<Text> createTextsFromHtml(String htmlString) {
         List<Text> result = new ArrayList<>();
 
@@ -94,9 +90,7 @@ public class TooltipTextUtil {
         return result;
     }
 
-    /**
-     * Formats a String to multiple Texts by replacing some parts and adding font characteristics.
-     */
+    /// Formats a String to multiple Texts by replacing some parts and adding font characteristics.
     public static List<Text> formatToTexts(String original, TextReplacement... replacements) {
         List<Text> textList = new ArrayList<>();
         textList.add(new Text(original));
@@ -151,13 +145,13 @@ public class TooltipTextUtil {
     public static String textToHtmlString(Text text) {
         String textString = text.getText();
         textString = textString.replace("\n", "<br>");
-        if (text.getStyleClass().toString().contains("tooltip-text-monospaced")) {
+        if (text.getStyleClass().toString().contains("font-monospace")) {
             textString = "<tt>%s</tt>".formatted(textString);
         }
-        if (text.getStyleClass().toString().contains("tooltip-text-bold")) {
+        if (text.getStyleClass().toString().contains("bold")) {
             textString = "<b>%s</b>".formatted(textString);
         }
-        if (text.getStyleClass().toString().contains("tooltip-text-italic")) {
+        if (text.getStyleClass().toString().contains("italic")) {
             textString = "<i>%s</i>".formatted(textString);
         }
         return textString;

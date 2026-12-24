@@ -32,10 +32,10 @@
                         <ScrollPane
                                 fitToWidth="true"
                                 fitToHeight="true"
-                                styleClass="slr-tab">
-                            <VBox spacing="20.0">
+                                styleClass="padding-12">
+                            <VBox spacing="12">
                                 <GridPane
-                                        hgap="10.0"
+                                        hgap="4.0"
                                         vgap="4.0">
                                     <columnConstraints>
                                         <ColumnConstraints
@@ -108,10 +108,10 @@
                         <ScrollPane
                                 fitToWidth="true"
                                 fitToHeight="true"
-                                styleClass="slr-tab">
-                            <VBox spacing="20.0">
+                                styleClass="padding-12">
+                            <VBox spacing="12">
                                 <HBox alignment="CENTER_LEFT"
-                                      spacing="20.0">
+                                      spacing="12">
                                     <Label text="%Add Research Question:"/>
                                     <TextField
                                             fx:id="addResearchQuestion"
@@ -157,10 +157,10 @@
                         <ScrollPane
                                 fitToWidth="true"
                                 fitToHeight="true"
-                                styleClass="slr-tab">
-                            <VBox spacing="20.0">
+                                styleClass="padding-12">
+                            <VBox spacing="12">
                                 <HBox alignment="CENTER_LEFT"
-                                      spacing="20.0">
+                                      spacing="12">
                                     <Label text="%Add Query:"/>
                                     <Label fx:id="helpIcon">
                                         <graphic>
@@ -212,8 +212,8 @@
                         <ScrollPane
                                 fitToWidth="true"
                                 fitToHeight="true"
-                                styleClass="slr-tab">
-                            <VBox spacing="20.0">
+                                styleClass="padding-12">
+                            <VBox spacing="12">
                                 <Label text="%Select Catalogs:"/>
                                 <HBox alignment="CENTER_LEFT">
                                     <TableView
@@ -232,6 +232,12 @@
                                             <TableColumn
                                                     fx:id="catalogColumn"
                                                     text="%Catalog"/>
+                                            <TableColumn
+                                                    fx:id="catalogReasonColumn"
+                                                    text="%Catalog Reason"/>
+                                            <TableColumn
+                                                    fx:id="catalogNativeQueryColumn"
+                                                    text="%Native query"/>
                                         </columns>
                                         <columnResizePolicy>
                                             <TableView
@@ -246,10 +252,10 @@
                         <ScrollPane
                                 fitToWidth="true"
                                 fitToHeight="true"
-                                styleClass="slr-tab">
-                            <VBox spacing="20.0">
+                                styleClass="padding-12">
+                            <VBox spacing="12">
                                 <HBox alignment="CENTER_LEFT"
-                                      spacing="20.0">
+                                      spacing="12">
                                     <Label text="%Select the study directory:"/>
                                     <TextField
                                             fx:id="studyDirectory"
@@ -270,8 +276,42 @@
                                         </graphic>
                                     </Button>
                                 </HBox>
-                                <Label text="%Note: The study directory should be empty."/>
-                                <Label fx:id="directoryWarning" text="%Warning: The selected directory is not empty." visible="false" styleClass="warning-message" />
+                                <Button fx:id="shareOnSearchRxivButton"
+                                        onAction="#shareOnSearchRxiv"
+                                        text="%Export search queries (search-query format)">
+                                    <tooltip>
+                                        <Tooltip text="%Export search queries as search-query JSON files"/>
+                                    </tooltip>
+                                </Button>
+                                <Label fx:id="directoryWarning"
+                                       text="%Warning: The selected directory is not empty."
+                                       visible="false"
+                                       styleClass="text-warning"/>
+                                <VBox spacing="5.0"
+                                      fx:id="validationContainer">
+                                    <Label fx:id="validationHeaderLabel"
+                                           text="%In order to proceed:"
+                                           styleClass="bold text-danger"
+                                           visible="false"
+                                           managed="false"/>
+                                    <VBox spacing="3.0">
+                                        <Label fx:id="titleValidationLabel"
+                                               visible="false"
+                                               managed="false"/>
+                                        <Label fx:id="authorsValidationLabel"
+                                               visible="false"
+                                               managed="false"/>
+                                        <Label fx:id="questionsValidationLabel"
+                                               visible="false"
+                                               managed="false"/>
+                                        <Label fx:id="queriesValidationLabel"
+                                               visible="false"
+                                               managed="false"/>
+                                        <Label fx:id="catalogsValidationLabel"
+                                               visible="false"
+                                               managed="false"/>
+                                    </VBox>
+                                </VBox>
                             </VBox>
                         </ScrollPane>
                     </Tab>

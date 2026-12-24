@@ -9,17 +9,18 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
-import org.jabref.logic.search.PostgreServer;
+import org.jabref.gui.preferences.GuiPreferences;
 import org.jabref.logic.search.query.SearchQueryConversion;
+import org.jabref.logic.search.sqlbased.PostgresServer;
 import org.jabref.model.entry.field.Field;
-import org.jabref.model.search.PostgreConstants;
 import org.jabref.model.search.query.SearchQuery;
 import org.jabref.model.search.query.SearchQueryNode;
 import org.jabref.model.util.Range;
 
 import com.airhacks.afterburner.injection.Injector;
-import org.apache.lucene.search.highlight.InvalidTokenOffsetsException;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
@@ -31,12 +32,15 @@ import org.slf4j.LoggerFactory;
 public class Highlighter {
     private static final Logger LOGGER = LoggerFactory.getLogger(Highlighter.class);
 
-    /**
-     * Functions defined in {@link PostgreConstants#POSTGRES_FUNCTIONS}
-     */
+    /// Functions defined in [org.jabref.model.search.PostgresConstants#POSTGRES_FUNCTIONS]
     private static final String REGEXP_MARK = "SELECT regexp_mark(?, ?)";
     private static final String REGEXP_POSITIONS = "SELECT * FROM regexp_positions(?, ?)";
     private static Connection connection;
+    private static GuiPreferences guiPreferences;
+
+    private Highlighter() {
+        // prevent instantiation
+    }
 
     public static String highlightHtml(String htmlText, SearchQuery searchQuery) {
         Optional<String> searchTermsPattern = buildSearchPattern(searchQuery);
@@ -45,16 +49,11 @@ public class Highlighter {
         }
 
         Document document = Jsoup.parse(htmlText);
-        try {
-            highlightTextNodes(document.body(), searchTermsPattern.get());
-            return document.outerHtml();
-        } catch (InvalidTokenOffsetsException e) {
-            LOGGER.debug("Error highlighting search terms in HTML", e);
-            return htmlText;
-        }
+        highlightTextNodes(document.body(), searchTermsPattern.get());
+        return document.outerHtml();
     }
 
-    private static void highlightTextNodes(Element element, String searchPattern) throws InvalidTokenOffsetsException {
+    private static void highlightTextNodes(Element element, String searchPattern) {
         for (Node node : element.childNodes()) {
             if (node instanceof TextNode textNode) {
                 String highlightedText = highlightNode(textNode.text(), searchPattern);
@@ -67,8 +66,14 @@ public class Highlighter {
     }
 
     private static String highlightNode(String text, String searchPattern) {
+        if (!shouldUsePostgresSearch()) {
+            return text.replaceAll(
+                    "(?i)(" + searchPattern + ")",
+                    "<mark style=\"background: orange\">$1</mark>"
+            );
+        }
         if (connection == null) {
-            connection = Injector.instantiateModelOrService(PostgreServer.class).getConnection();
+            connection = Injector.instantiateModelOrService(PostgresServer.class).getConnection();
         }
 
         try (PreparedStatement preparedStatement = connection.prepareStatement(REGEXP_MARK)) {
@@ -87,25 +92,49 @@ public class Highlighter {
     }
 
     public static List<Range> findMatchPositions(String text, String pattern) {
+        if (!shouldUsePostgresSearch()) {
+            List<Range> positions = new ArrayList<>();
+            Matcher matcher = Pattern.compile(pattern, Pattern.CASE_INSENSITIVE).matcher(text);
+            while (matcher.find()) {
+                positions.add(new Range(matcher.start() + 1, matcher.end())); // +1 for 1-based like Postgres
+            }
+            return positions;
+        }
         if (connection == null) {
-            connection = Injector.instantiateModelOrService(PostgreServer.class).getConnection();
+            connection = Injector.instantiateModelOrService(PostgresServer.class).getConnection();
         }
 
+        try {
+            return findPostgresMatchPositions(connection, text, pattern);
+        } catch (SQLException e) {
+            LOGGER.error("Error getting match positions in text", e);
+            return List.of();
+        }
+    }
+
+    // [impl->req~entry-editor.source-tab.postgres-match-positions~1]
+    static List<Range> findPostgresMatchPositions(Connection connection, String text, String pattern) throws SQLException {
         try (PreparedStatement preparedStatement = connection.prepareStatement(REGEXP_POSITIONS)) {
             preparedStatement.setString(1, text);
             preparedStatement.setString(2, pattern);
 
             try (ResultSet resultSet = preparedStatement.executeQuery()) {
                 List<Range> positions = new ArrayList<>();
+                int previousCodePointEnd = 0;
+                int previousUtf16End = 0;
                 while (resultSet.next()) {
-                    positions.add(new Range(resultSet.getInt(1), resultSet.getInt(2)));
+                    int codePointStart = resultSet.getInt(1) - 1;
+                    int codePointEnd = resultSet.getInt(2);
+                    // Convert successive offsets without rescanning the text before the last match.
+                    int utf16Start = text.offsetByCodePoints(previousUtf16End, codePointStart - previousCodePointEnd);
+                    int utf16End = text.offsetByCodePoints(utf16Start, codePointEnd - codePointStart);
+                    positions.add(new Range(utf16Start + 1, utf16End));
+                    previousCodePointEnd = codePointEnd;
+                    previousUtf16End = utf16End;
                 }
                 return positions;
             }
-        } catch (SQLException e) {
-            LOGGER.error("Error getting match positions in text", e);
         }
-        return List.of();
     }
 
     public static Map<Optional<Field>, List<String>> groupTermsByField(SearchQuery searchQuery) {
@@ -116,7 +145,7 @@ public class Highlighter {
         List<SearchQueryNode> queryNodes = getSearchQueryNodes(searchQuery);
         Map<Optional<Field>, List<String>> searchTermsMap = new HashMap<>();
         for (SearchQueryNode searchTerm : queryNodes) {
-            searchTermsMap.computeIfAbsent(searchTerm.field(), k -> new ArrayList<>()).add(searchTerm.term());
+            searchTermsMap.computeIfAbsent(searchTerm.field(), _ -> new ArrayList<>()).add(searchTerm.term());
         }
         return searchTermsMap;
     }
@@ -138,5 +167,12 @@ public class Highlighter {
 
     public static Optional<String> buildSearchPattern(List<String> terms) {
         return terms.isEmpty() ? Optional.empty() : Optional.of(String.join("|", terms));
+    }
+
+    public static boolean shouldUsePostgresSearch() {
+        if (guiPreferences == null) {
+            guiPreferences = Injector.instantiateModelOrService(GuiPreferences.class);
+        }
+        return guiPreferences.getSearchPreferences().shouldUsePostgresSearch();
     }
 }
