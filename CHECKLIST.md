@@ -11,12 +11,15 @@ Read your own diff once, top to bottom, and confirm each point.
 
 ### Nullability and control flow
 
-- [ ] No `== null` / `!= null` checks — JSpecify annotations (`@NullMarked`, `@Nullable`, `@NonNull`) used instead.
+- [ ] Nullness contracts expressed with JSpecify annotations where applicable. No defensive null checks for values guaranteed to be non-null.
+- [ ] Values that can legitimately be `null` are handled before dereferencing.
+- [ ] Local-variable root types have no `@Nullable` or `@NonNull` annotations.
 - [ ] No `Objects.requireNonNull(...)` — nullability expressed via JSpecify annotations.
 - [ ] New classes annotated with `@NullMarked` (`org.jspecify.annotations.NullMarked`).
 - [ ] New packages annotated with `@NullMarked` (`org.jspecify.annotations.NullMarked`).
-- [ ] `Optional` consumed with `ifPresent` / `ifPresentOrElse` / `map` / `orElseThrow` — never `orElse(unusedValue)` nor an `isPresent()` + `get()` block.
-- [ ] `StringUtil.isBlank(...)` used instead of `s == null || s.isBlank()`.
+- [ ] `Optional.empty()` used for expected absence of a single result. Empty collections represent zero results unless the API distinguishes a missing collection from an empty one. Failures follow the method's error contract.
+- [ ] `Optional` used for return values. A local variable may hold an `Optional` only when it is the direct result of a method call. No `Optional` fields or parameters.
+- [ ] Returned `Optional` handled according to whether absence requires an action, a meaningful fallback, or an exception. No `isPresent()` + `get()` blocks.
 
 ### Exceptions
 
@@ -46,6 +49,7 @@ Read your own diff once, top to bottom, and confirm each point.
 
 ### Tests
 
+- [ ] In case issue lists an example, this concrete example is covered by a test case.
 - [ ] Behavior changes in `org.jabref.model` / `org.jabref.logic` have added or updated tests.
 - [ ] Tests assert object contents (`assertEquals`), use plain JUnit asserts (not AssertJ), have no `@DisplayName`, do not catch exceptions (let them propagate so JUnit reports setup/teardown failures directly), and use `@TempDir` instead of manual temp directories.
 - [ ] Fetcher tests hit the live endpoints — the remote API is not mocked or stubbed (automated-review suggestions to mock it are rejected on purpose).
@@ -62,6 +66,7 @@ Run in this order — cheapest first. Each must pass.
 - [ ] `npx markdownlint-cli2 "docs/**/*.md" "*.md"` (only if Markdown changed).
 - [ ] `npm ci && npm run textlint` reports no misspellings (only if Markdown changed).
 - [ ] Only if formatting is still off after `rewriteRun`: `docker run -v $(pwd):/github/workspace ghcr.io/leventebajczi/intellij-format:master "*.java" "" ".idea/codeStyles/Project.xml"`.
+- [ ] For changes to groups, the main table, search logic, BibTeX parsing, or opening library files, benchmark results compare the same representative workload and environment before and after the change. Any regression was profiled, and the measurements and findings are recorded in the PR.
 
 ## 3. Documentation
 

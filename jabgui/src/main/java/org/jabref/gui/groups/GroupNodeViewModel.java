@@ -33,6 +33,7 @@ import org.jabref.gui.util.CustomLocalDragboard;
 import org.jabref.gui.util.DroppingMouseLocation;
 import org.jabref.gui.util.UiTaskExecutor;
 import org.jabref.logic.groups.GroupsFactory;
+import org.jabref.logic.l10n.Localization;
 import org.jabref.logic.layout.format.LatexToUnicodeFormatter;
 import org.jabref.logic.search.SearchContext;
 import org.jabref.logic.util.BackgroundTask;
@@ -55,6 +56,7 @@ import org.jabref.model.groups.GroupEntryChanger;
 import org.jabref.model.groups.GroupTreeNode;
 import org.jabref.model.groups.KeywordGroup;
 import org.jabref.model.groups.LastNameGroup;
+import org.jabref.model.groups.MissingKeywordGroup;
 import org.jabref.model.groups.RegexKeywordGroup;
 import org.jabref.model.groups.SearchGroup;
 import org.jabref.model.groups.TexGroup;
@@ -65,7 +67,6 @@ import org.jabref.model.search.event.IndexStartedEvent;
 
 import com.google.common.eventbus.Subscribe;
 import com.tobiasdiez.easybind.EasyBind;
-import com.tobiasdiez.easybind.EasyObservableList;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -97,6 +98,9 @@ public class GroupNodeViewModel {
     private final SimpleBooleanProperty expandedProperty = new SimpleBooleanProperty();
     private final BooleanBinding anySelectedEntriesMatched;
     private final BooleanBinding allSelectedEntriesMatched;
+    private final SelectedEntryUpdates databaseEntryUpdates;
+    private final SelectedEntryUpdates matchUpdates;
+    private final boolean ownsDatabaseEntryUpdates;
     private final TaskExecutor taskExecutor;
     private final CustomLocalDragboard localDragBoard;
     private final GuiPreferences preferences;
@@ -120,14 +124,33 @@ public class GroupNodeViewModel {
                               @NonNull GroupTreeNode groupNode,
                               @NonNull CustomLocalDragboard localDragBoard,
                               @NonNull GuiPreferences preferences) {
+        this(databaseContext, stateManager, taskExecutor, groupNode, localDragBoard, preferences, null);
+    }
+
+    private GroupNodeViewModel(BibDatabaseContext databaseContext,
+                               StateManager stateManager,
+                               TaskExecutor taskExecutor,
+                               GroupTreeNode groupNode,
+                               CustomLocalDragboard localDragBoard,
+                               GuiPreferences preferences,
+                               @Nullable SelectedEntryUpdates sharedDatabaseEntryUpdates) {
         this.databaseContext = databaseContext;
         this.taskExecutor = taskExecutor;
         this.stateManager = stateManager;
         this.groupNode = groupNode;
         this.localDragBoard = localDragBoard;
         this.preferences = preferences;
+        ObservableList<BibEntry> selectedEntries = stateManager.getSelectedEntries();
+        ownsDatabaseEntryUpdates = sharedDatabaseEntryUpdates == null;
+        databaseEntryUpdates = sharedDatabaseEntryUpdates == null
+                               ? new SelectedEntryUpdates(selectedEntries)
+                               : sharedDatabaseEntryUpdates;
+        // Search groups refresh when the index updates their membership.
+        matchUpdates = groupNode.getGroup() instanceof SearchGroup
+                       ? new SelectedEntryUpdates(selectedEntries)
+                       : databaseEntryUpdates;
 
-        displayName = new SimpleObjectProperty<>(new LatexToUnicodeFormatter().format(groupNode.getName()));
+        displayName = new SimpleObjectProperty<>(new LatexToUnicodeFormatter().format(localizedName(groupNode.getGroup())));
         isRoot = groupNode.isRoot();
         if (groupNode.getGroup() instanceof AutomaticGroup automaticGroup) {
             children = automaticGroup.createSubgroups(this.databaseContext.getDatabase().getEntries())
@@ -156,11 +179,17 @@ public class GroupNodeViewModel {
         // The wrapper created by the FXCollections will set a weak listener on the wrapped list. This weak listener gets garbage collected. Hence, we need to maintain a reference to this list.
         entriesList = databaseContext.getDatabase().getEntries();
         entriesList.addListener(databaseChangeListener);
+        if (ownsDatabaseEntryUpdates) {
+            entriesList.addListener(databaseEntryUpdates);
+        }
 
-        EasyObservableList<Boolean> selectedEntriesMatchStatus = EasyBind.map(stateManager.getSelectedEntries(), groupNode::matches);
-        anySelectedEntriesMatched = selectedEntriesMatchStatus.anyMatch(matched -> matched);
-        // 'all' returns 'true' for empty streams, so this has to be checked explicitly
-        allSelectedEntriesMatched = selectedEntriesMatchStatus.isEmptyBinding().not().and(selectedEntriesMatchStatus.allMatch(matched -> matched));
+        anySelectedEntriesMatched = Bindings.createBooleanBinding(
+                () -> selectedEntries.stream().anyMatch(groupNode::matches),
+                selectedEntries, matchUpdates.revisionProperty());
+        // 'allMatch' returns 'true' for empty streams, so this has to be checked explicitly
+        allSelectedEntriesMatched = Bindings.createBooleanBinding(
+                () -> !selectedEntries.isEmpty() && selectedEntries.stream().allMatch(groupNode::matches),
+                selectedEntries, matchUpdates.revisionProperty());
 
         this.databaseContext.getDatabase().registerListener(searchIndexListener);
 
@@ -173,12 +202,21 @@ public class GroupNodeViewModel {
         this(databaseContext, stateManager, taskExecutor, new GroupTreeNode(group), localDragboard, preferences);
     }
 
+    /// Group names are serialized, so the generated [MissingKeywordGroup] keeps an English name in the model.
+    /// Only the name shown in the groups panel is localized.
+    private static String localizedName(AbstractGroup group) {
+        if (group instanceof MissingKeywordGroup) {
+            return Localization.lang("No value");
+        }
+        return group.getName();
+    }
+
     static GroupNodeViewModel getAllEntriesGroup(BibDatabaseContext newDatabase, StateManager stateManager, TaskExecutor taskExecutor, CustomLocalDragboard localDragBoard, GuiPreferences preferences) {
         return new GroupNodeViewModel(newDatabase, stateManager, taskExecutor, GroupsFactory.createAllEntriesGroup(), localDragBoard, preferences);
     }
 
     private GroupNodeViewModel toViewModel(GroupTreeNode child) {
-        return new GroupNodeViewModel(databaseContext, stateManager, taskExecutor, child, localDragBoard, preferences);
+        return new GroupNodeViewModel(databaseContext, stateManager, taskExecutor, child, localDragBoard, preferences, databaseEntryUpdates);
     }
 
     /// @return what the assignment changed, for the caller to record — this does not touch the
@@ -188,13 +226,8 @@ public class GroupNodeViewModel {
     /// TODO: warn before assigning to a group whose membership is written to a field other than
     ///  `keywords`, since that edits the entries in a way the user may not expect.
     public List<FieldChange> addEntriesToGroup(List<BibEntry> entries) {
-        List<FieldChange> changes = groupNode.addEntriesToGroup(entries);
-
-        // Update appearance of group
-        anySelectedEntriesMatched.invalidate();
-        allSelectedEntriesMatched.invalidate();
-
-        return changes;
+        // The database listener sees the changed entries and refreshes the selection match status
+        return groupNode.addEntriesToGroup(entries);
     }
 
     public SimpleBooleanProperty expandedProperty() {
@@ -320,6 +353,11 @@ public class GroupNodeViewModel {
             searchIndexFutures.clear();
         }
         entriesList.removeListener(databaseChangeListener);
+        if (ownsDatabaseEntryUpdates) {
+            entriesList.removeListener(databaseEntryUpdates);
+        }
+        anySelectedEntriesMatched.dispose();
+        allSelectedEntriesMatched.dispose();
         databaseContext.getDatabase().unregisterListener(searchIndexListener);
         children.forEach(GroupNodeViewModel::dispose);
     }
@@ -649,7 +687,8 @@ public class GroupNodeViewModel {
                  DateGroup _,
                  AutomaticEntryTypeGroup _,
                  EntryTypeGroup _,
-                 TexGroup _ ->
+                 TexGroup _,
+                 MissingKeywordGroup _ ->
                     false;
             case ExplicitGroup _ ->
                     true;
@@ -874,6 +913,7 @@ public class GroupNodeViewModel {
                             removeMatchedEntry(entry.getId());
                         }
                     }
+                    matchUpdates.scheduleRefresh(event.entries());
                     databaseContext.getMetaData().groupsBinding().invalidate();
                 });
                 Future<?> future = indexTask.executeWith(taskExecutor);
