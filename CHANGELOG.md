@@ -12,6 +12,7 @@ Note that this project **does not** adhere to [Semantic Versioning](https://semv
 ### Added
 
 - We added BibTeX syntax highlighting when reviewing backup and external library changes. [#18172](https://github.com/JabRef/jabref/pull/18172)
+- Added a configuration option to enable fulltext search not checking all attached files upon start for modifications (disabled as default).
 
 ### Changed
 
