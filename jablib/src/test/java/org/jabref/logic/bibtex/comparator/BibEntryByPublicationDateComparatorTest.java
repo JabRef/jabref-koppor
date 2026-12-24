@@ -1,13 +1,11 @@
 package org.jabref.logic.bibtex.comparator;
 
-import java.util.List;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.util.List;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.field.StandardField;
-
 import org.junit.jupiter.api.Test;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
 
 // [utest->req~entry-editor.citations.publication-date-sorting~1]
 class BibEntryByPublicationDateComparatorTest {
@@ -22,9 +20,9 @@ class BibEntryByPublicationDateComparatorTest {
 
     private static List<String> sortedKeys(List<BibEntry> input) {
         return input.stream()
-                    .sorted(BibEntryByPublicationDateComparator.newestFirst())
-                    .map(entry -> entry.getCitationKey().orElseThrow())
-                    .toList();
+                .sorted(BibEntryByPublicationDateComparator.newestFirst())
+                .map(entry -> entry.getCitationKey().orElseThrow())
+                .toList();
     }
 
     @Test
@@ -35,9 +33,9 @@ class BibEntryByPublicationDateComparatorTest {
                 entryWithDate("MAY2020", "2020-05"));
 
         List<String> sorted = input.stream()
-                                   .sorted(BibEntryByPublicationDateComparator.oldestFirst())
-                                   .map(entry -> entry.getCitationKey().orElseThrow())
-                                   .toList();
+                .sorted(BibEntryByPublicationDateComparator.oldestFirst())
+                .map(entry -> entry.getCitationKey().orElseThrow())
+                .toList();
 
         assertEquals(List.of("MAY2020", "Y2025", "NO_DATE"), sorted);
     }
@@ -90,9 +88,7 @@ class BibEntryByPublicationDateComparatorTest {
     @Test
     void garbageDateWithoutSeparateYearIsPlacedLast() {
         List<BibEntry> input = List.of(
-                entryWithDate("GARBAGE", "garbage"),
-                entryWithYear("Y1900", "1900"),
-                entryWithYear("Y2025", "2025"));
+                entryWithDate("GARBAGE", "garbage"), entryWithYear("Y1900", "1900"), entryWithYear("Y2025", "2025"));
 
         assertEquals(List.of("Y2025", "Y1900", "GARBAGE"), sortedKeys(input));
     }

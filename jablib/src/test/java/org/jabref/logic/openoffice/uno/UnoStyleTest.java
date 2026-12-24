@@ -1,6 +1,9 @@
 package org.jabref.logic.openoffice.uno;
 
-import java.util.Optional;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.withSettings;
 
 import com.sun.star.beans.Property;
 import com.sun.star.beans.XPropertySet;
@@ -11,16 +14,12 @@ import com.sun.star.container.XNameContainer;
 import com.sun.star.style.XStyle;
 import com.sun.star.style.XStyleFamiliesSupplier;
 import com.sun.star.text.XTextDocument;
+import java.util.Optional;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
-import static org.mockito.Mockito.withSettings;
 
 @NullMarked
 class UnoStyleTest {
@@ -66,11 +65,7 @@ class UnoStyleTest {
     }
 
     @ParameterizedTest
-    @CsvSource({
-            "Hanging Indent, Hanging indent",
-            "Body Text, Text body",
-            "Default Paragraph Style, Standard"
-    })
+    @CsvSource({"Hanging Indent, Hanging indent", "Body Text, Text body", "Default Paragraph Style, Standard"})
     void getParagraphStyleResolvesDisplayNameToInternalName(String displayName, String internalName) throws Exception {
         XStyle targetStyle = createMockStyle(internalName, displayName);
         when(paragraphStyles.getByName(displayName)).thenThrow(new NoSuchElementException());

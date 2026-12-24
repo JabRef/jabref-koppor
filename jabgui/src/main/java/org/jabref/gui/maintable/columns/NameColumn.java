@@ -9,7 +9,6 @@ import org.jabref.logic.bibtex.comparator.NameComparator;
 import org.jabref.model.entry.field.FieldFactory;
 import org.jabref.model.entry.field.FieldTextMapper;
 import org.jabref.model.entry.field.OrFields;
-
 import org.jspecify.annotations.NullMarked;
 
 /// Displays formatted names but sorts their resolved source values with the shared name comparator.
@@ -26,8 +25,8 @@ public class NameColumn extends MainTableColumn<NameValue> {
         setComparator((left, right) -> comparator.compareNames(left.sortNames(), right.sortNames()));
         new ValueTableCellFactory<BibEntryTableViewModel, NameValue>()
                 .withText(NameValue::display)
-                .graphicTooltip((entry, value) -> tooltip.createTooltip(
-                        entry.getBibDatabaseContext(), entry.getEntry(), value.display()))
+                .graphicTooltip((entry, value) ->
+                        tooltip.createTooltip(entry.getBibDatabaseContext(), entry.getEntry(), value.display()))
                 .showTooltipRegardlessOfTruncation(tooltip::shouldAlwaysShowTooltip)
                 .install(this);
         setSortable(true);

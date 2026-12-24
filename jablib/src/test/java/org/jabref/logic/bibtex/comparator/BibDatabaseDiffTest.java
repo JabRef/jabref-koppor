@@ -1,11 +1,15 @@
 package org.jabref.logic.bibtex.comparator;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.verify;
+
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.IntStream;
-
 import org.jabref.model.database.BibDatabase;
 import org.jabref.model.database.BibDatabaseContext;
 import org.jabref.model.database.BibDatabaseMode;
@@ -15,16 +19,10 @@ import org.jabref.model.entry.BibEntryTypesManager;
 import org.jabref.model.entry.field.StandardField;
 import org.jabref.model.entry.types.EntryType;
 import org.jabref.model.entry.types.UnknownEntryType;
-
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.mockito.Mockito.spy;
-import static org.mockito.Mockito.verify;
 
 class BibDatabaseDiffTest {
 
@@ -34,7 +32,8 @@ class BibDatabaseDiffTest {
 
     @Test
     void compareOfEmptyDatabasesReportsNoDifferences() {
-        BibDatabaseDiff diff = BibDatabaseDiff.compare(new BibDatabaseContext(), new BibDatabaseContext(), entryTypesManager);
+        BibDatabaseDiff diff =
+                BibDatabaseDiff.compare(new BibDatabaseContext(), new BibDatabaseContext(), entryTypesManager);
 
         assertEquals(Optional.empty(), diff.getPreambleDifferences());
         assertEquals(Optional.empty(), diff.getMetaDataDifferences());
@@ -101,7 +100,10 @@ class BibDatabaseDiffTest {
         // two different entries between the databases
         assertEquals(2, diff.getEntryDifferences().size(), "incorrect amount of different entries");
 
-        assertEquals(entryOne, diff.getEntryDifferences().getFirst().originalEntry(), "there is another value as originalEntry");
+        assertEquals(
+                entryOne,
+                diff.getEntryDifferences().getFirst().originalEntry(),
+                "there is another value as originalEntry");
         assertNull(diff.getEntryDifferences().getFirst().newEntry(), "newEntry is not null");
         assertEquals(entryTwo, diff.getEntryDifferences().get(1).newEntry(), "there is another value as newEntry");
         assertNull(diff.getEntryDifferences().get(1).originalEntry(), "originalEntry is not null");
@@ -120,11 +122,15 @@ class BibDatabaseDiffTest {
         // three different entries between the databases
         assertEquals(3, diff.getEntryDifferences().size(), "incorrect amount of different entries");
 
-        assertEquals(entryOne, diff.getEntryDifferences().getFirst().originalEntry(), "there is another value as originalEntry");
+        assertEquals(
+                entryOne,
+                diff.getEntryDifferences().getFirst().originalEntry(),
+                "there is another value as originalEntry");
         assertNull(diff.getEntryDifferences().getFirst().newEntry(), "newEntry is not null");
         assertEquals(entryTwo, diff.getEntryDifferences().get(1).newEntry(), "there is another value as newEntry");
         assertNull(diff.getEntryDifferences().get(1).originalEntry(), "originalEntry is not null");
-        assertEquals(entryThree, diff.getEntryDifferences().get(2).newEntry(), "there is another value as newEntry [2]");
+        assertEquals(
+                entryThree, diff.getEntryDifferences().get(2).newEntry(), "there is another value as newEntry [2]");
         assertNull(diff.getEntryDifferences().get(2).originalEntry(), "originalEntry is not null [2]");
     }
 
@@ -146,7 +152,10 @@ class BibDatabaseDiffTest {
         // two different entries between the databases
         assertEquals(1, diff.getEntryDifferences().size(), "incorrect amount of different entries");
 
-        assertEquals(entryOne, diff.getEntryDifferences().getFirst().originalEntry(), "there is another value as originalEntry");
+        assertEquals(
+                entryOne,
+                diff.getEntryDifferences().getFirst().originalEntry(),
+                "there is another value as originalEntry");
         assertEquals(entryTwo, diff.getEntryDifferences().getFirst().newEntry(), "there is another value as newEntry");
     }
 
@@ -167,16 +176,19 @@ class BibDatabaseDiffTest {
 
         BibDatabaseDiff diff = compareEntries(entryOne, entryTwo);
 
-        assertEquals(List.of(new BibEntryDiff(entryOne, null), new BibEntryDiff(null, entryTwo)), diff.getEntryDifferences());
+        assertEquals(
+                List.of(new BibEntryDiff(entryOne, null), new BibEntryDiff(null, entryTwo)),
+                diff.getEntryDifferences());
     }
 
     // [utest->req~ux.external-library-changes.custom-entry-types~1]
     @Test
     void compareOfEntriesOfCustomTypeWithEqualRequiredFieldReportsOneModification() {
         entryTypesManager.addCustomOrModifiedType(
-                new BibEntryTypeBuilder().withType(MEASUREMENT)
-                                         .withRequiredFields(StandardField.NUMBER)
-                                         .build(),
+                new BibEntryTypeBuilder()
+                        .withType(MEASUREMENT)
+                        .withRequiredFields(StandardField.NUMBER)
+                        .build(),
                 BibDatabaseMode.BIBLATEX);
         BibEntry entryOne = createMeasurement("first reading", "lab A");
         BibEntry entryTwo = createMeasurement("totally other", "lab B");
@@ -194,9 +206,10 @@ class BibDatabaseDiffTest {
         compareEntries(entryOne, entryTwo);
         BibEntryTypesManager storedEntryTypes = new BibEntryTypesManager();
         storedEntryTypes.addCustomOrModifiedType(
-                new BibEntryTypeBuilder().withType(MEASUREMENT)
-                                         .withRequiredFields(StandardField.NUMBER)
-                                         .build(),
+                new BibEntryTypeBuilder()
+                        .withType(MEASUREMENT)
+                        .withRequiredFields(StandardField.NUMBER)
+                        .build(),
                 BibDatabaseMode.BIBLATEX);
 
         entryTypesManager.replaceCustomOrModifiedTypes(storedEntryTypes);
@@ -217,10 +230,14 @@ class BibDatabaseDiffTest {
         BibDatabaseContext changedDatabase = new BibDatabaseContext(new BibDatabase(List.of(changed)));
         changedDatabase.setMode(BibDatabaseMode.BIBLATEX);
 
-        assertEquals(List.of(new BibEntryDiff(original, changed)),
-                BibDatabaseDiff.compare(originalDatabase, changedDatabase, entryTypesManager).getEntryDifferences());
-        assertEquals(List.of(new BibEntryDiff(changed, original)),
-                BibDatabaseDiff.compare(changedDatabase, originalDatabase, entryTypesManager).getEntryDifferences());
+        assertEquals(
+                List.of(new BibEntryDiff(original, changed)),
+                BibDatabaseDiff.compare(originalDatabase, changedDatabase, entryTypesManager)
+                        .getEntryDifferences());
+        assertEquals(
+                List.of(new BibEntryDiff(changed, original)),
+                BibDatabaseDiff.compare(changedDatabase, originalDatabase, entryTypesManager)
+                        .getEntryDifferences());
     }
 
     // [utest->req~ux.external-library-changes.custom-entry-types~1]
@@ -238,8 +255,10 @@ class BibDatabaseDiffTest {
         BibDatabaseContext originalDatabase = new BibDatabaseContext(new BibDatabase(List.of(original)));
         BibDatabaseContext changedDatabase = new BibDatabaseContext(new BibDatabase(List.of(unrelated, changed)));
 
-        assertEquals(List.of(new BibEntryDiff(original, changed), new BibEntryDiff(null, unrelated)),
-                BibDatabaseDiff.compare(originalDatabase, changedDatabase, entryTypesManager).getEntryDifferences());
+        assertEquals(
+                List.of(new BibEntryDiff(original, changed), new BibEntryDiff(null, unrelated)),
+                BibDatabaseDiff.compare(originalDatabase, changedDatabase, entryTypesManager)
+                        .getEntryDifferences());
     }
 
     @Test
@@ -250,8 +269,10 @@ class BibDatabaseDiffTest {
         BibDatabaseContext originalDatabase = new BibDatabaseContext(new BibDatabase(List.of(original)));
         BibDatabaseContext changedDatabase = new BibDatabaseContext(new BibDatabase(List.of(unrelated, changed)));
 
-        assertEquals(List.of(new BibEntryDiff(original, changed), new BibEntryDiff(null, unrelated)),
-                BibDatabaseDiff.compare(originalDatabase, changedDatabase, entryTypesManager).getEntryDifferences());
+        assertEquals(
+                List.of(new BibEntryDiff(original, changed), new BibEntryDiff(null, unrelated)),
+                BibDatabaseDiff.compare(originalDatabase, changedDatabase, entryTypesManager)
+                        .getEntryDifferences());
     }
 
     // [utest->req~ux.external-library-changes.custom-entry-types~1]
@@ -263,58 +284,64 @@ class BibDatabaseDiffTest {
         BibDatabaseContext originalDatabase = new BibDatabaseContext(new BibDatabase(List.of(unchanged, deleted)));
         BibDatabaseContext changedDatabase = new BibDatabaseContext(new BibDatabase(List.of(unchanged)));
 
-        assertEquals(List.of(new BibEntryDiff(deleted, null)),
-                BibDatabaseDiff.compare(originalDatabase, changedDatabase, entryTypesManager).getEntryDifferences());
+        assertEquals(
+                List.of(new BibEntryDiff(deleted, null)),
+                BibDatabaseDiff.compare(originalDatabase, changedDatabase, entryTypesManager)
+                        .getEntryDifferences());
     }
 
     @Test
     void compareReportsModificationAndDeletionAmongManyUnchangedEntries() {
         List<BibEntry> originalEntries = IntStream.range(0, 200)
-                                                  .mapToObj(index -> new BibEntry()
-                                                          .withCitationKey("entry" + index)
-                                                          .withField(StandardField.TITLE, "Title " + index))
-                                                  .toList();
+                .mapToObj(index -> new BibEntry()
+                        .withCitationKey("entry" + index)
+                        .withField(StandardField.TITLE, "Title " + index))
+                .toList();
         BibEntry deleted = originalEntries.get(130);
         BibEntry modified = originalEntries.getLast();
         List<BibEntry> changedEntries = originalEntries.stream()
-                                                       .filter(entry -> entry != deleted)
-                                                       .map(BibEntry::new)
-                                                       .toList();
+                .filter(entry -> entry != deleted)
+                .map(BibEntry::new)
+                .toList();
         BibEntry changed = changedEntries.getLast().withField(StandardField.TITLE, "Changed title");
         BibDatabaseContext originalDatabase = new BibDatabaseContext(new BibDatabase(originalEntries));
         BibDatabaseContext changedDatabase = new BibDatabaseContext(new BibDatabase(changedEntries));
 
-        List<BibEntryDiff> differences = BibDatabaseDiff.compare(originalDatabase, changedDatabase, entryTypesManager).getEntryDifferences();
+        List<BibEntryDiff> differences = BibDatabaseDiff.compare(originalDatabase, changedDatabase, entryTypesManager)
+                .getEntryDifferences();
 
         assertEquals(2, differences.size());
-        assertEquals(Set.of(new BibEntryDiff(deleted, null), new BibEntryDiff(modified, changed)), Set.copyOf(differences));
+        assertEquals(
+                Set.of(new BibEntryDiff(deleted, null), new BibEntryDiff(modified, changed)), Set.copyOf(differences));
     }
 
     @ParameterizedTest
     @CsvSource({"1, 2", "2, 1", "2, 3", "3, 2", "1, 4", "4, 1"})
     void comparePreservesMultiplicityOfIdenticalEntries(int originalCount, int changedCount) {
         List<BibEntry> originalEntries = IntStream.range(0, originalCount)
-                                                  .mapToObj(_ -> createMeasurement("Identical reading", "Lab A"))
-                                                  .toList();
+                .mapToObj(_ -> createMeasurement("Identical reading", "Lab A"))
+                .toList();
         List<BibEntry> changedEntries = IntStream.range(0, changedCount)
-                                                 .mapToObj(_ -> createMeasurement("Identical reading", "Lab A"))
-                                                 .toList();
+                .mapToObj(_ -> createMeasurement("Identical reading", "Lab A"))
+                .toList();
         BibDatabaseContext originalDatabase = new BibDatabaseContext(new BibDatabase(originalEntries));
         BibDatabaseContext changedDatabase = new BibDatabaseContext(new BibDatabase(changedEntries));
 
-        List<BibEntryDiff> differences = BibDatabaseDiff.compare(originalDatabase, changedDatabase, entryTypesManager).getEntryDifferences();
+        List<BibEntryDiff> differences = BibDatabaseDiff.compare(originalDatabase, changedDatabase, entryTypesManager)
+                .getEntryDifferences();
 
         List<BibEntryDiff> expected = IntStream.range(0, Math.abs(originalCount - changedCount))
-                                               .mapToObj(_ -> originalCount < changedCount
-                                                              ? new BibEntryDiff(null, changedEntries.getLast())
-                                                              : new BibEntryDiff(originalEntries.getLast(), null))
-                                               .toList();
+                .mapToObj(_ -> originalCount < changedCount
+                        ? new BibEntryDiff(null, changedEntries.getLast())
+                        : new BibEntryDiff(originalEntries.getLast(), null))
+                .toList();
         assertEquals(expected, differences);
     }
 
     @Test
     void compareNormalizesUserCommentLineEndings() {
-        BibEntry original = createMeasurement("Reading", "Lab A").withUserComments("First line\r\nSecond line\rLast line");
+        BibEntry original =
+                createMeasurement("Reading", "Lab A").withUserComments("First line\r\nSecond line\rLast line");
         BibEntry changed = createMeasurement("Reading", "Lab A").withUserComments("First line\nSecond line\nLast line");
 
         assertEquals(List.of(), compareEntries(original, changed).getEntryDifferences());
@@ -325,13 +352,17 @@ class BibDatabaseDiffTest {
         BibEntry original = new BibEntry().withCitationKey("key").withField(StandardField.TITLE, "Aa");
         BibEntry changed = new BibEntry().withCitationKey("key").withField(StandardField.TITLE, "BB");
 
-        assertEquals(List.of(new BibEntryDiff(original, changed)), compareEntries(original, changed).getEntryDifferences());
+        assertEquals(
+                List.of(new BibEntryDiff(original, changed)),
+                compareEntries(original, changed).getEntryDifferences());
     }
 
     @Test
     void compareIgnoresFieldInsertionOrder() {
-        BibEntry original = new BibEntry().withField(StandardField.TITLE, "Reading").withField(StandardField.NOTE, "Lab A");
-        BibEntry changed = new BibEntry().withField(StandardField.NOTE, "Lab A").withField(StandardField.TITLE, "Reading");
+        BibEntry original =
+                new BibEntry().withField(StandardField.TITLE, "Reading").withField(StandardField.NOTE, "Lab A");
+        BibEntry changed =
+                new BibEntry().withField(StandardField.NOTE, "Lab A").withField(StandardField.TITLE, "Reading");
 
         assertEquals(List.of(), compareEntries(original, changed).getEntryDifferences());
     }
@@ -342,8 +373,10 @@ class BibDatabaseDiffTest {
         BibEntry second = new BibEntry().withField(StandardField.TITLE, "Second");
         BibDatabaseContext changedDatabase = new BibDatabaseContext(new BibDatabase(List.of(first, second)));
 
-        assertEquals(List.of(new BibEntryDiff(null, second), new BibEntryDiff(null, first)),
-                BibDatabaseDiff.compare(new BibDatabaseContext(), changedDatabase, entryTypesManager).getEntryDifferences());
+        assertEquals(
+                List.of(new BibEntryDiff(null, second), new BibEntryDiff(null, first)),
+                BibDatabaseDiff.compare(new BibDatabaseContext(), changedDatabase, entryTypesManager)
+                        .getEntryDifferences());
     }
 
     @Test
@@ -356,8 +389,10 @@ class BibDatabaseDiffTest {
         BibDatabaseContext originalDatabase = new BibDatabaseContext(new BibDatabase(List.of(original)));
         BibDatabaseContext changedDatabase = new BibDatabaseContext(new BibDatabase(List.of(lowerScore, higherScore)));
 
-        assertEquals(List.of(new BibEntryDiff(original, higherScore), new BibEntryDiff(null, lowerScore)),
-                BibDatabaseDiff.compare(originalDatabase, changedDatabase, checkedTypes).getEntryDifferences());
+        assertEquals(
+                List.of(new BibEntryDiff(original, higherScore), new BibEntryDiff(null, lowerScore)),
+                BibDatabaseDiff.compare(originalDatabase, changedDatabase, checkedTypes)
+                        .getEntryDifferences());
         verify(checkedTypes).enrich(MEASUREMENT, BibDatabaseMode.BIBLATEX);
     }
 
@@ -370,15 +405,18 @@ class BibDatabaseDiffTest {
         BibDatabaseContext originalDatabase = new BibDatabaseContext(new BibDatabase(List.of(original)));
         BibDatabaseContext changedDatabase = new BibDatabaseContext(new BibDatabase(List.of(first, second)));
 
-        assertEquals(List.of(new BibEntryDiff(original, first), new BibEntryDiff(null, second)),
-                BibDatabaseDiff.compare(originalDatabase, changedDatabase, entryTypesManager).getEntryDifferences());
+        assertEquals(
+                List.of(new BibEntryDiff(original, first), new BibEntryDiff(null, second)),
+                BibDatabaseDiff.compare(originalDatabase, changedDatabase, entryTypesManager)
+                        .getEntryDifferences());
     }
 
     private void registerMeasurementType(BibDatabaseMode mode) {
         entryTypesManager.addCustomOrModifiedType(
-                new BibEntryTypeBuilder().withType(MEASUREMENT)
-                                         .withRequiredFields(StandardField.NUMBER)
-                                         .build(),
+                new BibEntryTypeBuilder()
+                        .withType(MEASUREMENT)
+                        .withRequiredFields(StandardField.NUMBER)
+                        .build(),
                 mode);
     }
 

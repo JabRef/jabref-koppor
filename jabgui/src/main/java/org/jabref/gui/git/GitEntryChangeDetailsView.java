@@ -6,7 +6,6 @@ import javafx.scene.control.SplitPane;
 import javafx.scene.layout.AnchorPane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
-
 import org.jabref.gui.mergeentries.threewaymerge.diffhighlighter.DiffHighlighter;
 import org.jabref.gui.mergeentries.threewaymerge.diffhighlighter.DiffTextArea;
 import org.jabref.gui.mergeentries.threewaymerge.diffhighlighter.SplitDiffHighlighter;
@@ -16,28 +15,30 @@ import org.jabref.logic.l10n.Localization;
 import org.jabref.model.database.BibDatabaseContext;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.BibEntryTypesManager;
-
 import org.jspecify.annotations.NullMarked;
 
 @NullMarked
 public final class GitEntryChangeDetailsView extends AnchorPane {
 
-    public GitEntryChangeDetailsView(BibEntry oldEntry,
-                                     BibEntry newEntry,
-                                     BibDatabaseContext oldDatabaseContext,
-                                     BibDatabaseContext newDatabaseContext,
-                                     GuiPreferences preferences,
-                                     BibEntryTypesManager entryTypesManager,
-                                     String oldVersionLabel,
-                                     String newVersionLabel,
-                                     DiffHighlighter.BasicDiffMethod diffMethod) {
+    public GitEntryChangeDetailsView(
+            BibEntry oldEntry,
+            BibEntry newEntry,
+            BibDatabaseContext oldDatabaseContext,
+            BibDatabaseContext newDatabaseContext,
+            GuiPreferences preferences,
+            BibEntryTypesManager entryTypesManager,
+            String oldVersionLabel,
+            String newVersionLabel,
+            DiffHighlighter.BasicDiffMethod diffMethod) {
         Label committedVersion = new Label(oldVersionLabel);
         committedVersion.getStyleClass().addAll(StyleClasses.CHANGE_VIEW_HEADER);
         Label savedFile = new Label(newVersionLabel);
         savedFile.getStyleClass().addAll(StyleClasses.CHANGE_VIEW_HEADER);
 
-        DiffTextArea oldSourceArea = createConfiguredTextArea(oldEntry, oldDatabaseContext, preferences, entryTypesManager);
-        DiffTextArea newSourceArea = createConfiguredTextArea(newEntry, newDatabaseContext, preferences, entryTypesManager);
+        DiffTextArea oldSourceArea =
+                createConfiguredTextArea(oldEntry, oldDatabaseContext, preferences, entryTypesManager);
+        DiffTextArea newSourceArea =
+                createConfiguredTextArea(newEntry, newDatabaseContext, preferences, entryTypesManager);
         new SplitDiffHighlighter(oldSourceArea, newSourceArea, diffMethod).highlight();
 
         VBox leftContainer = new VBox(5, committedVersion, oldSourceArea);
@@ -56,13 +57,15 @@ public final class GitEntryChangeDetailsView extends AnchorPane {
         setAllAnchorsAndAttachChild(resultContainer);
     }
 
-    private DiffTextArea createConfiguredTextArea(BibEntry entry,
-                                                  BibDatabaseContext databaseContext,
-                                                  GuiPreferences preferences,
-                                                  BibEntryTypesManager entryTypesManager) {
+    private DiffTextArea createConfiguredTextArea(
+            BibEntry entry,
+            BibDatabaseContext databaseContext,
+            GuiPreferences preferences,
+            BibEntryTypesManager entryTypesManager) {
         DiffTextArea textArea = new DiffTextArea();
         textArea.getStyleClass().add("lib-change-text-area");
-        textArea.setText(entry.getStringRepresentation(entry, databaseContext.getMode(), entryTypesManager, preferences.getFieldPreferences()));
+        textArea.setText(entry.getStringRepresentation(
+                entry, databaseContext.getMode(), entryTypesManager, preferences.getFieldPreferences()));
         return textArea;
     }
 

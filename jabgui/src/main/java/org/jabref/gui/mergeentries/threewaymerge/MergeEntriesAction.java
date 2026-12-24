@@ -2,7 +2,6 @@ package org.jabref.gui.mergeentries.threewaymerge;
 
 import java.util.List;
 import java.util.Optional;
-
 import org.jabref.gui.DialogService;
 import org.jabref.gui.StateManager;
 import org.jabref.gui.actions.ActionHelper;
@@ -22,7 +21,11 @@ public class MergeEntriesAction extends SimpleCommand {
     private final GuiPreferences preferences;
     private final NativeDesktop nativeDesktop;
 
-    public MergeEntriesAction(DialogService dialogService, StateManager stateManager, GuiPreferences preferences, NativeDesktop nativeDesktop) {
+    public MergeEntriesAction(
+            DialogService dialogService,
+            StateManager stateManager,
+            GuiPreferences preferences,
+            NativeDesktop nativeDesktop) {
         this.dialogService = dialogService;
         this.stateManager = stateManager;
         this.preferences = preferences;
@@ -67,10 +70,14 @@ public class MergeEntriesAction extends SimpleCommand {
         dialog.setTitle(Localization.lang("Merge entries"));
 
         Optional<EntriesMergeResult> mergeResultOpt = dialogService.showCustomDialogAndWait(dialog);
-        mergeResultOpt.ifPresentOrElse(entriesMergeResult -> {
-            new MergeTwoEntriesAction(entriesMergeResult, stateManager, stateManager.getUndoManager(databaseContext)).execute();
+        mergeResultOpt.ifPresentOrElse(
+                entriesMergeResult -> {
+                    new MergeTwoEntriesAction(
+                                    entriesMergeResult, stateManager, stateManager.getUndoManager(databaseContext))
+                            .execute();
 
-            dialogService.notify(Localization.lang("Merged entries"));
-        }, () -> dialogService.notify(Localization.lang("Canceled merging entries")));
+                    dialogService.notify(Localization.lang("Merged entries"));
+                },
+                () -> dialogService.notify(Localization.lang("Canceled merging entries")));
     }
 }

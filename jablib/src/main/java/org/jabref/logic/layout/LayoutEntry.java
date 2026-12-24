@@ -8,7 +8,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-
 import org.jabref.logic.formatter.bibtexfields.HtmlToLatexFormatter;
 import org.jabref.logic.formatter.bibtexfields.UnicodeToLatexFormatter;
 import org.jabref.logic.journals.JournalAbbreviationRepository;
@@ -92,7 +91,6 @@ import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.field.FieldFactory;
 import org.jabref.model.entry.field.InternalField;
 import org.jabref.model.entry.field.UnknownField;
-
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -112,33 +110,32 @@ class LayoutEntry {
     private final LayoutFormatterPreferences preferences;
     private final JournalAbbreviationRepository abbreviationRepository;
 
-    public LayoutEntry(StringInt si,
-                       List<Path> fileDirForDatabase,
-                       LayoutFormatterPreferences preferences,
-                       JournalAbbreviationRepository abbreviationRepository) {
+    public LayoutEntry(
+            StringInt si,
+            List<Path> fileDirForDatabase,
+            LayoutFormatterPreferences preferences,
+            JournalAbbreviationRepository abbreviationRepository) {
         this.preferences = preferences;
         this.abbreviationRepository = abbreviationRepository;
         this.fileDirForDatabase = Objects.requireNonNullElse(fileDirForDatabase, List.of());
 
         type = si.i;
         switch (type) {
-            case LayoutHelper.IS_LAYOUT_TEXT ->
-                    text = si.s;
-            case LayoutHelper.IS_SIMPLE_COMMAND ->
-                    text = si.s.trim();
-            case LayoutHelper.IS_OPTION_FIELD ->
-                    doOptionField(si.s);
+            case LayoutHelper.IS_LAYOUT_TEXT -> text = si.s;
+            case LayoutHelper.IS_SIMPLE_COMMAND -> text = si.s.trim();
+            case LayoutHelper.IS_OPTION_FIELD -> doOptionField(si.s);
             default -> {
                 // IS_FIELD_START and IS_FIELD_END
             }
         }
     }
 
-    public LayoutEntry(List<StringInt> parsedEntries,
-                       int layoutType,
-                       List<Path> fileDirForDatabase,
-                       LayoutFormatterPreferences preferences,
-                       JournalAbbreviationRepository abbreviationRepository) {
+    public LayoutEntry(
+            List<StringInt> parsedEntries,
+            int layoutType,
+            List<Path> fileDirForDatabase,
+            LayoutFormatterPreferences preferences,
+            JournalAbbreviationRepository abbreviationRepository) {
         this.preferences = preferences;
         this.abbreviationRepository = abbreviationRepository;
         this.fileDirForDatabase = Objects.requireNonNullElse(fileDirForDatabase, List.of());
@@ -165,9 +162,11 @@ class LayoutEntry {
                 case LayoutHelper.IS_GROUP_END:
                     if (blockStart.equals(parsedEntry.s)) {
                         blockEntries.add(parsedEntry);
-                        int groupType = parsedEntry.i == LayoutHelper.IS_GROUP_END ? LayoutHelper.IS_GROUP_START :
-                                        LayoutHelper.IS_FIELD_START;
-                        LayoutEntry le = new LayoutEntry(blockEntries, groupType, fileDirForDatabase, preferences, abbreviationRepository);
+                        int groupType = parsedEntry.i == LayoutHelper.IS_GROUP_END
+                                ? LayoutHelper.IS_GROUP_START
+                                : LayoutHelper.IS_FIELD_START;
+                        LayoutEntry le = new LayoutEntry(
+                                blockEntries, groupType, fileDirForDatabase, preferences, abbreviationRepository);
                         tmpEntries.add(le);
                         blockEntries = null;
                     } else {
@@ -205,7 +204,8 @@ class LayoutEntry {
             case LayoutHelper.IS_LAYOUT_TEXT:
                 return text;
             case LayoutHelper.IS_SIMPLE_COMMAND:
-                String value = bibEntry.getResolvedFieldOrAlias(FieldFactory.parseField(text), database).orElse("");
+                String value = bibEntry.getResolvedFieldOrAlias(FieldFactory.parseField(text), database)
+                        .orElse("");
 
                 // If a post formatter has been set, call it:
                 if (postFormatter != null) {
@@ -221,7 +221,8 @@ class LayoutEntry {
                 // Printing the encoding name is not supported in entry layouts, only
                 // in begin/end layouts. This prevents breakage if some users depend
                 // on a field called "encoding". We simply return this field instead:
-                return bibEntry.getResolvedFieldOrAlias(new UnknownField("encoding"), database).orElse(null);
+                return bibEntry.getResolvedFieldOrAlias(new UnknownField("encoding"), database)
+                        .orElse(null);
             default:
                 return "";
         }
@@ -231,7 +232,7 @@ class LayoutEntry {
         // resolve field (recognized by leading backslash) or text
         if (text.startsWith("\\")) {
             return bidEntry.getResolvedFieldOrAlias(FieldFactory.parseField(text.substring(1)), database)
-                           .orElse("");
+                    .orElse("");
         }
         if (database == null) {
             return text;
@@ -245,7 +246,10 @@ class LayoutEntry {
         if (InternalField.TYPE_HEADER.getName().equals(text)) {
             fieldEntry = bibtex.getType().getDisplayName();
         } else if (InternalField.OBSOLETE_TYPE_HEADER.getName().equals(text)) {
-            LOGGER.warn("'{}' is an obsolete name for the entry type. Please update your layout to use '{}' instead.", InternalField.OBSOLETE_TYPE_HEADER, InternalField.TYPE_HEADER);
+            LOGGER.warn(
+                    "'{}' is an obsolete name for the entry type. Please update your layout to use '{}' instead.",
+                    InternalField.OBSOLETE_TYPE_HEADER,
+                    InternalField.TYPE_HEADER);
             fieldEntry = bibtex.getType().getDisplayName();
         } else {
             fieldEntry = resolveFieldEntry(bibtex, database);
@@ -276,7 +280,8 @@ class LayoutEntry {
             field = Optional.empty();
             for (String part : parts) {
                 negated = part.startsWith("!");
-                field = bibtex.getResolvedFieldOrAlias(FieldFactory.parseField(negated ? part.substring(1).trim() : part), database);
+                field = bibtex.getResolvedFieldOrAlias(
+                        FieldFactory.parseField(negated ? part.substring(1).trim() : part), database);
                 if (field.isPresent() == negated) {
                     break;
                 }
@@ -287,15 +292,17 @@ class LayoutEntry {
             field = Optional.empty();
             for (String part : parts) {
                 negated = part.startsWith("!");
-                field = bibtex.getResolvedFieldOrAlias(FieldFactory.parseField(negated ? part.substring(1).trim() : part), database);
+                field = bibtex.getResolvedFieldOrAlias(
+                        FieldFactory.parseField(negated ? part.substring(1).trim() : part), database);
                 if (field.isPresent() ^ negated) {
                     break;
                 }
             }
         }
 
-        if ((field.isPresent() == negated) || ((type == LayoutHelper.IS_GROUP_START)
-                && field.get().equalsIgnoreCase(LayoutHelper.getCurrentGroup()))) {
+        if ((field.isPresent() == negated)
+                || ((type == LayoutHelper.IS_GROUP_START)
+                        && field.get().equalsIgnoreCase(LayoutHelper.getCurrentGroup()))) {
             return null;
         } else {
             if (type == LayoutHelper.IS_GROUP_START) {
@@ -380,7 +387,11 @@ class LayoutEntry {
 
             case LayoutHelper.IS_FILENAME:
             case LayoutHelper.IS_FILEPATH:
-                return databaseContext.getDatabasePath().map(Path::toAbsolutePath).map(Path::toString).orElse("");
+                return databaseContext
+                        .getDatabasePath()
+                        .map(Path::toAbsolutePath)
+                        .map(Path::toString)
+                        .orElse("");
 
             default:
                 break;
@@ -411,163 +422,85 @@ class LayoutEntry {
     private LayoutFormatter getLayoutFormatterByName(String name) {
         return switch (name) {
             // For backward compatibility
-            case "HTMLToLatexFormatter",
-                 "HtmlToLatex" ->
-                    new HtmlToLatexFormatter();
+            case "HTMLToLatexFormatter", "HtmlToLatex" -> new HtmlToLatexFormatter();
             // For backward compatibility
-            case "UnicodeToLatexFormatter",
-                 "UnicodeToLatex" ->
-                    new UnicodeToLatexFormatter();
-            case "OOPreFormatter" ->
-                    new OOPreFormatter();
-            case "AuthorAbbreviator" ->
-                    new AuthorAbbreviator();
-            case "AuthorAndToSemicolonReplacer" ->
-                    new AuthorAndToSemicolonReplacer();
-            case "AuthorAndsCommaReplacer" ->
-                    new AuthorAndsCommaReplacer();
-            case "AuthorAndsReplacer" ->
-                    new AuthorAndsReplacer();
-            case "AuthorFirstAbbrLastCommas" ->
-                    new AuthorFirstAbbrLastCommas();
-            case "AuthorFirstAbbrLastOxfordCommas" ->
-                    new AuthorFirstAbbrLastOxfordCommas();
-            case "AuthorFirstFirst" ->
-                    new AuthorFirstFirst();
-            case "AuthorFirstFirstCommas" ->
-                    new AuthorFirstFirstCommas();
-            case "AuthorFirstLastCommas" ->
-                    new AuthorFirstLastCommas();
-            case "AuthorFirstLastOxfordCommas" ->
-                    new AuthorFirstLastOxfordCommas();
-            case "AuthorLastFirst" ->
-                    new AuthorLastFirst();
-            case "AuthorLastFirstAbbrCommas" ->
-                    new AuthorLastFirstAbbrCommas();
-            case "AuthorLastFirstAbbreviator" ->
-                    new AuthorLastFirstAbbreviator();
-            case "AuthorLastFirstAbbrOxfordCommas" ->
-                    new AuthorLastFirstAbbrOxfordCommas();
-            case "AuthorLastFirstCommas" ->
-                    new AuthorLastFirstCommas();
-            case "AuthorLastFirstOxfordCommas" ->
-                    new AuthorLastFirstOxfordCommas();
-            case "AuthorLF_FF" ->
-                    new AuthorLF_FF();
-            case "AuthorLF_FFAbbr" ->
-                    new AuthorLF_FFAbbr();
-            case "AuthorNatBib" ->
-                    new AuthorNatBib();
-            case "AuthorOrgSci" ->
-                    new AuthorOrgSci();
-            case "CompositeFormat" ->
-                    new CompositeFormat();
-            case "CreateBibORDFAuthors" ->
-                    new CreateBibORDFAuthors();
-            case "CreateDocBook4Authors" ->
-                    new CreateDocBook4Authors();
-            case "CreateDocBook4Editors" ->
-                    new CreateDocBook4Editors();
-            case "CreateDocBook5Authors" ->
-                    new CreateDocBook5Authors();
-            case "CreateDocBook5Editors" ->
-                    new CreateDocBook5Editors();
-            case "CurrentDate" ->
-                    new CurrentDate();
-            case "DateFormatter" ->
-                    new DateFormatter();
-            case "DOICheck" ->
-                    new DOICheck(preferences.getDoiPreferences());
-            case "DOIStrip" ->
-                    new DOIStrip();
-            case "EntryTypeFormatter" ->
-                    new EntryTypeFormatter();
-            case "FirstPage" ->
-                    new FirstPage();
-            case "FormatPagesForHTML" ->
-                    new FormatPagesForHTML();
-            case "FormatPagesForXML" ->
-                    new FormatPagesForXML();
-            case "GetOpenOfficeType" ->
-                    new GetOpenOfficeType();
-            case "HTMLChars" ->
-                    new HTMLChars();
-            case "HTMLParagraphs" ->
-                    new HTMLParagraphs();
-            case "Iso690FormatDate" ->
-                    new Iso690FormatDate();
-            case "Iso690NamesAuthors" ->
-                    new Iso690NamesAuthors();
-            case "JournalAbbreviator" ->
-                    new JournalAbbreviator(abbreviationRepository);
-            case "LastPage" ->
-                    new LastPage();
+            case "UnicodeToLatexFormatter", "UnicodeToLatex" -> new UnicodeToLatexFormatter();
+            case "OOPreFormatter" -> new OOPreFormatter();
+            case "AuthorAbbreviator" -> new AuthorAbbreviator();
+            case "AuthorAndToSemicolonReplacer" -> new AuthorAndToSemicolonReplacer();
+            case "AuthorAndsCommaReplacer" -> new AuthorAndsCommaReplacer();
+            case "AuthorAndsReplacer" -> new AuthorAndsReplacer();
+            case "AuthorFirstAbbrLastCommas" -> new AuthorFirstAbbrLastCommas();
+            case "AuthorFirstAbbrLastOxfordCommas" -> new AuthorFirstAbbrLastOxfordCommas();
+            case "AuthorFirstFirst" -> new AuthorFirstFirst();
+            case "AuthorFirstFirstCommas" -> new AuthorFirstFirstCommas();
+            case "AuthorFirstLastCommas" -> new AuthorFirstLastCommas();
+            case "AuthorFirstLastOxfordCommas" -> new AuthorFirstLastOxfordCommas();
+            case "AuthorLastFirst" -> new AuthorLastFirst();
+            case "AuthorLastFirstAbbrCommas" -> new AuthorLastFirstAbbrCommas();
+            case "AuthorLastFirstAbbreviator" -> new AuthorLastFirstAbbreviator();
+            case "AuthorLastFirstAbbrOxfordCommas" -> new AuthorLastFirstAbbrOxfordCommas();
+            case "AuthorLastFirstCommas" -> new AuthorLastFirstCommas();
+            case "AuthorLastFirstOxfordCommas" -> new AuthorLastFirstOxfordCommas();
+            case "AuthorLF_FF" -> new AuthorLF_FF();
+            case "AuthorLF_FFAbbr" -> new AuthorLF_FFAbbr();
+            case "AuthorNatBib" -> new AuthorNatBib();
+            case "AuthorOrgSci" -> new AuthorOrgSci();
+            case "CompositeFormat" -> new CompositeFormat();
+            case "CreateBibORDFAuthors" -> new CreateBibORDFAuthors();
+            case "CreateDocBook4Authors" -> new CreateDocBook4Authors();
+            case "CreateDocBook4Editors" -> new CreateDocBook4Editors();
+            case "CreateDocBook5Authors" -> new CreateDocBook5Authors();
+            case "CreateDocBook5Editors" -> new CreateDocBook5Editors();
+            case "CurrentDate" -> new CurrentDate();
+            case "DateFormatter" -> new DateFormatter();
+            case "DOICheck" -> new DOICheck(preferences.getDoiPreferences());
+            case "DOIStrip" -> new DOIStrip();
+            case "EntryTypeFormatter" -> new EntryTypeFormatter();
+            case "FirstPage" -> new FirstPage();
+            case "FormatPagesForHTML" -> new FormatPagesForHTML();
+            case "FormatPagesForXML" -> new FormatPagesForXML();
+            case "GetOpenOfficeType" -> new GetOpenOfficeType();
+            case "HTMLChars" -> new HTMLChars();
+            case "HTMLParagraphs" -> new HTMLParagraphs();
+            case "Iso690FormatDate" -> new Iso690FormatDate();
+            case "Iso690NamesAuthors" -> new Iso690NamesAuthors();
+            case "JournalAbbreviator" -> new JournalAbbreviator(abbreviationRepository);
+            case "LastPage" -> new LastPage();
             // For backward compatibility
-            case "FormatChars",
-                 "LatexToUnicode" ->
-                    new LatexToUnicodeFormatter();
-            case "NameFormatter" ->
-                    new NameFormatter();
-            case "NoSpaceBetweenAbbreviations" ->
-                    new NoSpaceBetweenAbbreviations();
-            case "Ordinal" ->
-                    new Ordinal();
-            case "RemoveBrackets" ->
-                    new RemoveBrackets();
-            case "RemoveBracketsAddComma" ->
-                    new RemoveBracketsAddComma();
-            case "RemoveLatexCommands" ->
-                    new RemoveLatexCommandsFormatter();
-            case "RemoveTilde" ->
-                    new RemoveTilde();
-            case "RemoveWhitespace" ->
-                    new NonSpaceWhitespaceRemover();
-            case "RisKeywords" ->
-                    new RisKeywords();
-            case "RisMonth" ->
-                    new RisMonth();
+            case "FormatChars", "LatexToUnicode" -> new LatexToUnicodeFormatter();
+            case "NameFormatter" -> new NameFormatter();
+            case "NoSpaceBetweenAbbreviations" -> new NoSpaceBetweenAbbreviations();
+            case "Ordinal" -> new Ordinal();
+            case "RemoveBrackets" -> new RemoveBrackets();
+            case "RemoveBracketsAddComma" -> new RemoveBracketsAddComma();
+            case "RemoveLatexCommands" -> new RemoveLatexCommandsFormatter();
+            case "RemoveTilde" -> new RemoveTilde();
+            case "RemoveWhitespace" -> new NonSpaceWhitespaceRemover();
+            case "RisKeywords" -> new RisKeywords();
+            case "RisMonth" -> new RisMonth();
             case "RisPdfLinks" ->
-                    new FileLink(fileDirForDatabase, preferences.getMainFileDirectory())::formatRisPdfLinks;
-            case "RTFChars" ->
-                    new RTFChars();
-            case "ToLowerCase" ->
-                    new ToLowerCase();
-            case "ToUpperCase" ->
-                    new ToUpperCase();
-            case "XMLChars" ->
-                    new XMLChars();
-            case "Default" ->
-                    new Default();
-            case "FileLink" ->
-                    new FileLink(fileDirForDatabase, preferences.getMainFileDirectory());
-            case "Number" ->
-                    new Number();
-            case "RisAuthors" ->
-                    new RisAuthors();
-            case "Authors" ->
-                    new Authors();
-            case "IfPlural" ->
-                    new IfPlural();
-            case "Replace" ->
-                    new Replace();
-            case "WrapContent" ->
-                    new WrapContent();
-            case "WrapFileLinks" ->
-                    new WrapFileLinks(fileDirForDatabase, preferences.getMainFileDirectory());
-            case "Markdown" ->
-                    new MarkdownFormatter();
-            case "MarkdownEscaper" ->
-                    new MarkdownEscaper();
-            case "CSLType" ->
-                    new CSLType();
-            case "ShortMonth" ->
-                    new ShortMonthFormatter();
-            case "ReplaceWithEscapedDoubleQuotes" ->
-                    new ReplaceWithEscapedDoubleQuotes();
-            case "HayagrivaType" ->
-                    new HayagrivaType();
-            default ->
-                    null;
+                new FileLink(fileDirForDatabase, preferences.getMainFileDirectory())::formatRisPdfLinks;
+            case "RTFChars" -> new RTFChars();
+            case "ToLowerCase" -> new ToLowerCase();
+            case "ToUpperCase" -> new ToUpperCase();
+            case "XMLChars" -> new XMLChars();
+            case "Default" -> new Default();
+            case "FileLink" -> new FileLink(fileDirForDatabase, preferences.getMainFileDirectory());
+            case "Number" -> new Number();
+            case "RisAuthors" -> new RisAuthors();
+            case "Authors" -> new Authors();
+            case "IfPlural" -> new IfPlural();
+            case "Replace" -> new Replace();
+            case "WrapContent" -> new WrapContent();
+            case "WrapFileLinks" -> new WrapFileLinks(fileDirForDatabase, preferences.getMainFileDirectory());
+            case "Markdown" -> new MarkdownFormatter();
+            case "MarkdownEscaper" -> new MarkdownEscaper();
+            case "CSLType" -> new CSLType();
+            case "ShortMonth" -> new ShortMonthFormatter();
+            case "ReplaceWithEscapedDoubleQuotes" -> new ReplaceWithEscapedDoubleQuotes();
+            case "HayagrivaType" -> new HayagrivaType();
+            default -> null;
         };
     }
 
@@ -575,7 +508,8 @@ class LayoutEntry {
     private List<LayoutFormatter> getOptionalLayout(String formatterName) {
         List<List<String>> formatterStrings = parseMethodsCalls(formatterName);
         List<LayoutFormatter> results = new ArrayList<>(formatterStrings.size());
-        Map<String, String> userNameFormatter = NameFormatter.getNameFormatters(preferences.getNameFormatterPreferences());
+        Map<String, String> userNameFormatter =
+                NameFormatter.getNameFormatters(preferences.getNameFormatterPreferences());
         for (List<String> strings : formatterStrings) {
             String nameFormatterName = strings.getFirst().trim();
 

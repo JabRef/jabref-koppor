@@ -6,12 +6,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-
 import org.jabref.logic.importer.util.FileFieldParser;
 import org.jabref.logic.layout.AbstractParamLayoutFormatter;
 import org.jabref.logic.util.io.FileUtil;
 import org.jabref.model.entry.LinkedFile;
-
 import org.jspecify.annotations.Nullable;
 
 /// This formatter iterates over all file links, or all file links of a specified
@@ -207,12 +205,14 @@ public class WrapFileLinks extends AbstractParamLayoutFormatter {
                         case FILE_PATH:
                             // The main file directory is unset by default
                             List<Path> dirs = fileDirectories.isEmpty()
-                                              ? Optional.ofNullable(mainFileDirectory).map(List::of).orElseGet(List::of)
-                                              : fileDirectories;
+                                    ? Optional.ofNullable(mainFileDirectory)
+                                            .map(List::of)
+                                            .orElseGet(List::of)
+                                    : fileDirectories;
 
                             String pathString = flEntry.findIn(dirs)
-                                                       .map(path -> path.toAbsolutePath().toString())
-                                                       .orElse(flEntry.getLink());
+                                    .map(path -> path.toAbsolutePath().toString())
+                                    .orElse(flEntry.getLink());
 
                             sb.append(replaceStrings(pathString));
                             break;

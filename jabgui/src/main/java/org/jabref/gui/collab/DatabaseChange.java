@@ -5,12 +5,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
-
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.StringProperty;
-
 import org.jabref.gui.collab.entryadd.EntryAdd;
 import org.jabref.gui.collab.entrychange.EntryChange;
 import org.jabref.gui.collab.entrydelete.EntryDelete;
@@ -28,19 +26,30 @@ import org.jabref.model.database.BibDatabaseContext;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.undo.ApplyResult;
 import org.jabref.model.undo.CompoundEdit;
-
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-public sealed abstract class DatabaseChange permits EntryAdd, EntryChange, EntryDelete, GroupChange, MetadataChange, PreambleChange, BibTexStringAdd, BibTexStringChange, BibTexStringDelete, BibTexStringRename {
+public abstract sealed class DatabaseChange
+        permits EntryAdd,
+                EntryChange,
+                EntryDelete,
+                GroupChange,
+                MetadataChange,
+                PreambleChange,
+                BibTexStringAdd,
+                BibTexStringChange,
+                BibTexStringDelete,
+                BibTexStringRename {
     private static final Logger LOGGER = LoggerFactory.getLogger(DatabaseChange.class);
 
     protected final BibDatabaseContext databaseContext;
-    protected final OptionalObjectProperty<DatabaseChangeResolver> externalChangeResolver = OptionalObjectProperty.empty();
+    protected final OptionalObjectProperty<DatabaseChangeResolver> externalChangeResolver =
+            OptionalObjectProperty.empty();
     private final BooleanProperty accepted = new SimpleBooleanProperty();
     private final StringProperty name = new SimpleStringProperty();
 
-    protected DatabaseChange(BibDatabaseContext databaseContext, DatabaseChangeResolverFactory databaseChangeResolverFactory) {
+    protected DatabaseChange(
+            BibDatabaseContext databaseContext, DatabaseChangeResolverFactory databaseChangeResolverFactory) {
         this.databaseContext = databaseContext;
         setChangeName("Unnamed Change!");
 
@@ -86,10 +95,12 @@ public sealed abstract class DatabaseChange permits EntryAdd, EntryChange, Entry
 
     /// @param reviewedContent the content of the entry the user decided on
     protected final boolean isInLibraryWithContent(BibEntry entry, BibEntry reviewedContent) {
-        return databaseContext.getDatabase().getEntryById(entry.getId())
-                              .filter(current -> current == entry)
-                              .filter(reviewedContent::equals)
-                              .isPresent();
+        return databaseContext
+                .getDatabase()
+                .getEntryById(entry.getId())
+                .filter(current -> current == entry)
+                .filter(reviewedContent::equals)
+                .isPresent();
     }
 
     public abstract void applyChange(CompoundEdit undoEdit);
@@ -102,8 +113,8 @@ public sealed abstract class DatabaseChange permits EntryAdd, EntryChange, Entry
         // Checked before anything is applied, because one change can affect the entry of another one:
         // deleting an entry removes the links to it.
         Map<Boolean, List<DatabaseChange>> acceptedChanges = changes.stream()
-                                                                    .filter(DatabaseChange::isAccepted)
-                                                                    .collect(Collectors.partitioningBy(DatabaseChange::isOutdated));
+                .filter(DatabaseChange::isAccepted)
+                .collect(Collectors.partitioningBy(DatabaseChange::isOutdated));
         List<DatabaseChange> outdatedChanges = acceptedChanges.get(true);
         outdatedChanges.forEach(change -> LOGGER.info("Did not apply outdated external change: {}", change.getName()));
 

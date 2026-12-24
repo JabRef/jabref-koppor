@@ -16,9 +16,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
-
 import org.jabref.logic.citationstyle.CSLStyleMetadata;
-
 import org.jspecify.annotations.NullMarked;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -46,7 +44,11 @@ public class CitationStyleCatalogGenerator {
             }
             Path stylesRoot = root.resolve(STYLES_ROOT);
             if (!Files.exists(stylesRoot.resolve(DEFAULT_STYLE))) {
-                LOGGER.error("Could not find any citation style. Tried with {}. Tried in {}. Current directory: {}", DEFAULT_STYLE, root, Path.of(".").toAbsolutePath());
+                LOGGER.error(
+                        "Could not find any citation style. Tried with {}. Tried in {}. Current directory: {}",
+                        DEFAULT_STYLE,
+                        root,
+                        Path.of(".").toAbsolutePath());
                 return;
             }
             List<CatalogStyle> styles = discoverStyles(stylesRoot);
@@ -58,7 +60,8 @@ public class CitationStyleCatalogGenerator {
 
     private static List<CatalogStyle> discoverStyles(Path path) throws IOException {
         List<CatalogStyle> result = new ArrayList<>();
-        try (Stream<Path> stream = Files.find(path, 1, (file, _) -> file.toString().endsWith("csl"))) {
+        try (Stream<Path> stream =
+                Files.find(path, 1, (file, _) -> file.toString().endsWith("csl"))) {
             for (Path file : stream.map(Path::toAbsolutePath).toList()) {
                 String source;
                 try {
@@ -67,33 +70,38 @@ public class CitationStyleCatalogGenerator {
                     LOGGER.error("Error reading CSL style {}", file, exception);
                     continue;
                 }
-                CSLStyleMetadata.parseStyleInfo(file.toString(), source).ifPresent(metadata -> result.add(new CatalogStyle(file, metadata)));
+                CSLStyleMetadata.parseStyleInfo(file.toString(), source)
+                        .ifPresent(metadata -> result.add(new CatalogStyle(file, metadata)));
             }
         }
         return result;
     }
 
-    private static void generateCatalog(List<CatalogStyle> styles, Path stylesRoot, Path catalogPath) throws IOException {
+    private static void generateCatalog(List<CatalogStyle> styles, Path stylesRoot, Path catalogPath)
+            throws IOException {
         ObjectMapper mapper = new ObjectMapper();
-        List<Map<String, Object>> styleInfoList = styles.stream().map(style -> {
-            CSLStyleMetadata metadata = style.metadata();
-            Map<String, Object> info = new HashMap<>();
-            info.put("path", stylesRoot.toAbsolutePath().relativize(style.path()).toString());
-            info.put("styleId", metadata.styleId());
-            info.put("styleClass", metadata.styleClass());
-            info.put("title", metadata.title());
-            info.put("shortTitle", metadata.shortTitle());
-            info.put("isNumeric", metadata.isNumericStyle());
-            info.put("hasBibliography", metadata.hasBibliography());
-            info.put("hasBibliographySortOrder", metadata.hasBibliographySortOrder());
-            info.put("usesHangingIndent", metadata.usesHangingIndent());
-            return info;
-        }).toList();
+        List<Map<String, Object>> styleInfoList = styles.stream()
+                .map(style -> {
+                    CSLStyleMetadata metadata = style.metadata();
+                    Map<String, Object> info = new HashMap<>();
+                    info.put(
+                            "path",
+                            stylesRoot.toAbsolutePath().relativize(style.path()).toString());
+                    info.put("styleId", metadata.styleId());
+                    info.put("styleClass", metadata.styleClass());
+                    info.put("title", metadata.title());
+                    info.put("shortTitle", metadata.shortTitle());
+                    info.put("isNumeric", metadata.isNumericStyle());
+                    info.put("hasBibliography", metadata.hasBibliography());
+                    info.put("hasBibliographySortOrder", metadata.hasBibliographySortOrder());
+                    info.put("usesHangingIndent", metadata.usesHangingIndent());
+                    return info;
+                })
+                .toList();
         Files.writeString(catalogPath, mapper.writerWithDefaultPrettyPrinter().writeValueAsString(styleInfoList));
         LOGGER.info("Generated citation style catalog with {} styles at {}", styles.size(), catalogPath);
     }
 
     @NullMarked
-    private record CatalogStyle(Path path, CSLStyleMetadata metadata) {
-    }
+    private record CatalogStyle(Path path, CSLStyleMetadata metadata) {}
 }

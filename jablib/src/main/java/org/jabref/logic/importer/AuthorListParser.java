@@ -13,18 +13,16 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
-
 import org.jabref.logic.util.strings.StringUtil;
 import org.jabref.model.entry.Author;
 import org.jabref.model.entry.AuthorList;
-
 import org.jspecify.annotations.NonNull;
 
 public class AuthorListParser {
 
     // Avoid partition where these values are contained
-    private final static Set<String> AVOID_TERMS_IN_LOWER_CASE = Set.of(
-            "jr", "sr", "jnr", "snr", "von", "zu", "van", "der");
+    private static final Set<String> AVOID_TERMS_IN_LOWER_CASE =
+            Set.of("jr", "sr", "jnr", "snr", "von", "zu", "van", "der");
 
     private static final int TOKEN_GROUP_LENGTH = 4; // number of entries for a token
 
@@ -36,8 +34,8 @@ public class AuthorListParser {
     private static final int OFFSET_TOKEN_TERM = 2; // Character -- token terminator (either " " or
     // "-") comma)
     // Constant HashSet containing names of TeX special characters
-    private static final Set<String> TEX_NAMES = Set.of(
-            "aa", "ae", "l", "o", "oe", "i", "AA", "AE", "L", "O", "OE", "j");
+    private static final Set<String> TEX_NAMES =
+            Set.of("aa", "ae", "l", "o", "oe", "i", "AA", "AE", "L", "O", "OE", "j");
 
     private static final Pattern STARTS_WITH_CAPITAL_LETTER_DOT_OR_DASH = Pattern.compile("^[A-Z](\\.[ -]| ?-)");
 
@@ -50,11 +48,14 @@ public class AuthorListParser {
     private static final Pattern COMMA_SEPARATOR = Pattern.compile("\\s*+,\\s*+");
 
     private static final String EXTENDED_NAME_KEY = "[\\p{L}][\\p{L}\\p{N}_-]*";
-    private static final Pattern EXTENDED_NAME_START = Pattern.compile("\\p{javaWhitespace}*\"?" + EXTENDED_NAME_KEY + "\\p{javaWhitespace}*=");
-    private static final Pattern EXTENDED_NAME_IN_LIST = Pattern.compile("(?i)(?:^|;|\\p{javaWhitespace}+and\\p{javaWhitespace}+)" + EXTENDED_NAME_START.pattern());
-    private static final Pattern EXTENDED_NAME_PART = Pattern.compile("(" + EXTENDED_NAME_KEY + ")\\s*=\\s*(.*)", Pattern.DOTALL);
-    private static final Pattern NAME_LIST_OPTION = Pattern.compile(
-            "(?i)(nohashothers|nosortothers|useprefix)\\s*=\\s*(true|false|0|1)(?=\\s+and\\s+)");
+    private static final Pattern EXTENDED_NAME_START =
+            Pattern.compile("\\p{javaWhitespace}*\"?" + EXTENDED_NAME_KEY + "\\p{javaWhitespace}*=");
+    private static final Pattern EXTENDED_NAME_IN_LIST =
+            Pattern.compile("(?i)(?:^|;|\\p{javaWhitespace}+and\\p{javaWhitespace}+)" + EXTENDED_NAME_START.pattern());
+    private static final Pattern EXTENDED_NAME_PART =
+            Pattern.compile("(" + EXTENDED_NAME_KEY + ")\\s*=\\s*(.*)", Pattern.DOTALL);
+    private static final Pattern NAME_LIST_OPTION =
+            Pattern.compile("(?i)(nohashothers|nosortothers|useprefix)\\s*=\\s*(true|false|0|1)(?=\\s+and\\s+)");
     private static final Pattern FINAL_OTHERS = Pattern.compile("(?i)\\p{javaWhitespace}*others$");
     private static final Pattern AND_SEPARATOR = Pattern.compile("(?i)and(?=\\p{javaWhitespace}|$)");
 
@@ -92,7 +93,8 @@ public class AuthorListParser {
                     // Hit separation between last name and firstname --> comma has to be kept
                     stringBuilder.append(',');
                 } else {
-                    // Hit separation between full names (e.g., Ali Babar, M. and Dingsøyr, T.) --> semicolon has to be used
+                    // Hit separation between full names (e.g., Ali Babar, M. and Dingsøyr, T.) --> semicolon has to be
+                    // used
                     // Will be treated correctly by AuthorList.parse(authors);
                     stringBuilder.append(';');
                 }
@@ -101,11 +103,11 @@ public class AuthorListParser {
         return stringBuilder;
     }
 
-    private record SimpleNormalFormResult(String authors, boolean andOthersPresent) {
-    }
+    private record SimpleNormalFormResult(String authors, boolean andOthersPresent) {}
 
     public static boolean containsExtendedName(String listOfNames) {
-        return listOfNames.indexOf('=') >= 0 && EXTENDED_NAME_IN_LIST.matcher(listOfNames).find();
+        return listOfNames.indexOf('=') >= 0
+                && EXTENDED_NAME_IN_LIST.matcher(listOfNames).find();
     }
 
     private static SimpleNormalFormResult getSimpleNormalForm(String listOfNames, boolean containsExtendedSyntax) {
@@ -113,7 +115,8 @@ public class AuthorListParser {
             return new SimpleNormalFormResult(listOfNames.strip(), false);
         }
         listOfNames = listOfNames.replace(" -", "-").trim();
-        if (!listOfNames.contains(",") && (MULTIPLE_SPACE_PATTERN.matcher(listOfNames).find() || listOfNames.contains("\n"))) {
+        if (!listOfNames.contains(",")
+                && (MULTIPLE_SPACE_PATTERN.matcher(listOfNames).find() || listOfNames.contains("\n"))) {
             listOfNames = NEW_LINE_PATTERN.matcher(listOfNames).replaceAll(" and ");
             listOfNames = MULTIPLE_SPACE_PATTERN.matcher(listOfNames).replaceAll(" and ");
         }
@@ -133,7 +136,10 @@ public class AuthorListParser {
             // "Z. Yao, D. S. Weld, et al.": without the "et al." nothing marks the commas as name separators
             String[] names = COMMA_SEPARATOR.split(listOfNames);
             if (!listOfNames.toUpperCase(Locale.ENGLISH).contains(" AND ")
-                    && Arrays.stream(names).allMatch(name -> STARTS_WITH_CAPITAL_LETTER_DOT_OR_DASH.matcher(name).find())) {
+                    && Arrays.stream(names)
+                            .allMatch(name -> STARTS_WITH_CAPITAL_LETTER_DOT_OR_DASH
+                                    .matcher(name)
+                                    .find())) {
                 listOfNames = String.join(" and ", names);
             }
         } else {
@@ -175,11 +181,16 @@ public class AuthorListParser {
 
         // Handle case names in order lastname, firstname and separated by ","
         // E.g., Ali Babar, M., Dingsøyr, T., Lago, P., van der Vliet, H.
-        final boolean authorsContainAND = listOfNames.toUpperCase(Locale.ENGLISH).contains(" AND ");
+        final boolean authorsContainAND =
+                listOfNames.toUpperCase(Locale.ENGLISH).contains(" AND ");
         final boolean authorsContainOpeningBrace = listOfNames.contains("{");
         final boolean authorsContainSemicolon = listOfNames.contains(";");
-        final boolean authorsContainTwoOrMoreCommas = (listOfNames.length() - listOfNames.replace(",", "").length()) >= 2;
-        if (!authorsContainAND && !authorsContainOpeningBrace && !authorsContainSemicolon && authorsContainTwoOrMoreCommas
+        final boolean authorsContainTwoOrMoreCommas =
+                (listOfNames.length() - listOfNames.replace(",", "").length()) >= 2;
+        if (!authorsContainAND
+                && !authorsContainOpeningBrace
+                && !authorsContainSemicolon
+                && authorsContainTwoOrMoreCommas
                 && !containsExtendedSyntax) {
             List<String> arrayNameList = Arrays.asList(listOfNames.split(","));
 
@@ -187,11 +198,12 @@ public class AuthorListParser {
             arrayNameList.replaceAll(String::trim);
 
             // Looking for space between pre- and lastname
-            boolean spaceInAllParts = arrayNameList.stream().filter(name -> name.contains(" "))
-                                                   .count() == arrayNameList.size();
+            boolean spaceInAllParts =
+                    arrayNameList.stream().filter(name -> name.contains(" ")).count() == arrayNameList.size();
 
             // We hit the comma name separator case
-            // Usually the getAsLastFirstNamesWithAnd method would separate them if pre- and lastname are separated with "and"
+            // Usually the getAsLastFirstNamesWithAnd method would separate them if pre- and lastname are separated with
+            // "and"
             // If not, we check if spaces separate pre- and lastname
             if (spaceInAllParts) {
                 listOfNames = listOfNames.replace(",", " and");
@@ -241,10 +253,18 @@ public class AuthorListParser {
         // Parse author by author
         List<Author> authors = new ArrayList<>(5); // 5 seems to be reasonable initial size
         while (tokenStart < original.length()) {
-            if (containsExtendedSyntax && EXTENDED_NAME_START.matcher(original).region(tokenEnd, original.length()).lookingAt()) {
+            if (containsExtendedSyntax
+                    && EXTENDED_NAME_START
+                            .matcher(original)
+                            .region(tokenEnd, original.length())
+                            .lookingAt()) {
                 authors.add(getExtendedAuthor());
-            } else if (containsExtendedSyntax && !authors.isEmpty()
-                    && FINAL_OTHERS.matcher(original).region(tokenEnd, original.length()).matches()) {
+            } else if (containsExtendedSyntax
+                    && !authors.isEmpty()
+                    && FINAL_OTHERS
+                            .matcher(original)
+                            .region(tokenEnd, original.length())
+                            .matches()) {
                 authors.add(Author.OTHERS);
                 break;
             } else {
@@ -289,9 +309,13 @@ public class AuthorListParser {
                     if (character == ',') {
                         addExtendedNamePart(parts, original.substring(partStart, tokenEnd));
                         partStart = tokenEnd + 1;
-                    } else if (character == ';' || ((character == 'a' || character == 'A')
-                            && tokenEnd > nameStart && Character.isWhitespace(original.charAt(tokenEnd - 1))
-                            && separator.region(tokenEnd, original.length()).lookingAt())) {
+                    } else if (character == ';'
+                            || ((character == 'a' || character == 'A')
+                                    && tokenEnd > nameStart
+                                    && Character.isWhitespace(original.charAt(tokenEnd - 1))
+                                    && separator
+                                            .region(tokenEnd, original.length())
+                                            .lookingAt())) {
                         break;
                     }
                 }
@@ -305,12 +329,21 @@ public class AuthorListParser {
         String given = parts.getOrDefault("given", "");
         String givenAbbreviated = parts.getOrDefault("given-i", "");
         if (givenAbbreviated.isEmpty() && !given.isEmpty()) {
-            givenAbbreviated = new AuthorListParser().parse("Placeholder, " + given)
-                                                     .getAuthor(0).getGivenNameAbbreviated().orElse("");
+            givenAbbreviated = new AuthorListParser()
+                    .parse("Placeholder, " + given)
+                    .getAuthor(0)
+                    .getGivenNameAbbreviated()
+                    .orElse("");
         }
 
-        return new Author(given, givenAbbreviated, parts.getOrDefault("prefix", ""),
-                parts.getOrDefault("family", ""), parts.getOrDefault("suffix", ""), parts, sourceName);
+        return new Author(
+                given,
+                givenAbbreviated,
+                parts.getOrDefault("prefix", ""),
+                parts.getOrDefault("family", ""),
+                parts.getOrDefault("suffix", ""),
+                parts,
+                sourceName);
     }
 
     private void addExtendedNamePart(Map<String, String> parts, String part) {
@@ -341,9 +374,13 @@ public class AuthorListParser {
             if (matcher.find()) {
                 String namesBeforeAndString = listOfNames.substring(0, commandAndPos);
                 String[] namesBeforeAnd = namesBeforeAndString.split(", ");
-                if (Arrays.stream(namesBeforeAnd).allMatch(name -> STARTS_WITH_CAPITAL_LETTER_DOT_OR_DASH.matcher(name).find())) {
+                if (Arrays.stream(namesBeforeAnd)
+                        .allMatch(name -> STARTS_WITH_CAPITAL_LETTER_DOT_OR_DASH
+                                .matcher(name)
+                                .find())) {
                     // Format found
-                    listOfNames = Arrays.stream(namesBeforeAnd).collect(Collectors.joining(" and ", "", " and " + lastContainedName));
+                    listOfNames = Arrays.stream(namesBeforeAnd)
+                            .collect(Collectors.joining(" and ", "", " and " + lastContainedName));
                 }
             }
         }
@@ -389,14 +426,17 @@ public class AuthorListParser {
                     }
                     if (vonStart < 0) {
                         if (!tokenCase) {
-                            int previousTermToken = (tokens.size() - TOKEN_GROUP_LENGTH - TOKEN_GROUP_LENGTH) + OFFSET_TOKEN_TERM;
-                            if ((previousTermToken >= 0) && tokens.get(previousTermToken).equals('-')) {
+                            int previousTermToken =
+                                    (tokens.size() - TOKEN_GROUP_LENGTH - TOKEN_GROUP_LENGTH) + OFFSET_TOKEN_TERM;
+                            if ((previousTermToken >= 0)
+                                    && tokens.get(previousTermToken).equals('-')) {
                                 // We are in a first name which contained a hyphen
                                 break;
                             }
 
                             int thisTermToken = previousTermToken + TOKEN_GROUP_LENGTH;
-                            if ((thisTermToken >= 0) && tokens.get(thisTermToken).equals('-')) {
+                            if ((thisTermToken >= 0)
+                                    && tokens.get(thisTermToken).equals('-')) {
                                 // We are in a name which contained a hyphen
                                 break;
                             }
@@ -505,13 +545,20 @@ public class AuthorListParser {
         }
 
         // Third step: do actual splitting, construct Author object
-        String firstPart = firstPartStart < 0 ? null : concatTokens(tokens, firstPartStart, firstPartEnd, OFFSET_TOKEN, false);
-        String firstAbbr = firstPartStart < 0 ? null : concatTokens(tokens, firstPartStart, firstPartEnd, OFFSET_TOKEN_ABBR, true);
+        String firstPart =
+                firstPartStart < 0 ? null : concatTokens(tokens, firstPartStart, firstPartEnd, OFFSET_TOKEN, false);
+        String firstAbbr =
+                firstPartStart < 0 ? null : concatTokens(tokens, firstPartStart, firstPartEnd, OFFSET_TOKEN_ABBR, true);
         String vonPart = vonPartStart < 0 ? null : concatTokens(tokens, vonPartStart, vonPartEnd, OFFSET_TOKEN, false);
-        String lastPart = lastPartStart < 0 ? null : concatTokens(tokens, lastPartStart, lastPartEnd, OFFSET_TOKEN, false);
+        String lastPart =
+                lastPartStart < 0 ? null : concatTokens(tokens, lastPartStart, lastPartEnd, OFFSET_TOKEN, false);
         String jrPart = jrPartStart < 0 ? null : concatTokens(tokens, jrPartStart, jrPartEnd, OFFSET_TOKEN, false);
 
-        if ((commaFirst < 0) && (firstPart != null) && (lastPart != null) && lastPart.equals(lastPart.toUpperCase(Locale.ROOT)) && (lastPart.length() < 5)
+        if ((commaFirst < 0)
+                && (firstPart != null)
+                && (lastPart != null)
+                && lastPart.equals(lastPart.toUpperCase(Locale.ROOT))
+                && (lastPart.length() < 5)
                 && (Character.UnicodeScript.of(lastPart.charAt(0)) != Character.UnicodeScript.HAN)) {
             // In case there is NO comma (e.g., Obama B) AND
             // the last part is a small string in complete upper case,
@@ -527,8 +574,10 @@ public class AuthorListParser {
     /// Concatenates list of tokens from 'tokens' Vector. Tokens are separated by spaces or dashes, depending on stored
     /// in 'tokens'. Callers always ensure that start < end; thus, there exists at least one token to be concatenated.
     ///
-    /// @param start    index of the first token to be concatenated in 'tokens' Vector (always divisible by TOKEN_GROUP_LENGTH).
-    /// @param end      index of the first token not to be concatenated in 'tokens' Vector (always divisible by TOKEN_GROUP_LENGTH).
+    /// @param start    index of the first token to be concatenated in 'tokens' Vector (always divisible by
+    /// TOKEN_GROUP_LENGTH).
+    /// @param end      index of the first token not to be concatenated in 'tokens' Vector (always divisible by
+    /// TOKEN_GROUP_LENGTH).
     /// @param offset   offset within token group (used to request concatenation of either full tokens or abbreviation).
     /// @param dotAfter `true`` -- add period after each token, `false` do not add.
     /// @return the result of concatenation.

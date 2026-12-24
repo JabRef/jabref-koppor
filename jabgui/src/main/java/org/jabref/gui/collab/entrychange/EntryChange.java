@@ -7,7 +7,6 @@ import org.jabref.model.database.BibDatabaseContext;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.undo.CompoundEdit;
 import org.jabref.model.undo.UndoableReplaceEntry;
-
 import org.jspecify.annotations.Nullable;
 
 public final class EntryChange extends DatabaseChange {
@@ -15,19 +14,29 @@ public final class EntryChange extends DatabaseChange {
     private final BibEntry newEntry;
     private final BibEntry oldEntrySnapshot;
 
-    public EntryChange(BibEntry oldEntry, BibEntry newEntry, BibDatabaseContext databaseContext, DatabaseChangeResolverFactory databaseChangeResolverFactory) {
+    public EntryChange(
+            BibEntry oldEntry,
+            BibEntry newEntry,
+            BibDatabaseContext databaseContext,
+            DatabaseChangeResolverFactory databaseChangeResolverFactory) {
         this(oldEntry, new BibEntry(oldEntry), newEntry, databaseContext, databaseChangeResolverFactory);
     }
 
     /// @param oldEntrySnapshot the content of the old entry the user decides on. The entry itself can change until the
     ///                         replacement is applied, for example by an edit pulled from a shared database.
-    EntryChange(BibEntry oldEntry, BibEntry oldEntrySnapshot, BibEntry newEntry, BibDatabaseContext databaseContext, @Nullable DatabaseChangeResolverFactory databaseChangeResolverFactory) {
+    EntryChange(
+            BibEntry oldEntry,
+            BibEntry oldEntrySnapshot,
+            BibEntry newEntry,
+            BibDatabaseContext databaseContext,
+            @Nullable DatabaseChangeResolverFactory databaseChangeResolverFactory) {
         super(databaseContext, databaseChangeResolverFactory);
         this.oldEntry = oldEntry;
         this.oldEntrySnapshot = oldEntrySnapshot;
         this.newEntry = newEntry;
-        setChangeName(oldEntry.getCitationKey().map(key -> Localization.lang("Modified entry '%0'", key))
-                              .orElse(Localization.lang("Modified entry")));
+        setChangeName(oldEntry.getCitationKey()
+                .map(key -> Localization.lang("Modified entry '%0'", key))
+                .orElse(Localization.lang("Modified entry")));
     }
 
     public EntryChange(BibEntry oldEntry, BibEntry newEntry, BibDatabaseContext databaseContext) {

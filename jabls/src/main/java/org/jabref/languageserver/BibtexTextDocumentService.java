@@ -1,15 +1,10 @@
 package org.jabref.languageserver;
 
+import com.google.gson.JsonArray;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
-
-import org.jabref.languageserver.util.LspDiagnosticHandler;
-import org.jabref.languageserver.util.LspLinkHandler;
-import org.jabref.logic.remote.server.RemoteMessageHandler;
-
-import com.google.gson.JsonArray;
 import org.eclipse.lsp4j.CompletionItem;
 import org.eclipse.lsp4j.CompletionList;
 import org.eclipse.lsp4j.CompletionParams;
@@ -30,6 +25,9 @@ import org.eclipse.lsp4j.VersionedTextDocumentIdentifier;
 import org.eclipse.lsp4j.jsonrpc.messages.Either;
 import org.eclipse.lsp4j.services.LanguageClient;
 import org.eclipse.lsp4j.services.TextDocumentService;
+import org.jabref.languageserver.util.LspDiagnosticHandler;
+import org.jabref.languageserver.util.LspLinkHandler;
+import org.jabref.logic.remote.server.RemoteMessageHandler;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -47,7 +45,11 @@ public class BibtexTextDocumentService implements TextDocumentService {
     private final Map<String, String> contentCache;
     private LanguageClient client;
 
-    public BibtexTextDocumentService(@NonNull RemoteMessageHandler messageHandler, @NonNull LspClientHandler clientHandler, @NonNull LspDiagnosticHandler diagnosticHandler, @NonNull LspLinkHandler linkHandler) {
+    public BibtexTextDocumentService(
+            @NonNull RemoteMessageHandler messageHandler,
+            @NonNull LspClientHandler clientHandler,
+            @NonNull LspDiagnosticHandler diagnosticHandler,
+            @NonNull LspLinkHandler linkHandler) {
         this.clientHandler = clientHandler;
         this.diagnosticHandler = diagnosticHandler;
         this.linkHandler = linkHandler;
@@ -67,7 +69,8 @@ public class BibtexTextDocumentService implements TextDocumentService {
         fileUriToLanguageId.putIfAbsent(textDocument.getUri(), textDocument.getLanguageId());
 
         if ("bibtex".equals(textDocument.getLanguageId())) {
-            diagnosticHandler.computeAndPublishDiagnostics(client, textDocument.getUri(), textDocument.getText(), textDocument.getVersion());
+            diagnosticHandler.computeAndPublishDiagnostics(
+                    client, textDocument.getUri(), textDocument.getText(), textDocument.getVersion());
         } else if ("markdown".equals(textDocument.getLanguageId())) {
             linkHandler.loadBibliographiesFromFrontMatter(textDocument.getUri(), textDocument.getText());
         }
@@ -77,12 +80,14 @@ public class BibtexTextDocumentService implements TextDocumentService {
     @Override
     public void didChange(DidChangeTextDocumentParams params) {
         VersionedTextDocumentIdentifier textDocument = params.getTextDocument();
-        TextDocumentContentChangeEvent contentChange = params.getContentChanges().getFirst();
+        TextDocumentContentChangeEvent contentChange =
+                params.getContentChanges().getFirst();
         LOGGER.debug("didChange {}", textDocument.getUri());
         String languageId = fileUriToLanguageId.get(textDocument.getUri());
 
         if ("bibtex".equalsIgnoreCase(languageId)) {
-            diagnosticHandler.computeAndPublishDiagnostics(client, textDocument.getUri(), contentChange.getText(), textDocument.getVersion());
+            diagnosticHandler.computeAndPublishDiagnostics(
+                    client, textDocument.getUri(), contentChange.getText(), textDocument.getVersion());
         }
         contentCache.put(textDocument.getUri(), contentChange.getText());
     }
@@ -108,14 +113,17 @@ public class BibtexTextDocumentService implements TextDocumentService {
         if (!fileUriToLanguageId.containsKey(fileUri)) {
             return CompletableFuture.completedFuture(null);
         }
-        return linkHandler.provideHover(fileUriToLanguageId.get(fileUri), contentCache.get(fileUri), params.getPosition());
+        return linkHandler.provideHover(
+                fileUriToLanguageId.get(fileUri), contentCache.get(fileUri), params.getPosition());
     }
 
     @Override
-    public CompletableFuture<Either<List<? extends Location>, List<? extends LocationLink>>> definition(DefinitionParams params) {
+    public CompletableFuture<Either<List<? extends Location>, List<? extends LocationLink>>> definition(
+            DefinitionParams params) {
         if (fileUriToLanguageId.containsKey(params.getTextDocument().getUri())) {
             String fileUri = params.getTextDocument().getUri();
-            return linkHandler.provideDefinition(fileUriToLanguageId.get(fileUri), fileUri, contentCache.get(fileUri), params.getPosition());
+            return linkHandler.provideDefinition(
+                    fileUriToLanguageId.get(fileUri), fileUri, contentCache.get(fileUri), params.getPosition());
         }
         return CompletableFuture.completedFuture(Either.forLeft(List.of()));
     }
@@ -132,7 +140,9 @@ public class BibtexTextDocumentService implements TextDocumentService {
             return CompletableFuture.completedFuture(null);
         }
         if (params.getData() instanceof JsonArray data) {
-            messageHandler.handleCommandLineArguments(new String[] {data.asList().getFirst().getAsString(), data.asList().getLast().getAsString()});
+            messageHandler.handleCommandLineArguments(new String[] {
+                data.asList().getFirst().getAsString(), data.asList().getLast().getAsString()
+            });
         }
         return CompletableFuture.completedFuture(null);
     }

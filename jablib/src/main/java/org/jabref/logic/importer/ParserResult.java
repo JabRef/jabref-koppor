@@ -1,5 +1,7 @@
 package org.jabref.logic.importer;
 
+import com.google.common.collect.Multimap;
+import com.google.common.collect.MultimapBuilder;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -9,7 +11,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-
 import org.jabref.model.database.BibDatabase;
 import org.jabref.model.database.BibDatabaseContext;
 import org.jabref.model.database.BibDatabases;
@@ -18,9 +19,6 @@ import org.jabref.model.entry.BibEntryType;
 import org.jabref.model.entry.field.Field;
 import org.jabref.model.entry.field.InternalField;
 import org.jabref.model.metadata.MetaData;
-
-import com.google.common.collect.Multimap;
-import com.google.common.collect.MultimapBuilder;
 import org.jspecify.annotations.NonNull;
 
 public class ParserResult {
@@ -31,7 +29,9 @@ public class ParserResult {
     /// up by its context: a change recorded while the library is still loading (e.g., an accepted backup change) has
     /// to land in the journal of the tab that later shows the library.
     /// [impl->req~jabgui.autosaveandbackup.accepted-backup-changes-undoable~1]
-    @NonNull private BibDatabaseContext databaseContext;
+    @NonNull
+    private BibDatabaseContext databaseContext;
+
     private boolean invalid;
     private boolean changedOnMigration = false;
 
@@ -50,9 +50,8 @@ public class ParserResult {
         this(database, new MetaData(), new HashSet<>());
     }
 
-    public ParserResult(@NonNull BibDatabase database,
-                        @NonNull MetaData metaData,
-                        @NonNull Set<BibEntryType> entryTypes) {
+    public ParserResult(
+            @NonNull BibDatabase database, @NonNull MetaData metaData, @NonNull Set<BibEntryType> entryTypes) {
         this.databaseContext = new BibDatabaseContext(database, metaData);
         this.entryTypes = entryTypes;
         this.warnings = MultimapBuilder.hashKeys().hashSetValues().build();
@@ -88,7 +87,10 @@ public class ParserResult {
     /// A context cannot exchange its metadata, so this starts a new context. Meant for the parser, which sets the
     /// metadata before anyone asks for the context.
     public void setMetaData(MetaData md) {
-        databaseContext = new BibDatabaseContext(databaseContext.getDatabase(), md, databaseContext.getDatabasePath().orElse(null));
+        databaseContext = new BibDatabaseContext(
+                databaseContext.getDatabase(),
+                md,
+                databaseContext.getDatabasePath().orElse(null));
     }
 
     @NonNull
@@ -153,10 +155,10 @@ public class ParserResult {
     }
 
     public boolean isEmpty() {
-        return !this.getDatabase().hasEntries() &&
-                this.getDatabase().hasNoStrings() &&
-                this.getDatabase().getPreamble().isEmpty() &&
-                this.getMetaData().isEmpty();
+        return !this.getDatabase().hasEntries()
+                && this.getDatabase().hasNoStrings()
+                && this.getDatabase().getPreamble().isEmpty()
+                && this.getMetaData().isEmpty();
     }
 
     public boolean getChangedOnMigration() {
@@ -175,11 +177,7 @@ public class ParserResult {
         return articleRanges;
     }
 
-    public record Range(
-            int startLine,
-            int startColumn,
-            int endLine,
-            int endColumn) {
+    public record Range(int startLine, int startColumn, int endLine, int endColumn) {
         public static final Range NULL_RANGE = new Range(0, 0, 0, 0);
 
         public Range(int startLine, int startColumn) {
@@ -187,7 +185,8 @@ public class ParserResult {
         }
     }
 
-    /// Returns a `Range` indicating that a complete entry is hit. We use the line of the key. No key is found, the complete entry range is used.
+    /// Returns a `Range` indicating that a complete entry is hit. We use the line of the key. No key is found, the
+    /// complete entry range is used.
     public Range getFieldRange(BibEntry entry, Field field) {
         Map<Field, Range> rangeMap = fieldRanges.getOrDefault(entry, Map.of());
 
@@ -196,17 +195,17 @@ public class ParserResult {
             return range;
         }
 
-        return field.getAlias()
-                    .map(rangeMap::get)
-                    .orElseGet(() -> getCompleteEntryIndicator(entry));
+        return field.getAlias().map(rangeMap::get).orElseGet(() -> getCompleteEntryIndicator(entry));
     }
 
-    /// Returns a `Range` indicating that a complete entry is hit. We use the line of the key. No key is found, the complete entry range is used.
+    /// Returns a `Range` indicating that a complete entry is hit. We use the line of the key. No key is found, the
+    /// complete entry range is used.
     public Range getCompleteEntryIndicator(BibEntry entry) {
         Map<Field, Range> rangeMap = fieldRanges.getOrDefault(entry, Map.of());
         Range range = rangeMap.get(InternalField.KEY_FIELD);
         if (range != null) {
-            // this ensures that the line is highlighted from the beginning of the entry so it highlights "@Article{key," (but only if on the same line) and not just the citation key
+            // this ensures that the line is highlighted from the beginning of the entry so it highlights
+            // "@Article{key," (but only if on the same line) and not just the citation key
             return new Range(range.startLine(), 0, range.endLine(), range.endColumn());
         }
 

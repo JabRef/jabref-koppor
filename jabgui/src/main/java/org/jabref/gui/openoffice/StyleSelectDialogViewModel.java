@@ -8,7 +8,6 @@ import java.util.Optional;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import java.util.regex.Pattern;
-
 import javafx.beans.property.ListProperty;
 import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.SimpleListProperty;
@@ -18,7 +17,6 @@ import javafx.collections.ObservableList;
 import javafx.collections.transformation.FilteredList;
 import javafx.scene.control.Tab;
 import javafx.stage.Window;
-
 import org.jabref.gui.DialogService;
 import org.jabref.gui.desktop.os.NativeDesktop;
 import org.jabref.gui.externalfiletype.ExternalFileType;
@@ -45,7 +43,6 @@ import org.jabref.logic.util.StandardFileType;
 import org.jabref.logic.util.TaskExecutor;
 import org.jabref.model.database.BibDatabaseContext;
 import org.jabref.model.entry.BibEntryTypesManager;
-
 import org.jspecify.annotations.Nullable;
 
 public class StyleSelectDialogViewModel {
@@ -67,26 +64,32 @@ public class StyleSelectDialogViewModel {
 
     private final ObjectProperty<Tab> selectedTab = new SimpleObjectProperty<>();
 
-    private final ListProperty<JStyleSelectViewModel> jStyles = new SimpleListProperty<>(FXCollections.observableArrayList());
+    private final ListProperty<JStyleSelectViewModel> jStyles =
+            new SimpleListProperty<>(FXCollections.observableArrayList());
     private final ObjectProperty<@Nullable JStyleSelectViewModel> selectedJStyle = new SimpleObjectProperty<>();
 
-    private final ListProperty<BstStyleSelectViewModel> bstStyles = new SimpleListProperty<>(FXCollections.observableArrayList());
+    private final ListProperty<BstStyleSelectViewModel> bstStyles =
+            new SimpleListProperty<>(FXCollections.observableArrayList());
     private final ObjectProperty<@Nullable BstStyleSelectViewModel> selectedBstStyle = new SimpleObjectProperty<>();
-    private final ObjectProperty<BstCitationFormat> bstCitationFormat = new SimpleObjectProperty<>(BstCitationFormat.NUMERIC);
+    private final ObjectProperty<BstCitationFormat> bstCitationFormat =
+            new SimpleObjectProperty<>(BstCitationFormat.NUMERIC);
 
     private final ObservableList<CitationStylePreviewLayout> availableCslLayouts = FXCollections.observableArrayList();
-    private final ObjectProperty<@Nullable CitationStylePreviewLayout> selectedCslLayoutProperty = new SimpleObjectProperty<>();
-    private final FilteredList<CitationStylePreviewLayout> filteredAvailableCslLayouts = new FilteredList<>(availableCslLayouts);
+    private final ObjectProperty<@Nullable CitationStylePreviewLayout> selectedCslLayoutProperty =
+            new SimpleObjectProperty<>();
+    private final FilteredList<CitationStylePreviewLayout> filteredAvailableCslLayouts =
+            new FilteredList<>(availableCslLayouts);
 
-    public StyleSelectDialogViewModel(DialogService dialogService,
-                                      CSLStyleLoader cslStyleLoader,
-                                      JStyleLoader jStyleLoader,
-                                      BstStyleLoader bstStyleLoader,
-                                      GuiPreferences preferences,
-                                      JournalAbbreviationRepository journalAbbreviationRepository,
-                                      TaskExecutor taskExecutor,
-                                      BibEntryTypesManager bibEntryTypesManager,
-                                      NativeDesktop nativeDesktop) {
+    public StyleSelectDialogViewModel(
+            DialogService dialogService,
+            CSLStyleLoader cslStyleLoader,
+            JStyleLoader jStyleLoader,
+            BstStyleLoader bstStyleLoader,
+            GuiPreferences preferences,
+            JournalAbbreviationRepository journalAbbreviationRepository,
+            TaskExecutor taskExecutor,
+            BibEntryTypesManager bibEntryTypesManager,
+            NativeDesktop nativeDesktop) {
         this.dialogService = dialogService;
         this.nativeDesktop = nativeDesktop;
 
@@ -107,23 +110,32 @@ public class StyleSelectDialogViewModel {
 
         OOStyle currentStyle = openOfficePreferences.getCurrentStyle();
 
-        jStyles.stream().filter(viewModel -> viewModel.getJStyle().equals(currentStyle)).findFirst()
-               .or(() -> jStyles.stream().findFirst()).ifPresent(selectedJStyle::setValue);
-        bstStyles.stream().filter(viewModel -> viewModel.getBstStyle().equals(currentStyle)).findFirst()
-                 .or(() -> bstStyles.stream().findFirst()).ifPresent(selectedBstStyle::setValue);
+        jStyles.stream()
+                .filter(viewModel -> viewModel.getJStyle().equals(currentStyle))
+                .findFirst()
+                .or(() -> jStyles.stream().findFirst())
+                .ifPresent(selectedJStyle::setValue);
+        bstStyles.stream()
+                .filter(viewModel -> viewModel.getBstStyle().equals(currentStyle))
+                .findFirst()
+                .or(() -> bstStyles.stream().findFirst())
+                .ifPresent(selectedBstStyle::setValue);
 
         BackgroundTask.wrap(CSLStyleLoader::getStyles)
-                      .onSuccess(styles -> {
-                          List<CitationStylePreviewLayout> layouts = styles.stream()
-                                                                           .map(style -> new CitationStylePreviewLayout(style, bibEntryTypesManager))
-                                                                           .toList();
-                          availableCslLayouts.setAll(layouts);
+                .onSuccess(styles -> {
+                    List<CitationStylePreviewLayout> layouts = styles.stream()
+                            .map(style -> new CitationStylePreviewLayout(style, bibEntryTypesManager))
+                            .toList();
+                    availableCslLayouts.setAll(layouts);
 
-                          availableCslLayouts.stream().filter(layout -> layout.citationStyle().equals(currentStyle)).findFirst()
-                                             .or(() -> availableCslLayouts.stream().findFirst()).ifPresent(selectedCslLayoutProperty::set);
-                      })
-                      .onFailure(ex -> dialogService.showErrorDialogAndWait("Error discovering citation styles", ex))
-                      .executeWith(taskExecutor);
+                    availableCslLayouts.stream()
+                            .filter(layout -> layout.citationStyle().equals(currentStyle))
+                            .findFirst()
+                            .or(() -> availableCslLayouts.stream().findFirst())
+                            .ifPresent(selectedCslLayoutProperty::set);
+                })
+                .onFailure(ex -> dialogService.showErrorDialogAndWait("Error discovering citation styles", ex))
+                .executeWith(taskExecutor);
     }
 
     // region - general methods
@@ -178,8 +190,12 @@ public class StyleSelectDialogViewModel {
         return dialogService.showFileOpenDialog(fileDialogConfiguration, owner).map(Path::toAbsolutePath);
     }
 
-    private <T> void deleteStyle(OOStyle style, BooleanSupplier removeFromLoader, ObservableList<T> rows,
-                                 ObjectProperty<@Nullable T> selection, Function<T, OOStyle> toStyle) {
+    private <T> void deleteStyle(
+            OOStyle style,
+            BooleanSupplier removeFromLoader,
+            ObservableList<T> rows,
+            ObjectProperty<@Nullable T> selection,
+            Function<T, OOStyle> toStyle) {
         if (style.isInternalStyle() || rows.stream().noneMatch(row -> style.equals(toStyle.apply(row)))) {
             return;
         }
@@ -200,7 +216,8 @@ public class StyleSelectDialogViewModel {
             return;
         }
 
-        Optional<T> replacement = rows.stream().filter(row -> !style.equals(toStyle.apply(row))).findFirst();
+        Optional<T> replacement =
+                rows.stream().filter(row -> !style.equals(toStyle.apply(row))).findFirst();
         @Nullable T replacementRow = replacement.orElse(null);
         // Change selection before removing rows so table listeners cannot restore the deleted row.
         Optional.ofNullable(selection.get())
@@ -232,77 +249,82 @@ public class StyleSelectDialogViewModel {
 
     public static boolean matchStyleSearch(String styleName, String searchTerm) {
         // [impl->req~ux.text-filtering.case-insensitive-separators~1]
-        List<String> searchTerms = STYLE_SEARCH_SEPARATORS.splitAsStream(searchTerm.toLowerCase(Locale.ROOT))
-                                                          .filter(term -> !term.isBlank())
-                                                          .toList();
+        List<String> searchTerms = STYLE_SEARCH_SEPARATORS
+                .splitAsStream(searchTerm.toLowerCase(Locale.ROOT))
+                .filter(term -> !term.isBlank())
+                .toList();
 
         if (searchTerms.isEmpty()) {
             return true;
         }
 
-        String searchableStyleName = STYLE_SEARCH_SEPARATORS.matcher(styleName.toLowerCase(Locale.ROOT))
-                                                            .replaceAll(" ")
-                                                            .trim();
+        String searchableStyleName = STYLE_SEARCH_SEPARATORS
+                .matcher(styleName.toLowerCase(Locale.ROOT))
+                .replaceAll(" ")
+                .trim();
         return searchTerms.stream().allMatch(searchableStyleName::contains);
     }
 
     /// Handles importing a custom CSL style file
     public void addCslStyleFile(Window owner) {
-        selectStyleFile(StandardFileType.CITATION_STYLE, owner).map(Path::toString).ifPresent(stylePath -> {
-            // Create a citation style
-            Optional<CitationStyle> citationStyleToAddOptional = CSLStyleUtils.createCitationStyleFromFile(stylePath);
+        selectStyleFile(StandardFileType.CITATION_STYLE, owner)
+                .map(Path::toString)
+                .ifPresent(stylePath -> {
+                    // Create a citation style
+                    Optional<CitationStyle> citationStyleToAddOptional =
+                            CSLStyleUtils.createCitationStyleFromFile(stylePath);
 
-            // Check if citation style is valid
-            if (citationStyleToAddOptional.isEmpty()) {
-                dialogService.showErrorDialogAndWait(
-                        Localization.lang("Invalid style selected"),
-                        Localization.lang("You must select a valid CSL style file.")
-                );
-                return;
-            }
+                    // Check if citation style is valid
+                    if (citationStyleToAddOptional.isEmpty()) {
+                        dialogService.showErrorDialogAndWait(
+                                Localization.lang("Invalid style selected"),
+                                Localization.lang("You must select a valid CSL style file."));
+                        return;
+                    }
 
-            CitationStyle citationStyleToAdd = citationStyleToAddOptional.get();
+                    CitationStyle citationStyleToAdd = citationStyleToAddOptional.get();
 
-            if (!cslStyleLoader.addExternalStyle(citationStyleToAdd)) {
-                dialogService.showInformationDialogAndWait(
-                        Localization.lang("Style already available"),
-                        Localization.lang("The selected CSL style is already available in the list.")
-                );
-                return;
-            }
+                    if (!cslStyleLoader.addExternalStyle(citationStyleToAdd)) {
+                        dialogService.showInformationDialogAndWait(
+                                Localization.lang("Style already available"),
+                                Localization.lang("The selected CSL style is already available in the list."));
+                        return;
+                    }
 
-            List<CitationStyle> allStyles = CSLStyleLoader.getStyles();
-            List<CitationStylePreviewLayout> updatedLayouts = allStyles.stream()
-                                                                       .map(style -> new CitationStylePreviewLayout(style, bibEntryTypesManager))
-                                                                       .toList();
+                    List<CitationStyle> allStyles = CSLStyleLoader.getStyles();
+                    List<CitationStylePreviewLayout> updatedLayouts = allStyles.stream()
+                            .map(style -> new CitationStylePreviewLayout(style, bibEntryTypesManager))
+                            .toList();
 
-            Optional<CitationStylePreviewLayout> newLayoutOptional = updatedLayouts.stream()
-                                                                                   .filter(layout -> layout.getFilePath().equals(stylePath))
-                                                                                   .findFirst();
+                    Optional<CitationStylePreviewLayout> newLayoutOptional = updatedLayouts.stream()
+                            .filter(layout -> layout.getFilePath().equals(stylePath))
+                            .findFirst();
 
-            if (newLayoutOptional.isPresent()) {
-                CitationStylePreviewLayout newLayout = newLayoutOptional.get();
-                selectedCslLayoutProperty.set(newLayout);
-                availableCslLayouts.setAll(updatedLayouts);
+                    if (newLayoutOptional.isPresent()) {
+                        CitationStylePreviewLayout newLayout = newLayoutOptional.get();
+                        selectedCslLayoutProperty.set(newLayout);
+                        availableCslLayouts.setAll(updatedLayouts);
 
-                openOfficePreferences.setCurrentStyle(citationStyleToAdd);
+                        openOfficePreferences.setCurrentStyle(citationStyleToAdd);
 
-                dialogService.showInformationDialogAndWait(
-                        Localization.lang("Style added"),
-                        Localization.lang("The CSL style has been added successfully.")
-                );
-            } else {
-                dialogService.showErrorDialogAndWait(
-                        Localization.lang("Style not found"),
-                        Localization.lang("The CSL style was added but could not be found in the list.")
-                );
-            }
-        });
+                        dialogService.showInformationDialogAndWait(
+                                Localization.lang("Style added"),
+                                Localization.lang("The CSL style has been added successfully."));
+                    } else {
+                        dialogService.showErrorDialogAndWait(
+                                Localization.lang("Style not found"),
+                                Localization.lang("The CSL style was added but could not be found in the list."));
+                    }
+                });
     }
 
     public void deleteCslStyle(CitationStyle style) {
-        deleteStyle(style, () -> cslStyleLoader.removeStyle(style), availableCslLayouts,
-                selectedCslLayoutProperty, CitationStylePreviewLayout::citationStyle);
+        deleteStyle(
+                style,
+                () -> cslStyleLoader.removeStyle(style),
+                availableCslLayouts,
+                selectedCslLayoutProperty,
+                CitationStylePreviewLayout::citationStyle);
     }
 
     // endregion
@@ -323,8 +345,8 @@ public class StyleSelectDialogViewModel {
 
     public List<BstStyleSelectViewModel> loadBstStyles() {
         return bstStyleLoader.getStyles().stream()
-                             .map(BstStyleSelectViewModel::new)
-                             .toList();
+                .map(BstStyleSelectViewModel::new)
+                .toList();
     }
 
     public void addBstStyleFile(Window owner) {
@@ -333,8 +355,7 @@ public class StyleSelectDialogViewModel {
             if (loadedStyle.isEmpty()) {
                 dialogService.showErrorDialogAndWait(
                         Localization.lang("Invalid style selected"),
-                        Localization.lang("You must select a valid .bst style file.")
-                );
+                        Localization.lang("You must select a valid .bst style file."));
                 return;
             }
 
@@ -342,8 +363,9 @@ public class StyleSelectDialogViewModel {
             if (!bstStyleLoader.addExternalStyle(bstStyleToAdd)) {
                 dialogService.showErrorDialogAndWait(
                         Localization.lang("Style already available"),
-                        Localization.lang("A style with the same filename already exists. If it is a different style, please rename and import.")
-                );
+                        Localization.lang(
+                                "A style with the same filename already exists. If it is a different style, please"
+                                        + " rename and import."));
                 return;
             }
 
@@ -355,8 +377,12 @@ public class StyleSelectDialogViewModel {
     }
 
     public void deleteBstStyle(BstStyle style) {
-        deleteStyle(style, () -> bstStyleLoader.removeStyle(style), bstStyles,
-                selectedBstStyle, BstStyleSelectViewModel::getBstStyle);
+        deleteStyle(
+                style,
+                () -> bstStyleLoader.removeStyle(style),
+                bstStyles,
+                selectedBstStyle,
+                BstStyleSelectViewModel::getBstStyle);
     }
 
     // endregion
@@ -381,9 +407,9 @@ public class StyleSelectDialogViewModel {
 
     private JStyleSelectViewModel getJStyleOrDefault(String stylePath) {
         return jStyles.stream()
-                      .filter(style -> style.getStylePath().equals(stylePath))
-                      .findFirst()
-                      .orElse(jStyles.getFirst());
+                .filter(style -> style.getStylePath().equals(stylePath))
+                .findFirst()
+                .orElse(jStyles.getFirst());
     }
 
     public void addJStyleFile(Window owner) {
@@ -392,7 +418,11 @@ public class StyleSelectDialogViewModel {
                 jStyles.setAll(loadJStyles());
                 selectedJStyle.setValue(getJStyleOrDefault(stylePath.toString()));
             } else {
-                dialogService.showErrorDialogAndWait(Localization.lang("Invalid style selected"), Localization.lang("You must select a valid style file. Your style is probably missing a line for the type \"default\"."));
+                dialogService.showErrorDialogAndWait(
+                        Localization.lang("Invalid style selected"),
+                        Localization.lang(
+                                "You must select a valid style file. Your style is probably missing a line for the"
+                                        + " type \"default\"."));
             }
         });
     }
@@ -407,7 +437,8 @@ public class StyleSelectDialogViewModel {
 
     public void editJStyle() {
         JStyle jStyle = selectedJStyle.getValue().getJStyle();
-        Optional<ExternalFileType> type = ExternalFileTypes.getExternalFileTypeByExt("jstyle", externalApplicationsPreferences);
+        Optional<ExternalFileType> type =
+                ExternalFileTypes.getExternalFileTypeByExt("jstyle", externalApplicationsPreferences);
         try {
             nativeDesktop.openExternalFileAnyFormat(new BibDatabaseContext(), jStyle.getPath(), type);
         } catch (IOException e) {
@@ -416,8 +447,12 @@ public class StyleSelectDialogViewModel {
     }
 
     public void deleteJStyle(JStyle style) {
-        deleteStyle(style, () -> jStyleLoader.removeStyle(style), jStyles,
-                selectedJStyle, JStyleSelectViewModel::getJStyle);
+        deleteStyle(
+                style,
+                () -> jStyleLoader.removeStyle(style),
+                jStyles,
+                selectedJStyle,
+                JStyleSelectViewModel::getJStyle);
     }
 
     // endregion

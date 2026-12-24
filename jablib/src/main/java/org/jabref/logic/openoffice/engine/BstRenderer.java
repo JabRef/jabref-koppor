@@ -8,7 +8,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.StringJoiner;
-
+import org.apache.commons.text.StringEscapeUtils;
 import org.jabref.logic.bst.BstVM;
 import org.jabref.logic.bst.BstVMException;
 import org.jabref.logic.cleanup.ConvertToBibtexCleanup;
@@ -26,8 +26,6 @@ import org.jabref.model.openoffice.style.CitationGroup;
 import org.jabref.model.openoffice.style.CitationGroupId;
 import org.jabref.model.openoffice.style.CitationLookupResult;
 import org.jabref.model.openoffice.style.CitationType;
-
-import org.apache.commons.text.StringEscapeUtils;
 import org.jspecify.annotations.NullMarked;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -60,7 +58,8 @@ public final class BstRenderer implements CitationRenderer {
 
     @Override
     public StyleCapabilities capabilities() {
-        return new StyleCapabilities(Set.of(CitationType.AUTHORYEAR_PAR, CitationType.AUTHORYEAR_INTEXT), true, false, false);
+        return new StyleCapabilities(
+                Set.of(CitationType.AUTHORYEAR_PAR, CitationType.AUTHORYEAR_INTEXT), true, false, false);
     }
 
     @Override
@@ -69,11 +68,15 @@ public final class BstRenderer implements CitationRenderer {
         try {
             Map<String, BibItem> byKey = new LinkedHashMap<>();
             Map<String, Integer> numbers = Map.of();
-            if (request.options().includeBibliography() || request.options().bstCitationFormat() != BstCitationFormat.AUTHOR_YEAR) {
+            if (request.options().includeBibliography()
+                    || request.options().bstCitationFormat() != BstCitationFormat.AUTHOR_YEAR) {
                 List<BibEntry> entries = data.flattenedEntries();
                 ConvertToBibtexCleanup cleanup = new ConvertToBibtexCleanup();
                 entries.forEach(cleanup::cleanup);
-                List<BibItem> items = entries.isEmpty() ? List.of() : BstCitationFormatter.parseBibliography(new BstVM(style.getSource()).render(entries, new BibDatabase(entries)));
+                List<BibItem> items = entries.isEmpty()
+                        ? List.of()
+                        : BstCitationFormatter.parseBibliography(
+                                new BstVM(style.getSource()).render(entries, new BibDatabase(entries)));
                 items.forEach(item -> byKey.putIfAbsent(item.key(), item));
                 for (String key : data.resolvedKeys()) {
                     if (!byKey.containsKey(key)) {
@@ -83,8 +86,10 @@ public final class BstRenderer implements CitationRenderer {
                         label(byKey.get(key));
                     }
                 }
-                List<String> order = style.hasSortCommand() || request.options().bstCitationFormat() != BstCitationFormat.NUMERIC
-                                     ? items.stream().map(BibItem::key).toList() : List.of();
+                List<String> order =
+                        style.hasSortCommand() || request.options().bstCitationFormat() != BstCitationFormat.NUMERIC
+                                ? items.stream().map(BibItem::key).toList()
+                                : List.of();
                 numbers = CitationNumbering.bibliographyOrder(data.resolvedKeys(), order);
             }
             Map<String, String> labels = new LinkedHashMap<>();
@@ -93,33 +98,30 @@ public final class BstRenderer implements CitationRenderer {
             }
             Map<CitationGroupId, OOText> markers = new LinkedHashMap<>();
             for (CitationGroup group : request.groupsInDocumentOrder()) {
-                List<String> keys = group.citationsInStorageOrder.stream().map(Citation::getCitationKey).toList();
+                List<String> keys = group.citationsInStorageOrder.stream()
+                        .map(Citation::getCitationKey)
+                        .toList();
                 String text = group.citationType == CitationType.AUTHORYEAR_INTEXT
-                              ? inText(keys, request.options().bstCitationFormat(), numbers, labels, data)
-                              : switch (request.options().bstCitationFormat()) {
-                    case NUMERIC ->
-                            numeric(keys, numbers, data);
-                    case AUTHOR_YEAR ->
-                            authorYear(keys, data);
-                    case STYLE_DEFINED ->
-                            styleDefined(keys, labels, data);
-                };
+                        ? inText(keys, request.options().bstCitationFormat(), numbers, labels, data)
+                        : switch (request.options().bstCitationFormat()) {
+                            case NUMERIC -> numeric(keys, numbers, data);
+                            case AUTHOR_YEAR -> authorYear(keys, data);
+                            case STYLE_DEFINED -> styleDefined(keys, labels, data);
+                        };
                 markers.put(group.groupId, OOFormat.setLocaleNone(OOText.fromString(text)));
             }
             List<OOText> bibliography = new ArrayList<>();
             if (request.options().includeBibliography()) {
                 bibliography.addAll(BibliographyText.start(request.options()));
-                List<BibItem> orderedItems = numbers.keySet().stream().map(byKey::get).toList();
+                List<BibItem> orderedItems =
+                        numbers.keySet().stream().map(byKey::get).toList();
                 List<String> bodies = convertBodies(orderedItems);
                 for (int i = 0; i < orderedItems.size(); i++) {
                     BibItem item = orderedItems.get(i);
                     String prefix = switch (request.options().bstCitationFormat()) {
-                        case NUMERIC ->
-                                "[" + numbers.get(item.key()) + "] ";
-                        case STYLE_DEFINED ->
-                                "[" + StringEscapeUtils.escapeHtml4(label(item)) + "] ";
-                        case AUTHOR_YEAR ->
-                                "";
+                        case NUMERIC -> "[" + numbers.get(item.key()) + "] ";
+                        case STYLE_DEFINED -> "[" + StringEscapeUtils.escapeHtml4(label(item)) + "] ";
+                        case AUTHOR_YEAR -> "";
                     };
                     bibliography.add(BibliographyText.entry(prefix + bodies.get(i), request.options()));
                 }
@@ -146,7 +148,8 @@ public final class BstRenderer implements CitationRenderer {
         }
         StringJoiner latex = new StringJoiner("\n\n");
         for (int i = 0; i < items.size(); i++) {
-            latex.add(separator + i).add(BSTFormatUtils.normalizeLegacyForPandoc(items.get(i).latex()));
+            latex.add(separator + i)
+                    .add(BSTFormatUtils.normalizeLegacyForPandoc(items.get(i).latex()));
         }
         String html;
         try {
@@ -164,7 +167,9 @@ public final class BstRenderer implements CitationRenderer {
                 throw new RenderException("Pandoc did not preserve a bibliography entry boundary");
             }
             int bodyStart = start + boundary.length();
-            int end = i + 1 == items.size() ? html.length() : html.indexOf("<p>" + separator + (i + 1) + "</p>", bodyStart);
+            int end = i + 1 == items.size()
+                    ? html.length()
+                    : html.indexOf("<p>" + separator + (i + 1) + "</p>", bodyStart);
             if (end < 0) {
                 throw new RenderException("Pandoc did not preserve a bibliography entry boundary");
             }
@@ -175,8 +180,13 @@ public final class BstRenderer implements CitationRenderer {
     }
 
     // [impl->req~openoffice.narrative-citations~1]
-    private static String inText(List<String> keys, BstCitationFormat format, Map<String, Integer> numbers,
-                                 Map<String, String> labels, CitationKeyResolution data) throws RenderException {
+    private static String inText(
+            List<String> keys,
+            BstCitationFormat format,
+            Map<String, Integer> numbers,
+            Map<String, String> labels,
+            CitationKeyResolution data)
+            throws RenderException {
         StringJoiner text = new StringJoiner(", ");
         for (String key : keys) {
             if (data.lookup(key).isEmpty()) {
@@ -184,24 +194,29 @@ public final class BstRenderer implements CitationRenderer {
                 continue;
             }
             CitationLookupResult source = data.resolved(key);
-            text.add(switch (format) {
-                case AUTHOR_YEAR ->
-                        StringEscapeUtils.escapeHtml4(BstCitationFormatter.authorYearInTextEntry(source.entry, source.database));
-                case NUMERIC,
-                     STYLE_DEFINED -> {
-                    String author = StringEscapeUtils.escapeHtml4(BstCitationFormatter.formatShortAuthorList(source.entry));
-                    String marker = format == BstCitationFormat.NUMERIC
+            text.add(
+                    switch (format) {
+                        case AUTHOR_YEAR ->
+                            StringEscapeUtils.escapeHtml4(
+                                    BstCitationFormatter.authorYearInTextEntry(source.entry, source.database));
+                        case NUMERIC, STYLE_DEFINED -> {
+                            String author = StringEscapeUtils.escapeHtml4(
+                                    BstCitationFormatter.formatShortAuthorList(source.entry));
+                            String marker = format == BstCitationFormat.NUMERIC
                                     ? numeric(List.of(key), numbers, data)
                                     : BstCitationFormatter.buildStyleDefinedCitationText(List.of(key), labels);
-                    yield author + " " + marker;
-                }
-            });
+                            yield author + " " + marker;
+                        }
+                    });
         }
         return text.toString();
     }
 
     private static String numeric(List<String> keys, Map<String, Integer> numbers, CitationKeyResolution data) {
-        return BstCitationFormatter.buildNumericCitationText(keys, numbers, keys.stream().filter(key -> data.lookup(key).isEmpty()).toList());
+        return BstCitationFormatter.buildNumericCitationText(
+                keys,
+                numbers,
+                keys.stream().filter(key -> data.lookup(key).isEmpty()).toList());
     }
 
     private static String authorYear(List<String> keys, CitationKeyResolution data) throws RenderException {
@@ -211,13 +226,15 @@ public final class BstRenderer implements CitationRenderer {
                 text.add(CitationKeyResolution.unresolved(key));
             } else {
                 CitationLookupResult source = data.resolved(key);
-                text.add(StringEscapeUtils.escapeHtml4(BstCitationFormatter.authorYearEntry(source.entry, source.database)));
+                text.add(StringEscapeUtils.escapeHtml4(
+                        BstCitationFormatter.authorYearEntry(source.entry, source.database)));
             }
         }
         return text.toString();
     }
 
-    private static String styleDefined(List<String> keys, Map<String, String> labels, CitationKeyResolution data) throws MissingCitationLabelException {
+    private static String styleDefined(List<String> keys, Map<String, String> labels, CitationKeyResolution data)
+            throws MissingCitationLabelException {
         return BstCitationFormatter.buildStyleDefinedCitationText(keys, labels, data.unresolvedKeys());
     }
 

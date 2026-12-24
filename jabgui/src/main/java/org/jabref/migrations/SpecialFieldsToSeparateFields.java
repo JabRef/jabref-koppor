@@ -7,7 +7,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
-
 import org.jabref.logic.importer.ParserResult;
 import org.jabref.logic.l10n.Localization;
 import org.jabref.model.entry.BibEntry;
@@ -30,10 +29,10 @@ public class SpecialFieldsToSeparateFields implements PostOpenMigration {
     public SpecialFieldsToSeparateFields(Character keywordDelimiter) {
         List<SpecialFieldValue> specialFieldValues = Arrays.asList(SpecialFieldValue.values());
         possibleKeywordsToMigrate = new KeywordList(specialFieldValues.stream()
-                                                                      .map(SpecialFieldValue::getKeyword)
-                                                                      .filter(Optional::isPresent)
-                                                                      .map(Optional::get)
-                                                                      .collect(Collectors.toList()));
+                .map(SpecialFieldValue::getKeyword)
+                .filter(Optional::isPresent)
+                .map(Optional::get)
+                .collect(Collectors.toList()));
         this.keywordDelimiter = keywordDelimiter;
     }
 
@@ -49,7 +48,9 @@ public class SpecialFieldsToSeparateFields implements PostOpenMigration {
 
     @Override
     public String getDescription() {
-        return Localization.lang("Special fields (ranking, priority, read status, ...) are stored in the field 'keywords' (JabRef 5.2 and older). Move them to their own fields.");
+        return Localization.lang(
+                "Special fields (ranking, priority, read status, ...) are stored in the field 'keywords' (JabRef 5.2"
+                        + " and older). Move them to their own fields.");
     }
 
     @Override
@@ -60,9 +61,9 @@ public class SpecialFieldsToSeparateFields implements PostOpenMigration {
     private boolean hasKeywordToMigrate(BibEntry entry) {
         KeywordList keywords = entry.getKeywords(keywordDelimiter);
         return possibleKeywordsToMigrate.stream()
-                                        .filter(keyword -> !AMBIGUOUS_KEYWORDS.contains(keyword.get()))
-                                        .filter(keywords::contains)
-                                        .anyMatch(keyword -> canMoveKeyword(entry, keyword));
+                .filter(keyword -> !AMBIGUOUS_KEYWORDS.contains(keyword.get()))
+                .filter(keywords::contains)
+                .anyMatch(keyword -> canMoveKeyword(entry, keyword));
     }
 
     private void migrateEntry(BibEntry entry) {
@@ -80,7 +81,9 @@ public class SpecialFieldsToSeparateFields implements PostOpenMigration {
     private boolean canMoveKeyword(BibEntry entry, Keyword keyword) {
         String value = keyword.get();
         return migrationTable.containsKey(value)
-                && entry.getField(migrationTable.get(value)).filter(existing -> !existing.equals(value)).isEmpty();
+                && entry.getField(migrationTable.get(value))
+                        .filter(existing -> !existing.equals(value))
+                        .isEmpty();
     }
 
     /// Mapping of special field values (contained in the keywords) to their corresponding special field

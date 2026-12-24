@@ -11,13 +11,11 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
-
 import org.jabref.model.undo.ApplyResult;
 import org.jabref.model.undo.BibChange;
 import org.jabref.model.undo.ChangeSet;
 import org.jabref.model.undo.CompoundEdit;
 import org.jabref.model.undo.UndoableFieldChange;
-
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -77,7 +75,8 @@ public class JabRefUndoManager implements UndoManager {
     /// Putting it on the change would also cost `inverted()` its involution: it would have to
     /// either copy the id, giving two distinct positions the same identity, or drop it.
     @NullMarked
-    private record UndoJournalEntry(long id, BibChange latestChange, @Nullable UndoJournalEntry previousInGroup) {
+    private record UndoJournalEntry(
+            long id, BibChange latestChange, @Nullable UndoJournalEntry previousInGroup) {
         /// Grouped callbacks share immutable history. Assemble it iteratively at replay time so
         /// neither recording nor the call stack grows with the length of the existing group.
         BibChange changeForReplay() {
@@ -86,7 +85,9 @@ public class JabRefUndoManager implements UndoManager {
             }
             List<BibChange> changes = new ArrayList<>();
             changes.add(latestChange);
-            for (UndoJournalEntry position = previous; position instanceof UndoJournalEntry entry; position = entry.previousInGroup()) {
+            for (UndoJournalEntry position = previous;
+                    position instanceof UndoJournalEntry entry;
+                    position = entry.previousInGroup()) {
                 changes.add(entry.latestChange());
             }
             // Only a named callback can extend a journal entry.
@@ -268,7 +269,8 @@ public class JabRefUndoManager implements UndoManager {
             return;
         }
         if (!stepFinished && !undoStack.isEmpty() && (undoStack.getFirst().id() != savedId)) {
-            Optional<BibChange> merged = coalescingPolicy.merge(undoStack.getFirst().latestChange(), change);
+            Optional<BibChange> merged =
+                    coalescingPolicy.merge(undoStack.getFirst().latestChange(), change);
             if (merged.isPresent()) {
                 undoStack.pop();
                 if (!isNoOp(merged.get())) {
@@ -519,8 +521,7 @@ public class JabRefUndoManager implements UndoManager {
             UndoJournalEntry journalEntry = redoStack.getFirst();
             BibChange change = journalEntry.changeForReplay();
             step = new UndoStep(
-                    BibChangeDescriber.describe(change),
-                    applying(change::apply).complete());
+                    BibChangeDescriber.describe(change), applying(change::apply).complete());
             redoStack.pop();
             undoStack.push(journalEntry);
             historyRevision++;

@@ -2,10 +2,8 @@ package org.jabref.model.entry.types;
 
 import java.util.Locale;
 import java.util.Objects;
-
 import org.jabref.architecture.AllowedToUseLogic;
 import org.jabref.logic.util.strings.StringUtil;
-
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
@@ -20,9 +18,7 @@ public class UnknownEntryType implements EntryType {
 
     @Override
     public String toString() {
-        return "UnknownEntryType{" +
-                "name='" + name + '\'' +
-                '}';
+        return "UnknownEntryType{name='" + name + '\'' + '}';
     }
 
     @Override

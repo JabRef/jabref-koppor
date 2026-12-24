@@ -1,23 +1,23 @@
 package org.jabref.model.undo;
 
-import java.util.List;
-
-import org.jabref.model.database.BibDatabase;
-import org.jabref.model.entry.BibEntry;
-import org.jabref.model.entry.event.EntriesEventSource;
-import org.jabref.model.entry.field.StandardField;
-
-import org.jspecify.annotations.NullMarked;
-import org.junit.jupiter.api.Test;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
+import org.jabref.model.database.BibDatabase;
+import org.jabref.model.entry.BibEntry;
+import org.jabref.model.entry.event.EntriesEventSource;
+import org.jabref.model.entry.field.StandardField;
+import org.jspecify.annotations.NullMarked;
+import org.junit.jupiter.api.Test;
+
 @NullMarked
 class UndoableReplaceEntryTest {
-    private final BibEntry original = new BibEntry().withCitationKey("Key").withField(StandardField.TITLE, "Original title");
-    private final BibEntry replacement = new BibEntry().withCitationKey("Key").withField(StandardField.TITLE, "New title");
+    private final BibEntry original =
+            new BibEntry().withCitationKey("Key").withField(StandardField.TITLE, "Original title");
+    private final BibEntry replacement =
+            new BibEntry().withCitationKey("Key").withField(StandardField.TITLE, "New title");
     private final BibDatabase database = new BibDatabase(List.of(original));
     private final UndoableReplaceEntry change = new UndoableReplaceEntry(database, original, replacement);
 

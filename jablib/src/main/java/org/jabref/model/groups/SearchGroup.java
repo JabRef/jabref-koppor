@@ -5,11 +5,9 @@ import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.Objects;
 import java.util.Set;
-
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.search.SearchFlags;
 import org.jabref.model.search.query.SearchQuery;
-
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -24,12 +22,14 @@ public class SearchGroup extends AbstractGroup {
 
     private SearchQuery searchQuery;
 
-    public SearchGroup(String name, GroupHierarchyType context, String searchExpression, EnumSet<SearchFlags> searchFlags) {
+    public SearchGroup(
+            String name, GroupHierarchyType context, String searchExpression, EnumSet<SearchFlags> searchFlags) {
         super(name, context);
         this.searchQuery = new SearchQuery(searchExpression, searchFlags);
     }
 
-    /// Used by the search group syntax migration (`org.jabref.migrations.ConvertSearchGroupSyntax` in jabgui) to update the search expression.
+    /// Used by the search group syntax migration (`org.jabref.migrations.ConvertSearchGroupSyntax` in jabgui) to update
+    /// the search expression.
     /// *Do not use otherwise*.
     public void setSearchExpression(String searchExpression) {
         LOGGER.debug("Setting search expression {}", searchExpression);
@@ -87,14 +87,19 @@ public class SearchGroup extends AbstractGroup {
         } catch (Throwable t) {
             // this should never happen, because the constructor obviously
             // succeeded in creating _this_ instance!
-            LOGGER.error("Internal error in SearchGroup.deepCopy(). " + "Please report this on https://github.com/JabRef/jabref/issues", t);
+            LOGGER.error(
+                    "Internal error in SearchGroup.deepCopy(). "
+                            + "Please report this on https://github.com/JabRef/jabref/issues",
+                    t);
             throw t;
         }
     }
 
     @Override
     public String toString() {
-        return "SearchGroup [query=" + searchQuery + ", name=" + name + ", searchFlags=" + getSearchFlags() + ",  context=" + context + ", color=" + color + ", isExpanded=" + isExpanded + ", description=" + description + ", iconName=" + iconName + "]";
+        return "SearchGroup [query=" + searchQuery + ", name=" + name + ", searchFlags=" + getSearchFlags()
+                + ",  context=" + context + ", color=" + color + ", isExpanded=" + isExpanded + ", description="
+                + description + ", iconName=" + iconName + "]";
     }
 
     @Override

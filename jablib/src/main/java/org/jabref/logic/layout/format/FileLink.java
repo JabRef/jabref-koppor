@@ -6,13 +6,11 @@ import java.util.Optional;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
-
 import org.jabref.logic.importer.util.FileFieldParser;
 import org.jabref.logic.layout.ParamLayoutFormatter;
 import org.jabref.logic.os.OS;
 import org.jabref.logic.util.StandardFileType;
 import org.jabref.model.entry.LinkedFile;
-
 import org.jspecify.annotations.Nullable;
 
 /// Export formatter that handles the file link list of JabRef 2.3 and later, by
@@ -45,19 +43,19 @@ public class FileLink implements ParamLayoutFormatter {
 
     private Stream<String> formatLinks(@Nullable String field, Optional<String> selectedType) {
         List<Path> dirs = fileDirectories.isEmpty()
-                          ? Optional.ofNullable(mainFileDirectory).map(List::of).orElseGet(List::of)
-                          : fileDirectories;
+                ? Optional.ofNullable(mainFileDirectory).map(List::of).orElseGet(List::of)
+                : fileDirectories;
         return Optional.ofNullable(field).stream()
-                       .map(FileFieldParser::parse)
-                       .flatMap(List::stream)
-                       .filter(link -> selectedType.map(type -> link.getFileType().equalsIgnoreCase(type)).orElse(true))
-                       .map(link -> resolveLink(link, dirs));
+                .map(FileFieldParser::parse)
+                .flatMap(List::stream)
+                .filter(link -> selectedType
+                        .map(type -> link.getFileType().equalsIgnoreCase(type))
+                        .orElse(true))
+                .map(link -> resolveLink(link, dirs));
     }
 
     private String resolveLink(LinkedFile link, List<Path> dirs) {
-        return link.findIn(dirs)
-                   .map(path -> path.normalize().toString())
-                   .orElse(link.getLink());
+        return link.findIn(dirs).map(path -> path.normalize().toString()).orElse(link.getLink());
     }
 
     /// This method is called if the layout file specifies an argument for this

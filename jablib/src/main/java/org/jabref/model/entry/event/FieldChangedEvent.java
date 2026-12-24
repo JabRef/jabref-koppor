@@ -19,7 +19,8 @@ public class FieldChangedEvent extends EntryChangedEvent {
     /// @param field    Name of field which has been changed
     /// @param oldValue old field value
     /// @param newValue new field value
-    public FieldChangedEvent(EntriesEventSource source, BibEntry bibEntry, Field field, String oldValue, String newValue) {
+    public FieldChangedEvent(
+            EntriesEventSource source, BibEntry bibEntry, Field field, String oldValue, String newValue) {
         super(bibEntry, source);
         this.field = field;
         this.oldValue = oldValue;

@@ -1,24 +1,22 @@
 package org.jabref.logic.git.merge.execution;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import com.google.common.eventbus.Subscribe;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.IntStream;
-
 import org.jabref.logic.git.model.MergePlan;
 import org.jabref.model.database.BibDatabase;
 import org.jabref.model.database.BibDatabaseContext;
 import org.jabref.model.database.event.EntriesRemovedEvent;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.field.StandardField;
-
-import com.google.common.eventbus.Subscribe;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
 
 @NullMarked
 class GitMergeApplierTest {
@@ -35,15 +33,18 @@ class GitMergeApplierTest {
     @Test
     void deletesEntriesInOneBatchInRequestedOrder() {
         List<BibEntry> entries = IntStream.range(0, 1000)
-                                          .mapToObj(index -> new BibEntry().withCitationKey("Entry" + index))
-                                          .toList();
+                .mapToObj(index -> new BibEntry().withCitationKey("Entry" + index))
+                .toList();
         BibDatabase database = new BibDatabase(entries);
         RemovalListener listener = new RemovalListener();
         database.registerListener(listener);
         List<BibEntry> deleted = entries.subList(500, 1000).reversed();
-        List<String> deletedKeys = deleted.stream().map(entry -> entry.getCitationKey().orElseThrow()).toList();
+        List<String> deletedKeys = deleted.stream()
+                .map(entry -> entry.getCitationKey().orElseThrow())
+                .toList();
 
-        GitMergeApplier.applyAutoPlan(new BibDatabaseContext(database), new MergePlan(Map.of(), List.of(), deletedKeys));
+        GitMergeApplier.applyAutoPlan(
+                new BibDatabaseContext(database), new MergePlan(Map.of(), List.of(), deletedKeys));
 
         assertEquals(entries.subList(0, 500), database.getEntries());
         assertEquals(List.of(deleted), listener.removedBatches);
@@ -56,7 +57,8 @@ class GitMergeApplierTest {
         RemovalListener listener = new RemovalListener();
         database.registerListener(listener);
 
-        GitMergeApplier.applyAutoPlan(new BibDatabaseContext(database), new MergePlan(Map.of(), List.of(), List.of("Missing")));
+        GitMergeApplier.applyAutoPlan(
+                new BibDatabaseContext(database), new MergePlan(Map.of(), List.of(), List.of("Missing")));
 
         assertEquals(List.of(entry), database.getEntries());
         assertEquals(List.of(), listener.removedBatches);
@@ -72,9 +74,11 @@ class GitMergeApplierTest {
         BibDatabase database = new BibDatabase(List.of(first, second, retained));
         RemovalListener listener = new RemovalListener();
         database.registerListener(listener);
-        List<String> deletedKeys = IntStream.range(0, requestedCount).mapToObj(_ -> "Duplicate").toList();
+        List<String> deletedKeys =
+                IntStream.range(0, requestedCount).mapToObj(_ -> "Duplicate").toList();
 
-        GitMergeApplier.applyAutoPlan(new BibDatabaseContext(database), new MergePlan(Map.of(), List.of(), deletedKeys));
+        GitMergeApplier.applyAutoPlan(
+                new BibDatabaseContext(database), new MergePlan(Map.of(), List.of(), deletedKeys));
 
         List<BibEntry> expectedRemaining = new ArrayList<>(duplicates.subList(Math.min(requestedCount, 2), 2));
         expectedRemaining.add(retained);

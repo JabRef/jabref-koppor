@@ -1,17 +1,16 @@
 package org.jabref.gui.mergeentries.threewaymerge.diffhighlighter;
 
+import com.github.difflib.DiffUtils;
+import com.github.difflib.patch.AbstractDelta;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-
-import org.jabref.gui.mergeentries.threewaymerge.DiffMethod;
-
-import com.github.difflib.DiffUtils;
-import com.github.difflib.patch.AbstractDelta;
 import jfx.incubator.scene.control.richtext.TextPos;
 import jfx.incubator.scene.control.richtext.model.StyleAttributeMap;
+import org.jabref.gui.mergeentries.threewaymerge.DiffMethod;
 
-/// A diff highlighter in which differences of type [com.github.difflib.patch.DeltaType#CHANGE] are unified and represented by an insertion
+/// A diff highlighter in which differences of type [com.github.difflib.patch.DeltaType#CHANGE] are unified and
+/// represented by an insertion
 /// and deletion in the target text view. Normal addition and deletion are kept as they are.
 public final class UnifiedDiffHighlighter extends DiffHighlighter {
 
@@ -31,7 +30,8 @@ public final class UnifiedDiffHighlighter extends DiffHighlighter {
         List<String> targetWords = splitString(targetContent);
         List<String> unifiedWords = new ArrayList<>(targetWords);
 
-        List<AbstractDelta<String>> deltaList = DiffUtils.diff(sourceWords, targetWords).getDeltas();
+        List<AbstractDelta<String>> deltaList =
+                DiffUtils.diff(sourceWords, targetWords).getDeltas();
 
         List<Change> changeList = new ArrayList<>();
 
@@ -60,7 +60,8 @@ public final class UnifiedDiffHighlighter extends DiffHighlighter {
                 }
                 case INSERT -> {
                     int insertionPoint = delta.getTarget().getPosition() + deletionCount;
-                    changeList.add(new Change(insertionPoint, delta.getTarget().getLines().size(), ChangeType.ADDITION));
+                    changeList.add(new Change(
+                            insertionPoint, delta.getTarget().getLines().size(), ChangeType.ADDITION));
                 }
             }
         }
@@ -74,7 +75,8 @@ public final class UnifiedDiffHighlighter extends DiffHighlighter {
                 appendToTextArea(targetTextview, getSeparator() + word, StyleAttributeMap.EMPTY);
             } else {
                 Change change = changeAtPosition.get();
-                List<String> changeWords = unifiedWords.subList(change.position(), change.position() + change.spanSize());
+                List<String> changeWords =
+                        unifiedWords.subList(change.position(), change.position() + change.spanSize());
 
                 if (change.type() == ChangeType.DELETION) {
                     appendToTextArea(targetTextview, getSeparator() + join(changeWords), DiffTextArea.DELETION);
@@ -94,7 +96,8 @@ public final class UnifiedDiffHighlighter extends DiffHighlighter {
         }
         if (!getSeparator().isEmpty() && !targetTextview.getPlainText(0).isEmpty()) {
             // Unified rendering prepends a separator to the first token.
-            targetTextview.replaceText(TextPos.ZERO, TextPos.ofLeading(0, getSeparator().length()), "");
+            targetTextview.replaceText(
+                    TextPos.ZERO, TextPos.ofLeading(0, getSeparator().length()), "");
         }
     }
 
@@ -112,6 +115,8 @@ public final class UnifiedDiffHighlighter extends DiffHighlighter {
     }
 
     private Optional<Change> findChange(int position, List<Change> changeList) {
-        return changeList.stream().filter(change -> change.position() == position).findAny();
+        return changeList.stream()
+                .filter(change -> change.position() == position)
+                .findAny();
     }
 }

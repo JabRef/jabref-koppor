@@ -1,26 +1,23 @@
 package org.jabref.gui;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+
+import com.dlsc.gemsfx.infocenter.Notification;
+import com.dlsc.gemsfx.infocenter.NotificationGroup;
 import java.io.IOException;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.Callable;
 import java.util.concurrent.atomic.AtomicReference;
-
 import javafx.concurrent.Task;
 import javafx.util.Duration;
-
 import org.jabref.gui.testutils.JavaFxExtension;
 import org.jabref.gui.util.UiTaskExecutor;
 import org.jabref.logic.util.BackgroundTask;
-
-import com.dlsc.gemsfx.infocenter.Notification;
-import com.dlsc.gemsfx.infocenter.NotificationGroup;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 
 // [utest->req~ux.notifications.finished-task~1]
 @ExtendWith(JavaFxExtension.class)
@@ -30,8 +27,7 @@ class NotificationsTest {
     private static final Callable<Void> FAILING = () -> {
         throw new IOException("connection refused");
     };
-    private static final Runnable SUCCEEDING = () -> {
-    };
+    private static final Runnable SUCCEEDING = () -> {};
 
     private final NotificationGroup<Task<?>, Notifications.TaskNotification> group = new NotificationGroup<>("Tasks");
 
@@ -44,7 +40,8 @@ class NotificationsTest {
 
     @Test
     void failedTaskNotShowingFailureShowsErrorWithoutExceptionMessage() {
-        Notifications.TaskNotification notification = runToEnd(BackgroundTask.wrap(FAILING).setTitle("Task"));
+        Notifications.TaskNotification notification =
+                runToEnd(BackgroundTask.wrap(FAILING).setTitle("Task"));
 
         assertEquals(List.of(notification), group.getNotifications());
         assertEquals(Notification.Type.ERROR, notification.getType());
@@ -58,7 +55,8 @@ class NotificationsTest {
         Task<Void> task = UiTaskExecutor.getJavaFXTask(backgroundTask);
         Notifications.TaskNotification notification = addNotification(task, backgroundTask);
         AtomicReference<Optional<Notifications.TaskNotificationView>> view = new AtomicReference<>(Optional.empty());
-        UiTaskExecutor.runAndWaitInJavaFXThread(() -> view.set(Optional.of(new Notifications.TaskNotificationView(notification))));
+        UiTaskExecutor.runAndWaitInJavaFXThread(
+                () -> view.set(Optional.of(new Notifications.TaskNotificationView(notification))));
 
         task.run();
         flushJavaFXThread();
@@ -87,7 +85,8 @@ class NotificationsTest {
 
     @Test
     void succeededTaskStays() {
-        Notifications.TaskNotification notification = runToEnd(BackgroundTask.wrap(SUCCEEDING).setTitle("Task"));
+        Notifications.TaskNotification notification =
+                runToEnd(BackgroundTask.wrap(SUCCEEDING).setTitle("Task"));
 
         assertEquals(List.of(notification), group.getNotifications());
     }
@@ -102,8 +101,8 @@ class NotificationsTest {
     @Test
     void autoCloseRemovesTheNotification() throws InterruptedException {
         NotificationGroup<Object, Notifications.UiNotification> uiGroup = new NotificationGroup<>("UI");
-        UiTaskExecutor.runAndWaitInJavaFXThread(() ->
-                uiGroup.getNotifications().add(new Notifications.UiNotification("Title", "Description").withAutoClose(Duration.millis(10))));
+        UiTaskExecutor.runAndWaitInJavaFXThread(() -> uiGroup.getNotifications()
+                .add(new Notifications.UiNotification("Title", "Description").withAutoClose(Duration.millis(10))));
 
         waitForAutoClose();
 
@@ -113,7 +112,8 @@ class NotificationsTest {
     /// The user may remove a notification before it closes itself, or it may never have been shown
     @Test
     void autoCloseOfANotificationOutsideAnyGroupDoesNotFail() throws InterruptedException {
-        UiTaskExecutor.runAndWaitInJavaFXThread(() -> new Notifications.UiNotification("Title", "Description").withAutoClose(Duration.millis(10)));
+        UiTaskExecutor.runAndWaitInJavaFXThread(
+                () -> new Notifications.UiNotification("Title", "Description").withAutoClose(Duration.millis(10)));
 
         waitForAutoClose();
 
@@ -134,7 +134,8 @@ class NotificationsTest {
     }
 
     private Notifications.TaskNotification addNotification(Task<Void> task, BackgroundTask<Void> backgroundTask) {
-        AtomicReference<Optional<Notifications.TaskNotification>> notification = new AtomicReference<>(Optional.empty());
+        AtomicReference<Optional<Notifications.TaskNotification>> notification =
+                new AtomicReference<>(Optional.empty());
         UiTaskExecutor.runAndWaitInJavaFXThread(() -> {
             Notifications.TaskNotification created = new Notifications.TaskNotification(task, backgroundTask);
             group.getNotifications().add(created);
@@ -145,7 +146,6 @@ class NotificationsTest {
 
     /// Worker state events are posted to the JavaFX thread; waiting for an empty action lets them run first.
     private static void flushJavaFXThread() {
-        UiTaskExecutor.runAndWaitInJavaFXThread(() -> {
-        });
+        UiTaskExecutor.runAndWaitInJavaFXThread(() -> {});
     }
 }

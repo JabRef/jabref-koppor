@@ -1,30 +1,5 @@
 package org.jabref.logic.openoffice.backend;
 
-import java.util.List;
-import java.util.Optional;
-
-import org.jabref.logic.openoffice.uno.OOTextWriter;
-import org.jabref.logic.openoffice.uno.UnoDispatch;
-import org.jabref.logic.openoffice.uno.WriterDocumentAccessException;
-import org.jabref.logic.openoffice.uno.WriterOperationException;
-import org.jabref.model.openoffice.ootext.OOText;
-
-import com.sun.star.beans.PropertyVetoException;
-import com.sun.star.beans.XPropertySet;
-import com.sun.star.text.XTextCursor;
-import com.sun.star.text.XTextDocument;
-import com.sun.star.text.XTextRange;
-import com.sun.star.uno.XComponentContext;
-import org.jspecify.annotations.NullMarked;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
-import org.junit.jupiter.params.provider.ValueSource;
-import org.mockito.InOrder;
-import org.mockito.MockedStatic;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -41,6 +16,29 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.withSettings;
+
+import com.sun.star.beans.PropertyVetoException;
+import com.sun.star.beans.XPropertySet;
+import com.sun.star.text.XTextCursor;
+import com.sun.star.text.XTextDocument;
+import com.sun.star.text.XTextRange;
+import com.sun.star.uno.XComponentContext;
+import java.util.List;
+import java.util.Optional;
+import org.jabref.logic.openoffice.uno.OOTextWriter;
+import org.jabref.logic.openoffice.uno.UnoDispatch;
+import org.jabref.logic.openoffice.uno.WriterDocumentAccessException;
+import org.jabref.logic.openoffice.uno.WriterOperationException;
+import org.jabref.model.openoffice.ootext.OOText;
+import org.jspecify.annotations.NullMarked;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.InOrder;
+import org.mockito.MockedStatic;
 
 @NullMarked
 class ReferenceMarkTextWriterTest {
@@ -95,8 +93,12 @@ class ReferenceMarkTextWriterTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"<sup>1</sup>, 33", "<sub>1</sub>, -10", "<span lang=\"en\"><sup>12</sup></span>, 33",
-            "<span oo:CharStyleName=\"Citation\"><sub>1</sub></span>, -10"})
+    @CsvSource({
+        "<sup>1</sup>, 33",
+        "<sub>1</sub>, -10",
+        "<span lang=\"en\"><sup>12</sup></span>, 33",
+        "<span oo:CharStyleName=\"Citation\"><sub>1</sub></span>, -10"
+    })
     void restoresWholeMarkEscapementWithoutChangingFontHeight(String markup, short escapement) throws Exception {
         ReferenceMarkTextWriter.write(document, context, range, OOText.fromString(markup));
 
@@ -114,8 +116,11 @@ class ReferenceMarkTextWriterTest {
         WriterOperationException failure = new WriterOperationException("Write failed");
         textWriter.when(() -> OOTextWriter.write(document, fill, text)).thenThrow(failure);
 
-        assertSame(failure, assertThrows(WriterOperationException.class,
-                () -> ReferenceMarkTextWriter.write(document, context, range, text)));
+        assertSame(
+                failure,
+                assertThrows(
+                        WriterOperationException.class,
+                        () -> ReferenceMarkTextWriter.write(document, context, range, text)));
         verify(range).cleanFillCursor(document);
         verify(range).getRawCursor(document);
         dispatch.verifyNoInteractions();
@@ -126,8 +131,11 @@ class ReferenceMarkTextWriterTest {
         com.sun.star.uno.RuntimeException failure = new com.sun.star.uno.RuntimeException("Reset failed");
         textWriter.when(() -> OOTextWriter.removeEscapementFormatting(fill)).thenThrow(failure);
 
-        assertSame(failure, assertThrows(com.sun.star.uno.RuntimeException.class,
-                () -> ReferenceMarkTextWriter.write(document, context, range, OOText.fromString("A"))));
+        assertSame(
+                failure,
+                assertThrows(
+                        com.sun.star.uno.RuntimeException.class,
+                        () -> ReferenceMarkTextWriter.write(document, context, range, OOText.fromString("A"))));
         verify(range).cleanFillCursor(document);
         dispatch.verifyNoInteractions();
     }
@@ -140,8 +148,8 @@ class ReferenceMarkTextWriterTest {
         textWriter.when(() -> OOTextWriter.write(document, fill, text)).thenThrow(writeFailure);
         doThrow(cleanupFailure).when(range).cleanFillCursor(document);
 
-        WriterOperationException actual = assertThrows(WriterOperationException.class,
-                () -> ReferenceMarkTextWriter.write(document, context, range, text));
+        WriterOperationException actual = assertThrows(
+                WriterOperationException.class, () -> ReferenceMarkTextWriter.write(document, context, range, text));
 
         assertSame(writeFailure, actual);
         assertEquals(List.of(cleanupFailure), List.of(actual.getSuppressed()));
@@ -153,8 +161,11 @@ class ReferenceMarkTextWriterTest {
         WriterDocumentAccessException failure = new WriterDocumentAccessException("Cleanup failed");
         doThrow(failure).when(range).cleanFillCursor(document);
 
-        assertSame(failure, assertThrows(WriterDocumentAccessException.class,
-                () -> ReferenceMarkTextWriter.write(document, context, range, OOText.fromString("A"))));
+        assertSame(
+                failure,
+                assertThrows(
+                        WriterDocumentAccessException.class,
+                        () -> ReferenceMarkTextWriter.write(document, context, range, OOText.fromString("A"))));
         dispatch.verifyNoInteractions();
     }
 
@@ -162,7 +173,8 @@ class ReferenceMarkTextWriterTest {
     void missingMarkFailsBeforeWriting() throws Exception {
         when(range.getRawCursor(document)).thenReturn(Optional.empty());
 
-        WriterDocumentAccessException failure = assertThrows(WriterDocumentAccessException.class,
+        WriterDocumentAccessException failure = assertThrows(
+                WriterDocumentAccessException.class,
                 () -> ReferenceMarkTextWriter.write(document, context, range, OOText.fromString("A")));
 
         assertEquals("Missing reference mark cursor: uninterpreted name", failure.getMessage());
@@ -177,8 +189,11 @@ class ReferenceMarkTextWriterTest {
         WriterOperationException failure = new WriterOperationException("Damaged boundaries");
         when(range.getFillCursor(document)).thenThrow(failure);
 
-        assertSame(failure, assertThrows(WriterOperationException.class,
-                () -> ReferenceMarkTextWriter.write(document, context, range, OOText.fromString("A"))));
+        assertSame(
+                failure,
+                assertThrows(
+                        WriterOperationException.class,
+                        () -> ReferenceMarkTextWriter.write(document, context, range, OOText.fromString("A"))));
         verify(range, never()).cleanFillCursor(document);
         dispatch.verifyNoInteractions();
     }
@@ -187,7 +202,8 @@ class ReferenceMarkTextWriterTest {
     void disappearingMarkAfterWritingIsReported() throws Exception {
         when(range.getRawCursor(document)).thenReturn(Optional.of(raw)).thenReturn(Optional.empty());
 
-        WriterDocumentAccessException failure = assertThrows(WriterDocumentAccessException.class,
+        WriterDocumentAccessException failure = assertThrows(
+                WriterDocumentAccessException.class,
                 () -> ReferenceMarkTextWriter.write(document, context, range, OOText.fromString("A")));
 
         assertEquals("Reference mark disappeared while writing: uninterpreted name", failure.getMessage());
@@ -199,7 +215,8 @@ class ReferenceMarkTextWriterTest {
     void missingEscapementPropertiesAreReported() throws Exception {
         when(range.getRawCursor(document)).thenReturn(Optional.of(raw));
 
-        WriterOperationException failure = assertThrows(WriterOperationException.class,
+        WriterOperationException failure = assertThrows(
+                WriterOperationException.class,
                 () -> ReferenceMarkTextWriter.write(document, context, range, OOText.fromString("<sup>1</sup>")));
 
         assertEquals("Cannot restore reference mark escapement", failure.getMessage());
@@ -214,7 +231,8 @@ class ReferenceMarkTextWriterTest {
         PropertyVetoException cause = new PropertyVetoException("Read-only escapement");
         doThrow(cause).when((XPropertySet) full).setPropertyValue("CharEscapement", (short) 33);
 
-        WriterOperationException failure = assertThrows(WriterOperationException.class,
+        WriterOperationException failure = assertThrows(
+                WriterOperationException.class,
                 () -> ReferenceMarkTextWriter.write(document, context, range, OOText.fromString("<sup>1</sup>")));
 
         assertSame(cause, failure.getCause());

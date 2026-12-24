@@ -8,7 +8,11 @@ import java.util.SortedSet;
 import java.util.TreeSet;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
-
+import org.apache.xmpbox.XmpConstants;
+import org.apache.xmpbox.schema.DublinCoreSchema;
+import org.apache.xmpbox.type.Attribute;
+import org.apache.xmpbox.type.BadFieldValueException;
+import org.apache.xmpbox.type.TextType;
 import org.jabref.logic.bibtex.TypedBibEntry;
 import org.jabref.logic.formatter.casechanger.UnprotectTermsFormatter;
 import org.jabref.logic.util.strings.StringUtil;
@@ -23,12 +27,6 @@ import org.jabref.model.entry.field.FieldFactory;
 import org.jabref.model.entry.field.StandardField;
 import org.jabref.model.entry.field.UnknownField;
 import org.jabref.model.entry.types.EntryTypeFactory;
-
-import org.apache.xmpbox.XmpConstants;
-import org.apache.xmpbox.schema.DublinCoreSchema;
-import org.apache.xmpbox.type.Attribute;
-import org.apache.xmpbox.type.BadFieldValueException;
-import org.apache.xmpbox.type.TextType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -65,7 +63,11 @@ public class DublinCoreExtractor {
     /// @param resolvedEntry     The BibEntry object, which is filled during metadata extraction.
     /// @param relationResources The `rdf:resource` values of the `dc:relation` items, see [XmpRelationResourceReader].
     ///                          They are passed separately, because `dcSchema` does not contain them.
-    public DublinCoreExtractor(DublinCoreSchema dcSchema, XmpPreferences xmpPreferences, BibEntry resolvedEntry, List<String> relationResources) {
+    public DublinCoreExtractor(
+            DublinCoreSchema dcSchema,
+            XmpPreferences xmpPreferences,
+            BibEntry resolvedEntry,
+            List<String> relationResources) {
         this.dcSchema = dcSchema;
         this.xmpPreferences = xmpPreferences;
         this.bibEntry = resolvedEntry;
@@ -93,12 +95,11 @@ public class DublinCoreExtractor {
         List<String> dates = dcSchema.getUnqualifiedSequenceValueList("date");
         if ((dates != null) && !dates.isEmpty()) {
             String date = dates.getFirst().trim();
-            Date.parse(date)
-                .ifPresent(dateValue -> {
-                    dateValue.getDay().ifPresent(day -> bibEntry.setField(StandardField.DAY, Integer.toString(day)));
-                    dateValue.getMonth().ifPresent(bibEntry::setMonth);
-                    dateValue.getYear().ifPresent(year -> bibEntry.setField(StandardField.YEAR, Integer.toString(year)));
-                });
+            Date.parse(date).ifPresent(dateValue -> {
+                dateValue.getDay().ifPresent(day -> bibEntry.setField(StandardField.DAY, Integer.toString(day)));
+                dateValue.getMonth().ifPresent(bibEntry::setMonth);
+                dateValue.getYear().ifPresent(year -> bibEntry.setField(StandardField.YEAR, Integer.toString(year)));
+            });
         }
     }
 
@@ -166,16 +167,16 @@ public class DublinCoreExtractor {
         };
         List<String> relationships = dcSchema.getRelations();
         if (relationships != null) {
-            relationships.stream()
-                         .filter(isBibTeXElement)
-                         .forEach(splitBibTeXElement);
+            relationships.stream().filter(isBibTeXElement).forEach(splitBibTeXElement);
         }
     }
 
     /// URL in BibTeX - `rdf:resource` of a `dc:relation` item in DublinCore
     ///
-    /// Older JabRef versions wrote the URL as `bibtex/url/...` literal, which is still read by [#extractBibTexFields()].
-    /// JabRef writes at most one resource. Other tools may add several related resources, which cannot be told apart from the URL.
+    /// Older JabRef versions wrote the URL as `bibtex/url/...` literal, which is still read by
+    /// [#extractBibTexFields()].
+    /// JabRef writes at most one resource. Other tools may add several related resources, which cannot be told apart
+    /// from the URL.
     /// In that case, no resource is used, so that a legacy URL is kept.
     // [impl->req~import.pdf.xmp-url-from-rdf-resource~1]
     private void extractUrl() {
@@ -261,7 +262,8 @@ public class DublinCoreExtractor {
     ///
     /// To understand how to get hold of a DublinCore have a look in the test cases for XMPUtil.
     ///
-    /// The BibEntry is build by mapping individual fields in the dublin core (like creator, title, subject) to fields in
+    /// The BibEntry is build by mapping individual fields in the dublin core (like creator, title, subject) to fields
+    /// in
     /// a bibtex bibEntry. In case special "bibtex/" entries are contained, the normal dublin core fields take
     /// precedence. For instance, the dublin core date takes precedence over bibtex/month.
     ///
@@ -353,8 +355,7 @@ public class DublinCoreExtractor {
 
     /// BibTeX: language; DC: dc:language
     private void fillLanguages(String languages) {
-        Arrays.stream(unprotectTermsFormatter.format(languages).split(","))
-              .forEach(dcSchema::addLanguage);
+        Arrays.stream(unprotectTermsFormatter.format(languages).split(",")).forEach(dcSchema::addLanguage);
     }
 
     /// BibTeX: Rights (Custom Field); DC: dc:rights
@@ -374,8 +375,9 @@ public class DublinCoreExtractor {
     /// The opposite method is [#extractUrl()].
     // [impl->req~export.xmp-url-as-rdf-resource~1]
     private void fillUrl(String url) {
-        TextType relation = dcSchema.getMetadata().getTypeMapping()
-                                    .createText(null, XmpConstants.DEFAULT_RDF_PREFIX, XmpConstants.LIST_NAME, "");
+        TextType relation = dcSchema.getMetadata()
+                .getTypeMapping()
+                .createText(null, XmpConstants.DEFAULT_RDF_PREFIX, XmpConstants.LIST_NAME, "");
         relation.setAttribute(new Attribute(XmpConstants.RDF_NAMESPACE, RDF_RESOURCE, url));
         dcSchema.addBagValue(DublinCoreSchema.RELATION, relation);
     }
@@ -403,7 +405,8 @@ public class DublinCoreExtractor {
     ///
     /// The opposite method is [#extractBibtexEntry()].
     ///
-    /// A similar method for writing the DocumentInformationItem (DII) is `#writeDocumentInformation(PDDocument,BibEntry,BibDatabase,XmpPreferences)`
+    /// A similar method for writing the DocumentInformationItem (DII) is
+    /// `#writeDocumentInformation(PDDocument,BibEntry,BibDatabase,XmpPreferences)`
     public void fillDublinCoreSchema() {
         // Query privacy filter settings
         boolean useXmpPrivacyFilter = xmpPreferences.shouldUseXmpPrivacyFilter();
@@ -418,38 +421,26 @@ public class DublinCoreExtractor {
             String value = bibEntry.getField(field).orElseThrow();
             if (field instanceof StandardField standardField) {
                 switch (standardField) {
-                    case EDITOR ->
-                            this.fillContributor(value);
-                    case AUTHOR ->
-                            this.fillCreator(value);
-                    case YEAR ->
-                            this.fillDate();
-                    case ABSTRACT ->
-                            this.fillDescription(value);
-                    case DOI ->
-                            this.fillIdentifier(value);
-                    case PUBLISHER ->
-                            this.fillPublisher(value);
-                    case KEYWORDS ->
-                            this.fillKeywords(value);
-                    case TITLE ->
-                            this.fillTitle(value);
-                    case LANGUAGE ->
-                            this.fillLanguages(value);
-                    case URL ->
-                            this.fillUrl(value);
+                    case EDITOR -> this.fillContributor(value);
+                    case AUTHOR -> this.fillCreator(value);
+                    case YEAR -> this.fillDate();
+                    case ABSTRACT -> this.fillDescription(value);
+                    case DOI -> this.fillIdentifier(value);
+                    case PUBLISHER -> this.fillPublisher(value);
+                    case KEYWORDS -> this.fillKeywords(value);
+                    case TITLE -> this.fillTitle(value);
+                    case LANGUAGE -> this.fillLanguages(value);
+                    case URL -> this.fillUrl(value);
                     case FILE -> {
                         // we do not write the "file" field, because the file is the PDF itself
                     }
-                    case DAY,
-                         MONTH -> {
+                    case DAY, MONTH -> {
                         // we do not write day and month separately if dc:year can be used
                         if (!bibEntry.hasField(StandardField.YEAR)) {
                             this.fillCustomField(field);
                         }
                     }
-                    default ->
-                            this.fillCustomField(field);
+                    default -> this.fillCustomField(field);
                 }
             } else {
                 if (DC_COVERAGE.equals(field.getName())) {

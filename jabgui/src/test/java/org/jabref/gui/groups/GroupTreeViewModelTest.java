@@ -1,5 +1,19 @@
 package org.jabref.gui.groups;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockConstruction;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import com.google.common.eventbus.Subscribe;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -7,12 +21,10 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
-
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.collections.FXCollections;
 import javafx.scene.control.ButtonType;
-
 import org.jabref.gui.DialogService;
 import org.jabref.gui.JabRefGuiStateManager;
 import org.jabref.gui.StateManager;
@@ -56,8 +68,6 @@ import org.jabref.model.metadata.event.MetaDataChangeSource;
 import org.jabref.model.metadata.event.MetaDataChangedEvent;
 import org.jabref.model.search.SearchFlags;
 import org.jabref.model.undo.CompoundEdit;
-
-import com.google.common.eventbus.Subscribe;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -68,19 +78,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Answers;
 import org.mockito.MockedConstruction;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.clearInvocations;
-import static org.mockito.Mockito.doAnswer;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockConstruction;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 // org.jabref.gui.groups.GroupNodeViewModel.refreshGroup is used, which uses "Platform.runlater"
 @ExtendWith(JavaFxExtension.class)
@@ -104,10 +101,9 @@ class GroupTreeViewModelTest {
         activeDatabase = OptionalObjectProperty.empty();
         activeDatabase.setValue(Optional.of(databaseContext));
         when(stateManager.activeDatabaseProperty()).thenReturn(activeDatabase);
-        when(stateManager.getSearchContext(databaseContext)).thenReturn(new SearchContext(
-                new SimpleBooleanProperty(false),
-                NoOpSearchBackend::new,
-                NoOpSearchBackend::new));
+        when(stateManager.getSearchContext(databaseContext))
+                .thenReturn(new SearchContext(
+                        new SimpleBooleanProperty(false), NoOpSearchBackend::new, NoOpSearchBackend::new));
         when(stateManager.getSelectedGroups(databaseContext)).thenReturn(FXCollections.emptyObservableList());
         when(stateManager.getSelectedEntries()).thenReturn(FXCollections.emptyObservableList());
         journal = new HeadlessGuiUndoManager();
@@ -117,24 +113,22 @@ class GroupTreeViewModelTest {
         preferences = mock(GuiPreferences.class);
         dialogService = mock(DialogService.class, Answers.RETURNS_DEEP_STUBS);
 
-        when(preferences.getLibraryPreferences()).thenReturn(new LibraryPreferences(
-                databaseContext.getMode(),
-                false,
-                false,
-                false,
-                "Imported entries"
-        ));
-        when(preferences.getGroupsPreferences()).thenReturn(new GroupsPreferences(
-                EnumSet.noneOf(GroupViewMode.class),
-                true,
-                true,
-                false,
-                GroupHierarchyType.INDEPENDENT,
-                false));
+        when(preferences.getLibraryPreferences())
+                .thenReturn(new LibraryPreferences(databaseContext.getMode(), false, false, false, "Imported entries"));
+        when(preferences.getGroupsPreferences())
+                .thenReturn(new GroupsPreferences(
+                        EnumSet.noneOf(GroupViewMode.class), true, true, false, GroupHierarchyType.INDEPENDENT, false));
         BibEntryPreferences bibEntryPreferences = mock(BibEntryPreferences.class);
         when(bibEntryPreferences.getKeywordSeparator()).thenReturn(',');
         when(preferences.getBibEntryPreferences()).thenReturn(bibEntryPreferences);
-        groupTree = new GroupTreeViewModel(stateManager, mock(BibEntryTypesManager.class), preferences, dialogService, mock(AiService.class), new CustomLocalDragboard(), taskExecutor);
+        groupTree = new GroupTreeViewModel(
+                stateManager,
+                mock(BibEntryTypesManager.class),
+                preferences,
+                dialogService,
+                mock(AiService.class),
+                new CustomLocalDragboard(),
+                taskExecutor);
     }
 
     @Test
@@ -158,30 +152,75 @@ class GroupTreeViewModelTest {
     @Test
     void rootGroupIsAllEntriesByDefault() {
         AllEntriesGroup allEntriesGroup = new AllEntriesGroup("All entries");
-        assertEquals(new GroupNodeViewModel(databaseContext, stateManager, taskExecutor, allEntriesGroup, new CustomLocalDragboard(), preferences), groupTree.rootGroupProperty().getValue());
+        assertEquals(
+                new GroupNodeViewModel(
+                        databaseContext,
+                        stateManager,
+                        taskExecutor,
+                        allEntriesGroup,
+                        new CustomLocalDragboard(),
+                        preferences),
+                groupTree.rootGroupProperty().getValue());
     }
 
     private static Stream<Arguments> replacementGroups() throws IOException {
         AuxParser auxParser = mock(AuxParser.class);
         when(auxParser.parse(any())).thenReturn(new AuxParserResult(new BibDatabase()));
         return Stream.of(
-                Arguments.of(new WordKeywordGroup("1", GroupHierarchyType.INDEPENDENT, StandardField.GROUPS, "2", true, ',', false), Optional.of("2")),
-                Arguments.of(new WordKeywordGroup("1", GroupHierarchyType.INDEPENDENT, StandardField.KEYWORDS, "biology", true, ',', false), Optional.empty()),
-                Arguments.of(new RegexKeywordGroup("1", GroupHierarchyType.INDEPENDENT, StandardField.KEYWORDS, "biology", true), Optional.empty()),
-                Arguments.of(new SearchGroup("1", GroupHierarchyType.INDEPENDENT, "keywords:biology", EnumSet.noneOf(SearchFlags.class)), Optional.empty()),
-                Arguments.of(new AutomaticKeywordGroup("1", GroupHierarchyType.INDEPENDENT, StandardField.KEYWORDS, ',', '>'), Optional.empty()),
-                Arguments.of(new AutomaticPersonsGroup("1", GroupHierarchyType.INDEPENDENT, StandardField.AUTHOR), Optional.empty()),
-                Arguments.of(new AutomaticDateGroup("1", GroupHierarchyType.INDEPENDENT, StandardField.DATE), Optional.empty()),
+                Arguments.of(
+                        new WordKeywordGroup(
+                                "1", GroupHierarchyType.INDEPENDENT, StandardField.GROUPS, "2", true, ',', false),
+                        Optional.of("2")),
+                Arguments.of(
+                        new WordKeywordGroup(
+                                "1",
+                                GroupHierarchyType.INDEPENDENT,
+                                StandardField.KEYWORDS,
+                                "biology",
+                                true,
+                                ',',
+                                false),
+                        Optional.empty()),
+                Arguments.of(
+                        new RegexKeywordGroup(
+                                "1", GroupHierarchyType.INDEPENDENT, StandardField.KEYWORDS, "biology", true),
+                        Optional.empty()),
+                Arguments.of(
+                        new SearchGroup(
+                                "1",
+                                GroupHierarchyType.INDEPENDENT,
+                                "keywords:biology",
+                                EnumSet.noneOf(SearchFlags.class)),
+                        Optional.empty()),
+                Arguments.of(
+                        new AutomaticKeywordGroup(
+                                "1", GroupHierarchyType.INDEPENDENT, StandardField.KEYWORDS, ',', '>'),
+                        Optional.empty()),
+                Arguments.of(
+                        new AutomaticPersonsGroup("1", GroupHierarchyType.INDEPENDENT, StandardField.AUTHOR),
+                        Optional.empty()),
+                Arguments.of(
+                        new AutomaticDateGroup("1", GroupHierarchyType.INDEPENDENT, StandardField.DATE),
+                        Optional.empty()),
                 Arguments.of(new AutomaticEntryTypeGroup("1", GroupHierarchyType.INDEPENDENT), Optional.empty()),
-                Arguments.of(TexGroup.create("1", GroupHierarchyType.INDEPENDENT, Path.of("group.aux"), auxParser, new MetaData(), "user"), Optional.empty()));
+                Arguments.of(
+                        TexGroup.create(
+                                "1",
+                                GroupHierarchyType.INDEPENDENT,
+                                Path.of("group.aux"),
+                                auxParser,
+                                new MetaData(),
+                                "user"),
+                        Optional.empty()));
     }
 
     // [utest->req~groups.edit.remove-obsolete-explicit-assignments~1]
     @ParameterizedTest
     @MethodSource("replacementGroups")
-    void editingExplicitGroupRemovesObsoleteAssignmentWhenAssigning(AbstractGroup replacement, Optional<String> expectedGroups) {
-        BibEntry entry = new BibEntry().withField(StandardField.GROUPS, "1")
-                                       .withField(StandardField.KEYWORDS, "biology");
+    void editingExplicitGroupRemovesObsoleteAssignmentWhenAssigning(
+            AbstractGroup replacement, Optional<String> expectedGroups) {
+        BibEntry entry =
+                new BibEntry().withField(StandardField.GROUPS, "1").withField(StandardField.KEYWORDS, "biology");
         databaseContext.getDatabase().insertEntry(entry);
 
         editGroup(new ExplicitGroup("1", GroupHierarchyType.INDEPENDENT, ','), replacement, ButtonType.YES);
@@ -192,7 +231,8 @@ class GroupTreeViewModelTest {
 
     @ParameterizedTest
     @MethodSource("replacementGroups")
-    void editingExplicitGroupRemovesObsoleteAssignmentWithoutAssigning(AbstractGroup replacement, Optional<String> expectedGroupsWhenAssigning) {
+    void editingExplicitGroupRemovesObsoleteAssignmentWithoutAssigning(
+            AbstractGroup replacement, Optional<String> expectedGroupsWhenAssigning) {
         BibEntry entry = new BibEntry().withField(StandardField.GROUPS, "1");
         databaseContext.getDatabase().insertEntry(entry);
 
@@ -207,11 +247,18 @@ class GroupTreeViewModelTest {
     void editingExplicitGroupPreservesAssignmentForDuplicateName(boolean assign) {
         BibEntry entry = new BibEntry().withField(StandardField.GROUPS, "1");
         databaseContext.getDatabase().insertEntry(entry);
-        JavaFxExtension.invokeAndWait(() -> groupTree.rootGroupProperty().getValue().getGroupNode()
-                                                     .addSubgroup(new ExplicitGroup("1", GroupHierarchyType.INDEPENDENT, ',')));
-        WordKeywordGroup replacement = new WordKeywordGroup("2", GroupHierarchyType.INDEPENDENT, StandardField.GROUPS, "2", true, ',', false);
+        JavaFxExtension.invokeAndWait(() -> groupTree
+                .rootGroupProperty()
+                .getValue()
+                .getGroupNode()
+                .addSubgroup(new ExplicitGroup("1", GroupHierarchyType.INDEPENDENT, ',')));
+        WordKeywordGroup replacement =
+                new WordKeywordGroup("2", GroupHierarchyType.INDEPENDENT, StandardField.GROUPS, "2", true, ',', false);
 
-        editGroup(new ExplicitGroup("1", GroupHierarchyType.INDEPENDENT, ','), replacement, assign ? ButtonType.YES : ButtonType.NO);
+        editGroup(
+                new ExplicitGroup("1", GroupHierarchyType.INDEPENDENT, ','),
+                replacement,
+                assign ? ButtonType.YES : ButtonType.NO);
 
         assertEquals(Optional.of(assign ? "1, 2" : "1"), entry.getField(StandardField.GROUPS));
     }
@@ -222,8 +269,11 @@ class GroupTreeViewModelTest {
         BibEntry nonMember = new BibEntry().withField(StandardField.GROUPS, "other");
         databaseContext.getDatabase().insertEntries(List.of(member, nonMember));
 
-        editGroup(new ExplicitGroup("1", GroupHierarchyType.INDEPENDENT, ','),
-                new WordKeywordGroup("1", GroupHierarchyType.INDEPENDENT, StandardField.KEYWORDS, "biology", true, ',', false), ButtonType.YES);
+        editGroup(
+                new ExplicitGroup("1", GroupHierarchyType.INDEPENDENT, ','),
+                new WordKeywordGroup(
+                        "1", GroupHierarchyType.INDEPENDENT, StandardField.KEYWORDS, "biology", true, ',', false),
+                ButtonType.YES);
 
         assertEquals(Optional.of("other"), member.getField(StandardField.GROUPS));
         assertEquals(Optional.of("biology"), member.getField(StandardField.KEYWORDS));
@@ -236,8 +286,11 @@ class GroupTreeViewModelTest {
         BibEntry entry = new BibEntry().withField(StandardField.KEYWORDS, "biology");
         databaseContext.getDatabase().insertEntry(entry);
 
-        editGroup(new WordKeywordGroup("1", GroupHierarchyType.INDEPENDENT, StandardField.KEYWORDS, "biology", true, ',', false),
-                new ExplicitGroup("2", GroupHierarchyType.INDEPENDENT, ','), ButtonType.YES);
+        editGroup(
+                new WordKeywordGroup(
+                        "1", GroupHierarchyType.INDEPENDENT, StandardField.KEYWORDS, "biology", true, ',', false),
+                new ExplicitGroup("2", GroupHierarchyType.INDEPENDENT, ','),
+                ButtonType.YES);
 
         assertEquals(Optional.of("biology"), entry.getField(StandardField.KEYWORDS));
         assertEquals(Optional.of("2"), entry.getField(StandardField.GROUPS));
@@ -252,7 +305,15 @@ class GroupTreeViewModelTest {
         editGroup(original, new AutomaticEntryTypeGroup("1", GroupHierarchyType.INDEPENDENT), ButtonType.CANCEL);
 
         assertEquals(Optional.of("1"), entry.getField(StandardField.GROUPS));
-        assertEquals(original, databaseContext.getMetaData().getGroups().orElseThrow().getChildren().getFirst().getGroup());
+        assertEquals(
+                original,
+                databaseContext
+                        .getMetaData()
+                        .getGroups()
+                        .orElseThrow()
+                        .getChildren()
+                        .getFirst()
+                        .getGroup());
         assertFalse(journal.canUndo());
     }
 
@@ -261,22 +322,40 @@ class GroupTreeViewModelTest {
         BibEntry entry = new BibEntry().withField(StandardField.GROUPS, "1");
         databaseContext.getDatabase().insertEntry(entry);
         ExplicitGroup original = new ExplicitGroup("1", GroupHierarchyType.INDEPENDENT, ',');
-        WordKeywordGroup replacement = new WordKeywordGroup("1", GroupHierarchyType.INDEPENDENT, StandardField.GROUPS, "2", true, ',', false);
+        WordKeywordGroup replacement =
+                new WordKeywordGroup("1", GroupHierarchyType.INDEPENDENT, StandardField.GROUPS, "2", true, ',', false);
         editGroup(original, replacement, ButtonType.YES);
 
         JavaFxExtension.invokeAndWait(journal::undo);
         assertEquals(Optional.of("1"), entry.getField(StandardField.GROUPS));
-        assertEquals(original, databaseContext.getMetaData().getGroups().orElseThrow().getChildren().getFirst().getGroup());
+        assertEquals(
+                original,
+                databaseContext
+                        .getMetaData()
+                        .getGroups()
+                        .orElseThrow()
+                        .getChildren()
+                        .getFirst()
+                        .getGroup());
 
         JavaFxExtension.invokeAndWait(journal::redo);
         assertEquals(Optional.of("2"), entry.getField(StandardField.GROUPS));
-        assertEquals(replacement, databaseContext.getMetaData().getGroups().orElseThrow().getChildren().getFirst().getGroup());
+        assertEquals(
+                replacement,
+                databaseContext
+                        .getMetaData()
+                        .getGroups()
+                        .orElseThrow()
+                        .getChildren()
+                        .getFirst()
+                        .getGroup());
     }
 
     @Test
     void editingGroupColorRefreshesExistingTableBinding() {
         BibEntry entry = new BibEntry().withField(StandardField.KEYWORDS, "Books");
-        WordKeywordGroup original = new WordKeywordGroup("Books", GroupHierarchyType.INDEPENDENT, StandardField.KEYWORDS, "Books", true, ',', true);
+        WordKeywordGroup original = new WordKeywordGroup(
+                "Books", GroupHierarchyType.INDEPENDENT, StandardField.KEYWORDS, "Books", true, ',', true);
         original.setColor("#112233");
         AbstractGroup replacement = original.deepCopy();
         replacement.setColor("#445566");
@@ -287,15 +366,23 @@ class GroupTreeViewModelTest {
             GroupTreeNode node = root.addSubgroup(original);
             groupTree.writeGroupChangesToMetaData();
 
-            var matchedGroups = new BibEntryTableViewModel(entry, databaseContext, new SimpleObjectProperty<>()).getMatchedGroups();
-            assertEquals(Optional.of("#112233"), matchedGroups.getValue().getFirst().getColor());
-            when(dialogService.showCustomDialogAndWait(any(GroupDialogView.class))).thenReturn(Optional.of(replacement));
+            var matchedGroups =
+                    new BibEntryTableViewModel(entry, databaseContext, new SimpleObjectProperty<>()).getMatchedGroups();
+            assertEquals(
+                    Optional.of("#112233"), matchedGroups.getValue().getFirst().getColor());
+            when(dialogService.showCustomDialogAndWait(any(GroupDialogView.class)))
+                    .thenReturn(Optional.of(replacement));
 
             try (MockedConstruction<GroupDialogView> _ = mockConstruction(GroupDialogView.class)) {
-                groupTree.editGroup(groupTree.rootGroupProperty().getValue().findGroupNodeViewModel(node).orElseThrow());
+                groupTree.editGroup(groupTree
+                        .rootGroupProperty()
+                        .getValue()
+                        .findGroupNodeViewModel(node)
+                        .orElseThrow());
             }
 
-            assertEquals(Optional.of("#445566"), matchedGroups.getValue().getFirst().getColor());
+            assertEquals(
+                    Optional.of("#445566"), matchedGroups.getValue().getFirst().getColor());
         });
     }
 
@@ -304,12 +391,25 @@ class GroupTreeViewModelTest {
             GroupTreeNode root = groupTree.rootGroupProperty().getValue().getGroupNode();
             GroupTreeNode node = root.addSubgroup(original);
             databaseContext.getMetaData().setGroups(root);
-            groupTree = new GroupTreeViewModel(stateManager, mock(BibEntryTypesManager.class), preferences, dialogService, mock(AiService.class), new CustomLocalDragboard(), taskExecutor);
-            when(dialogService.showCustomDialogAndWait(any(GroupDialogView.class))).thenReturn(Optional.of(replacement));
-            when(dialogService.showCustomButtonDialogAndWait(any(), any(), any(), any(), any(), any())).thenReturn(Optional.of(assignmentChoice));
+            groupTree = new GroupTreeViewModel(
+                    stateManager,
+                    mock(BibEntryTypesManager.class),
+                    preferences,
+                    dialogService,
+                    mock(AiService.class),
+                    new CustomLocalDragboard(),
+                    taskExecutor);
+            when(dialogService.showCustomDialogAndWait(any(GroupDialogView.class)))
+                    .thenReturn(Optional.of(replacement));
+            when(dialogService.showCustomButtonDialogAndWait(any(), any(), any(), any(), any(), any()))
+                    .thenReturn(Optional.of(assignmentChoice));
 
             try (MockedConstruction<GroupDialogView> _ = mockConstruction(GroupDialogView.class)) {
-                groupTree.editGroup(groupTree.rootGroupProperty().getValue().findGroupNodeViewModel(node).orElseThrow());
+                groupTree.editGroup(groupTree
+                        .rootGroupProperty()
+                        .getValue()
+                        .findGroupNodeViewModel(node)
+                        .orElseThrow());
             }
         });
     }
@@ -342,12 +442,20 @@ class GroupTreeViewModelTest {
         databaseContext.getMetaData().setGroups(root);
         // The view model reads the tree when it is told about the library, and refreshes on later
         // changes only through Platform.runLater - so it is rebuilt here rather than waited on.
-        groupTree = new GroupTreeViewModel(stateManager, mock(BibEntryTypesManager.class), preferences, dialogService, mock(AiService.class), new CustomLocalDragboard(), taskExecutor);
+        groupTree = new GroupTreeViewModel(
+                stateManager,
+                mock(BibEntryTypesManager.class),
+                preferences,
+                dialogService,
+                mock(AiService.class),
+                new CustomLocalDragboard(),
+                taskExecutor);
 
         // Both operations edit the tree the queued refresh reads. Run them on the JavaFX thread, so
         // that the refresh either has finished or has not started - it must not walk a list of
         // children while this thread is reordering it.
-        JavaFxExtension.invokeAndWait(() -> groupTree.sortAlphabeticallyRecursive(databaseContext.getMetaData().getGroups().orElseThrow()));
+        JavaFxExtension.invokeAndWait(() -> groupTree.sortAlphabeticallyRecursive(
+                databaseContext.getMetaData().getGroups().orElseThrow()));
         assertEquals(List.of("A", "B"), childNames());
 
         assertTrue(journal.canUndo(), "the sort was not recorded");
@@ -361,13 +469,25 @@ class GroupTreeViewModelTest {
     void aFailingOperationStillRecordsWhatItChanged() {
         GroupTreeNode root = GroupTreeNode.fromGroup(new ExplicitGroup("All", GroupHierarchyType.INDEPENDENT, ','));
         databaseContext.getMetaData().setGroups(root);
-        groupTree = new GroupTreeViewModel(stateManager, mock(BibEntryTypesManager.class), preferences, dialogService, mock(AiService.class), new CustomLocalDragboard(), taskExecutor);
+        groupTree = new GroupTreeViewModel(
+                stateManager,
+                mock(BibEntryTypesManager.class),
+                preferences,
+                dialogService,
+                mock(AiService.class),
+                new CustomLocalDragboard(),
+                taskExecutor);
 
-        assertThrows(IllegalStateException.class, () -> groupTree.recordTreeChange("failing", () -> {
-            databaseContext.getMetaData().getGroups().orElseThrow()
-                           .addSubgroup(new ExplicitGroup("Books", GroupHierarchyType.INDEPENDENT, ','));
-            throw new IllegalStateException("operation failed");
-        }));
+        assertThrows(
+                IllegalStateException.class,
+                () -> groupTree.recordTreeChange("failing", () -> {
+                    databaseContext
+                            .getMetaData()
+                            .getGroups()
+                            .orElseThrow()
+                            .addSubgroup(new ExplicitGroup("Books", GroupHierarchyType.INDEPENDENT, ','));
+                    throw new IllegalStateException("operation failed");
+                }));
 
         assertEquals(List.of("Books"), childNames());
         assertTrue(journal.canUndo(), "what the failed operation changed was not recorded");
@@ -383,9 +503,17 @@ class GroupTreeViewModelTest {
         root.addSubgroup(new ExplicitGroup("A", GroupHierarchyType.INDEPENDENT, ','));
         root.addSubgroup(new ExplicitGroup("B", GroupHierarchyType.INDEPENDENT, ','));
         databaseContext.getMetaData().setGroups(root);
-        groupTree = new GroupTreeViewModel(stateManager, mock(BibEntryTypesManager.class), preferences, dialogService, mock(AiService.class), new CustomLocalDragboard(), taskExecutor);
+        groupTree = new GroupTreeViewModel(
+                stateManager,
+                mock(BibEntryTypesManager.class),
+                preferences,
+                dialogService,
+                mock(AiService.class),
+                new CustomLocalDragboard(),
+                taskExecutor);
 
-        groupTree.sortAlphabeticallyRecursive(databaseContext.getMetaData().getGroups().orElseThrow());
+        groupTree.sortAlphabeticallyRecursive(
+                databaseContext.getMetaData().getGroups().orElseThrow());
 
         assertFalse(journal.canUndo(), "sorting an already sorted group became an undo step");
     }
@@ -399,7 +527,14 @@ class GroupTreeViewModelTest {
         root.addSubgroup(new ExplicitGroup("B", GroupHierarchyType.INDEPENDENT, ','));
         root.addSubgroup(new ExplicitGroup("A", GroupHierarchyType.INDEPENDENT, ','));
         databaseContext.getMetaData().setGroups(root);
-        groupTree = new GroupTreeViewModel(stateManager, mock(BibEntryTypesManager.class), preferences, dialogService, mock(AiService.class), new CustomLocalDragboard(), taskExecutor);
+        groupTree = new GroupTreeViewModel(
+                stateManager,
+                mock(BibEntryTypesManager.class),
+                preferences,
+                dialogService,
+                mock(AiService.class),
+                new CustomLocalDragboard(),
+                taskExecutor);
         List<MetaDataChangedEvent> events = new ArrayList<>();
         databaseContext.getMetaData().registerListener(new Object() {
             @Subscribe
@@ -408,9 +543,11 @@ class GroupTreeViewModelTest {
             }
         });
 
-        groupTree.sortAlphabeticallyRecursive(databaseContext.getMetaData().getGroups().orElseThrow());
+        groupTree.sortAlphabeticallyRecursive(
+                databaseContext.getMetaData().getGroups().orElseThrow());
 
-        assertEquals(List.of(MetaDataChangeSource.JOURNAL),
+        assertEquals(
+                List.of(MetaDataChangeSource.JOURNAL),
                 events.stream().map(MetaDataChangedEvent::getSource).distinct().toList());
     }
 
@@ -418,9 +555,9 @@ class GroupTreeViewModelTest {
     void removingSubgroupsIsConfirmedWithTheRemoveLabel() {
         GroupNodeViewModel root = rootWithTwoSubgroups();
         when(dialogService.showConfirmationDialogAndWait(
-                Localization.lang("Remove subgroups"),
-                Localization.lang("Remove all subgroups of \"%0\"?", root.getDisplayName()),
-                Localization.lang("Remove")))
+                        Localization.lang("Remove subgroups"),
+                        Localization.lang("Remove all subgroups of \"%0\"?", root.getDisplayName()),
+                        Localization.lang("Remove")))
                 .thenReturn(true);
 
         JavaFxExtension.invokeAndWait(() -> groupTree.removeSubgroups(root));
@@ -432,17 +569,18 @@ class GroupTreeViewModelTest {
     void cancellingTheRemoveSubgroupsDialogKeepsTheSubgroups() {
         GroupNodeViewModel root = rootWithTwoSubgroups();
         when(dialogService.showConfirmationDialogAndWait(
-                Localization.lang("Remove subgroups"),
-                Localization.lang("Remove all subgroups of \"%0\"?", root.getDisplayName()),
-                Localization.lang("Remove")))
+                        Localization.lang("Remove subgroups"),
+                        Localization.lang("Remove all subgroups of \"%0\"?", root.getDisplayName()),
+                        Localization.lang("Remove")))
                 .thenReturn(false);
 
         JavaFxExtension.invokeAndWait(() -> groupTree.removeSubgroups(root));
 
-        verify(dialogService).showConfirmationDialogAndWait(
-                Localization.lang("Remove subgroups"),
-                Localization.lang("Remove all subgroups of \"%0\"?", root.getDisplayName()),
-                Localization.lang("Remove"));
+        verify(dialogService)
+                .showConfirmationDialogAndWait(
+                        Localization.lang("Remove subgroups"),
+                        Localization.lang("Remove all subgroups of \"%0\"?", root.getDisplayName()),
+                        Localization.lang("Remove"));
         assertEquals(List.of("A", "B"), childNames());
     }
 
@@ -451,14 +589,21 @@ class GroupTreeViewModelTest {
         root.addSubgroup(new ExplicitGroup("A", GroupHierarchyType.INDEPENDENT, ','));
         root.addSubgroup(new ExplicitGroup("B", GroupHierarchyType.INDEPENDENT, ','));
         databaseContext.getMetaData().setGroups(root);
-        groupTree = new GroupTreeViewModel(stateManager, mock(BibEntryTypesManager.class), preferences, dialogService, mock(AiService.class), new CustomLocalDragboard(), taskExecutor);
+        groupTree = new GroupTreeViewModel(
+                stateManager,
+                mock(BibEntryTypesManager.class),
+                preferences,
+                dialogService,
+                mock(AiService.class),
+                new CustomLocalDragboard(),
+                taskExecutor);
         return groupTree.rootGroupProperty().getValue();
     }
 
     private List<String> childNames() {
         return databaseContext.getMetaData().getGroups().orElseThrow().getChildren().stream()
-                              .map(node -> node.getGroup().getName())
-                              .toList();
+                .map(node -> node.getGroup().getName())
+                .toList();
     }
 
     @Test
@@ -467,7 +612,8 @@ class GroupTreeViewModelTest {
         BibEntry entry = new BibEntry();
         databaseContext.getDatabase().insertEntry(entry);
 
-        GroupNodeViewModel model = new GroupNodeViewModel(databaseContext, stateManager, taskExecutor, group, new CustomLocalDragboard(), preferences);
+        GroupNodeViewModel model = new GroupNodeViewModel(
+                databaseContext, stateManager, taskExecutor, group, new CustomLocalDragboard(), preferences);
         model.addEntriesToGroup(databaseContext.getEntries());
         groupTree.removeGroupsAndSubGroupsFromEntries(model, new CompoundEdit("test"));
 
@@ -477,11 +623,13 @@ class GroupTreeViewModelTest {
     @Test
     void keywordGroupsAreNotRemovedFromEntriesOnDelete() {
         String groupName = "A";
-        WordKeywordGroup group = new WordKeywordGroup(groupName, GroupHierarchyType.INCLUDING, StandardField.KEYWORDS, groupName, true, ',', true);
+        WordKeywordGroup group = new WordKeywordGroup(
+                groupName, GroupHierarchyType.INCLUDING, StandardField.KEYWORDS, groupName, true, ',', true);
         BibEntry entry = new BibEntry();
         databaseContext.getDatabase().insertEntry(entry);
 
-        GroupNodeViewModel model = new GroupNodeViewModel(databaseContext, stateManager, taskExecutor, group, new CustomLocalDragboard(), preferences);
+        GroupNodeViewModel model = new GroupNodeViewModel(
+                databaseContext, stateManager, taskExecutor, group, new CustomLocalDragboard(), preferences);
         model.addEntriesToGroup(databaseContext.getEntries());
         groupTree.removeGroupsAndSubGroupsFromEntries(model, new CompoundEdit("test"));
 
@@ -495,43 +643,77 @@ class GroupTreeViewModelTest {
         BibEntry entry = new BibEntry();
         databaseContext.getDatabase().insertEntry(entry);
 
-        GroupTreeViewModel model = new GroupTreeViewModel(stateManager, mock(BibEntryTypesManager.class), preferences, dialogService, mock(AiService.class), new CustomLocalDragboard(), taskExecutor);
+        GroupTreeViewModel model = new GroupTreeViewModel(
+                stateManager,
+                mock(BibEntryTypesManager.class),
+                preferences,
+                dialogService,
+                mock(AiService.class),
+                new CustomLocalDragboard(),
+                taskExecutor);
         assertTrue(model.onlyMinorChanges(oldGroup, newGroup));
     }
 
     @Test
     void shouldNotShowDialogWhenGroupsAreEqual() {
-        AbstractGroup oldGroup = new WordKeywordGroup("group", GroupHierarchyType.INCLUDING, StandardField.KEYWORDS, "keywordTest", true, ',', true);
-        AbstractGroup newGroup = new WordKeywordGroup("group", GroupHierarchyType.INCLUDING, StandardField.KEYWORDS, "keywordTest", true, ',', true);
+        AbstractGroup oldGroup = new WordKeywordGroup(
+                "group", GroupHierarchyType.INCLUDING, StandardField.KEYWORDS, "keywordTest", true, ',', true);
+        AbstractGroup newGroup = new WordKeywordGroup(
+                "group", GroupHierarchyType.INCLUDING, StandardField.KEYWORDS, "keywordTest", true, ',', true);
 
         BibEntry entry = new BibEntry();
         databaseContext.getDatabase().insertEntry(entry);
 
-        GroupTreeViewModel model = new GroupTreeViewModel(stateManager, mock(BibEntryTypesManager.class), preferences, dialogService, mock(AiService.class), new CustomLocalDragboard(), taskExecutor);
+        GroupTreeViewModel model = new GroupTreeViewModel(
+                stateManager,
+                mock(BibEntryTypesManager.class),
+                preferences,
+                dialogService,
+                mock(AiService.class),
+                new CustomLocalDragboard(),
+                taskExecutor);
         assertTrue(model.onlyMinorChanges(oldGroup, newGroup));
     }
 
     @Test
     void shouldShowDialogWhenKeywordDiffers() {
-        AbstractGroup oldGroup = new WordKeywordGroup("group", GroupHierarchyType.INCLUDING, StandardField.KEYWORDS, "keywordTest", true, ',', true);
-        AbstractGroup newGroup = new WordKeywordGroup("group", GroupHierarchyType.INCLUDING, StandardField.KEYWORDS, "keywordChanged", true, ',', true);
+        AbstractGroup oldGroup = new WordKeywordGroup(
+                "group", GroupHierarchyType.INCLUDING, StandardField.KEYWORDS, "keywordTest", true, ',', true);
+        AbstractGroup newGroup = new WordKeywordGroup(
+                "group", GroupHierarchyType.INCLUDING, StandardField.KEYWORDS, "keywordChanged", true, ',', true);
 
         BibEntry entry = new BibEntry();
         databaseContext.getDatabase().insertEntry(entry);
 
-        GroupTreeViewModel model = new GroupTreeViewModel(stateManager, mock(BibEntryTypesManager.class), preferences, dialogService, mock(AiService.class), new CustomLocalDragboard(), taskExecutor);
+        GroupTreeViewModel model = new GroupTreeViewModel(
+                stateManager,
+                mock(BibEntryTypesManager.class),
+                preferences,
+                dialogService,
+                mock(AiService.class),
+                new CustomLocalDragboard(),
+                taskExecutor);
         assertFalse(model.onlyMinorChanges(oldGroup, newGroup));
     }
 
     @Test
     void shouldShowDialogWhenCaseSensitivityDiffers() {
-        AbstractGroup oldGroup = new WordKeywordGroup("group", GroupHierarchyType.INCLUDING, StandardField.KEYWORDS, "keywordTest", false, ',', true);
-        AbstractGroup newGroup = new WordKeywordGroup("group", GroupHierarchyType.INCLUDING, StandardField.KEYWORDS, "keywordChanged", true, ',', true);
+        AbstractGroup oldGroup = new WordKeywordGroup(
+                "group", GroupHierarchyType.INCLUDING, StandardField.KEYWORDS, "keywordTest", false, ',', true);
+        AbstractGroup newGroup = new WordKeywordGroup(
+                "group", GroupHierarchyType.INCLUDING, StandardField.KEYWORDS, "keywordChanged", true, ',', true);
 
         BibEntry entry = new BibEntry();
         databaseContext.getDatabase().insertEntry(entry);
 
-        GroupTreeViewModel model = new GroupTreeViewModel(stateManager, mock(BibEntryTypesManager.class), preferences, dialogService, mock(AiService.class), new CustomLocalDragboard(), taskExecutor);
+        GroupTreeViewModel model = new GroupTreeViewModel(
+                stateManager,
+                mock(BibEntryTypesManager.class),
+                preferences,
+                dialogService,
+                mock(AiService.class),
+                new CustomLocalDragboard(),
+                taskExecutor);
         assertFalse(model.onlyMinorChanges(oldGroup, newGroup));
     }
 
@@ -543,7 +725,14 @@ class GroupTreeViewModelTest {
 
     @Test
     void shouldAddsAllSuggestedGroupsWhenNoneExist() {
-        GroupTreeViewModel model = new GroupTreeViewModel(stateManager, mock(BibEntryTypesManager.class), preferences, dialogService, mock(AiService.class), new CustomLocalDragboard(), taskExecutor);
+        GroupTreeViewModel model = new GroupTreeViewModel(
+                stateManager,
+                mock(BibEntryTypesManager.class),
+                preferences,
+                dialogService,
+                mock(AiService.class),
+                new CustomLocalDragboard(),
+                taskExecutor);
         GroupNodeViewModel rootGroup = model.rootGroupProperty().getValue();
         assertFalse(rootGroup.hasAllSuggestedGroups());
 
@@ -555,7 +744,14 @@ class GroupTreeViewModelTest {
 
     @Test
     void shouldAddOnlyMissingGroup() {
-        GroupTreeViewModel model = new GroupTreeViewModel(stateManager, mock(BibEntryTypesManager.class), preferences, dialogService, mock(AiService.class), new CustomLocalDragboard(), taskExecutor);
+        GroupTreeViewModel model = new GroupTreeViewModel(
+                stateManager,
+                mock(BibEntryTypesManager.class),
+                preferences,
+                dialogService,
+                mock(AiService.class),
+                new CustomLocalDragboard(),
+                taskExecutor);
         GroupNodeViewModel rootGroup = model.rootGroupProperty().getValue();
         rootGroup.getGroupNode().addSubgroup(GroupsFactory.createWithoutFilesGroup());
         assertEquals(1, rootGroup.getChildren().size());
@@ -568,7 +764,14 @@ class GroupTreeViewModelTest {
 
     @Test
     void shouldNotAddSuggestedGroupsWhenAllExist() {
-        GroupTreeViewModel model = new GroupTreeViewModel(stateManager, mock(BibEntryTypesManager.class), preferences, dialogService, mock(AiService.class), new CustomLocalDragboard(), taskExecutor);
+        GroupTreeViewModel model = new GroupTreeViewModel(
+                stateManager,
+                mock(BibEntryTypesManager.class),
+                preferences,
+                dialogService,
+                mock(AiService.class),
+                new CustomLocalDragboard(),
+                taskExecutor);
         GroupNodeViewModel rootGroup = model.rootGroupProperty().getValue();
         rootGroup.getGroupNode().addSubgroup(GroupsFactory.createWithoutFilesGroup());
         rootGroup.getGroupNode().addSubgroup(GroupsFactory.createWithoutGroupsGroup());
@@ -584,7 +787,14 @@ class GroupTreeViewModelTest {
     void shouldNotCreateImportedEntriesGroupWhenEnabled() {
         preferences.getLibraryPreferences().setAddImportedEntries(true);
 
-        GroupTreeViewModel model = new GroupTreeViewModel(stateManager, mock(BibEntryTypesManager.class), preferences, dialogService, mock(AiService.class), new CustomLocalDragboard(), taskExecutor);
+        GroupTreeViewModel model = new GroupTreeViewModel(
+                stateManager,
+                mock(BibEntryTypesManager.class),
+                preferences,
+                dialogService,
+                mock(AiService.class),
+                new CustomLocalDragboard(),
+                taskExecutor);
         List<GroupNodeViewModel> groups = model.rootGroupProperty().getValue().getChildren();
 
         assertEquals(0, groups.size());
@@ -595,14 +805,21 @@ class GroupTreeViewModelTest {
         preferences.getLibraryPreferences().setAddImportedEntries(true);
         preferences.getLibraryPreferences().setAddImportedEntriesGroupName("Review list");
 
-        GroupTreeViewModel model = new GroupTreeViewModel(stateManager, mock(BibEntryTypesManager.class), preferences, dialogService, mock(AiService.class), new CustomLocalDragboard(), taskExecutor);
+        GroupTreeViewModel model = new GroupTreeViewModel(
+                stateManager,
+                mock(BibEntryTypesManager.class),
+                preferences,
+                dialogService,
+                mock(AiService.class),
+                new CustomLocalDragboard(),
+                taskExecutor);
         List<GroupNodeViewModel> groups = model.rootGroupProperty().getValue().getChildren();
 
         assertEquals(0, groups.size());
     }
 
     @Test
-        // [utest->req~ux.groups.library-switch-preserves-selection~1]
+    // [utest->req~ux.groups.library-switch-preserves-selection~1]
     void selectionOfNewDatabaseSurvivesSwitch() {
         BibDatabaseContext secondDatabase = new BibDatabaseContext();
         secondDatabase.setDatabasePath(Path.of("second.bib"));
@@ -612,7 +829,9 @@ class GroupTreeViewModelTest {
 
         assertEquals(List.of(groupA), selectedGroupNodes());
 
-        groupTree.rootGroupProperty().addListener(_ -> groupTree.selectedGroupsProperty().clear());
+        groupTree
+                .rootGroupProperty()
+                .addListener(_ -> groupTree.selectedGroupsProperty().clear());
 
         clearInvocations(stateManager);
 
@@ -626,7 +845,7 @@ class GroupTreeViewModelTest {
     }
 
     @Test
-        // [utest->req~ux.groups.shared-update-preserves-selection~1]
+    // [utest->req~ux.groups.shared-update-preserves-selection~1]
     void sharedDatabaseGroupUpdatePreservesSelection() {
         GroupTreeNode selectedGroup = setUpLibraryWithGroup(databaseContext, "A");
         var storedSelection = stateManager.getSelectedGroups(databaseContext);
@@ -634,15 +853,18 @@ class GroupTreeViewModelTest {
         updatedRoot.addSubgroup(new ExplicitGroup("A", GroupHierarchyType.INDEPENDENT, ','));
         updatedRoot.addSubgroup(new ExplicitGroup("B", GroupHierarchyType.INDEPENDENT, ','));
 
-        groupTree.rootGroupProperty().addListener(_ -> groupTree.selectedGroupsProperty().clear());
+        groupTree
+                .rootGroupProperty()
+                .addListener(_ -> groupTree.selectedGroupsProperty().clear());
         clearInvocations(stateManager);
 
         JavaFxExtension.invokeAndWait(() -> databaseContext.getMetaData().setGroups(updatedRoot));
-        JavaFxExtension.invokeAndWait(() -> {
-        });
+        JavaFxExtension.invokeAndWait(() -> {});
 
         assertEquals(List.of(selectedGroup), storedSelection);
-        assertEquals(List.of("A"), selectedGroupNodes().stream().map(GroupTreeNode::getName).toList());
+        assertEquals(
+                List.of("A"),
+                selectedGroupNodes().stream().map(GroupTreeNode::getName).toList());
         verify(stateManager, never()).clearSelectedGroups(databaseContext);
     }
 
@@ -652,18 +874,21 @@ class GroupTreeViewModelTest {
         var storedSelection = FXCollections.observableArrayList(group);
         when(stateManager.getSelectedGroups(library)).thenReturn(storedSelection);
         doAnswer(_ -> {
-            storedSelection.clear();
-            return null;
-        }).when(stateManager).clearSelectedGroups(library);
+                    storedSelection.clear();
+                    return null;
+                })
+                .when(stateManager)
+                .clearSelectedGroups(library);
         // the root is attached last otherwise refresh will overlap with stubbing
         // the second invokeAndWait() waits for the refresh queued by setGroups to finish
         JavaFxExtension.invokeAndWait(() -> library.getMetaData().setGroups(root));
-        JavaFxExtension.invokeAndWait(() -> {
-        });
+        JavaFxExtension.invokeAndWait(() -> {});
         return group;
     }
 
     private List<GroupTreeNode> selectedGroupNodes() {
-        return groupTree.selectedGroupsProperty().stream().map(GroupNodeViewModel::getGroupNode).toList();
+        return groupTree.selectedGroupsProperty().stream()
+                .map(GroupNodeViewModel::getGroupNode)
+                .toList();
     }
 }

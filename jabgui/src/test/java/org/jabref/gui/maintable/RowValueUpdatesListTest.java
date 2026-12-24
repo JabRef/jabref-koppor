@@ -1,5 +1,8 @@
 package org.jabref.gui.maintable;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -8,7 +11,6 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
-
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ListChangeListener;
@@ -16,25 +18,21 @@ import javafx.collections.ModifiableObservableListBase;
 import javafx.collections.ObservableList;
 import javafx.collections.ObservableListBase;
 import javafx.collections.transformation.SortedList;
-
 import org.jabref.gui.testutils.JavaFxExtension;
 import org.jabref.model.database.BibDatabaseContext;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.field.FieldFactory;
 import org.jabref.model.entry.field.StandardField;
-
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
-import static org.junit.jupiter.api.Assertions.assertEquals;
 
 @NullMarked
 @ExtendWith(JavaFxExtension.class)
 class RowValueUpdatesListTest {
     private final BibDatabaseContext context = new BibDatabaseContext();
-    private final SimpleObjectProperty<MainTableFieldValueFormatter> formatter = new SimpleObjectProperty<>(new MainTableFieldValueFormatter(NameDisplayPreferences.getDefault(), context));
+    private final SimpleObjectProperty<MainTableFieldValueFormatter> formatter =
+            new SimpleObjectProperty<>(new MainTableFieldValueFormatter(NameDisplayPreferences.getDefault(), context));
     private final List<List<Integer>> batches = new ArrayList<>();
 
     private BibEntryTableViewModel row(String title) {
@@ -61,7 +59,8 @@ class RowValueUpdatesListTest {
     void sourceUpdateAndCachedValueInvalidationProduceOneBatch() {
         JavaFxExtension.invokeAndWait(() -> {
             var row = row("Before");
-            ObservableList<BibEntryTableViewModel> source = FXCollections.observableArrayList(value -> value.getEntry().getObservables());
+            ObservableList<BibEntryTableViewModel> source =
+                    FXCollections.observableArrayList(value -> value.getEntry().getObservables());
             source.add(row);
             row.getFields(FieldFactory.parseOrFields("title")).getValue();
             observe(source);
@@ -79,11 +78,12 @@ class RowValueUpdatesListTest {
             JavaFxExtension.invokeAndWait(() -> {
                 ObservableList<BibEntryTableViewModel> source = FXCollections.observableArrayList();
                 IntStream.range(0, 100).forEach(index -> source.add(row("Title " + index)));
-                source.forEach(row -> row.getFields(FieldFactory.parseOrFields("title")).getValue());
+                source.forEach(row ->
+                        row.getFields(FieldFactory.parseOrFields("title")).getValue());
                 observe(source);
                 var tasks = source.reversed().stream()
-                                  .map(row -> executor.submit(() -> row.getEntry().setField(StandardField.TITLE, "Changed")))
-                                  .toList();
+                        .map(row -> executor.submit(() -> row.getEntry().setField(StandardField.TITLE, "Changed")))
+                        .toList();
                 tasks.forEach(task -> assertDoesNotThrow(() -> task.get(10, TimeUnit.SECONDS)));
             });
         }
@@ -99,7 +99,10 @@ class RowValueUpdatesListTest {
             var third = row("C");
             ObservableList<BibEntryTableViewModel> source = FXCollections.observableArrayList(first, second);
             var updates = new RowValueUpdatesList(source);
-            var sorted = new SortedList<>(updates, Comparator.comparing(value -> value.getEntry().getField(StandardField.TITLE).orElseThrow()));
+            var sorted = new SortedList<>(
+                    updates,
+                    Comparator.comparing(value ->
+                            value.getEntry().getField(StandardField.TITLE).orElseThrow()));
             FXCollections.reverse(source);
             assertEquals(List.of(first, second), List.copyOf(sorted));
             source.set(0, third);
@@ -123,7 +126,10 @@ class RowValueUpdatesListTest {
 
             first.getEntry().setField(StandardField.TITLE, "Updated");
             source.addFirst(inserted);
-            FXCollections.sort(source, Comparator.comparing(value -> value.getEntry().getField(StandardField.TITLE).orElseThrow()));
+            FXCollections.sort(
+                    source,
+                    Comparator.comparing(value ->
+                            value.getEntry().getField(StandardField.TITLE).orElseThrow()));
         });
         JavaFxExtension.awaitEvents();
         assertEquals(List.of(List.of(2)), batches);
@@ -134,8 +140,8 @@ class RowValueUpdatesListTest {
         List<Integer> reads = new ArrayList<>();
         JavaFxExtension.invokeAndWait(() -> {
             List<BibEntryTableViewModel> rows = IntStream.range(0, 100)
-                                                         .mapToObj(index -> row("Title " + index))
-                                                         .toList();
+                    .mapToObj(index -> row("Title " + index))
+                    .toList();
             var source = new ObservableListBase<BibEntryTableViewModel>() {
                 @Override
                 public BibEntryTableViewModel get(int index) {
@@ -153,7 +159,9 @@ class RowValueUpdatesListTest {
             var updates = observe(source);
             reads.clear();
 
-            assertEquals(List.of(affected), updates.getRowsByIdInSourceOrder(Set.of(affected.getEntry().getId())));
+            assertEquals(
+                    List.of(affected),
+                    updates.getRowsByIdInSourceOrder(Set.of(affected.getEntry().getId())));
             assertEquals(List.of(), reads);
 
             affected.getEntry().setField(StandardField.TITLE, "Updated");
@@ -172,7 +180,8 @@ class RowValueUpdatesListTest {
             second.getEntry().setId(entryId);
             var removed = row("Removed");
             removed.getEntry().setId(entryId);
-            ObservableList<BibEntryTableViewModel> source = FXCollections.observableArrayList(removed, first, row("Other"));
+            ObservableList<BibEntryTableViewModel> source =
+                    FXCollections.observableArrayList(removed, first, row("Other"));
             first.getFields(FieldFactory.parseOrFields("title")).getValue();
             second.getFields(FieldFactory.parseOrFields("title")).getValue();
             var updates = observe(source);
@@ -181,7 +190,11 @@ class RowValueUpdatesListTest {
             source.remove(removed);
 
             assertEquals(List.of(first, second), updates.getRowsByIdInSourceOrder(Set.of(entryId)));
-            assertEquals(List.of(-1, 0, 2), Stream.of(removed, first, second).map(updates::indexOfCurrentRow).toList());
+            assertEquals(
+                    List.of(-1, 0, 2),
+                    Stream.of(removed, first, second)
+                            .map(updates::indexOfCurrentRow)
+                            .toList());
 
             first.getEntry().setField(StandardField.TITLE, "First updated");
             second.getEntry().setField(StandardField.TITLE, "Second updated");
@@ -195,8 +208,8 @@ class RowValueUpdatesListTest {
         JavaFxExtension.invokeAndWait(() -> {
             List<Integer> reads = new ArrayList<>();
             List<BibEntryTableViewModel> rows = new ArrayList<>(IntStream.range(0, 100)
-                                                                         .mapToObj(index -> row("Title " + index))
-                                                                         .toList());
+                    .mapToObj(index -> row("Title " + index))
+                    .toList());
             var source = new ModifiableObservableListBase<BibEntryTableViewModel>() {
                 @Override
                 public BibEntryTableViewModel get(int index) {

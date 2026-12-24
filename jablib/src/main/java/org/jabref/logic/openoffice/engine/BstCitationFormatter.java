@@ -9,7 +9,7 @@ import java.util.Optional;
 import java.util.StringJoiner;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-
+import org.apache.commons.text.StringEscapeUtils;
 import org.jabref.logic.bst.BstVM;
 import org.jabref.logic.openoffice.bst.BSTFormatUtils;
 import org.jabref.model.database.BibDatabase;
@@ -17,8 +17,6 @@ import org.jabref.model.database.BibDatabaseContext;
 import org.jabref.model.entry.AuthorList;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.field.StandardField;
-
-import org.apache.commons.text.StringEscapeUtils;
 import org.jspecify.annotations.NullMarked;
 
 /// Pure BST parsing and marker formatting shared by the renderer and its parity tests.
@@ -27,11 +25,13 @@ final class BstCitationFormatter {
 
     private static final Pattern BIBITEM = Pattern.compile("\\\\bibitem(?:\\[(?<label>[^\\]]*)\\])?\\{(?<key>[^}]+)}");
 
-    private BstCitationFormatter() {
-    }
+    private BstCitationFormatter() {}
 
     static String formatShortAuthorList(BibEntry entry) {
-        return entry.getField(StandardField.AUTHOR).map(AuthorList::parse).map(AuthorList::getAsNatbib).orElse("?");
+        return entry.getField(StandardField.AUTHOR)
+                .map(AuthorList::parse)
+                .map(AuthorList::getAsNatbib)
+                .orElse("?");
     }
 
     static String authorYearEntry(BibEntry entry, BibDatabase database) {
@@ -43,7 +43,10 @@ final class BstCitationFormatter {
     }
 
     private static String year(BibEntry entry, BibDatabase database) {
-        return entry.getResolvedFieldOrAlias(StandardField.YEAR, database).map(String::strip).filter(value -> !value.isEmpty()).orElse("n.d.");
+        return entry.getResolvedFieldOrAlias(StandardField.YEAR, database)
+                .map(String::strip)
+                .filter(value -> !value.isEmpty())
+                .orElse("n.d.");
     }
 
     static String buildAuthorYearCitation(List<BibEntry> entries, BibDatabaseContext context) {
@@ -58,41 +61,58 @@ final class BstCitationFormatter {
 
     static String buildNumericCitationText(List<String> keys, Map<String, Integer> numbers, List<String> unresolved) {
         StringJoiner text = new StringJoiner(", ", "[", "]");
-        keys.stream().filter(numbers::containsKey).map(numbers::get).sorted().forEach(number -> text.add(number.toString()));
+        keys.stream()
+                .filter(numbers::containsKey)
+                .map(numbers::get)
+                .sorted()
+                .forEach(number -> text.add(number.toString()));
         unresolved.forEach(key -> text.add(CitationKeyResolution.unresolved(key)));
         return text.toString();
     }
 
-    static String buildStyleDefinedCitationText(List<String> keys, Map<String, String> labels) throws MissingCitationLabelException {
+    static String buildStyleDefinedCitationText(List<String> keys, Map<String, String> labels)
+            throws MissingCitationLabelException {
         return buildStyleDefinedCitationText(keys, labels, List.of());
     }
 
-    static String buildStyleDefinedCitationText(List<String> keys, Map<String, String> labels, List<String> unresolved) throws MissingCitationLabelException {
+    static String buildStyleDefinedCitationText(List<String> keys, Map<String, String> labels, List<String> unresolved)
+            throws MissingCitationLabelException {
         StringJoiner text = new StringJoiner(", ", "[", "]");
         for (String key : keys) {
-            text.add(unresolved.contains(key) ? CitationKeyResolution.unresolved(key) : StringEscapeUtils.escapeHtml4(getStyleDefinedLabelOrThrow(key, labels)));
+            text.add(
+                    unresolved.contains(key)
+                            ? CitationKeyResolution.unresolved(key)
+                            : StringEscapeUtils.escapeHtml4(getStyleDefinedLabelOrThrow(key, labels)));
         }
         return text.toString();
     }
 
-    static String getStyleDefinedLabelOrThrow(String key, Map<String, String> labels) throws MissingCitationLabelException {
-        return Optional.ofNullable(labels.get(key)).filter(label -> !label.isBlank()).orElseThrow(() -> new MissingCitationLabelException(key));
+    static String getStyleDefinedLabelOrThrow(String key, Map<String, String> labels)
+            throws MissingCitationLabelException {
+        return Optional.ofNullable(labels.get(key))
+                .filter(label -> !label.isBlank())
+                .orElseThrow(() -> new MissingCitationLabelException(key));
     }
 
-    static StyleOrderAndLabels computeStyleOrderAndLabels(BstVM vm, List<BibEntry> entries, BibDatabase database) throws RenderException {
+    static StyleOrderAndLabels computeStyleOrderAndLabels(BstVM vm, List<BibEntry> entries, BibDatabase database)
+            throws RenderException {
         for (BibEntry entry : entries) {
             if (entry.getCitationKey().filter(key -> !key.isBlank()).isEmpty()) {
                 throw new RenderException("BST rendering requires stable citation keys");
             }
         }
-        return computeStyleOrderAndLabels(vm.render(entries.stream().map(BibEntry::new).toList(), database), Map.of());
+        return computeStyleOrderAndLabels(
+                vm.render(entries.stream().map(BibEntry::new).toList(), database), Map.of());
     }
 
     static StyleOrderAndLabels computeStyleOrderAndLabels(String bibliography, Map<String, String> citationKeyAliases) {
         List<BibItem> items = parseBibliography(bibliography, citationKeyAliases);
         Map<String, String> labels = new LinkedHashMap<>();
         items.forEach(item -> item.label().ifPresent(label -> labels.put(item.key(), label)));
-        return new StyleOrderAndLabels(CitationNumbering.firstAppearance(items.stream().map(BibItem::key).toList()), labels);
+        return new StyleOrderAndLabels(
+                CitationNumbering.firstAppearance(
+                        items.stream().map(BibItem::key).toList()),
+                labels);
     }
 
     static List<BibItem> parseBibliography(String bibliography) {
@@ -110,14 +130,18 @@ final class BstCitationFormatter {
             keys.add(key);
             starts.add(matcher.start());
             ends.add(matcher.end());
-            Optional.ofNullable(matcher.group("label")).map(BSTFormatUtils::normalizeBibItemLabel)
-                    .map(String::strip).filter(label -> !label.isEmpty() && !label.contains("\\"))
+            Optional.ofNullable(matcher.group("label"))
+                    .map(BSTFormatUtils::normalizeBibItemLabel)
+                    .map(String::strip)
+                    .filter(label -> !label.isEmpty() && !label.contains("\\"))
                     .ifPresent(label -> labels.put(key, label));
         }
         Map<String, BibItem> items = new LinkedHashMap<>();
         for (int i = 0; i < keys.size(); i++) {
             int end = i + 1 == keys.size() ? bibliography.length() : starts.get(i + 1);
-            String body = BSTFormatUtils.stripBibliographyStructure(bibliography.substring(ends.get(i), end)).replace("\\newblock", " ").strip();
+            String body = BSTFormatUtils.stripBibliographyStructure(bibliography.substring(ends.get(i), end))
+                    .replace("\\newblock", " ")
+                    .strip();
             String key = keys.get(i);
             items.putIfAbsent(key, new BibItem(key, Optional.ofNullable(labels.get(key)), body));
         }
@@ -125,8 +149,7 @@ final class BstCitationFormatter {
     }
 
     @NullMarked
-    record BibItem(String key, Optional<String> label, String latex) {
-    }
+    record BibItem(String key, Optional<String> label, String latex) {}
 
     @NullMarked
     record StyleOrderAndLabels(Map<String, Integer> identifierToNumberMap, Map<String, String> identifierToLabelMap) {

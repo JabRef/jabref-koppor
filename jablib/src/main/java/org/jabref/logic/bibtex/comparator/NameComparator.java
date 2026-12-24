@@ -2,11 +2,9 @@ package org.jabref.logic.bibtex.comparator;
 
 import java.text.Collator;
 import java.util.Comparator;
-
 import org.jabref.logic.formatter.bibtexfields.RemoveEnclosingBracesFormatter;
 import org.jabref.model.entry.Author;
 import org.jabref.model.entry.AuthorList;
-
 import org.jspecify.annotations.NullMarked;
 
 /// Compares parsed people rather than storage syntax or display abbreviations.
@@ -27,7 +25,8 @@ public class NameComparator implements Comparator<String> {
     // an instance can be reused by multiple sort operations.
     @Override
     public synchronized int compare(String left, String right) {
-        return compareNames(AuthorList.parse(left).latexFree(), AuthorList.parse(right).latexFree());
+        return compareNames(
+                AuthorList.parse(left).latexFree(), AuthorList.parse(right).latexFree());
     }
 
     public synchronized int compareNames(AuthorList leftAuthors, AuthorList rightAuthors) {
@@ -46,17 +45,20 @@ public class NameComparator implements Comparator<String> {
         if (result != 0) {
             return result;
         }
-        result = collator.compare(left.getNameSuffix().orElse(""), right.getNameSuffix().orElse(""));
+        result = collator.compare(
+                left.getNameSuffix().orElse(""), right.getNameSuffix().orElse(""));
         if (result != 0) {
             return result;
         }
         // Use full given names so display initials never determine the order of distinct people.
-        result = collator.compare(left.getGivenName().or(left::getExplicitGivenNameInitials).orElse(""),
+        result = collator.compare(
+                left.getGivenName().or(left::getExplicitGivenNameInitials).orElse(""),
                 right.getGivenName().or(right::getExplicitGivenNameInitials).orElse(""));
         if (result != 0) {
             return result;
         }
-        return collator.compare(left.getNamePrefix().orElse(""), right.getNamePrefix().orElse(""));
+        return collator.compare(
+                left.getNamePrefix().orElse(""), right.getNamePrefix().orElse(""));
     }
 
     private String primaryName(Author author) {
@@ -65,7 +67,7 @@ public class NameComparator implements Comparator<String> {
             return family;
         }
         return author.getNamePrefix()
-                     .map(prefix -> prefix + ((prefix.endsWith("'") || prefix.endsWith("’")) ? "" : " ") + family)
-                     .orElse(family);
+                .map(prefix -> prefix + ((prefix.endsWith("'") || prefix.endsWith("’")) ? "" : " ") + family)
+                .orElse(family);
     }
 }

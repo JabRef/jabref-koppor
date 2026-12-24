@@ -1,11 +1,25 @@
 package org.jabref.gui.bibtexhighlighter;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.CALLS_REAL_METHODS;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import com.airhacks.afterburner.injection.Injector;
+import io.github.kusoroadeolu.veneer.BibTeXSyntaxHighlighter;
 import java.io.IOException;
 import java.io.StringWriter;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.IntStream;
-
+import jfx.incubator.scene.control.richtext.TextPos;
+import jfx.incubator.scene.control.richtext.model.CodeTextModel;
+import jfx.incubator.scene.control.richtext.model.RichParagraph;
 import org.jabref.gui.StateManager;
 import org.jabref.gui.preferences.GuiPreferences;
 import org.jabref.gui.search.Highlighter;
@@ -23,25 +37,9 @@ import org.jabref.model.entry.field.Field;
 import org.jabref.model.entry.field.StandardField;
 import org.jabref.model.search.query.SearchQuery;
 import org.jabref.model.util.Range;
-
-import com.airhacks.afterburner.injection.Injector;
-import io.github.kusoroadeolu.veneer.BibTeXSyntaxHighlighter;
-import jfx.incubator.scene.control.richtext.TextPos;
-import jfx.incubator.scene.control.richtext.model.CodeTextModel;
-import jfx.incubator.scene.control.richtext.model.RichParagraph;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.mockito.Mockito.CALLS_REAL_METHODS;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 class BibTeXHighlighterTest {
 
@@ -87,10 +85,16 @@ class BibTeXHighlighterTest {
         RichParagraph author = highlighter.createRichParagraph(model, 1);
         RichParagraph title = highlighter.createRichParagraph(model, 2);
 
-        assertEquals(List.of("  ", "author", " = ", "{Example}", ","),
-                IntStream.range(0, author.getSegmentCount()).mapToObj(index -> author.getSegment(index).getText()).toList());
-        assertEquals(List.of("  ", "title", " = ", "{Title}", ","),
-                IntStream.range(0, title.getSegmentCount()).mapToObj(index -> title.getSegment(index).getText()).toList());
+        assertEquals(
+                List.of("  ", "author", " = ", "{Example}", ","),
+                IntStream.range(0, author.getSegmentCount())
+                        .mapToObj(index -> author.getSegment(index).getText())
+                        .toList());
+        assertEquals(
+                List.of("  ", "title", " = ", "{Title}", ","),
+                IntStream.range(0, title.getSegmentCount())
+                        .mapToObj(index -> title.getSegment(index).getText())
+                        .toList());
     }
 
     @Test
@@ -133,7 +137,8 @@ class BibTeXHighlighterTest {
         for (int index = 0; index < 5; index++) {
             when(model.getPlainText(index)).thenReturn("line" + index);
         }
-        when(syntaxHighlighter.computeHighlightRegions("line0\nline1\nline2\nline3\nline4")).thenReturn(List.of());
+        when(syntaxHighlighter.computeHighlightRegions("line0\nline1\nline2\nline3\nline4"))
+                .thenReturn(List.of());
 
         highlighter.createRichParagraph(model, 4);
 
@@ -241,15 +246,20 @@ class BibTeXHighlighterTest {
     @Test
     void joinedMonthHighlightsOnlyTheContentWrittenByTheEntryWriter() throws IOException {
         StringWriter output = new StringWriter();
-        BibEntryWriter writer = new BibEntryWriter(new FieldWriter(FieldPreferences.getDefault()), new BibEntryTypesManager());
-        writer.write(new BibEntry().withField(StandardField.MONTH, "#jan# - #feb#"),
-                new BibWriter(output, "\n"), BibDatabaseMode.BIBTEX, true);
+        BibEntryWriter writer =
+                new BibEntryWriter(new FieldWriter(FieldPreferences.getDefault()), new BibEntryTypesManager());
+        writer.write(
+                new BibEntry().withField(StandardField.MONTH, "#jan# - #feb#"),
+                new BibWriter(output, "\n"),
+                BibDatabaseMode.BIBTEX,
+                true);
         String source = output.toString();
         loadSource(source, writer.getFieldPositions());
         setSearchQuery("month =~ ^.*$");
 
         int monthStart = writer.getFieldPositions().get(StandardField.MONTH).start();
-        int monthLine = (int) source.substring(0, monthStart).chars().filter(c -> c == '\n').count();
+        int monthLine = (int)
+                source.substring(0, monthStart).chars().filter(c -> c == '\n').count();
         assertEquals(List.of("jan", " - ", "feb"), highlightedTextOnLine(monthLine));
     }
 
@@ -295,8 +305,8 @@ class BibTeXHighlighterTest {
     private List<String> highlightedTextOnLine(int index) {
         String text = model.getPlainText(index);
         return searchMatchesOnLine(index).stream()
-                                         .map(match -> text.substring(match.start() - 1, match.end()))
-                                         .toList();
+                .map(match -> text.substring(match.start() - 1, match.end()))
+                .toList();
     }
 
     private List<Range> searchMatchesOnLine(int index) {

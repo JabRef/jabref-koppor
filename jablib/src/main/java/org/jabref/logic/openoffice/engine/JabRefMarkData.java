@@ -2,9 +2,7 @@ package org.jabref.logic.openoffice.engine;
 
 import java.util.List;
 import java.util.Objects;
-
 import org.jabref.model.openoffice.style.CitationType;
-
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
@@ -21,7 +19,8 @@ public final class JabRefMarkData {
     /// The caller supplies stable citation keys and a document-unique id; neither is generated here.
     ///
     /// @throws JabRefMarkCodecException if the keys or uid cannot be represented in a canonical name
-    public JabRefMarkData(List<String> citationKeys, String uniqueId, CitationType citationType) throws JabRefMarkCodecException {
+    public JabRefMarkData(List<String> citationKeys, String uniqueId, CitationType citationType)
+            throws JabRefMarkCodecException {
         List<String> keys = List.copyOf(citationKeys);
         JabRefMarkCodec.validate(keys, uniqueId);
         this.citationKeys = keys;

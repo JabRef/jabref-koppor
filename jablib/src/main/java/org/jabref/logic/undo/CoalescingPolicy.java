@@ -1,10 +1,8 @@
 package org.jabref.logic.undo;
 
 import java.util.Optional;
-
 import org.jabref.model.undo.BibChange;
 import org.jabref.model.undo.UndoableFieldChange;
-
 import org.jspecify.annotations.NullMarked;
 
 /// Decides whether a change continues the step on top of the undo stack instead of starting a new

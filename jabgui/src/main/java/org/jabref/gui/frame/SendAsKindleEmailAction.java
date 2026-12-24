@@ -13,10 +13,16 @@ import org.jabref.logic.util.TaskExecutor;
 public class SendAsKindleEmailAction extends SendAsEMailAction {
     private final GuiPreferences preferences;
 
-    public SendAsKindleEmailAction(DialogService dialogService, GuiPreferences preferences, StateManager stateManager, TaskExecutor taskExecutor, NativeDesktop nativeDesktop) {
+    public SendAsKindleEmailAction(
+            DialogService dialogService,
+            GuiPreferences preferences,
+            StateManager stateManager,
+            TaskExecutor taskExecutor,
+            NativeDesktop nativeDesktop) {
         super(dialogService, preferences, stateManager, taskExecutor, nativeDesktop);
         this.preferences = preferences;
-        this.executable.bind(ActionHelper.needsEntriesSelected(stateManager).and(ActionHelper.hasLinkedFileForSelectedEntries(stateManager)));
+        this.executable.bind(ActionHelper.needsEntriesSelected(stateManager)
+                .and(ActionHelper.hasLinkedFileForSelectedEntries(stateManager)));
     }
 
     @Override

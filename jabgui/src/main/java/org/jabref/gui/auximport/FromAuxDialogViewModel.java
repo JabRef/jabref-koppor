@@ -1,8 +1,8 @@
 package org.jabref.gui.auximport;
 
+import com.tobiasdiez.easybind.EasyBind;
 import java.nio.file.Path;
 import java.util.Optional;
-
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.ListProperty;
 import javafx.beans.property.ObjectProperty;
@@ -14,7 +14,6 @@ import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.StringProperty;
 import javafx.collections.FXCollections;
 import javafx.stage.Window;
-
 import org.jabref.gui.DialogService;
 import org.jabref.gui.LibraryTabContainer;
 import org.jabref.gui.StateManager;
@@ -31,8 +30,6 @@ import org.jabref.logic.util.io.FileUtil;
 import org.jabref.model.database.BibDatabase;
 import org.jabref.model.database.BibDatabaseContext;
 
-import com.tobiasdiez.easybind.EasyBind;
-
 public class FromAuxDialogViewModel {
 
     // Initially true: nothing has been parsed yet, so there is no result to generate a library from
@@ -40,7 +37,8 @@ public class FromAuxDialogViewModel {
     private final StringProperty auxFileProperty = new SimpleStringProperty();
     private final StringProperty statusTextProperty = new SimpleStringProperty();
     private final ListProperty<String> notFoundList = new SimpleListProperty<>(FXCollections.observableArrayList());
-    private final ListProperty<BibDatabaseContext> librariesProperty = new SimpleListProperty<>(FXCollections.observableArrayList());
+    private final ListProperty<BibDatabaseContext> librariesProperty =
+            new SimpleListProperty<>(FXCollections.observableArrayList());
     private final ObjectProperty<BibDatabaseContext> selectedLibraryProperty = new SimpleObjectProperty<>();
 
     private final LibraryTabContainer tabContainer;
@@ -50,10 +48,11 @@ public class FromAuxDialogViewModel {
 
     private AuxParserResult auxParserResult;
 
-    public FromAuxDialogViewModel(LibraryTabContainer tabContainer,
-                                  DialogService dialogService,
-                                  CliPreferences preferences,
-                                  StateManager stateManager) {
+    public FromAuxDialogViewModel(
+            LibraryTabContainer tabContainer,
+            DialogService dialogService,
+            CliPreferences preferences,
+            StateManager stateManager) {
         this.tabContainer = tabContainer;
         this.dialogService = dialogService;
         this.preferences = preferences;
@@ -76,7 +75,9 @@ public class FromAuxDialogViewModel {
     public String getDatabaseName(BibDatabaseContext databaseContext) {
         Optional<String> dbOpt = Optional.empty();
         if (databaseContext.getDatabasePath().isPresent()) {
-            dbOpt = FileUtil.getUniquePathFragment(stateManager.getAllDatabasePaths(), databaseContext.getDatabasePath().get());
+            dbOpt = FileUtil.getUniquePathFragment(
+                    stateManager.getAllDatabasePaths(),
+                    databaseContext.getDatabasePath().get());
         }
         if (databaseContext.getLocation() == DatabaseLocation.SHARED) {
             return databaseContext.getDBMSSynchronizer().getDBName() + " [" + Localization.lang("shared") + "]";
@@ -89,8 +90,18 @@ public class FromAuxDialogViewModel {
         FileDialogConfiguration fileDialogConfiguration = new FileDialogConfiguration.Builder()
                 .addExtensionFilter(StandardFileType.AUX)
                 .withDefaultExtension(StandardFileType.AUX)
-                .withInitialDirectory(auxFileProperty.get() == null ? preferences.getFilePreferences().getWorkingDirectory().toString() : auxFileProperty.get()).build();
-        dialogService.showFileOpenDialog(fileDialogConfiguration, owner).ifPresent(file -> auxFileProperty.setValue(file.toAbsolutePath().toString()));
+                .withInitialDirectory(
+                        auxFileProperty.get() == null
+                                ? preferences
+                                        .getFilePreferences()
+                                        .getWorkingDirectory()
+                                        .toString()
+                                : auxFileProperty.get())
+                .build();
+        dialogService
+                .showFileOpenDialog(fileDialogConfiguration, owner)
+                .ifPresent(
+                        file -> auxFileProperty.setValue(file.toAbsolutePath().toString()));
     }
 
     public void parse() {

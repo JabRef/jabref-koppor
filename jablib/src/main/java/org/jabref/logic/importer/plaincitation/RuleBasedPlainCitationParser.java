@@ -8,7 +8,6 @@ import java.util.Optional;
 import java.util.regex.MatchResult;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.field.StandardField;
 import org.jabref.model.entry.identifier.DOI;
@@ -17,7 +16,8 @@ import org.jabref.model.entry.types.StandardEntryType;
 
 /// Parse a plain citation using regex rules.
 ///
-/// TODO: This class is similar to [org.jabref.logic.importer.fileformat.pdf.RuleBasedBibliographyPdfImporter], we need to unify them.
+/// TODO: This class is similar to [org.jabref.logic.importer.fileformat.pdf.RuleBasedBibliographyPdfImporter], we need
+/// to unify them.
 public class RuleBasedPlainCitationParser implements PlainCitationParser {
     private static final String AUTHOR_TAG = "[author_tag]";
     private static final String URL_TAG = "[url_tag]";
@@ -29,23 +29,21 @@ public class RuleBasedPlainCitationParser implements PlainCitationParser {
     private static final String LASTNAME_GROUP = "LASTNAME";
 
     private static final Pattern URL_PATTERN = Pattern.compile(
-            "(?:^|[\\W])((ht|f)tp(s?):\\/\\/|www\\.)" +
-                    "(([\\w\\-]+\\.)+?([\\w\\-.~]+\\/?)*" +
-                    "[\\p{Alnum}.,%_=?&#\\-+()\\[\\]\\*$~@!:/{};']*)",
+            "(?:^|[\\W])((ht|f)tp(s?):\\/\\/|www\\.)(([\\w\\-]+\\.)+?([\\w\\-.~]+\\/?)*"
+                    + "[\\p{Alnum}.,%_=?&#\\-+()\\[\\]\\*$~@!:/{};']*)",
             Pattern.CASE_INSENSITIVE | Pattern.MULTILINE | Pattern.DOTALL);
 
-    private static final Pattern YEAR_PATTERN = Pattern.compile(
-            "\\d{4}",
-            Pattern.CASE_INSENSITIVE | Pattern.MULTILINE | Pattern.DOTALL);
+    private static final Pattern YEAR_PATTERN =
+            Pattern.compile("\\d{4}", Pattern.CASE_INSENSITIVE | Pattern.MULTILINE | Pattern.DOTALL);
 
     private static final Pattern AUTHOR_PATTERN = Pattern.compile(
-            "(?<" + LASTNAME_GROUP + ">\\p{Lu}\\w+),?\\s(?<" + INITIALS_GROUP + ">(\\p{Lu}\\.\\s){1,2})" +
-                    "\\s*(and|,|\\.)*",
+            "(?<" + LASTNAME_GROUP + ">\\p{Lu}\\w+),?\\s(?<" + INITIALS_GROUP + ">(\\p{Lu}\\.\\s){1,2})"
+                    + "\\s*(and|,|\\.)*",
             Pattern.MULTILINE | Pattern.DOTALL);
 
     private static final Pattern AUTHOR_PATTERN_2 = Pattern.compile(
-            "(?<" + INITIALS_GROUP + ">(\\p{Lu}\\.\\s){1,2})(?<" + LASTNAME_GROUP + ">\\p{Lu}\\w+)" +
-                    "\\s*(and|,|\\.)*",
+            "(?<" + INITIALS_GROUP + ">(\\p{Lu}\\.\\s){1,2})(?<" + LASTNAME_GROUP + ">\\p{Lu}\\w+)"
+                    + "\\s*(and|,|\\.)*",
             Pattern.MULTILINE | Pattern.DOTALL);
 
     /// Last name of an undotted author, possibly with several words, e.g., `Di Penta` or `Linares-Vásquez`.
@@ -53,15 +51,15 @@ public class RuleBasedPlainCitationParser implements PlainCitationParser {
     private static final String UNDOTTED_INITIALS = "\\p{Lu}{1,3}";
 
     /// One "Lastname IN" author as used by Springer and Vancouver styles, e.g., `Di Penta M` or `German DM`.
-    private static final Pattern UNDOTTED_AUTHOR_PATTERN = Pattern.compile(
-            "(?<" + LASTNAME_GROUP + ">" + UNDOTTED_LASTNAME + ")\\s(?<" + INITIALS_GROUP + ">" + UNDOTTED_INITIALS + ")\\b");
+    private static final Pattern UNDOTTED_AUTHOR_PATTERN = Pattern.compile("(?<" + LASTNAME_GROUP + ">"
+            + UNDOTTED_LASTNAME + ")\\s(?<" + INITIALS_GROUP + ">" + UNDOTTED_INITIALS + ")\\b");
 
-    /// Undotted authors are only accepted as a list at the start of the citation, because elsewhere "Word ABC" is too ambiguous.
+    /// Undotted authors are only accepted as a list at the start of the citation, because elsewhere "Word ABC" is too
+    /// ambiguous.
     /// The bounded repetitions keep the regex engine's recursion depth small on long input.
     private static final Pattern UNDOTTED_AUTHOR_LIST_PATTERN = Pattern.compile(
-            "^\\s*" + UNDOTTED_LASTNAME + "\\s" + UNDOTTED_INITIALS + "\\b" +
-                    "(?:\\s*,\\s*(?:and\\s+|&\\s*)?" + UNDOTTED_LASTNAME + "\\s" + UNDOTTED_INITIALS + "\\b){0,99}" +
-                    "(?:\\s*,?\\s*et al\\.?)?");
+            "^\\s*" + UNDOTTED_LASTNAME + "\\s" + UNDOTTED_INITIALS + "\\b(?:\\s*,\\s*(?:and\\s+|&\\s*)?"
+                    + UNDOTTED_LASTNAME + "\\s" + UNDOTTED_INITIALS + "\\b){0,99}(?:\\s*,?\\s*et al\\.?)?");
 
     private static final Pattern PARENTHESIZED_YEAR_PATTERN = Pattern.compile("\\((\\d{4})[a-z]?\\)");
 
@@ -69,9 +67,8 @@ public class RuleBasedPlainCitationParser implements PlainCitationParser {
 
     private static final Pattern PAGE_RANGE_PATTERN = Pattern.compile("\\b(\\d+)\\s?[-‐‑–—]+\\s?(\\d+)\\b");
 
-    private static final Pattern PAGES_PATTERN = Pattern.compile(
-            "(p.)?\\s?\\d+(-\\d+)?",
-            Pattern.CASE_INSENSITIVE | Pattern.MULTILINE | Pattern.DOTALL);
+    private static final Pattern PAGES_PATTERN =
+            Pattern.compile("(p.)?\\s?\\d+(-\\d+)?", Pattern.CASE_INSENSITIVE | Pattern.MULTILINE | Pattern.DOTALL);
 
     private List<String> urls;
     private List<String> authors;
@@ -156,11 +153,11 @@ public class RuleBasedPlainCitationParser implements PlainCitationParser {
     /// @return the input with the DOI stripped, or the original input if no DOI was found
     private String findDoi(String input) {
         return DOI.findInText(input)
-                  .map(parsed -> {
-                      doi = parsed.asString();
-                      return fixSpaces(DOI.replaceInText(input, ""));
-                  })
-                  .orElse(input);
+                .map(parsed -> {
+                    doi = parsed.asString();
+                    return fixSpaces(DOI.replaceInText(input, ""));
+                })
+                .orElse(input);
     }
 
     private String findYear(String input) {
@@ -170,8 +167,10 @@ public class RuleBasedPlainCitationParser implements PlainCitationParser {
             if (isPlausibleYear(yearCandidate)) {
                 year = yearCandidate;
                 // "(2017)" is replaced including its parentheses, so that they do not end up in the title
-                String withoutParenthesizedYear = PARENTHESIZED_YEAR_PATTERN.matcher(input)
-                                                                            .replaceAll(match -> match.group(1).equals(year) ? YEAR_TAG : Matcher.quoteReplacement(match.group()));
+                String withoutParenthesizedYear = PARENTHESIZED_YEAR_PATTERN
+                        .matcher(input)
+                        .replaceAll(match ->
+                                match.group(1).equals(year) ? YEAR_TAG : Matcher.quoteReplacement(match.group()));
                 return fixSpaces(withoutParenthesizedYear.replace(year, YEAR_TAG));
             }
         }
@@ -196,7 +195,8 @@ public class RuleBasedPlainCitationParser implements PlainCitationParser {
         Matcher author = UNDOTTED_AUTHOR_PATTERN.matcher(list.group());
         while (author.find()) {
             // "DM" -> "D. M.", so that BibTeX sees two initials instead of one first name
-            authors.add(GenerateAuthor(author.group(LASTNAME_GROUP), author.group(INITIALS_GROUP).replaceAll("\\p{Lu}", "$0. ")));
+            authors.add(GenerateAuthor(
+                    author.group(LASTNAME_GROUP), author.group(INITIALS_GROUP).replaceAll("\\p{Lu}", "$0. ")));
         }
         return fixSpaces(AUTHOR_TAG + " " + input.substring(list.end()));
     }
@@ -228,7 +228,9 @@ public class RuleBasedPlainCitationParser implements PlainCitationParser {
         Optional<MatchResult> range = lastMatch(PAGE_RANGE_PATTERN, input);
         if (range.isPresent()) {
             pages = range.get().group(1) + "--" + range.get().group(2);
-            return fixSpaces(input.substring(0, range.get().start()) + PAGES_TAG + input.substring(range.get().end()));
+            return fixSpaces(input.substring(0, range.get().start())
+                    + PAGES_TAG
+                    + input.substring(range.get().end()));
         }
         Matcher matcher = PAGES_PATTERN.matcher(input);
         if (matcher.find()) {
@@ -239,8 +241,9 @@ public class RuleBasedPlainCitationParser implements PlainCitationParser {
 
     private String fixSpaces(String input) {
         return input.replaceAll("[,.!?;:]", "$0 ")
-                    .replaceAll("\\p{Lt}", " $0")
-                    .replaceAll("\\s+", " ").trim();
+                .replaceAll("\\p{Lt}", " $0")
+                .replaceAll("\\s+", " ")
+                .trim();
     }
 
     private String findParts(String input) {
@@ -254,8 +257,8 @@ public class RuleBasedPlainCitationParser implements PlainCitationParser {
         int delimiterIndex = input.lastIndexOf("//");
         if (delimiterIndex != -1) {
             lastParts.add(input.substring(afterAuthorsIndex, delimiterIndex)
-                               .replace(YEAR_TAG, "")
-                               .replace(PAGES_TAG, ""));
+                    .replace(YEAR_TAG, "")
+                    .replace(PAGES_TAG, ""));
             lastParts.addAll(Arrays.asList(input.substring(delimiterIndex + 2).split(",|\\.")));
         } else {
             lastParts.addAll(Arrays.asList(input.substring(afterAuthorsIndex).split(",|\\.")));

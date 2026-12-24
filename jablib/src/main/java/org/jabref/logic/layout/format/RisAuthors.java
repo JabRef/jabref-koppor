@@ -1,11 +1,9 @@
 package org.jabref.logic.layout.format;
 
 import java.util.stream.Collectors;
-
 import org.jabref.logic.layout.ParamLayoutFormatter;
 import org.jabref.logic.os.OS;
 import org.jabref.model.entry.AuthorList;
-
 import org.jspecify.annotations.Nullable;
 
 public class RisAuthors implements ParamLayoutFormatter {
@@ -21,12 +19,9 @@ public class RisAuthors implements ParamLayoutFormatter {
         if (fieldText == null) {
             return "";
         }
-        return AuthorList.parse(normalizeWhitespaceInsideBraces(fieldText))
-                         .latexFree()
-                         .getAuthors()
-                         .stream()
-                         .map(author -> arg + "  - " + author.getFamilyGiven(false))
-                         .collect(Collectors.joining(OS.NEWLINE));
+        return AuthorList.parse(normalizeWhitespaceInsideBraces(fieldText)).latexFree().getAuthors().stream()
+                .map(author -> arg + "  - " + author.getFamilyGiven(false))
+                .collect(Collectors.joining(OS.NEWLINE));
     }
 
     /// Collapses line breaks and repeated whitespace inside braces to a single space.

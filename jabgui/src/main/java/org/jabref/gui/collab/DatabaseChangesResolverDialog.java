@@ -1,11 +1,13 @@
 package org.jabref.gui.collab;
 
+import com.airhacks.afterburner.views.ViewLoader;
+import com.tobiasdiez.easybind.EasyBind;
+import jakarta.inject.Inject;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-
 import javafx.beans.property.SimpleStringProperty;
 import javafx.fxml.FXML;
 import javafx.geometry.Pos;
@@ -16,7 +18,6 @@ import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.BorderPane;
-
 import org.jabref.gui.DialogService;
 import org.jabref.gui.desktop.os.NativeDesktop;
 import org.jabref.gui.preferences.GuiPreferences;
@@ -26,27 +27,28 @@ import org.jabref.logic.l10n.Localization;
 import org.jabref.logic.util.TaskExecutor;
 import org.jabref.model.database.BibDatabaseContext;
 import org.jabref.model.entry.BibEntryTypesManager;
-
-import com.airhacks.afterburner.views.ViewLoader;
-import com.tobiasdiez.easybind.EasyBind;
-import jakarta.inject.Inject;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 public class DatabaseChangesResolverDialog extends BaseDialog<Boolean> {
-    private final static Logger LOGGER = LoggerFactory.getLogger(DatabaseChangesResolverDialog.class);
+    private static final Logger LOGGER = LoggerFactory.getLogger(DatabaseChangesResolverDialog.class);
     /// Reconstructing the details view to preview an [DatabaseChange] every time it's selected is a heavy operation.
-    /// It is also useless because changes are static and if the change data is static then the view doesn't have to change
-    /// either. This cache is used to ensure that we only create the detail view instance once for each [DatabaseChange].
+    /// It is also useless because changes are static and if the change data is static then the view doesn't have to
+    /// change
+    /// either. This cache is used to ensure that we only create the detail view instance once for each
+    /// [DatabaseChange].
     private final Map<DatabaseChange, DatabaseChangeDetailsView> DETAILS_VIEW_CACHE = new HashMap<>();
 
     @FXML
     private TableView<DatabaseChange> changesTableView;
+
     @FXML
     private TableColumn<DatabaseChange, String> changeName;
+
     @FXML
     private Button askUserToResolveChangeButton;
+
     @FXML
     private BorderPane changeInfoPane;
 
@@ -59,30 +61,40 @@ public class DatabaseChangesResolverDialog extends BaseDialog<Boolean> {
     private boolean areAllChangesAccepted;
     private boolean areAllChangesDenied;
 
-    @Inject private DialogService dialogService;
-    @Inject private GuiPreferences preferences;
-    @Inject private BibEntryTypesManager entryTypesManager;
-    @Inject private TaskExecutor taskExecutor;
-    @Inject private NativeDesktop nativeDesktop;
+    @Inject
+    private DialogService dialogService;
+
+    @Inject
+    private GuiPreferences preferences;
+
+    @Inject
+    private BibEntryTypesManager entryTypesManager;
+
+    @Inject
+    private TaskExecutor taskExecutor;
+
+    @Inject
+    private NativeDesktop nativeDesktop;
 
     /// A dialog going through the given `changes`, which are diffs to the provided `database`.
-    /// The dialog collects the user's accept, deny, or merge decisions so callers can apply the resolved changes afterward.
+    /// The dialog collects the user's accept, deny, or merge decisions so callers can apply the resolved changes
+    /// afterward.
     ///
     /// @param changes  The list of changes
     /// @param database The database whose current state is compared and previewed
-    public DatabaseChangesResolverDialog(List<DatabaseChange> changes, BibDatabaseContext database, String dialogTitle) {
+    public DatabaseChangesResolverDialog(
+            List<DatabaseChange> changes, BibDatabaseContext database, String dialogTitle) {
         this(changes, database, dialogTitle, null);
     }
 
-    public DatabaseChangesResolverDialog(List<DatabaseChange> changes, BibDatabaseContext database, String dialogTitle, @Nullable Path backupPath) {
+    public DatabaseChangesResolverDialog(
+            List<DatabaseChange> changes, BibDatabaseContext database, String dialogTitle, @Nullable Path backupPath) {
         this.backupPath = backupPath;
         this.changes = changes;
         this.database = database;
 
         this.setTitle(dialogTitle);
-        ViewLoader.view(this)
-                  .load()
-                  .setAsDialogPane(this);
+        ViewLoader.view(this).load().setAsDialogPane(this);
 
         this.setResultConverter(_ -> {
             if (viewModel.areAllChangesResolved()) {
@@ -115,7 +127,8 @@ public class DatabaseChangesResolverDialog extends BaseDialog<Boolean> {
     private void initialize() {
         PreviewViewer previewViewer = new PreviewViewer(dialogService, preferences, taskExecutor, nativeDesktop);
         previewViewer.setDatabaseContext(database);
-        DatabaseChangeDetailsViewFactory databaseChangeDetailsViewFactory = new DatabaseChangeDetailsViewFactory(database, dialogService, preferences, entryTypesManager, previewViewer, taskExecutor, nativeDesktop);
+        DatabaseChangeDetailsViewFactory databaseChangeDetailsViewFactory = new DatabaseChangeDetailsViewFactory(
+                database, dialogService, preferences, entryTypesManager, previewViewer, taskExecutor, nativeDesktop);
 
         Path reviewedBackup = backupPath;
         if (reviewedBackup != null) {
@@ -124,18 +137,24 @@ public class DatabaseChangesResolverDialog extends BaseDialog<Boolean> {
 
         viewModel = new ExternalChangesResolverViewModel(changes);
 
-        changeName.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getName()));
-        askUserToResolveChangeButton.disableProperty().bind(viewModel.canAskUserToResolveChangeProperty().not());
+        changeName.setCellValueFactory(
+                data -> new SimpleStringProperty(data.getValue().getName()));
+        askUserToResolveChangeButton
+                .disableProperty()
+                .bind(viewModel.canAskUserToResolveChangeProperty().not());
 
         changesTableView.setItems(viewModel.getVisibleChanges());
         // Think twice before setting this to MULTIPLE...
         changesTableView.getSelectionModel().setSelectionMode(SelectionMode.SINGLE);
         changesTableView.getSelectionModel().selectFirst();
 
-        viewModel.selectedChangeProperty().bind(changesTableView.getSelectionModel().selectedItemProperty());
+        viewModel
+                .selectedChangeProperty()
+                .bind(changesTableView.getSelectionModel().selectedItemProperty());
         EasyBind.subscribe(viewModel.selectedChangeProperty(), selectedChange -> {
             if (selectedChange != null) {
-                DatabaseChangeDetailsView detailsView = DETAILS_VIEW_CACHE.computeIfAbsent(selectedChange, databaseChangeDetailsViewFactory::create);
+                DatabaseChangeDetailsView detailsView =
+                        DETAILS_VIEW_CACHE.computeIfAbsent(selectedChange, databaseChangeDetailsViewFactory::create);
                 changeInfoPane.setCenter(detailsView);
             }
         });
@@ -177,7 +196,10 @@ public class DatabaseChangesResolverDialog extends BaseDialog<Boolean> {
 
     @FXML
     public void askUserToResolveChange() {
-        viewModel.getSelectedChange().flatMap(DatabaseChange::getExternalChangeResolver)
-                 .flatMap(DatabaseChangeResolver::askUserToResolveChange).ifPresent(viewModel::acceptMergedChange);
+        viewModel
+                .getSelectedChange()
+                .flatMap(DatabaseChange::getExternalChangeResolver)
+                .flatMap(DatabaseChangeResolver::askUserToResolveChange)
+                .ifPresent(viewModel::acceptMergedChange);
     }
 }

@@ -1,10 +1,8 @@
 package org.jabref.model.groups;
 
 import java.util.Objects;
-
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.types.EntryType;
-
 import org.jspecify.annotations.Nullable;
 
 public class EntryTypeGroup extends AbstractGroup {

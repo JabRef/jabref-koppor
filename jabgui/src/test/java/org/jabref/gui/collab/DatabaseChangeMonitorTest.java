@@ -1,10 +1,24 @@
 package org.jabref.gui.collab;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+import com.dlsc.gemsfx.infocenter.NotificationGroup;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
-
 import org.jabref.gui.DialogService;
 import org.jabref.gui.LibraryTab;
 import org.jabref.gui.Notifications;
@@ -31,28 +45,12 @@ import org.jabref.model.entry.field.StandardField;
 import org.jabref.model.util.DummyFileUpdateMonitor;
 import org.jabref.model.util.FileUpdateListener;
 import org.jabref.model.util.FileUpdateMonitor;
-
-import com.dlsc.gemsfx.infocenter.NotificationGroup;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
-import static org.mockito.Mockito.doAnswer;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.when;
 
 class DatabaseChangeMonitorTest {
 
@@ -86,7 +84,8 @@ class DatabaseChangeMonitorTest {
         verify(fileUpdateMonitor).removeListener(eq(originalPath), eq(listenerCaptor.getValue()));
     }
 
-    private DatabaseChangeMonitor createMonitor(Path monitoredPath, FileUpdateMonitor fileUpdateMonitor, TaskExecutor taskExecutor) {
+    private DatabaseChangeMonitor createMonitor(
+            Path monitoredPath, FileUpdateMonitor fileUpdateMonitor, TaskExecutor taskExecutor) {
         BibDatabaseContext databaseContext = mock(BibDatabaseContext.class);
         when(databaseContext.getDatabasePath()).thenReturn(Optional.of(monitoredPath));
         return new DatabaseChangeMonitor(
@@ -172,10 +171,12 @@ class DatabaseChangeMonitorTest {
         Path originalFile = tempDir.resolve("library.bib");
         Files.writeString(originalFile, "@misc{original,}");
         Path backupDirectory = tempDir.resolve("backups");
-        Path backupFile = BackupFileUtil.getPathForNewBackupFileAndCreateDirectory(originalFile, BackupFileType.BACKUP, backupDirectory);
+        Path backupFile = BackupFileUtil.getPathForNewBackupFileAndCreateDirectory(
+                originalFile, BackupFileType.BACKUP, backupDirectory);
         Files.writeString(backupFile, "@misc{restored,}");
 
-        assertEquals(new BackupManager.RestoreResult.Restored(), BackupManager.restoreBackup(originalFile, backupDirectory));
+        assertEquals(
+                new BackupManager.RestoreResult.Restored(), BackupManager.restoreBackup(originalFile, backupDirectory));
 
         TaskExecutor taskExecutor = mock(TaskExecutor.class);
         DatabaseChangeMonitor monitor = createMonitor(originalFile, mock(FileUpdateMonitor.class), taskExecutor);
@@ -203,8 +204,7 @@ class DatabaseChangeMonitorTest {
 
     @Test
     void applyResolvedChangesAppliesMergedEntryAndMarksLibraryDirty() {
-        BibEntry oldEntry = new BibEntry().withCitationKey("Key")
-                                          .withField(StandardField.TITLE, "Old title");
+        BibEntry oldEntry = new BibEntry().withCitationKey("Key").withField(StandardField.TITLE, "Old title");
         BibDatabase database = new BibDatabase(List.of(oldEntry));
         BibDatabaseContext databaseContext = new BibDatabaseContext(database);
         BibEntry mergedEntry = new BibEntry(oldEntry).withField(StandardField.TITLE, "Merged title");
@@ -229,7 +229,12 @@ class DatabaseChangeMonitorTest {
         monitor.applyResolvedChanges(List.of(mergedChange), false);
 
         assertEquals(1, database.getEntryCount());
-        assertEquals("Merged title", database.getEntryByCitationKey("Key").orElseThrow().getField(StandardField.TITLE).orElseThrow());
+        assertEquals(
+                "Merged title",
+                database.getEntryByCitationKey("Key")
+                        .orElseThrow()
+                        .getField(StandardField.TITLE)
+                        .orElseThrow());
         assertTrue(undoManager.hasChanged());
         verify(libraryTab, never()).resetChangedProperties();
     }
@@ -262,7 +267,12 @@ class DatabaseChangeMonitorTest {
 
         monitor.applyResolvedChanges(List.of(deniedChange), false);
 
-        assertEquals("Old title", database.getEntryByCitationKey("Key").orElseThrow().getField(StandardField.TITLE).orElseThrow());
+        assertEquals(
+                "Old title",
+                database.getEntryByCitationKey("Key")
+                        .orElseThrow()
+                        .getField(StandardField.TITLE)
+                        .orElseThrow());
         assertFalse(undoManager.canUndo(), "denying a change recorded a step");
         assertTrue(undoManager.hasChanged(), "the library looks saved although the file holds the denied change");
         verify(libraryTab, never()).resetChangedProperties();
@@ -275,7 +285,8 @@ class DatabaseChangeMonitorTest {
         sharedEntry.getSharedBibEntryData().setSharedId(1);
         BibDatabase database = new BibDatabase(List.of(sharedEntry));
         BibDatabaseContext databaseContext = new BibDatabaseContext(database);
-        EntryChange staleChange = new EntryChange(sharedEntry, new BibEntry(sharedEntry).withField(StandardField.TITLE, "Disk title"), databaseContext);
+        EntryChange staleChange = new EntryChange(
+                sharedEntry, new BibEntry(sharedEntry).withField(StandardField.TITLE, "Disk title"), databaseContext);
         staleChange.accept();
         BibEntry addedEntry = new BibEntry().withCitationKey("Added");
         EntryAdd independentChange = new EntryAdd(addedEntry, databaseContext, null);
@@ -306,7 +317,8 @@ class DatabaseChangeMonitorTest {
         assertEquals(Optional.of("Remote title"), sharedEntry.getField(StandardField.TITLE));
         assertTrue(undoManager.hasChanged());
         verify(libraryTab, never()).resetChangedProperties();
-        verify(dialogService).notify("Some changes could not be applied because the library was changed in the meantime.");
+        verify(dialogService)
+                .notify("Some changes could not be applied because the library was changed in the meantime.");
         verify(taskExecutor).execute(any(BackgroundTask.class));
 
         // The independent change is an undo step of its own
@@ -321,7 +333,8 @@ class DatabaseChangeMonitorTest {
         BibEntry deletedEntry = new BibEntry().withCitationKey("Deleted").withField(StandardField.TITLE, "Old title");
         BibDatabase database = new BibDatabase(List.of(changedEntry, deletedEntry));
         BibDatabaseContext databaseContext = new BibDatabaseContext(database);
-        EntryChange change = new EntryChange(changedEntry, new BibEntry(changedEntry).withField(StandardField.TITLE, "Disk title"), databaseContext);
+        EntryChange change = new EntryChange(
+                changedEntry, new BibEntry(changedEntry).withField(StandardField.TITLE, "Disk title"), databaseContext);
         change.accept();
         EntryDelete deletion = new EntryDelete(deletedEntry, databaseContext, null);
         deletion.accept();
@@ -330,9 +343,11 @@ class DatabaseChangeMonitorTest {
 
         assertFalse(DatabaseChange.applyAcceptedChanges(List.of(change, deletion), new JabRefUndoManager()));
 
-        assertEquals(List.of(
-                new BibEntry().withCitationKey("Changed").withField(StandardField.TITLE, "Local title"),
-                new BibEntry().withCitationKey("Deleted").withField(StandardField.TITLE, "Local title")), database.getEntries());
+        assertEquals(
+                List.of(
+                        new BibEntry().withCitationKey("Changed").withField(StandardField.TITLE, "Local title"),
+                        new BibEntry().withCitationKey("Deleted").withField(StandardField.TITLE, "Local title")),
+                database.getEntries());
     }
 
     /// Deleting the parent removes the child's link to it, which must not make the change of the child look outdated.
@@ -356,8 +371,7 @@ class DatabaseChangeMonitorTest {
 
     @Test
     void applyResolvedChangesAppliesDiskVersionAndKeepsLibraryClean() {
-        BibEntry oldEntry = new BibEntry().withCitationKey("Key")
-                                          .withField(StandardField.TITLE, "Old title");
+        BibEntry oldEntry = new BibEntry().withCitationKey("Key").withField(StandardField.TITLE, "Old title");
         BibDatabase database = new BibDatabase(List.of(oldEntry));
         BibDatabaseContext databaseContext = new BibDatabaseContext(database);
         BibEntry diskEntry = new BibEntry(oldEntry).withField(StandardField.TITLE, "Disk title");
@@ -382,7 +396,12 @@ class DatabaseChangeMonitorTest {
         monitor.applyResolvedChanges(List.of(diskChange), true);
 
         assertEquals(1, database.getEntryCount());
-        assertEquals("Disk title", database.getEntryByCitationKey("Key").orElseThrow().getField(StandardField.TITLE).orElseThrow());
+        assertEquals(
+                "Disk title",
+                database.getEntryByCitationKey("Key")
+                        .orElseThrow()
+                        .getField(StandardField.TITLE)
+                        .orElseThrow());
         assertTrue(undoManager.hasChanged());
         verify(libraryTab).resetChangedProperties();
     }
@@ -390,37 +409,41 @@ class DatabaseChangeMonitorTest {
     // [utest->req~ux.external-library-changes.preserve-entry-links~1]
     @ParameterizedTest
     @CsvSource(textBlock = """
-            parent,  New publisher, New publisher
-            renamed, Old publisher,
-            """)
+        parent,  New publisher, New publisher
+        renamed, Old publisher,
+        """)
     void acceptingExternalParentEditPreservesChildLinksAndUpdatesInheritedValues(
-            String diskKey, String diskPublisher, @Nullable String inheritedPublisher, @TempDir Path tempDir) throws Exception {
+            String diskKey, String diskPublisher, @Nullable String inheritedPublisher, @TempDir Path tempDir)
+            throws Exception {
         Path path = tempDir.resolve("library.bib");
         String original = """
-                @proceedings{parent,
-                  title = {Conference},
-                  year = {2026},
-                  publisher = {Old publisher}
-                }
-                @xdata{other,
-                  location = {Berlin}
-                }
-                @inproceedings{crossrefChild,
-                  crossref = {parent}
-                }
-                @inproceedings{xdataChild,
-                  xdata = {other, parent}
-                }
-                """;
+            @proceedings{parent,
+              title = {Conference},
+              year = {2026},
+              publisher = {Old publisher}
+            }
+            @xdata{other,
+              location = {Berlin}
+            }
+            @inproceedings{crossrefChild,
+              crossref = {parent}
+            }
+            @inproceedings{xdataChild,
+              xdata = {other, parent}
+            }
+            """;
         Files.writeString(path, original);
         GuiPreferences preferences = mock(GuiPreferences.class, RETURNS_DEEP_STUBS);
-        BibDatabaseContext context = OpenDatabase.loadDatabase(path, preferences.getImportFormatPreferences(),
-                new DummyFileUpdateMonitor()).getDatabaseContext();
+        BibDatabaseContext context = OpenDatabase.loadDatabase(
+                        path, preferences.getImportFormatPreferences(), new DummyFileUpdateMonitor())
+                .getDatabaseContext();
         BibDatabase database = context.getDatabase();
         BibEntry crossrefChild = database.getEntryByCitationKey("crossrefChild").orElseThrow();
         BibEntry xdataChild = database.getEntryByCitationKey("xdataChild").orElseThrow();
-        assertEquals(Optional.of("Old publisher"), crossrefChild.getResolvedFieldOrAlias(StandardField.PUBLISHER, database));
-        assertEquals(Optional.of("Old publisher"), xdataChild.getResolvedFieldOrAlias(StandardField.PUBLISHER, database));
+        assertEquals(
+                Optional.of("Old publisher"), crossrefChild.getResolvedFieldOrAlias(StandardField.PUBLISHER, database));
+        assertEquals(
+                Optional.of("Old publisher"), xdataChild.getResolvedFieldOrAlias(StandardField.PUBLISHER, database));
 
         DialogService dialogService = mock(DialogService.class);
         BibEntryTypesManager entryTypesManager = new BibEntryTypesManager();
@@ -429,12 +452,23 @@ class DatabaseChangeMonitorTest {
         StateManager stateManager = mock(StateManager.class);
         NativeDesktop nativeDesktop = mock(NativeDesktop.class);
         DatabaseChangeMonitor monitor = new DatabaseChangeMonitor(
-                context, mock(FileUpdateMonitor.class), mock(TaskExecutor.class), dialogService,
-                preferences, entryTypesManager, undoManager, stateManager, libraryTab, nativeDesktop);
-        ChangeScanner scanner = new ChangeScanner(context, dialogService, preferences, entryTypesManager, stateManager, nativeDesktop);
+                context,
+                mock(FileUpdateMonitor.class),
+                mock(TaskExecutor.class),
+                dialogService,
+                preferences,
+                entryTypesManager,
+                undoManager,
+                stateManager,
+                libraryTab,
+                nativeDesktop);
+        ChangeScanner scanner =
+                new ChangeScanner(context, dialogService, preferences, entryTypesManager, stateManager, nativeDesktop);
 
-        Files.writeString(path, original.replace("@proceedings{parent,", "@proceedings{" + diskKey + ",")
-                                        .replace("Old publisher", diskPublisher));
+        Files.writeString(
+                path,
+                original.replace("@proceedings{parent,", "@proceedings{" + diskKey + ",")
+                        .replace("Old publisher", diskPublisher));
         List<DatabaseChange> changes = scanner.scanForChanges();
         assertEquals(1, changes.size());
         EntryChange parentChange = assertInstanceOf(EntryChange.class, changes.getFirst());
@@ -444,18 +478,26 @@ class DatabaseChangeMonitorTest {
         monitor.applyResolvedChanges(resolver.getResolvedChanges(), resolver.resolvedChangesMatchDisk());
 
         verify(libraryTab).resetChangedProperties();
-        assertEquals(Optional.of(diskPublisher), database.getEntryByCitationKey(diskKey).orElseThrow().getField(StandardField.PUBLISHER));
+        assertEquals(
+                Optional.of(diskPublisher),
+                database.getEntryByCitationKey(diskKey).orElseThrow().getField(StandardField.PUBLISHER));
         assertEquals(Optional.of("parent"), crossrefChild.getField(StandardField.CROSSREF));
         assertEquals(Optional.of("other, parent"), xdataChild.getField(StandardField.XDATA));
-        assertEquals(Optional.ofNullable(inheritedPublisher), crossrefChild.getResolvedFieldOrAlias(StandardField.PUBLISHER, database));
-        assertEquals(Optional.ofNullable(inheritedPublisher), xdataChild.getResolvedFieldOrAlias(StandardField.PUBLISHER, database));
+        assertEquals(
+                Optional.ofNullable(inheritedPublisher),
+                crossrefChild.getResolvedFieldOrAlias(StandardField.PUBLISHER, database));
+        assertEquals(
+                Optional.ofNullable(inheritedPublisher),
+                xdataChild.getResolvedFieldOrAlias(StandardField.PUBLISHER, database));
         assertEquals(List.of(), scanner.scanForChanges());
 
         undoManager.undo().orElseThrow();
         assertEquals(Optional.of("parent"), crossrefChild.getField(StandardField.CROSSREF));
         assertEquals(Optional.of("other, parent"), xdataChild.getField(StandardField.XDATA));
-        assertEquals(Optional.of("Old publisher"), crossrefChild.getResolvedFieldOrAlias(StandardField.PUBLISHER, database));
-        assertEquals(Optional.of("Old publisher"), xdataChild.getResolvedFieldOrAlias(StandardField.PUBLISHER, database));
+        assertEquals(
+                Optional.of("Old publisher"), crossrefChild.getResolvedFieldOrAlias(StandardField.PUBLISHER, database));
+        assertEquals(
+                Optional.of("Old publisher"), xdataChild.getResolvedFieldOrAlias(StandardField.PUBLISHER, database));
 
         undoManager.redo().orElseThrow();
         assertEquals(List.of(), scanner.scanForChanges());
@@ -470,10 +512,13 @@ class DatabaseChangeMonitorTest {
         NotificationGroup<Path, Notifications.FileNotification> fileNotifications = new NotificationGroup<>("Files");
         DialogService dialogService = mock(DialogService.class);
         doAnswer(invocation -> {
-            Notifications.FileNotification fileNotification = invocation.getArgument(0, Notifications.FileNotification.class);
-            fileNotifications.getNotifications().add(fileNotification);
-            return null;
-        }).when(dialogService).notify(any(Notifications.FileNotification.class));
+                    Notifications.FileNotification fileNotification =
+                            invocation.getArgument(0, Notifications.FileNotification.class);
+                    fileNotifications.getNotifications().add(fileNotification);
+                    return null;
+                })
+                .when(dialogService)
+                .notify(any(Notifications.FileNotification.class));
 
         BibDatabaseContext databaseContext = mock(BibDatabaseContext.class);
         when(databaseContext.getDatabasePath()).thenReturn(Optional.of(monitoredPath));
@@ -490,8 +535,10 @@ class DatabaseChangeMonitorTest {
                 mock(LibraryTab.class),
                 mock(NativeDesktop.class));
 
-        DatabaseChange firstChange = new EntryAdd(new BibEntry().withCitationKey("first"), new BibDatabaseContext(), null);
-        DatabaseChange secondChange = new EntryAdd(new BibEntry().withCitationKey("second"), new BibDatabaseContext(), null);
+        DatabaseChange firstChange =
+                new EntryAdd(new BibEntry().withCitationKey("first"), new BibDatabaseContext(), null);
+        DatabaseChange secondChange =
+                new EntryAdd(new BibEntry().withCitationKey("second"), new BibDatabaseContext(), null);
 
         monitor.notifyExternalChanges(List.of(firstChange));
         monitor.notifyExternalChanges(List.of(secondChange));

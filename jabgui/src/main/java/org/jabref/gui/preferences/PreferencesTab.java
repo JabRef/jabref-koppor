@@ -2,9 +2,7 @@ package org.jabref.gui.preferences;
 
 import java.util.List;
 import java.util.Optional;
-
 import javafx.scene.Node;
-
 import org.jabref.logic.preferences.CliPreferences.CredentialSave;
 
 /// A prefsTab is a component displayed in the PreferenceDialog.

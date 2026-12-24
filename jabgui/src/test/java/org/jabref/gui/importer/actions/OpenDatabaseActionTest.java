@@ -1,11 +1,23 @@
 package org.jabref.gui.importer.actions;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-
 import javafx.collections.FXCollections;
-
 import org.jabref.gui.DialogService;
 import org.jabref.gui.LibraryTabContainer;
 import org.jabref.gui.StateManager;
@@ -25,26 +37,11 @@ import org.jabref.logic.util.Directories;
 import org.jabref.logic.util.TaskExecutor;
 import org.jabref.model.entry.BibEntryTypesManager;
 import org.jabref.model.util.FileUpdateMonitor;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.Answers;
-
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.contains;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.spy;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 @ExtendWith(JavaFxExtension.class)
 public class OpenDatabaseActionTest {
@@ -69,8 +66,7 @@ public class OpenDatabaseActionTest {
                 mock(ClipBoardManager.class),
                 mock(TaskExecutor.class),
                 new GitHandlerRegistry(mock(GitPreferences.class)),
-                mock(NativeDesktop.class)
-        ));
+                mock(NativeDesktop.class)));
     }
 
     @Test
@@ -87,12 +83,10 @@ public class OpenDatabaseActionTest {
 
         // Make it so that showFileOpenDialogAndGetMultipleFiles will throw an error when called with the bad path, but
         // not for the good path as in issue #10548
-        when(dialogService.showFileOpenDialogAndGetMultipleFiles(badConfig))
-                .thenAnswer(_ -> {
-                    throw new IllegalArgumentException();
-                });
-        when(dialogService.showFileOpenDialogAndGetMultipleFiles(goodConfig))
-                .thenAnswer(_ -> List.of());
+        when(dialogService.showFileOpenDialogAndGetMultipleFiles(badConfig)).thenAnswer(_ -> {
+            throw new IllegalArgumentException();
+        });
+        when(dialogService.showFileOpenDialogAndGetMultipleFiles(goodConfig)).thenAnswer(_ -> List.of());
 
         // Simulate a scenario where the initial directory is good
         when(openDatabaseAction.getFileDialogConfiguration(openDatabaseAction.getInitialDirectory()))
@@ -106,7 +100,8 @@ public class OpenDatabaseActionTest {
         when(openDatabaseAction.getFileDialogConfiguration(Directories.getUserDirectory()))
                 .thenReturn(goodConfig);
 
-        assertThrows(IllegalArgumentException.class, () -> dialogService.showFileOpenDialogAndGetMultipleFiles(badConfig));
+        assertThrows(
+                IllegalArgumentException.class, () -> dialogService.showFileOpenDialogAndGetMultipleFiles(badConfig));
         assertDoesNotThrow(() -> dialogService.showFileOpenDialog(goodConfig));
         assertEquals(List.of(), openDatabaseAction.getFilesToOpen());
     }
@@ -132,9 +127,8 @@ public class OpenDatabaseActionTest {
 
         assertTrue(result.isInvalid());
         JavaFxExtension.awaitEvents();
-        verify(dialogService).showErrorDialogAndWait(
-                eq(Localization.lang("Open library error")),
-                contains(unreadable.toString()));
+        verify(dialogService)
+                .showErrorDialogAndWait(eq(Localization.lang("Open library error")), contains(unreadable.toString()));
     }
 
     // [utest->req~import.library.unreadable-reported~1]
@@ -142,23 +136,22 @@ public class OpenDatabaseActionTest {
     void loadDatabaseReportsAbortedParse(@TempDir Path tempDir) throws Exception {
         // Unresolved merge conflict markers make the parser abort, so nothing at all is read
         Path conflicted = Files.writeString(tempDir.resolve("conflicted.bib"), """
-                @article{a,
-                <<<<<<< HEAD
-                  title = {Ours},
-                =======
-                  title = {Theirs},
-                >>>>>>> branch
-                }
-                """);
+            @article{a,
+            <<<<<<< HEAD
+              title = {Ours},
+            =======
+              title = {Theirs},
+            >>>>>>> branch
+            }
+            """);
         mockPreferencesForLoad(tempDir.resolve("backups"));
 
         ParserResult result = openDatabaseAction.loadDatabase(conflicted);
 
         assertTrue(result.isInvalid());
         JavaFxExtension.awaitEvents();
-        verify(dialogService).showErrorDialogAndWait(
-                eq(Localization.lang("Open library error")),
-                contains(conflicted.toString()));
+        verify(dialogService)
+                .showErrorDialogAndWait(eq(Localization.lang("Open library error")), contains(conflicted.toString()));
     }
 
     // [utest->req~import.library.unreadable-reported~1]

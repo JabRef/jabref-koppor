@@ -1,12 +1,18 @@
 package org.jabref.gui.bibtexhighlighter;
 
+import com.google.common.annotations.VisibleForTesting;
+import io.github.kusoroadeolu.veneer.BibTeXSyntaxHighlighter;
+import io.github.kusoroadeolu.veneer.BibTeXSyntaxHighlighter.BibTeXHighlightRegion;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-
+import jfx.incubator.scene.control.richtext.SyntaxDecorator;
+import jfx.incubator.scene.control.richtext.TextPos;
+import jfx.incubator.scene.control.richtext.model.CodeTextModel;
+import jfx.incubator.scene.control.richtext.model.RichParagraph;
 import org.jabref.gui.StateManager;
 import org.jabref.gui.search.Highlighter;
 import org.jabref.gui.search.SearchType;
@@ -14,14 +20,6 @@ import org.jabref.model.entry.field.Field;
 import org.jabref.model.entry.field.InternalField;
 import org.jabref.model.search.query.SearchQuery;
 import org.jabref.model.util.Range;
-
-import com.google.common.annotations.VisibleForTesting;
-import io.github.kusoroadeolu.veneer.BibTeXSyntaxHighlighter;
-import io.github.kusoroadeolu.veneer.BibTeXSyntaxHighlighter.BibTeXHighlightRegion;
-import jfx.incubator.scene.control.richtext.SyntaxDecorator;
-import jfx.incubator.scene.control.richtext.TextPos;
-import jfx.incubator.scene.control.richtext.model.CodeTextModel;
-import jfx.incubator.scene.control.richtext.model.RichParagraph;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
@@ -61,13 +59,11 @@ public class BibTeXHighlighter implements SyntaxDecorator {
     private final Map<Integer, List<Range>> fieldMatchesByLine = new HashMap<>();
 
     @NullMarked
-    private record FieldSearch(Field field, Range range, String pattern) {
-    }
+    private record FieldSearch(Field field, Range range, String pattern) {}
 
     // Match ranges are 1-based and end-inclusive relative to offset.
     @NullMarked
-    private record SourceMatches(int offset, List<Range> ranges) {
-    }
+    private record SourceMatches(int offset, List<Range> ranges) {}
 
     /// Creates a new highlighter.
     ///
@@ -152,8 +148,9 @@ public class BibTeXHighlighter implements SyntaxDecorator {
         }
         utf16Offsets[utf16Offsets.length - 1] = fullText.length();
         cachedRegions = syntaxHighlighter.computeHighlightRegions(fullText).stream()
-                                         .map(region -> new BibTeXHighlightRegion(utf16Offsets[region.start()], utf16Offsets[region.end()], region.category()))
-                                         .toList();
+                .map(region -> new BibTeXHighlightRegion(
+                        utf16Offsets[region.start()], utf16Offsets[region.end()], region.category()))
+                .toList();
         lineStarts = starts;
         cacheDirty = false;
     }
@@ -185,8 +182,10 @@ public class BibTeXHighlighter implements SyntaxDecorator {
                 addSegmentWithSearchCheck(builder, text.substring(cursor, localStart), cursor, null, matches);
             }
             if (localEnd > localStart) {
-                String styleClass = BibTeXStyleClass.valueOf(region.category().name()).getStyleClass();
-                addSegmentWithSearchCheck(builder, text.substring(localStart, localEnd), localStart, styleClass, matches);
+                String styleClass =
+                        BibTeXStyleClass.valueOf(region.category().name()).getStyleClass();
+                addSegmentWithSearchCheck(
+                        builder, text.substring(localStart, localEnd), localStart, styleClass, matches);
                 cursor = localEnd;
             }
         }
@@ -197,7 +196,12 @@ public class BibTeXHighlighter implements SyntaxDecorator {
     }
 
     /// Helper to add a text segment, splitting it if it intersects with search matches.
-    private void addSegmentWithSearchCheck(RichParagraph.Builder builder, String segmentText, int segmentStart, @org.jspecify.annotations.Nullable String baseStyleClass, List<Range> matches) {
+    private void addSegmentWithSearchCheck(
+            RichParagraph.Builder builder,
+            String segmentText,
+            int segmentStart,
+            @org.jspecify.annotations.Nullable String baseStyleClass,
+            List<Range> matches) {
         int segmentEnd = segmentStart + segmentText.length();
         int cursor = segmentStart;
 
@@ -232,7 +236,11 @@ public class BibTeXHighlighter implements SyntaxDecorator {
         }
     }
 
-    private void appendSegment(RichParagraph.Builder builder, String text, @org.jspecify.annotations.Nullable String baseStyleClass, boolean isSearchMatch) {
+    private void appendSegment(
+            RichParagraph.Builder builder,
+            String text,
+            @org.jspecify.annotations.Nullable String baseStyleClass,
+            boolean isSearchMatch) {
         if (text.isEmpty()) {
             return;
         }
@@ -257,7 +265,8 @@ public class BibTeXHighlighter implements SyntaxDecorator {
     @VisibleForTesting
     List<Range> getSearchMatches(String text, int lineStart) {
         Optional<SearchQuery> searchQuery = Optional.ofNullable(stateManager)
-                                                    .flatMap(manager -> manager.activeSearchQuery(SearchType.NORMAL_SEARCH).get());
+                .flatMap(manager ->
+                        manager.activeSearchQuery(SearchType.NORMAL_SEARCH).get());
         if (searchQuery.isEmpty()) {
             return List.of();
         }
@@ -295,7 +304,7 @@ public class BibTeXHighlighter implements SyntaxDecorator {
                 Range fieldRange = fieldPositions.get(value);
                 if (fieldRange != null) {
                     Highlighter.buildSearchPattern(fieldTerms)
-                               .ifPresent(pattern -> fieldSearches.add(new FieldSearch(value, fieldRange, pattern)));
+                            .ifPresent(pattern -> fieldSearches.add(new FieldSearch(value, fieldRange, pattern)));
                 }
             }));
         }
@@ -305,19 +314,18 @@ public class BibTeXHighlighter implements SyntaxDecorator {
     // [impl->req~entry-editor.source-tab.complete-field-highlights~1,req~entry-editor.source-tab.field-content-highlights~1]
     private SourceMatches findFieldMatches(FieldSearch search) {
         List<Range> parts = switch (search.field()) {
-            case InternalField.KEY_FIELD,
-                 InternalField.TYPE_HEADER ->
-                    List.of(search.range());
-            default ->
-                    getFieldContentParts(search.range());
+            case InternalField.KEY_FIELD, InternalField.TYPE_HEADER -> List.of(search.range());
+            default -> getFieldContentParts(search.range());
         };
         if (parts.isEmpty()) {
             return new SourceMatches(0, List.of());
         }
         if (parts.size() == 1) {
             Range part = parts.getFirst();
-            return new SourceMatches(part.start(),
-                    Highlighter.findMatchPositions(cachedFullText.substring(part.start(), part.end()), search.pattern()));
+            return new SourceMatches(
+                    part.start(),
+                    Highlighter.findMatchPositions(
+                            cachedFullText.substring(part.start(), part.end()), search.pattern()));
         }
 
         StringBuilder content = new StringBuilder();
@@ -362,13 +370,9 @@ public class BibTeXHighlighter implements SyntaxDecorator {
                 continue;
             }
             switch (region.category()) {
-                case STRING ->
-                        parts.add(new Range(region.start() + 1, region.end() - 1));
-                case MACRO,
-                     NUMBER ->
-                        parts.add(new Range(region.start(), region.end()));
-                default -> {
-                }
+                case STRING -> parts.add(new Range(region.start() + 1, region.end() - 1));
+                case MACRO, NUMBER -> parts.add(new Range(region.start(), region.end()));
+                default -> {}
             }
         }
         return parts;
@@ -431,8 +435,8 @@ public class BibTeXHighlighter implements SyntaxDecorator {
     private List<Range> getPostgresSearchMatches(String text, int lineStart, SearchQuery query) {
         Map<Optional<Field>, List<String>> termsMap = Highlighter.groupTermsByField(query);
         List<Range> matches = new ArrayList<>();
-        termsMap.forEach((fieldOpt, terms) ->
-                Highlighter.buildSearchPattern(terms).ifPresent(pattern -> {
+        termsMap.forEach((fieldOpt, terms) -> Highlighter.buildSearchPattern(terms)
+                .ifPresent(pattern -> {
                     if (fieldOpt.isEmpty()) {
                         matches.addAll(Highlighter.findMatchPositions(text, pattern));
                         return;
@@ -494,7 +498,8 @@ public class BibTeXHighlighter implements SyntaxDecorator {
     /// Marks the cache as dirty so that subsequent rendering calls will rebuild
     /// syntax highlight regions for the updated text model.
     @Override
-    public void handleChange(CodeTextModel m, TextPos start, TextPos end, int charsTop, int linesAdded, int charsBottom) {
+    public void handleChange(
+            CodeTextModel m, TextPos start, TextPos end, int charsTop, int linesAdded, int charsBottom) {
         cacheDirty = true;
     }
 }

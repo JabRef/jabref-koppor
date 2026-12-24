@@ -1,9 +1,12 @@
 package org.jabref.migrations;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import java.util.EnumSet;
 import java.util.Optional;
 import java.util.Set;
-
 import org.jabref.logic.groups.GroupsFactory;
 import org.jabref.logic.importer.ParserResult;
 import org.jabref.model.entry.BibEntry;
@@ -14,31 +17,26 @@ import org.jabref.model.groups.GroupHierarchyType;
 import org.jabref.model.groups.GroupTreeNode;
 import org.jabref.model.groups.SearchGroup;
 import org.jabref.model.search.SearchFlags;
-
 import org.junit.jupiter.api.Test;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ConvertMarkingToGroupsTest {
 
     @Test
     void existingMarkingGroupsAreReused() {
-        BibEntry entry = new BibEntry()
-                .withField(InternalField.MARKED_INTERNAL, "[Nicolas:6]");
+        BibEntry entry = new BibEntry().withField(InternalField.MARKED_INTERNAL, "[Nicolas:6]");
         ParserResult parserResult = new ParserResult(Set.of(entry));
         // The library was saved after an earlier run that converted other entries, so its group tree already has
         // the "Markings" groups while this entry still carries its marking
         GroupTreeNode root = GroupTreeNode.fromGroup(GroupsFactory.createAllEntriesGroup());
         root.addSubgroup(new ExplicitGroup("Markings", GroupHierarchyType.INCLUDING, ','))
-            .addSubgroup(new ExplicitGroup("Nicolas:6", GroupHierarchyType.INCLUDING, ','));
+                .addSubgroup(new ExplicitGroup("Nicolas:6", GroupHierarchyType.INCLUDING, ','));
         parserResult.getMetaData().setGroups(root);
 
         new ConvertMarkingToGroups(',').performMigration(parserResult);
 
         GroupTreeNode rootExpected = GroupTreeNode.fromGroup(GroupsFactory.createAllEntriesGroup());
-        GroupTreeNode markings = rootExpected.addSubgroup(new ExplicitGroup("Markings", GroupHierarchyType.INCLUDING, ','));
+        GroupTreeNode markings =
+                rootExpected.addSubgroup(new ExplicitGroup("Markings", GroupHierarchyType.INCLUDING, ','));
         markings.addSubgroup(new ExplicitGroup("Nicolas:6", GroupHierarchyType.INCLUDING, ','));
         assertEquals(Optional.of(rootExpected), parserResult.getMetaData().getGroups());
         assertEquals(Optional.of("Nicolas:6"), entry.getField(StandardField.GROUPS));
@@ -46,20 +44,20 @@ class ConvertMarkingToGroupsTest {
 
     @Test
     void markingGroupElsewhereInTreeIsReused() {
-        BibEntry entry = new BibEntry()
-                .withField(InternalField.MARKED_INTERNAL, "[Nicolas:6]");
+        BibEntry entry = new BibEntry().withField(InternalField.MARKED_INTERNAL, "[Nicolas:6]");
         ParserResult parserResult = new ParserResult(Set.of(entry));
         // The user moved the converted group elsewhere; group names are unique per library, so it must be reused there
         GroupTreeNode root = GroupTreeNode.fromGroup(GroupsFactory.createAllEntriesGroup());
         root.addSubgroup(new ExplicitGroup("Reading", GroupHierarchyType.INCLUDING, ','))
-            .addSubgroup(new ExplicitGroup("Nicolas:6", GroupHierarchyType.INCLUDING, ','));
+                .addSubgroup(new ExplicitGroup("Nicolas:6", GroupHierarchyType.INCLUDING, ','));
         parserResult.getMetaData().setGroups(root);
 
         new ConvertMarkingToGroups(',').performMigration(parserResult);
 
         GroupTreeNode rootExpected = GroupTreeNode.fromGroup(GroupsFactory.createAllEntriesGroup());
-        rootExpected.addSubgroup(new ExplicitGroup("Reading", GroupHierarchyType.INCLUDING, ','))
-                    .addSubgroup(new ExplicitGroup("Nicolas:6", GroupHierarchyType.INCLUDING, ','));
+        rootExpected
+                .addSubgroup(new ExplicitGroup("Reading", GroupHierarchyType.INCLUDING, ','))
+                .addSubgroup(new ExplicitGroup("Nicolas:6", GroupHierarchyType.INCLUDING, ','));
         assertEquals(Optional.of(rootExpected), parserResult.getMetaData().getGroups());
         assertEquals(Optional.of("Nicolas:6"), entry.getField(StandardField.GROUPS));
     }
@@ -69,15 +67,18 @@ class ConvertMarkingToGroupsTest {
         BibEntry entry = new BibEntry().withField(InternalField.MARKED_INTERNAL, "[Nicolas:6]");
         ParserResult parserResult = new ParserResult(Set.of(entry));
         GroupTreeNode root = GroupTreeNode.fromGroup(GroupsFactory.createAllEntriesGroup());
-        SearchGroup searchGroup = new SearchGroup("Nicolas:6", GroupHierarchyType.INDEPENDENT, "author = harrer", EnumSet.noneOf(SearchFlags.class));
+        SearchGroup searchGroup = new SearchGroup(
+                "Nicolas:6", GroupHierarchyType.INDEPENDENT, "author = harrer", EnumSet.noneOf(SearchFlags.class));
         root.addSubgroup(searchGroup);
         parserResult.getMetaData().setGroups(root);
 
         new ConvertMarkingToGroups(',').performMigration(parserResult);
 
-        assertEquals(searchGroup, root.findGroupByName("Nicolas:6").orElseThrow().getGroup());
+        assertEquals(
+                searchGroup, root.findGroupByName("Nicolas:6").orElseThrow().getGroup());
         assertEquals(Optional.of("Nicolas:6 (2)"), entry.getField(StandardField.GROUPS));
-        assertTrue(root.findGroupByName("Nicolas:6 (2)").orElseThrow().getGroup().contains(entry));
+        assertTrue(
+                root.findGroupByName("Nicolas:6 (2)").orElseThrow().getGroup().contains(entry));
         assertEquals(Optional.empty(), entry.getField(InternalField.MARKED_INTERNAL));
     }
 
@@ -87,7 +88,7 @@ class ConvertMarkingToGroupsTest {
         ParserResult parserResult = new ParserResult(Set.of(entry));
         GroupTreeNode root = GroupTreeNode.fromGroup(GroupsFactory.createAllEntriesGroup());
         root.addSubgroup(new ExplicitGroup("Parent", GroupHierarchyType.INDEPENDENT, ','))
-            .addSubgroup(new ExplicitGroup("Owner:6", GroupHierarchyType.REFINING, ','));
+                .addSubgroup(new ExplicitGroup("Owner:6", GroupHierarchyType.REFINING, ','));
         parserResult.getMetaData().setGroups(root);
 
         new ConvertMarkingToGroups(',').performMigration(parserResult);
@@ -99,8 +100,7 @@ class ConvertMarkingToGroupsTest {
 
     @Test
     void blankMarkingIsRemovedWithoutCreatingGroups() {
-        BibEntry entry = new BibEntry()
-                .withField(InternalField.MARKED_INTERNAL, " ");
+        BibEntry entry = new BibEntry().withField(InternalField.MARKED_INTERNAL, " ");
         ParserResult parserResult = new ParserResult(Set.of(entry));
         ConvertMarkingToGroups migration = new ConvertMarkingToGroups(',');
         assertTrue(migration.isMigrationNecessary(parserResult));
@@ -114,14 +114,14 @@ class ConvertMarkingToGroupsTest {
 
     @Test
     void everyMarkingTokenAndLeftoverTextBecomeGroups() {
-        BibEntry entry = new BibEntry()
-                .withField(InternalField.MARKED_INTERNAL, "note [Alice:1][Bob:2]");
+        BibEntry entry = new BibEntry().withField(InternalField.MARKED_INTERNAL, "note [Alice:1][Bob:2]");
         ParserResult parserResult = new ParserResult(Set.of(entry));
 
         new ConvertMarkingToGroups(',').performMigration(parserResult);
 
         GroupTreeNode rootExpected = GroupTreeNode.fromGroup(GroupsFactory.createAllEntriesGroup());
-        GroupTreeNode markings = rootExpected.addSubgroup(new ExplicitGroup("Markings", GroupHierarchyType.INCLUDING, ','));
+        GroupTreeNode markings =
+                rootExpected.addSubgroup(new ExplicitGroup("Markings", GroupHierarchyType.INCLUDING, ','));
         markings.addSubgroup(new ExplicitGroup("Alice:1", GroupHierarchyType.INCLUDING, ','));
         markings.addSubgroup(new ExplicitGroup("Bob:2", GroupHierarchyType.INCLUDING, ','));
         markings.addSubgroup(new ExplicitGroup("note", GroupHierarchyType.INCLUDING, ','));
@@ -130,8 +130,7 @@ class ConvertMarkingToGroupsTest {
 
     @Test
     void performMigrationForSingleEntry() {
-        BibEntry entry = new BibEntry()
-                .withField(InternalField.MARKED_INTERNAL, "[Nicolas:6]");
+        BibEntry entry = new BibEntry().withField(InternalField.MARKED_INTERNAL, "[Nicolas:6]");
         ParserResult parserResult = new ParserResult(Set.of(entry));
 
         ConvertMarkingToGroups migration = new ConvertMarkingToGroups(',');
@@ -140,7 +139,8 @@ class ConvertMarkingToGroupsTest {
         migration.performMigration(parserResult);
 
         GroupTreeNode rootExpected = GroupTreeNode.fromGroup(GroupsFactory.createAllEntriesGroup());
-        GroupTreeNode markings = rootExpected.addSubgroup(new ExplicitGroup("Markings", GroupHierarchyType.INCLUDING, ','));
+        GroupTreeNode markings =
+                rootExpected.addSubgroup(new ExplicitGroup("Markings", GroupHierarchyType.INCLUDING, ','));
         markings.addSubgroup(new ExplicitGroup("Nicolas:6", GroupHierarchyType.INCLUDING, ','));
 
         assertEquals(Optional.empty(), entry.getField(InternalField.MARKED_INTERNAL));

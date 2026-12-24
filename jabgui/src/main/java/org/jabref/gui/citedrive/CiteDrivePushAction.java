@@ -1,8 +1,8 @@
 package org.jabref.gui.citedrive;
 
+import com.dlsc.gemsfx.infocenter.Notification;
 import java.io.IOException;
 import java.util.List;
-
 import org.jabref.gui.DialogService;
 import org.jabref.gui.StateManager;
 import org.jabref.gui.actions.ActionHelper;
@@ -18,8 +18,6 @@ import org.jabref.logic.citedrive.OAuthSessionRegistry;
 import org.jabref.logic.l10n.Localization;
 import org.jabref.model.database.BibDatabaseContext;
 import org.jabref.model.entry.BibEntry;
-
-import com.dlsc.gemsfx.infocenter.Notification;
 import org.jspecify.annotations.NullMarked;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -35,18 +33,20 @@ public class CiteDrivePushAction extends SimpleCommand {
     private final NativeDesktop nativeDesktop;
     private final ClipBoardManager clipBoardManager;
 
-    public CiteDrivePushAction(DialogService dialogService,
-                               StateManager stateManager,
-                               GuiPreferences preferences,
-                               OAuthSessionRegistry oAuthSessionRegistry,
-                               NativeDesktop nativeDesktop,
-                               ClipBoardManager clipBoardManager) {
+    public CiteDrivePushAction(
+            DialogService dialogService,
+            StateManager stateManager,
+            GuiPreferences preferences,
+            OAuthSessionRegistry oAuthSessionRegistry,
+            NativeDesktop nativeDesktop,
+            ClipBoardManager clipBoardManager) {
         this.dialogService = dialogService;
         this.stateManager = stateManager;
         this.preferences = preferences;
         this.nativeDesktop = nativeDesktop;
         this.clipBoardManager = clipBoardManager;
-        this.citeDriveOAuthService = CiteDriveLoginAction.createOAuthService(dialogService, preferences, oAuthSessionRegistry, nativeDesktop, clipBoardManager);
+        this.citeDriveOAuthService = CiteDriveLoginAction.createOAuthService(
+                dialogService, preferences, oAuthSessionRegistry, nativeDesktop, clipBoardManager);
 
         this.executable.bind(ActionHelper.needsDatabase(stateManager));
     }
@@ -58,29 +58,41 @@ public class CiteDrivePushAction extends SimpleCommand {
         BibDatabaseContext database = this.stateManager.getActiveDatabase().get();
         // Snapshot on the FX thread; the push runs in the background
         List<BibEntry> entries = database.getEntries().stream()
-                                         .filter(entry -> !entry.isEmpty())
-                                         .map(BibEntry::new)
-                                         .toList();
+                .filter(entry -> !entry.isEmpty())
+                .map(BibEntry::new)
+                .toList();
 
         citeDriveOAuthService
                 .getAuthorizedSession()
                 // Async: the token may arrive on the HTTP server thread; the push itself is network I/O
                 .thenAcceptAsync(sessionOpt -> {
                     if (sessionOpt.isEmpty()) {
-                        dialogService.notify(Localization.lang("CiteDrive push failed: could not obtain access token."));
+                        dialogService.notify(
+                                Localization.lang("CiteDrive push failed: could not obtain access token."));
                         return;
                     }
                     CiteDriveOAuthService.AuthorizedSession session = sessionOpt.orElseThrow();
                     try {
-                        if (CiteDrivePush.push(database, entries, session.accessToken(), preferences, dialogService, session.pushEndpoint())) {
+                        if (CiteDrivePush.push(
+                                database,
+                                entries,
+                                session.accessToken(),
+                                preferences,
+                                dialogService,
+                                session.pushEndpoint())) {
                             // [impl->req~citedrive.push.import-page~1]
                             String importPage = session.importPage().toASCIIString();
                             UiTaskExecutor.runInJavaFXThread(() -> {
                                 dialogService.notify(new LinkNotification(
-                                        Localization.lang("Import into CiteDrive"),
-                                        Localization.lang("Continue on the CiteDrive import page in the browser. If no browser opened, open the import page from here or copy the link."),
-                                        importPage, dialogService, clipBoardManager,
-                                        Notification.OnClickBehaviour.REMOVE)
+                                                Localization.lang("Import into CiteDrive"),
+                                                Localization.lang(
+                                                        "Continue on the CiteDrive import page in the browser. If no"
+                                                                + " browser opened, open the import page from here or"
+                                                                + " copy the link."),
+                                                importPage,
+                                                dialogService,
+                                                clipBoardManager,
+                                                Notification.OnClickBehaviour.REMOVE)
                                         .withOpenAction(Localization.lang("Open import page"), nativeDesktop));
                                 CiteDriveLoginAction.openPage(nativeDesktop, importPage);
                             });
@@ -92,7 +104,8 @@ public class CiteDrivePushAction extends SimpleCommand {
                 })
                 .exceptionally(throwable -> {
                     LOGGER.error("CiteDrive push failed", throwable);
-                    dialogService.notify(Localization.lang("CiteDrive push failed: %0", CiteDriveLoginAction.describeFailure(throwable)));
+                    dialogService.notify(Localization.lang(
+                            "CiteDrive push failed: %0", CiteDriveLoginAction.describeFailure(throwable)));
                     return null;
                 });
     }

@@ -1,5 +1,10 @@
 package org.jabref.gui.preferences.general;
 
+import de.saxsys.mvvmfx.utils.validation.CompositeValidator;
+import de.saxsys.mvvmfx.utils.validation.FunctionBasedValidator;
+import de.saxsys.mvvmfx.utils.validation.ValidationMessage;
+import de.saxsys.mvvmfx.utils.validation.ValidationStatus;
+import de.saxsys.mvvmfx.utils.validation.Validator;
 import java.io.IOException;
 import java.net.URI;
 import java.nio.file.Path;
@@ -7,7 +12,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
-
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.ListProperty;
 import javafx.beans.property.ObjectProperty;
@@ -21,7 +25,6 @@ import javafx.beans.property.StringProperty;
 import javafx.collections.FXCollections;
 import javafx.scene.control.SpinnerValueFactory;
 import javafx.stage.Window;
-
 import org.jabref.gui.DialogService;
 import org.jabref.gui.StateManager;
 import org.jabref.gui.WorkspacePreferences;
@@ -50,12 +53,6 @@ import org.jabref.logic.search.SearchPreferences;
 import org.jabref.logic.util.StandardFileType;
 import org.jabref.logic.util.strings.StringUtil;
 import org.jabref.model.database.BibDatabaseMode;
-
-import de.saxsys.mvvmfx.utils.validation.CompositeValidator;
-import de.saxsys.mvvmfx.utils.validation.FunctionBasedValidator;
-import de.saxsys.mvvmfx.utils.validation.ValidationMessage;
-import de.saxsys.mvvmfx.utils.validation.ValidationStatus;
-import de.saxsys.mvvmfx.utils.validation.Validator;
 
 public class GeneralTabViewModel implements PreferenceTabViewModel {
 
@@ -130,15 +127,16 @@ public class GeneralTabViewModel implements PreferenceTabViewModel {
     private final StringProperty languageServerPortProperty = new SimpleStringProperty("");
     private final TrustStoreManager trustStoreManager;
 
-    public GeneralTabViewModel(DialogService dialogService,
-                               GuiPreferences preferences,
-                               HttpServerManager httpServerManager,
-                               LanguageServerController languageServerController,
-                               UiMessageHandler uiMessageHandler,
-                               OAuthSessionRegistry oAuthSessionRegistry,
-                               RemoteListenerServerManager remoteListenerServerManager,
-                               StateManager stateManager,
-                               NativeDesktop nativeDesktop) {
+    public GeneralTabViewModel(
+            DialogService dialogService,
+            GuiPreferences preferences,
+            HttpServerManager httpServerManager,
+            LanguageServerController languageServerController,
+            UiMessageHandler uiMessageHandler,
+            OAuthSessionRegistry oAuthSessionRegistry,
+            RemoteListenerServerManager remoteListenerServerManager,
+            StateManager stateManager,
+            NativeDesktop nativeDesktop) {
         this.dialogService = dialogService;
         this.preferences = preferences;
         this.nativeDesktop = nativeDesktop;
@@ -168,46 +166,53 @@ public class GeneralTabViewModel implements PreferenceTabViewModel {
                     }
                     return fontSize >= 8 && fontSize <= 20;
                 },
-                ValidationMessage.error("%s > %s %n %n %s".formatted(
-                        Localization.lang("General"),
-                        Localization.lang("Font settings"),
-                        Localization.lang("You must enter an integer value higher than 8."))));
+                ValidationMessage.error("%s > %s %n %n %s"
+                        .formatted(
+                                Localization.lang("General"),
+                                Localization.lang("Font settings"),
+                                Localization.lang("You must enter an integer value higher than 8."))));
 
         themeValidator = new FunctionBasedValidator<>(
                 selectedThemeProperty,
                 Objects::nonNull,
-                ValidationMessage.error("%s > %s %n %n %s".formatted(
-                        Localization.lang("General"),
-                        Localization.lang("Appearance"),
-                        Localization.lang("Please set a theme."))));
+                ValidationMessage.error("%s > %s %n %n %s"
+                        .formatted(
+                                Localization.lang("General"),
+                                Localization.lang("Appearance"),
+                                Localization.lang("Please set a theme."))));
 
         themeColorSchemeValidator = new FunctionBasedValidator<>(
                 selectedThemeColorSchemeProperty,
                 Objects::nonNull,
-                ValidationMessage.error("%s > %s %n %n %s".formatted(
-                        Localization.lang("General"),
-                        Localization.lang("Appearance"),
-                        Localization.lang("Please set a color scheme."))));
+                ValidationMessage.error("%s > %s %n %n %s"
+                        .formatted(
+                                Localization.lang("General"),
+                                Localization.lang("Appearance"),
+                                Localization.lang("Please set a color scheme."))));
 
         remotePortValidator = new FunctionBasedValidator<>(
                 remotePortProperty,
                 RemoteUtil::isStringUserPort,
-                ValidationMessage.error("%s > %s %n %n %s".formatted(
-                        Localization.lang("Network"),
-                        Localization.lang("Remote operation"),
-                        Localization.lang("You must enter an integer value in the interval 1025-65535"))));
+                ValidationMessage.error("%s > %s %n %n %s"
+                        .formatted(
+                                Localization.lang("Network"),
+                                Localization.lang("Remote operation"),
+                                Localization.lang("You must enter an integer value in the interval 1025-65535"))));
 
         httpPortValidator = new FunctionBasedValidator<>(
                 httpPortProperty,
                 RemoteUtil::isStringUserPort,
-                ValidationMessage.error("%s".formatted(Localization.lang("You must enter an integer value in the interval 1025-65535"))));
+                ValidationMessage.error("%s"
+                        .formatted(Localization.lang("You must enter an integer value in the interval 1025-65535"))));
 
         languageServerPortValidator = new FunctionBasedValidator<>(
                 languageServerPortProperty,
                 RemoteUtil::isStringUserPort,
-                ValidationMessage.error(Localization.lang("You must enter an integer value in the interval 1025-65535")));
+                ValidationMessage.error(
+                        Localization.lang("You must enter an integer value in the interval 1025-65535")));
 
-        this.trustStoreManager = new TrustStoreManager(preferences.getSSLPreferences().getTruststorePath());
+        this.trustStoreManager =
+                new TrustStoreManager(preferences.getSSLPreferences().getTruststorePath());
     }
 
     public ValidationStatus remotePortValidationStatus() {
@@ -229,7 +234,8 @@ public class GeneralTabViewModel implements PreferenceTabViewModel {
         selectedThemeProperty.setValue(workspacePreferences.getTheme());
         selectedThemeColorSchemeProperty.setValue(workspacePreferences.getColorScheme());
         customThemeEnabled.setValue(workspacePreferences.getCustomTheme().isPresent());
-        customPathToThemeProperty.setValue(workspacePreferences.getCustomTheme().map(StyleSheet::getName).orElse(""));
+        customPathToThemeProperty.setValue(
+                workspacePreferences.getCustomTheme().map(StyleSheet::getName).orElse(""));
 
         fontOverrideProperty.setValue(workspacePreferences.shouldOverrideDefaultFontSize());
         fontSizeProperty.setValue(String.valueOf(workspacePreferences.getMainFontSize()));
@@ -238,7 +244,8 @@ public class GeneralTabViewModel implements PreferenceTabViewModel {
         showAdvancedHintsProperty.setValue(workspacePreferences.shouldShowAdvancedHints());
 
         confirmDeleteProperty.setValue(workspacePreferences.shouldConfirmDelete());
-        shouldAskForIncludingCrossReferencesProperty.setValue(preferences.getCopyToPreferences().getShouldAskForIncludingCrossReferences());
+        shouldAskForIncludingCrossReferencesProperty.setValue(
+                preferences.getCopyToPreferences().getShouldAskForIncludingCrossReferences());
         hideTabBarProperty.setValue(workspacePreferences.shouldHideTabBar());
         wrapMainTableTextProperty.setValue(workspacePreferences.shouldWrapMainTableText());
         showLibraryTabEntryCountProperty.setValue(workspacePreferences.shouldShowLibraryTabEntryCount());
@@ -290,7 +297,9 @@ public class GeneralTabViewModel implements PreferenceTabViewModel {
         workspacePreferences.setShowAdvancedHints(showAdvancedHintsProperty.getValue());
 
         workspacePreferences.setConfirmDelete(confirmDeleteProperty.getValue());
-        preferences.getCopyToPreferences().setShouldAskForIncludingCrossReferences(shouldAskForIncludingCrossReferencesProperty.getValue());
+        preferences
+                .getCopyToPreferences()
+                .setShouldAskForIncludingCrossReferences(shouldAskForIncludingCrossReferencesProperty.getValue());
         workspacePreferences.setHideTabBar(confirmHideTabBarProperty().getValue());
         workspacePreferences.setWrapMainTableText(wrapMainTableTextProperty.getValue());
         workspacePreferences.setShowLibraryTabEntryCount(showLibraryTabEntryCountProperty.getValue());
@@ -346,7 +355,8 @@ public class GeneralTabViewModel implements PreferenceTabViewModel {
             httpServerManager.stop();
         }
 
-        // stop in all cases, because the port might have changed (or other settings that can't be easily tracked https://github.com/JabRef/jabref/pull/13697#discussion_r2285997003)
+        // stop in all cases, because the port might have changed (or other settings that can't be easily tracked
+        // https://github.com/JabRef/jabref/pull/13697#discussion_r2285997003)
         languageServerController.stop();
         if (enableLanguageServerProperty.getValue()) {
             remotePreferences.setEnableLanguageServer(true);
@@ -394,8 +404,9 @@ public class GeneralTabViewModel implements PreferenceTabViewModel {
 
         ValidationStatus validationStatus = validator.getValidationStatus();
         if (!validationStatus.isValid()) {
-            validationStatus.getHighestMessage().ifPresent(message ->
-                    dialogService.showErrorDialogAndWait(message.getMessage()));
+            validationStatus
+                    .getHighestMessage()
+                    .ifPresent(message -> dialogService.showErrorDialogAndWait(message.getMessage()));
             return false;
         }
         return true;
@@ -446,16 +457,23 @@ public class GeneralTabViewModel implements PreferenceTabViewModel {
     }
 
     public void importCSSFile(Window owner) {
-        String fileDir = customPathToThemeProperty.getValue().isEmpty() ? preferences.getInternalPreferences().getLastPreferencesExportPath().toString()
-                                                                        : customPathToThemeProperty.getValue();
+        String fileDir = customPathToThemeProperty.getValue().isEmpty()
+                ? preferences
+                        .getInternalPreferences()
+                        .getLastPreferencesExportPath()
+                        .toString()
+                : customPathToThemeProperty.getValue();
 
         FileDialogConfiguration fileDialogConfiguration = new FileDialogConfiguration.Builder()
                 .addExtensionFilter(StandardFileType.CSS)
                 .withDefaultExtension(StandardFileType.CSS)
-                .withInitialDirectory(fileDir).build();
+                .withInitialDirectory(fileDir)
+                .build();
 
-        dialogService.showFileOpenDialog(fileDialogConfiguration, owner).ifPresent(file ->
-                customPathToThemeProperty.setValue(file.toAbsolutePath().toString()));
+        dialogService
+                .showFileOpenDialog(fileDialogConfiguration, owner)
+                .ifPresent(file ->
+                        customPathToThemeProperty.setValue(file.toAbsolutePath().toString()));
     }
 
     public BooleanProperty fontOverrideProperty() {
@@ -523,10 +541,12 @@ public class GeneralTabViewModel implements PreferenceTabViewModel {
     }
 
     public void backupFileDirBrowse(Window owner) {
-        DirectoryDialogConfiguration dirDialogConfiguration =
-                new DirectoryDialogConfiguration.Builder().withInitialDirectory(Path.of(backupDirectoryProperty().getValue())).build();
-        dialogService.showDirectorySelectionDialog(dirDialogConfiguration, owner)
-                     .ifPresent(dir -> backupDirectoryProperty.setValue(dir.toString()));
+        DirectoryDialogConfiguration dirDialogConfiguration = new DirectoryDialogConfiguration.Builder()
+                .withInitialDirectory(Path.of(backupDirectoryProperty().getValue()))
+                .build();
+        dialogService
+                .showDirectorySelectionDialog(dirDialogConfiguration, owner)
+                .ifPresent(dir -> backupDirectoryProperty.setValue(dir.toString()));
     }
 
     public BooleanProperty remoteServerProperty() {

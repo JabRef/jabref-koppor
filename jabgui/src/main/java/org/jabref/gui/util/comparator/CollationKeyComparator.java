@@ -5,7 +5,6 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.Map;
 import java.util.WeakHashMap;
-
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
@@ -14,7 +13,8 @@ import org.jspecify.annotations.Nullable;
 /// [Collator#compare(String, String)] normalizes both strings on every call.
 /// Sorting a table with n rows calls it about n log n times, which made sorting a large library take seconds.
 ///
-/// The keys are cached as byte arrays: a [java.text.CollationKey] references its source string and would therefore keep the weak cache key alive.
+/// The keys are cached as byte arrays: a [java.text.CollationKey] references its source string and would therefore keep
+/// the weak cache key alive.
 /// A cache entry is dropped as soon as its string is no longer used, e.g., after the field value changed.
 ///
 /// Not thread-safe, intended for use on the JavaFX thread only.
@@ -44,6 +44,7 @@ public class CollationKeyComparator implements Comparator<@Nullable String> {
     }
 
     private byte[] getCollationKey(String value) {
-        return collationKeys.computeIfAbsent(value, key -> collator.getCollationKey(key).toByteArray());
+        return collationKeys.computeIfAbsent(
+                value, key -> collator.getCollationKey(key).toByteArray());
     }
 }

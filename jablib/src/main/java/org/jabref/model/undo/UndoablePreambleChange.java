@@ -1,9 +1,7 @@
 package org.jabref.model.undo;
 
 import java.util.Objects;
-
 import org.jabref.model.database.BibDatabase;
-
 import org.jspecify.annotations.Nullable;
 
 /// A change of the library preamble. An empty string means no preamble is set.

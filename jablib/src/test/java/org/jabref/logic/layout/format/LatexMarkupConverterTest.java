@@ -1,19 +1,17 @@
 package org.jabref.logic.layout.format;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
 import java.util.stream.Stream;
-
-import org.jabref.logic.layout.LayoutFormatter;
-
 import org.apache.commons.text.StringEscapeUtils;
+import org.jabref.logic.layout.LayoutFormatter;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
-
-import static org.junit.jupiter.api.Assertions.assertAll;
-import static org.junit.jupiter.api.Assertions.assertEquals;
 
 @NullMarked
 class LatexMarkupConverterTest {
@@ -54,25 +52,26 @@ class LatexMarkupConverterTest {
                 Arguments.of("\\textit {word} tail", "<i>word</i> tail", "<i>word</i> tail"),
                 Arguments.of("\\textit \t{word} tail", "<i>word</i> tail", "<i>word</i> tail"),
                 Arguments.of("\\emph {British} Journal", "<em>British</em> Journal", "<i>British</i> Journal"),
-                Arguments.of("{\\em {British} Journal} tail", "<em>British Journal</em> tail", "<i>British Journal</i> tail"),
-                Arguments.of("\\textsc {Small} tail", "<span style=\"font-variant: small-caps\">Small</span> tail", "<smallcaps>Small</smallcaps> tail"),
-                Arguments.of("{\\sc {Small} caps} end", "<span style=\"font-variant: small-caps\">Small caps</span> end", "<smallcaps>Small caps</smallcaps> end"),
+                Arguments.of(
+                        "{\\em {British} Journal} tail",
+                        "<em>British Journal</em> tail",
+                        "<i>British Journal</i> tail"),
+                Arguments.of(
+                        "\\textsc {Small} tail",
+                        "<span style=\"font-variant: small-caps\">Small</span> tail",
+                        "<smallcaps>Small</smallcaps> tail"),
+                Arguments.of(
+                        "{\\sc {Small} caps} end",
+                        "<span style=\"font-variant: small-caps\">Small caps</span> end",
+                        "<smallcaps>Small caps</smallcaps> end"),
                 Arguments.of("\\{literal\\}", "{literal}", "{literal}"),
                 Arguments.of("\\{i\\}", "{i}", "{i}"),
                 Arguments.of("\\{", "{", "{"),
                 Arguments.of("\\}", "}", "}"),
                 Arguments.of(
-                        "\\textit{a \\{literal\\} z} tail",
-                        "<i>a {literal} z</i> tail",
-                        "<i>a {literal} z</i> tail"),
-                Arguments.of(
-                        "\\textit{a \\{literal z} tail",
-                        "<i>a {literal z</i> tail",
-                        "<i>a {literal z</i> tail"),
-                Arguments.of(
-                        "\\textit{a \\}literal z} tail",
-                        "<i>a }literal z</i> tail",
-                        "<i>a }literal z</i> tail"),
+                        "\\textit{a \\{literal\\} z} tail", "<i>a {literal} z</i> tail", "<i>a {literal} z</i> tail"),
+                Arguments.of("\\textit{a \\{literal z} tail", "<i>a {literal z</i> tail", "<i>a {literal z</i> tail"),
+                Arguments.of("\\textit{a \\}literal z} tail", "<i>a }literal z</i> tail", "<i>a }literal z</i> tail"),
                 Arguments.of(
                         "\\textit{a \\{\\textbf{literal}\\} z}",
                         "<i>a {<b>literal</b>} z</i>",
@@ -85,10 +84,7 @@ class LatexMarkupConverterTest {
                         "\\textit{cost \\textbf{\\$5} and $x$}",
                         "<i>cost <b>&dollar;5</b> and x</i>",
                         "<i>cost <b>$5</b> and x</i>"),
-                Arguments.of(
-                        "\\textit{\\textbf{\\$}x\\$}",
-                        "<i><b>&dollar;</b>x&dollar;</i>",
-                        "<i><b>$</b>x$</i>"),
+                Arguments.of("\\textit{\\textbf{\\$}x\\$}", "<i><b>&dollar;</b>x&dollar;</i>", "<i><b>$</b>x$</i>"),
                 Arguments.of(
                         "{\\em British {\\bf Journal} of Nutrition}",
                         "<em>British <b>Journal</b> of Nutrition</em>",
@@ -112,13 +108,14 @@ class LatexMarkupConverterTest {
                         "<b>bold <smallcaps>Small</smallcaps> tail</b>"),
                 Arguments.of(
                         "\\textsc{outer \\textsc{inner} tail} end",
-                        "<span style=\"font-variant: small-caps\">outer <span style=\"font-variant: small-caps\">inner</span> tail</span> end",
+                        "<span style=\"font-variant: small-caps\">outer <span style=\"font-variant:"
+                                + " small-caps\">inner</span> tail</span> end",
                         "<smallcaps>outer <smallcaps>inner</smallcaps> tail</smallcaps> end"),
                 Arguments.of(
                         "\\textit{{\\sc Small} {\\scshape caps}}",
-                        "<i><span style=\"font-variant: small-caps\">Small</span> <span style=\"font-variant: small-caps\">caps</span></i>",
-                        "<i><smallcaps>Small</smallcaps> <smallcaps>caps</smallcaps></i>")
-        );
+                        "<i><span style=\"font-variant: small-caps\">Small</span> <span style=\"font-variant:"
+                                + " small-caps\">caps</span></i>",
+                        "<i><smallcaps>Small</smallcaps> <smallcaps>caps</smallcaps></i>"));
     }
 
     // [utest->req~openoffice.jstyle-nested-latex-formatting~1]
@@ -127,8 +124,7 @@ class LatexMarkupConverterTest {
     void publicAdaptersConvertNestedFormatting(String input, String expectedHtml, String expectedWriter) {
         assertAll(
                 () -> assertEquals(expectedHtml, new HTMLChars().format(input)),
-                () -> assertEquals(expectedWriter, new OOPreFormatter().format(input))
-        );
+                () -> assertEquals(expectedWriter, new OOPreFormatter().format(input)));
     }
 
     private static Stream<Arguments> adapterNormalizationData() {
@@ -156,8 +152,7 @@ class LatexMarkupConverterTest {
                 Arguments.of(
                         "<span style=\"font-variant: small-caps\"><b>Small</b> caps</span>",
                         "<span style=\"font-variant: small-caps\"><b>Small</b> caps</span>",
-                        "<span style=\"font-variant: small-caps\"><b>Small</b> caps</span>")
-        );
+                        "<span style=\"font-variant: small-caps\"><b>Small</b> caps</span>"));
     }
 
     @ParameterizedTest
@@ -165,8 +160,7 @@ class LatexMarkupConverterTest {
     void publicAdaptersPreserveTheirNormalization(String input, String expectedHtml, String expectedWriter) {
         assertAll(
                 () -> assertEquals(expectedHtml, new HTMLChars().format(input)),
-                () -> assertEquals(expectedWriter, new OOPreFormatter().format(input))
-        );
+                () -> assertEquals(expectedWriter, new OOPreFormatter().format(input)));
     }
 
     private static Stream<Arguments> controlSymbolData() {
@@ -191,8 +185,7 @@ class LatexMarkupConverterTest {
                 Arguments.of("a\\_b", "a_b", "a_b"),
                 Arguments.of("a\\#b", "a#b", "a#b"),
                 Arguments.of("a\\_{b}", "a_b", "a_b"),
-                Arguments.of("a\\#{b}", "a#b", "a#b")
-        );
+                Arguments.of("a\\#{b}", "a#b", "a#b"));
     }
 
     @ParameterizedTest
@@ -202,10 +195,14 @@ class LatexMarkupConverterTest {
                 () -> assertEquals(expectedHtml, new HTMLChars().format(input)),
                 () -> assertEquals(expectedWriter, new OOPreFormatter().format(input)),
                 () -> assertEquals("<i>" + expectedHtml + "</i>", new HTMLChars().format("\\textit{" + input + "}")),
-                () -> assertEquals("<i>" + expectedWriter + "</i>", new OOPreFormatter().format("\\textit{" + input + "}")),
-                () -> assertEquals("<i><b>" + expectedHtml + "</b></i>", new HTMLChars().format("\\textit{\\textbf{" + input + "}}")),
-                () -> assertEquals("<i><b>" + expectedWriter + "</b></i>", new OOPreFormatter().format("\\textit{\\textbf{" + input + "}}"))
-        );
+                () -> assertEquals(
+                        "<i>" + expectedWriter + "</i>", new OOPreFormatter().format("\\textit{" + input + "}")),
+                () -> assertEquals(
+                        "<i><b>" + expectedHtml + "</b></i>",
+                        new HTMLChars().format("\\textit{\\textbf{" + input + "}}")),
+                () -> assertEquals(
+                        "<i><b>" + expectedWriter + "</b></i>",
+                        new OOPreFormatter().format("\\textit{\\textbf{" + input + "}}")));
     }
 
     @Test
@@ -217,8 +214,7 @@ class LatexMarkupConverterTest {
                 () -> assertEquals("a\u2009{b}", formatter.format("a\\,{b}")),
                 () -> assertEquals("a {b}", formatter.format("a\\ {b}")),
                 () -> assertEquals("a_{b}", formatter.format("a\\_{b}")),
-                () -> assertEquals("a#{b}", formatter.format("a\\#{b}"))
-        );
+                () -> assertEquals("a#{b}", formatter.format("a\\#{b}")));
     }
 
     private static Stream<Arguments> ampersandData() {
@@ -238,8 +234,7 @@ class LatexMarkupConverterTest {
                 Arguments.of("&#x26;", "&#x26;", "&"),
                 Arguments.of("&amp;copy;", "&amp;copy;", "&copy;"),
                 Arguments.of("\\unknown{A & B}", "A &amp; B", "A & B"),
-                Arguments.of("\\unknown{A \\& B}", "A &amp; B", "A & B")
-        );
+                Arguments.of("\\unknown{A \\& B}", "A &amp; B", "A & B"));
     }
 
     @ParameterizedTest
@@ -254,8 +249,8 @@ class LatexMarkupConverterTest {
                 () -> assertEquals(expectedText, StringEscapeUtils.unescapeHtml4(html)),
                 () -> assertEquals(expectedText, StringEscapeUtils.unescapeHtml4(writer)),
                 () -> assertEquals("<i>" + expectedMarkup + "</i>", new HTMLChars().format("\\textit{" + input + "}")),
-                () -> assertEquals("<i>" + expectedMarkup + "</i>", new OOPreFormatter().format("\\textit{" + input + "}"))
-        );
+                () -> assertEquals(
+                        "<i>" + expectedMarkup + "</i>", new OOPreFormatter().format("\\textit{" + input + "}")));
     }
 
     @ParameterizedTest
@@ -269,23 +264,21 @@ class LatexMarkupConverterTest {
                 () -> assertEquals(expectedPrefix + "&amp;", new OOPreFormatter().format(prefix + "&")),
                 () -> assertEquals(expectedPrefix + "&amp;b", new HTMLChars().format(prefix + "&{b}")),
                 () -> assertEquals(expectedPrefix + "&amp;b", new OOPreFormatter().format(prefix + "&{b}")),
-                () -> assertEquals("<i>" + expectedPrefix + "&amp;</i>", new HTMLChars().format("\\textit{" + prefix + "&}")),
-                () -> assertEquals("<i>" + expectedPrefix + "&amp;</i>", new OOPreFormatter().format("\\textit{" + prefix + "&}"))
-        );
+                () -> assertEquals(
+                        "<i>" + expectedPrefix + "&amp;</i>", new HTMLChars().format("\\textit{" + prefix + "&}")),
+                () -> assertEquals(
+                        "<i>" + expectedPrefix + "&amp;</i>",
+                        new OOPreFormatter().format("\\textit{" + prefix + "&}")));
     }
 
     private static Stream<String> deeplyNestedGroupInputs() {
-        return Stream.of(
-                "{".repeat(3000) + "x" + "}".repeat(3000),
-                "{".repeat(3000) + "x"
-        );
+        return Stream.of("{".repeat(3000) + "x" + "}".repeat(3000), "{".repeat(3000) + "x");
     }
 
     private static Stream<Arguments> deeplyNestedGroupsDiscardingBracesData() {
-        return deeplyNestedGroupInputs().flatMap(input -> Stream.of(
-                Arguments.of(new HTMLChars(), input),
-                Arguments.of(new OOPreFormatter(), input)
-        ));
+        return deeplyNestedGroupInputs()
+                .flatMap(input ->
+                        Stream.of(Arguments.of(new HTMLChars(), input), Arguments.of(new OOPreFormatter(), input)));
     }
 
     @ParameterizedTest
@@ -314,8 +307,7 @@ class LatexMarkupConverterTest {
         assertAll(
                 () -> assertEquals(expectedHtml, new HTMLChars().format(input)),
                 () -> assertEquals(expectedWriter, new OOPreFormatter().format(input)),
-                () -> assertEquals(expectedHtml, keepingBraces.format(input))
-        );
+                () -> assertEquals(expectedHtml, keepingBraces.format(input)));
     }
 
     @ParameterizedTest
@@ -326,8 +318,7 @@ class LatexMarkupConverterTest {
 
         assertAll(
                 () -> assertEquals(expected, new HTMLChars().format(input)),
-                () -> assertEquals(expected, new OOPreFormatter().format(input))
-        );
+                () -> assertEquals(expected, new OOPreFormatter().format(input)));
     }
 
     @ParameterizedTest
@@ -335,8 +326,7 @@ class LatexMarkupConverterTest {
     void unknownCommandWithNonemptySourceArgumentRenderingEmptyIsDropped(String input) {
         assertAll(
                 () -> assertEquals("", new HTMLChars().format(input)),
-                () -> assertEquals("", new OOPreFormatter().format(input))
-        );
+                () -> assertEquals("", new OOPreFormatter().format(input)));
     }
 
     @ParameterizedTest
@@ -344,15 +334,13 @@ class LatexMarkupConverterTest {
     void unknownCommandWithWhitespaceOnlyArgumentRetainsAdapterDifference(String input) {
         assertAll(
                 () -> assertEquals("aaaa", new HTMLChars().format(input)),
-                () -> assertEquals("", new OOPreFormatter().format(input))
-        );
+                () -> assertEquals("", new OOPreFormatter().format(input)));
     }
 
     @Test
     void unknownCommandWithEmptyArgumentRetainsAdapterDifference() {
         assertAll(
                 () -> assertEquals("aaaa", new HTMLChars().format("\\aaaa{}")),
-                () -> assertEquals("", new OOPreFormatter().format("\\aaaa{}"))
-        );
+                () -> assertEquals("", new OOPreFormatter().format("\\aaaa{}")));
     }
 }

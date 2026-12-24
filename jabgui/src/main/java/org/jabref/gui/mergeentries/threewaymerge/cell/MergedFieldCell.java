@@ -1,14 +1,12 @@
 package org.jabref.gui.mergeentries.threewaymerge.cell;
 
+import com.tobiasdiez.easybind.EasyBind;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
-
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
-
-import com.tobiasdiez.easybind.EasyBind;
 import jfx.incubator.scene.control.richtext.RichTextArea;
 import jfx.incubator.scene.control.richtext.TextPos;
 import jfx.incubator.scene.control.richtext.model.BasicTextModel;
@@ -59,7 +57,7 @@ public class MergedFieldCell extends ThreeWayMergeCell {
 
     private String getEditorText() {
         return IntStream.range(0, textArea.getParagraphCount())
-                        .mapToObj(textArea::getPlainText)
-                        .collect(Collectors.joining("\n"));
+                .mapToObj(textArea::getPlainText)
+                .collect(Collectors.joining("\n"));
     }
 }

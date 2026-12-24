@@ -1,26 +1,5 @@
 package org.jabref.gui.autosaveandbackup;
 
-import java.time.Duration;
-import java.util.List;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.ScheduledFuture;
-import java.util.concurrent.ScheduledThreadPoolExecutor;
-import java.util.concurrent.TimeUnit;
-
-import org.jabref.gui.dialogs.AutosaveUiManager;
-import org.jabref.logic.util.CoarseChangeFilter;
-import org.jabref.model.database.BibDatabaseContext;
-import org.jabref.model.database.event.AutosaveEvent;
-import org.jabref.model.entry.BibEntry;
-import org.jabref.model.entry.event.FieldChangedEvent;
-import org.jabref.model.entry.field.StandardField;
-
-import org.jspecify.annotations.NullMarked;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
@@ -34,6 +13,25 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+
+import java.time.Duration;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import org.jabref.gui.dialogs.AutosaveUiManager;
+import org.jabref.logic.util.CoarseChangeFilter;
+import org.jabref.model.database.BibDatabaseContext;
+import org.jabref.model.database.event.AutosaveEvent;
+import org.jabref.model.entry.BibEntry;
+import org.jabref.model.entry.event.FieldChangedEvent;
+import org.jabref.model.entry.field.StandardField;
+import org.jspecify.annotations.NullMarked;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 @NullMarked
 class AutosaveManagerTest {
@@ -108,14 +106,16 @@ class AutosaveManagerTest {
         CompletableFuture<Boolean> saveCompleted = new CompletableFuture<>();
         AutosaveUiManager listener = mock(AutosaveUiManager.class);
         doAnswer(_ -> {
-            saveStarted.countDown();
-            try {
-                saveCompleted.complete(javaFxThreadAvailable.await(10, TimeUnit.SECONDS));
-            } catch (InterruptedException e) {
-                saveCompleted.completeExceptionally(e);
-            }
-            return null;
-        }).when(listener).listen(any(AutosaveEvent.class));
+                    saveStarted.countDown();
+                    try {
+                        saveCompleted.complete(javaFxThreadAvailable.await(10, TimeUnit.SECONDS));
+                    } catch (InterruptedException e) {
+                        saveCompleted.completeExceptionally(e);
+                    }
+                    return null;
+                })
+                .when(listener)
+                .listen(any(AutosaveEvent.class));
         try (ScheduledThreadPoolExecutor executor = new ImmediateExecutor()) {
             AutosaveManager manager = new AutosaveManager(databaseContext, mock(CoarseChangeFilter.class), executor);
             manager.registerListener(listener);

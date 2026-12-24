@@ -1,5 +1,10 @@
 package org.jabref.gui.preferences.preview;
 
+import com.airhacks.afterburner.injection.Injector;
+import de.saxsys.mvvmfx.utils.validation.FunctionBasedValidator;
+import de.saxsys.mvvmfx.utils.validation.ValidationMessage;
+import de.saxsys.mvvmfx.utils.validation.ValidationStatus;
+import de.saxsys.mvvmfx.utils.validation.Validator;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -10,7 +15,6 @@ import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
-
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.IntegerProperty;
 import javafx.beans.property.ListProperty;
@@ -28,7 +32,6 @@ import javafx.scene.input.ClipboardContent;
 import javafx.scene.input.DragEvent;
 import javafx.scene.input.Dragboard;
 import javafx.scene.input.TransferMode;
-
 import org.jabref.gui.DialogService;
 import org.jabref.gui.DragAndDropDataFormats;
 import org.jabref.gui.StateManager;
@@ -48,12 +51,6 @@ import org.jabref.logic.preview.TextBasedPreviewLayout;
 import org.jabref.logic.util.BackgroundTask;
 import org.jabref.logic.util.TaskExecutor;
 import org.jabref.model.entry.BibEntryTypesManager;
-
-import com.airhacks.afterburner.injection.Injector;
-import de.saxsys.mvvmfx.utils.validation.FunctionBasedValidator;
-import de.saxsys.mvvmfx.utils.validation.ValidationMessage;
-import de.saxsys.mvvmfx.utils.validation.ValidationStatus;
-import de.saxsys.mvvmfx.utils.validation.Validator;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -78,15 +75,22 @@ public class PreviewTabViewModel implements PreferenceTabViewModel {
     private final BooleanProperty shouldDownloadCovers = new SimpleBooleanProperty();
 
     private final ObjectProperty<PreviewLayout> lastRoutedLayoutProperty = new SimpleObjectProperty<>();
-    private final ListProperty<PreviewLayout> cslListProperty = new SimpleListProperty<>(FXCollections.observableArrayList());
-    private final ListProperty<PreviewLayout> customizedListProperty = new SimpleListProperty<>(FXCollections.observableArrayList());
-    private final ListProperty<PreviewLayout> bstListProperty = new SimpleListProperty<>(FXCollections.observableArrayList());
-    private final ObjectProperty<MultipleSelectionModel<PreviewLayout>> availableSelectionModelProperty = new SimpleObjectProperty<>(new NoSelectionModel<>());
+    private final ListProperty<PreviewLayout> cslListProperty =
+            new SimpleListProperty<>(FXCollections.observableArrayList());
+    private final ListProperty<PreviewLayout> customizedListProperty =
+            new SimpleListProperty<>(FXCollections.observableArrayList());
+    private final ListProperty<PreviewLayout> bstListProperty =
+            new SimpleListProperty<>(FXCollections.observableArrayList());
+    private final ObjectProperty<MultipleSelectionModel<PreviewLayout>> availableSelectionModelProperty =
+            new SimpleObjectProperty<>(new NoSelectionModel<>());
     private final FilteredList<PreviewLayout> filteredCslLayouts = new FilteredList<>(this.cslListProperty());
-    private final FilteredList<PreviewLayout> filteredCustomizedLayouts = new FilteredList<>(this.customizedListProperty());
+    private final FilteredList<PreviewLayout> filteredCustomizedLayouts =
+            new FilteredList<>(this.customizedListProperty());
     private final FilteredList<PreviewLayout> filteredBstLayouts = new FilteredList<>(this.bstListProperty);
-    private final ListProperty<PreviewLayout> chosenListProperty = new SimpleListProperty<>(FXCollections.observableArrayList());
-    private final ObjectProperty<MultipleSelectionModel<PreviewLayout>> chosenSelectionModelProperty = new SimpleObjectProperty<>(new NoSelectionModel<>());
+    private final ListProperty<PreviewLayout> chosenListProperty =
+            new SimpleListProperty<>(FXCollections.observableArrayList());
+    private final ObjectProperty<MultipleSelectionModel<PreviewLayout>> chosenSelectionModelProperty =
+            new SimpleObjectProperty<>(new NoSelectionModel<>());
 
     private final ListProperty<Path> bstStylesPaths = new SimpleListProperty<>(FXCollections.observableArrayList());
 
@@ -107,12 +111,13 @@ public class PreviewTabViewModel implements PreferenceTabViewModel {
     private ListProperty<PreviewLayout> dragSourceList = null;
     private ObjectProperty<MultipleSelectionModel<PreviewLayout>> dragSourceSelectionModel = null;
 
-    public PreviewTabViewModel(DialogService dialogService,
-                               PreviewPreferences previewPreferences,
-                               LayoutFormatterPreferences layoutFormatterPreferences,
-                               TaskExecutor taskExecutor,
-                               StateManager stateManager,
-                               JournalAbbreviationRepository abbreviationRepository) {
+    public PreviewTabViewModel(
+            DialogService dialogService,
+            PreviewPreferences previewPreferences,
+            LayoutFormatterPreferences layoutFormatterPreferences,
+            TaskExecutor taskExecutor,
+            StateManager stateManager,
+            JournalAbbreviationRepository abbreviationRepository) {
         this.dialogService = dialogService;
         this.previewPreferences = previewPreferences;
         this.layoutFormatterPreferences = layoutFormatterPreferences;
@@ -129,13 +134,11 @@ public class PreviewTabViewModel implements PreferenceTabViewModel {
         chosenListValidator = new FunctionBasedValidator<>(
                 chosenListProperty,
                 _ -> !chosenListProperty.getValue().isEmpty(),
-                ValidationMessage.error("%s > %s %n %n %s".formatted(
+                ValidationMessage.error("%s > %s %n %n %s"
+                        .formatted(
                                 Localization.lang("Entry preview"),
                                 Localization.lang("Selected"),
-                                Localization.lang("Selected layouts cannot be empty")
-                        )
-                )
-        );
+                                Localization.lang("Selected layouts cannot be empty"))));
     }
 
     @Override
@@ -151,33 +154,36 @@ public class PreviewTabViewModel implements PreferenceTabViewModel {
         bstListProperty.clear();
         Set<String> chosenCustomizedIds = chosenOfType(TextBasedPreviewLayout.class, TextBasedPreviewLayout::getId);
         previewPreferences.getCustomizedPreviewStyles().stream()
-                          .filter(stored -> !chosenCustomizedIds.contains(stored.id()))
-                          .map(stored -> TextBasedPreviewLayout.fromStyle(stored, layoutFormatterPreferences, abbreviationRepository))
-                          .forEach(customizedListProperty::add);
+                .filter(stored -> !chosenCustomizedIds.contains(stored.id()))
+                .map(stored ->
+                        TextBasedPreviewLayout.fromStyle(stored, layoutFormatterPreferences, abbreviationRepository))
+                .forEach(customizedListProperty::add);
 
         BibEntryTypesManager entryTypesManager = Injector.instantiateModelOrService(BibEntryTypesManager.class);
 
-        Set<String> chosenCslNames = chosenOfType(CitationStylePreviewLayout.class, CitationStylePreviewLayout::getName);
+        Set<String> chosenCslNames =
+                chosenOfType(CitationStylePreviewLayout.class, CitationStylePreviewLayout::getName);
         BackgroundTask.wrap(CSLStyleLoader::getStyles)
-                      .onSuccess(styles -> styles.stream()
-                                                 .map(style -> new CitationStylePreviewLayout(style, entryTypesManager))
-                                                 .filter(style -> !chosenCslNames.contains(style.getName()))
-                                                 .sorted(Comparator.comparing(PreviewLayout::getName))
-                                                 .forEach(cslListProperty::add))
-                      .onFailure(ex -> {
-                          LOGGER.error("Something went wrong while adding the discovered CitationStyles to the list.", ex);
-                          dialogService.showErrorDialogAndWait(Localization.lang("Error adding discovered CitationStyles"), ex);
-                      })
-                      .executeWith(taskExecutor);
+                .onSuccess(styles -> styles.stream()
+                        .map(style -> new CitationStylePreviewLayout(style, entryTypesManager))
+                        .filter(style -> !chosenCslNames.contains(style.getName()))
+                        .sorted(Comparator.comparing(PreviewLayout::getName))
+                        .forEach(cslListProperty::add))
+                .onFailure(ex -> {
+                    LOGGER.error("Something went wrong while adding the discovered CitationStyles to the list.", ex);
+                    dialogService.showErrorDialogAndWait(
+                            Localization.lang("Error adding discovered CitationStyles"), ex);
+                })
+                .executeWith(taskExecutor);
 
         // BST styles already in the chosen list are not listed as available again
         bstStylesPaths.clear();
         bstStylesPaths.addAll(previewPreferences.getBstPreviewLayoutPaths());
         Set<Path> chosenBstStylesPaths = chosenOfType(BstPreviewLayout.class, BstPreviewLayout::getFilePath);
         bstStylesPaths.stream()
-                      .filter(path -> !chosenBstStylesPaths.contains(path))
-                      .map(BstPreviewLayout::new)
-                      .forEach(bstListProperty::add);
+                .filter(path -> !chosenBstStylesPaths.contains(path))
+                .map(BstPreviewLayout::new)
+                .forEach(bstListProperty::add);
         bstListProperty.sort(BY_DISPLAY_NAME);
 
         shouldDownloadCovers.setValue(previewPreferences.shouldDownloadCovers());
@@ -194,7 +200,8 @@ public class PreviewTabViewModel implements PreferenceTabViewModel {
             LOGGER.warn("Parsing error.", exception);
             dialogService.showErrorDialogAndWait(
                     Localization.lang("Parsing error"),
-                    Localization.lang("Parsing error") + ": " + Localization.lang("illegal backslash expression"), exception);
+                    Localization.lang("Parsing error") + ": " + Localization.lang("illegal backslash expression"),
+                    exception);
         }
 
         boolean isEditingAllowed = selectedLayout instanceof TextBasedPreviewLayout;
@@ -222,21 +229,22 @@ public class PreviewTabViewModel implements PreferenceTabViewModel {
     public void storeSettings() {
         if (chosenListProperty.isEmpty()) {
             PreviewLayout defaultLayout = customizedListProperty.stream()
-                                                                .filter(TextBasedPreviewLayout.class::isInstance)
-                                                                .findFirst()
-                                                                .orElseGet(() -> TextBasedPreviewLayout.fromStyle(
-                                                                        CustomizedPreviewStyle.createDefault(),
-                                                                        layoutFormatterPreferences,
-                                                                        abbreviationRepository));
+                    .filter(TextBasedPreviewLayout.class::isInstance)
+                    .findFirst()
+                    .orElseGet(() -> TextBasedPreviewLayout.fromStyle(
+                            CustomizedPreviewStyle.createDefault(),
+                            layoutFormatterPreferences,
+                            abbreviationRepository));
             chosenListProperty.add(defaultLayout);
         }
 
-        List<CustomizedPreviewStyle> toStore = Stream.concat(customizedListProperty.stream(), chosenListProperty.stream())
-                                                     .filter(TextBasedPreviewLayout.class::isInstance)
-                                                     .map(TextBasedPreviewLayout.class::cast)
-                                                     .distinct()
-                                                     .map(TextBasedPreviewLayout::toStyle)
-                                                     .toList();
+        List<CustomizedPreviewStyle> toStore = Stream.concat(
+                        customizedListProperty.stream(), chosenListProperty.stream())
+                .filter(TextBasedPreviewLayout.class::isInstance)
+                .map(TextBasedPreviewLayout.class::cast)
+                .distinct()
+                .map(TextBasedPreviewLayout::toStyle)
+                .toList();
         previewPreferences.getCustomizedPreviewStyles().setAll(toStore);
 
         previewPreferences.getLayoutCycle().clear();
@@ -247,8 +255,12 @@ public class PreviewTabViewModel implements PreferenceTabViewModel {
         previewPreferences.setBstPreviewLayoutPaths(bstStylesPaths);
 
         if (!chosenSelectionModelProperty.getValue().getSelectedItems().isEmpty()) {
-            previewPreferences.setLayoutCyclePosition(chosenListProperty.getValue().indexOf(
-                    chosenSelectionModelProperty.getValue().getSelectedItems().getFirst()));
+            previewPreferences.setLayoutCyclePosition(chosenListProperty
+                    .getValue()
+                    .indexOf(chosenSelectionModelProperty
+                            .getValue()
+                            .getSelectedItems()
+                            .getFirst()));
         }
 
         previewPreferences.setShouldDownloadCovers(shouldDownloadCovers.getValue());
@@ -263,8 +275,9 @@ public class PreviewTabViewModel implements PreferenceTabViewModel {
         ValidationStatus validationStatus = chosenListValidationStatus();
         if (!validationStatus.isValid()) {
             if (validationStatus.getHighestMessage().isPresent()) {
-                validationStatus.getHighestMessage().ifPresent(message ->
-                        dialogService.showErrorDialogAndWait(message.getMessage()));
+                validationStatus
+                        .getHighestMessage()
+                        .ifPresent(message -> dialogService.showErrorDialogAndWait(message.getMessage()));
             }
             return false;
         }
@@ -272,7 +285,8 @@ public class PreviewTabViewModel implements PreferenceTabViewModel {
     }
 
     public void addToChosen() {
-        List<PreviewLayout> selected = new ArrayList<>(availableSelectionModelProperty.getValue().getSelectedItems());
+        List<PreviewLayout> selected =
+                new ArrayList<>(availableSelectionModelProperty.getValue().getSelectedItems());
         availableSelectionModelProperty.getValue().clearSelection();
         for (PreviewLayout previewLayout : selected) {
             destinationFor(previewLayout).remove(previewLayout);
@@ -285,7 +299,8 @@ public class PreviewTabViewModel implements PreferenceTabViewModel {
     }
 
     public void removeFromChosen() {
-        List<PreviewLayout> selected = new ArrayList<>(chosenSelectionModelProperty.getValue().getSelectedItems());
+        List<PreviewLayout> selected =
+                new ArrayList<>(chosenSelectionModelProperty.getValue().getSelectedItems());
         chosenSelectionModelProperty.getValue().clearSelection();
         chosenListProperty.removeAll(selected);
         returnToAvailable(selected);
@@ -308,7 +323,8 @@ public class PreviewTabViewModel implements PreferenceTabViewModel {
             return;
         }
 
-        List<Integer> selected = new ArrayList<>(chosenSelectionModelProperty.getValue().getSelectedIndices());
+        List<Integer> selected =
+                new ArrayList<>(chosenSelectionModelProperty.getValue().getSelectedIndices());
         List<Integer> newIndices = new ArrayList<>();
         chosenSelectionModelProperty.getValue().clearSelection();
 
@@ -329,7 +345,8 @@ public class PreviewTabViewModel implements PreferenceTabViewModel {
             return;
         }
 
-        List<Integer> selected = new ArrayList<>(chosenSelectionModelProperty.getValue().getSelectedIndices());
+        List<Integer> selected =
+                new ArrayList<>(chosenSelectionModelProperty.getValue().getSelectedIndices());
         List<Integer> newIndices = new ArrayList<>();
         chosenSelectionModelProperty.getValue().clearSelection();
 
@@ -354,7 +371,8 @@ public class PreviewTabViewModel implements PreferenceTabViewModel {
     }
 
     public void dragOver(ListProperty<PreviewLayout> targetList, DragEvent event) {
-        if (event.getDragboard().hasContent(DragAndDropDataFormats.PREVIEWLAYOUTS) && acceptsDrop(targetList, localDragboard.getPreviewLayouts())) {
+        if (event.getDragboard().hasContent(DragAndDropDataFormats.PREVIEWLAYOUTS)
+                && acceptsDrop(targetList, localDragboard.getPreviewLayouts())) {
             event.acceptTransferModes(TransferMode.MOVE);
         }
     }
@@ -369,7 +387,11 @@ public class PreviewTabViewModel implements PreferenceTabViewModel {
                 && draggedLayouts.stream().allMatch(layout -> destinationFor(layout) == targetList);
     }
 
-    public void dragDetected(ListProperty<PreviewLayout> sourceList, ObjectProperty<MultipleSelectionModel<PreviewLayout>> sourceSelectionModel, List<PreviewLayout> selectedLayouts, Dragboard dragboard) {
+    public void dragDetected(
+            ListProperty<PreviewLayout> sourceList,
+            ObjectProperty<MultipleSelectionModel<PreviewLayout>> sourceSelectionModel,
+            List<PreviewLayout> selectedLayouts,
+            Dragboard dragboard) {
         ClipboardContent content = new ClipboardContent();
         content.put(DragAndDropDataFormats.PREVIEWLAYOUTS, "");
         dragboard.setContent(content);
@@ -378,7 +400,8 @@ public class PreviewTabViewModel implements PreferenceTabViewModel {
         dragSourceSelectionModel = sourceSelectionModel;
     }
 
-    /// This is called, when the user drops some PreviewLayouts either in the availableListView or in the empty space of chosenListView
+    /// This is called, when the user drops some PreviewLayouts either in the availableListView or in the empty space of
+    /// chosenListView
     ///
     /// @param targetList one of the available lists or the chosen list
     public boolean dragDropped(ListProperty<PreviewLayout> targetList, Dragboard dragboard) {
@@ -395,11 +418,13 @@ public class PreviewTabViewModel implements PreferenceTabViewModel {
                 dragSourceSelectionModel.getValue().clearSelection();
                 dragSourceList.getValue().removeAll(draggedLayouts);
 
-                if (dragSourceList == chosenListProperty) {     // drag from 'Selected' list
+                if (dragSourceList == chosenListProperty) { // drag from 'Selected' list
                     returnToAvailable(draggedLayouts);
-                } else {                                        // drag from an 'Available' list into 'Selected'
+                } else { // drag from an 'Available' list into 'Selected'
                     // prevents adding duplicate names
-                    List<PreviewLayout> filteredLayouts = draggedLayouts.stream().filter(layout -> !chosenListProperty.contains(layout)).toList();
+                    List<PreviewLayout> filteredLayouts = draggedLayouts.stream()
+                            .filter(layout -> !chosenListProperty.contains(layout))
+                            .toList();
                     chosenListProperty.addAll(filteredLayouts);
                     if (!filteredLayouts.isEmpty()) {
                         lastRoutedLayoutProperty.setValue(filteredLayouts.getLast());
@@ -451,10 +476,13 @@ public class PreviewTabViewModel implements PreferenceTabViewModel {
                     targetId = chosenListProperty.getValue().size();
                 }
 
-                List<PreviewLayout> filteredLayouts = draggedSelectedLayouts.stream().filter(layout -> !chosenListProperty.getValue().contains(layout)).toList();
+                List<PreviewLayout> filteredLayouts = draggedSelectedLayouts.stream()
+                        .filter(layout -> !chosenListProperty.getValue().contains(layout))
+                        .toList();
                 chosenListProperty.getValue().addAll(targetId, filteredLayouts);
 
-                draggedSelectedLayouts.forEach(layout -> chosenSelectionModelProperty.getValue().select(layout));
+                draggedSelectedLayouts.forEach(
+                        layout -> chosenSelectionModelProperty.getValue().select(layout));
 
                 success = true;
             }
@@ -490,12 +518,9 @@ public class PreviewTabViewModel implements PreferenceTabViewModel {
     /// The available list a layout belongs to: each layout type has its own tab.
     public ListProperty<PreviewLayout> destinationFor(PreviewLayout layout) {
         return switch (layout) {
-            case CitationStylePreviewLayout _ ->
-                    cslListProperty;
-            case TextBasedPreviewLayout _ ->
-                    customizedListProperty;
-            case BstPreviewLayout _ ->
-                    bstListProperty;
+            case CitationStylePreviewLayout _ -> cslListProperty;
+            case TextBasedPreviewLayout _ -> customizedListProperty;
+            case BstPreviewLayout _ -> bstListProperty;
         };
     }
 
@@ -518,8 +543,7 @@ public class PreviewTabViewModel implements PreferenceTabViewModel {
     public void setAvailableFilter(String searchTerm) {
         // need to filter on both csl and customized tabs now
         Predicate<PreviewLayout> predicate =
-                preview -> searchTerm.isEmpty()
-                        || preview.containsCaseIndependent(searchTerm);
+                preview -> searchTerm.isEmpty() || preview.containsCaseIndependent(searchTerm);
         this.filteredCslLayouts.setPredicate(predicate);
         this.filteredCustomizedLayouts.setPredicate(predicate);
         this.filteredBstLayouts.setPredicate(predicate);
@@ -572,9 +596,8 @@ public class PreviewTabViewModel implements PreferenceTabViewModel {
         switch (layout) {
             case BstPreviewLayout bstLayout ->
                 // Remove the path so it doesn't come back on restart
-                    bstStylesPaths.remove(bstLayout.getFilePath());
-            case TextBasedPreviewLayout _ -> {
-            }
+                bstStylesPaths.remove(bstLayout.getFilePath());
+            case TextBasedPreviewLayout _ -> {}
             case CitationStylePreviewLayout _ -> {
                 return;
             }
@@ -607,7 +630,8 @@ public class PreviewTabViewModel implements PreferenceTabViewModel {
     }
 
     /// Renames the given TextBasedPreviewLayout to `newName`. Other layout types are ignored.
-    /// Names follow the same rules as for new styles, see [#resolveName]. The customized list is resorted after a successful rename.
+    /// Names follow the same rules as for new styles, see [#resolveName]. The customized list is resorted after a
+    /// successful rename.
     /// [impl->feat~entry-preview.rename-custom-style~1]
     public void renameStyle(@NonNull String newName, PreviewLayout previewLayout) {
         if (!(previewLayout instanceof TextBasedPreviewLayout textLayout)
@@ -631,8 +655,7 @@ public class PreviewTabViewModel implements PreferenceTabViewModel {
         }
         if (isNameTaken(trimmed, layout)) {
             dialogService.showWarningDialogAndWait(
-                    Localization.lang("Error"),
-                    Localization.lang("A style with this name already exists."));
+                    Localization.lang("Error"), Localization.lang("A style with this name already exists."));
             return Optional.empty();
         }
         return Optional.of(trimmed);
@@ -643,9 +666,9 @@ public class PreviewTabViewModel implements PreferenceTabViewModel {
     /// @param except the layout being renamed, so it does not clash with its own name
     private boolean isNameTaken(String name, @Nullable PreviewLayout except) {
         return Stream.of(cslListProperty, customizedListProperty, bstListProperty, chosenListProperty)
-                     .flatMap(List::stream)
-                     .filter(existing -> existing != except)
-                     .anyMatch(existing -> existing.getDisplayName().equalsIgnoreCase(name));
+                .flatMap(List::stream)
+                .filter(existing -> existing != except)
+                .anyMatch(existing -> existing.getDisplayName().equalsIgnoreCase(name));
     }
 
     /// @param except the layout being renamed, so it can keep a default name it already has
@@ -659,9 +682,9 @@ public class PreviewTabViewModel implements PreferenceTabViewModel {
 
     private <T extends PreviewLayout, R> Set<R> chosenOfType(Class<T> type, Function<T, R> key) {
         return chosenListProperty.stream()
-                                 .filter(type::isInstance)
-                                 .map(type::cast)
-                                 .map(key)
-                                 .collect(Collectors.toSet());
+                .filter(type::isInstance)
+                .map(type::cast)
+                .map(key)
+                .collect(Collectors.toSet());
     }
 }

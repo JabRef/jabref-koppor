@@ -1,17 +1,16 @@
 package org.jabref.logic.pdf.reader;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
-
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class ExternalPdfReadersTest {
 
@@ -43,7 +42,8 @@ class ExternalPdfReadersTest {
     @ParameterizedTest
     @MethodSource("knownReaders")
     void knownReaderBuildsCommandLineWithPage(Path executable, List<String> expectedArguments) {
-        assertEquals(commandLine(executable, expectedArguments),
+        assertEquals(
+                commandLine(executable, expectedArguments),
                 readerFor(executable).getCommandLine(executable, PDF_FILE, PAGE));
     }
 
@@ -54,12 +54,14 @@ class ExternalPdfReadersTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {
-            "C:/Program Files/Microsoft/Edge/Application/msedge.exe",
-            "/usr/bin/xdg-open",
-            "notepad.exe",
-            "sumatra",
-            "sumatrapdf.com"})
+    @ValueSource(
+            strings = {
+                "C:/Program Files/Microsoft/Edge/Application/msedge.exe",
+                "/usr/bin/xdg-open",
+                "notepad.exe",
+                "sumatra",
+                "sumatrapdf.com"
+            })
     void unknownExecutableGetsNoPageArguments(String executable) {
         assertEquals(Optional.empty(), ExternalPdfReaders.getReader(Path.of(executable)));
     }
@@ -79,7 +81,7 @@ class ExternalPdfReadersTest {
 
     private static List<String> commandLine(Path executable, List<String> arguments) {
         return Stream.of(Stream.of(executable.toString()), arguments.stream(), Stream.of(PDF_FILE.toString()))
-                     .flatMap(stream -> stream)
-                     .toList();
+                .flatMap(stream -> stream)
+                .toList();
     }
 }

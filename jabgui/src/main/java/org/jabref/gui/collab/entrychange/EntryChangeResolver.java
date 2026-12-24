@@ -1,7 +1,6 @@
 package org.jabref.gui.collab.entrychange;
 
 import java.util.Optional;
-
 import org.jabref.gui.DialogService;
 import org.jabref.gui.StateManager;
 import org.jabref.gui.collab.DatabaseChange;
@@ -25,7 +24,13 @@ public final class EntryChangeResolver extends DatabaseChangeResolver {
     private final NativeDesktop nativeDesktop;
     private final StateManager stateManager;
 
-    public EntryChangeResolver(EntryChange entryChange, DialogService dialogService, BibDatabaseContext databaseContext, GuiPreferences preferences, StateManager stateManager, NativeDesktop nativeDesktop) {
+    public EntryChangeResolver(
+            EntryChange entryChange,
+            DialogService dialogService,
+            BibDatabaseContext databaseContext,
+            GuiPreferences preferences,
+            StateManager stateManager,
+            NativeDesktop nativeDesktop) {
         super(dialogService);
         this.entryChange = entryChange;
         this.databaseContext = databaseContext;
@@ -38,22 +43,21 @@ public final class EntryChangeResolver extends DatabaseChangeResolver {
     public Optional<DatabaseChange> askUserToResolveChange() {
         // The merge is based on what the dialog shows, not on what was scanned
         BibEntry oldEntrySnapshot = new BibEntry(entryChange.getOldEntry());
-        MergeEntriesDialog mergeEntriesDialog = new MergeEntriesDialog(entryChange.getOldEntry(), entryChange.getNewEntry(), preferences, stateManager, nativeDesktop);
+        MergeEntriesDialog mergeEntriesDialog = new MergeEntriesDialog(
+                entryChange.getOldEntry(), entryChange.getNewEntry(), preferences, stateManager, nativeDesktop);
         mergeEntriesDialog.setLeftHeaderText(Localization.lang("In JabRef"));
         mergeEntriesDialog.setRightHeaderText(Localization.lang("On disk"));
-        mergeEntriesDialog.configureDiff(new ShowDiffConfig(ThreeWayMergeToolbar.DiffView.SPLIT, BasicDiffMethod.WORDS));
+        mergeEntriesDialog.configureDiff(
+                new ShowDiffConfig(ThreeWayMergeToolbar.DiffView.SPLIT, BasicDiffMethod.WORDS));
 
-        return dialogService.showCustomDialogAndWait(mergeEntriesDialog)
-                            .map(result -> mapMergeResultToExternalChange(oldEntrySnapshot, result));
+        return dialogService
+                .showCustomDialogAndWait(mergeEntriesDialog)
+                .map(result -> mapMergeResultToExternalChange(oldEntrySnapshot, result));
     }
 
-    private EntryChange mapMergeResultToExternalChange(BibEntry oldEntrySnapshot, EntriesMergeResult entriesMergeResult) {
+    private EntryChange mapMergeResultToExternalChange(
+            BibEntry oldEntrySnapshot, EntriesMergeResult entriesMergeResult) {
         return new EntryChange(
-                entryChange.getOldEntry(),
-                oldEntrySnapshot,
-                entriesMergeResult.mergedEntry(),
-                databaseContext,
-                null
-        );
+                entryChange.getOldEntry(), oldEntrySnapshot, entriesMergeResult.mergedEntry(), databaseContext, null);
     }
 }

@@ -1,5 +1,17 @@
 package org.jabref.logic.preferences;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+import com.github.javakeyring.Keyring;
+import com.github.javakeyring.PasswordAccessException;
+import com.nimbusds.oauth2.sdk.token.RefreshToken;
 import java.io.IOException;
 import java.util.HashMap;
 import java.util.List;
@@ -10,7 +22,6 @@ import java.util.UUID;
 import java.util.prefs.BackingStoreException;
 import java.util.prefs.Preferences;
 import java.util.stream.Stream;
-
 import org.jabref.logic.citationstyle.CSLStyleLoader;
 import org.jabref.logic.citationstyle.CSLStyleUtils;
 import org.jabref.logic.journals.JournalAbbreviationRepository;
@@ -23,10 +34,6 @@ import org.jabref.logic.openoffice.jstyle.JStyle;
 import org.jabref.logic.openoffice.jstyle.JStyleLoader;
 import org.jabref.logic.openoffice.style.OOStyle;
 import org.jabref.logic.shared.prefs.SharedDatabasePreferences;
-
-import com.github.javakeyring.Keyring;
-import com.github.javakeyring.PasswordAccessException;
-import com.nimbusds.oauth2.sdk.token.RefreshToken;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -42,15 +49,6 @@ import org.mockito.MockedConstruction;
 import org.mockito.MockedStatic;
 import org.mockito.Mockito;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.doAnswer;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.when;
-
 @NullMarked
 @Execution(ExecutionMode.SAME_THREAD)
 @ResourceLock("Localization.lang")
@@ -63,8 +61,12 @@ class JabRefCliPreferencesTest {
     @BeforeEach
     void saveOpenOfficeStylePreferences() {
         JabRefCliPreferences preferences = new JabRefCliPreferences();
-        for (String key : List.of(JabRefCliPreferences.OO_CURRENT_STYLE, JabRefCliPreferences.OO_CSL_BIBLIOGRAPHY_BODY_FORMAT, LEGACY_OO_STYLE_KEY)) {
-            savedPreferences.put(key, preferences.hasKey(key) ? Optional.of(preferences.get(key, "")) : Optional.empty());
+        for (String key : List.of(
+                JabRefCliPreferences.OO_CURRENT_STYLE,
+                JabRefCliPreferences.OO_CSL_BIBLIOGRAPHY_BODY_FORMAT,
+                LEGACY_OO_STYLE_KEY)) {
+            savedPreferences.put(
+                    key, preferences.hasKey(key) ? Optional.of(preferences.get(key, "")) : Optional.empty());
             preferences.remove(key);
         }
     }
@@ -72,9 +74,8 @@ class JabRefCliPreferencesTest {
     @AfterEach
     void restoreOpenOfficeStylePreferences() {
         JabRefCliPreferences preferences = new JabRefCliPreferences();
-        savedPreferences.forEach((key, value) -> value.ifPresentOrElse(
-                stored -> preferences.put(key, stored),
-                () -> preferences.remove(key)));
+        savedPreferences.forEach((key, value) ->
+                value.ifPresentOrElse(stored -> preferences.put(key, stored), () -> preferences.remove(key)));
     }
 
     @ParameterizedTest
@@ -87,13 +88,20 @@ class JabRefCliPreferencesTest {
         openOfficePreferences.setCurrentStyle(selectedStyle);
 
         assertEquals(selectedStyle.getPath(), preferences.get(JabRefCliPreferences.OO_CURRENT_STYLE, ""));
-        assertEquals(selectedStyle, new JabRefCliPreferences().getOpenOfficePreferences(abbreviationRepository).getCurrentStyle());
+        assertEquals(
+                selectedStyle,
+                new JabRefCliPreferences()
+                        .getOpenOfficePreferences(abbreviationRepository)
+                        .getCurrentStyle());
     }
 
     static Stream<OOStyle> openOfficeStyles() throws IOException {
         return Stream.of(
                 CSLStyleUtils.createCitationStyleFromFile("apa.csl").orElseThrow(),
-                new JStyle(JStyleLoader.DEFAULT_NUMERICAL_STYLE_PATH, LayoutFormatterPreferences.getDefault(), mock(JournalAbbreviationRepository.class)),
+                new JStyle(
+                        JStyleLoader.DEFAULT_NUMERICAL_STYLE_PATH,
+                        LayoutFormatterPreferences.getDefault(),
+                        mock(JournalAbbreviationRepository.class)),
                 BstStyle.createInternal("/resource/openoffice/IEEEtran.bst"));
     }
 
@@ -102,7 +110,8 @@ class JabRefCliPreferencesTest {
         JabRefCliPreferences preferences = new JabRefCliPreferences();
         preferences.put(LEGACY_OO_STYLE_KEY, JStyleLoader.DEFAULT_NUMERICAL_STYLE_PATH);
 
-        OpenOfficePreferences openOfficePreferences = preferences.getOpenOfficePreferences(mock(JournalAbbreviationRepository.class));
+        OpenOfficePreferences openOfficePreferences =
+                preferences.getOpenOfficePreferences(mock(JournalAbbreviationRepository.class));
 
         assertEquals(CSLStyleLoader.getDefaultStyle(), openOfficePreferences.getCurrentStyle());
         assertEquals(JStyleLoader.DEFAULT_NUMERICAL_STYLE_PATH, preferences.get(LEGACY_OO_STYLE_KEY, ""));
@@ -114,8 +123,7 @@ class JabRefCliPreferencesTest {
                 Arguments.of(List.of("A", "B", "C", "D"), "A;B;C;D"),
                 Arguments.of(List.of("A", "B", "C", ""), "A;B;C;"),
                 Arguments.of(List.of("a;b", "C:\\Tools\\app.exe"), "a\\;b;C:\\\\Tools\\\\app.exe"),
-                Arguments.of(List.of("a\\", "b"), "a\\\\;b")
-        );
+                Arguments.of(List.of("a\\", "b"), "a\\\\;b"));
     }
 
     @ParameterizedTest
@@ -156,7 +164,8 @@ class JabRefCliPreferencesTest {
 
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
-    void clearingInjectedPreferencesLeavesGlobalStoresIntact(boolean initializeSecrets) throws BackingStoreException, PasswordAccessException {
+    void clearingInjectedPreferencesLeavesGlobalStoresIntact(boolean initializeSecrets)
+            throws BackingStoreException, PasswordAccessException {
         Preferences node = Preferences.userRoot().node("/org/jabref-reset-test-" + UUID.randomUUID());
         Map<List<String>, String> secrets = new HashMap<>();
         secrets.put(List.of("org.jabref.proxy", "proxy"), "existing-proxy-password");
@@ -165,8 +174,9 @@ class JabRefCliPreferencesTest {
         secrets.put(List.of("org.jabref", "citedrive"), "existing-refresh-token");
         Keyring keyring = inMemoryKeyring(secrets);
         try (MockedStatic<Keyring> keyringFactory = Mockito.mockStatic(Keyring.class);
-             MockedConstruction<TrustStoreManager> trustStores = Mockito.mockConstruction(TrustStoreManager.class);
-             MockedConstruction<SharedDatabasePreferences> sharedDatabases = Mockito.mockConstruction(SharedDatabasePreferences.class)) {
+                MockedConstruction<TrustStoreManager> trustStores = Mockito.mockConstruction(TrustStoreManager.class);
+                MockedConstruction<SharedDatabasePreferences> sharedDatabases =
+                        Mockito.mockConstruction(SharedDatabasePreferences.class)) {
             keyringFactory.when(Keyring::create).thenReturn(keyring);
             JabRefCliPreferences preferences = new JabRefCliPreferences(node);
             preferences.put("isolatedValue", "changed");
@@ -181,7 +191,9 @@ class JabRefCliPreferencesTest {
             assertFalse(preferences.hasKey("isolatedValue"));
             assertFalse(preferences.getProxyPreferences().shouldPersistPassword());
             assertFalse(preferences.getGitPreferences().getPersistPat());
-            assertEquals(CiteDrivePreferences.getDefault().shouldPersistRefreshToken(), preferences.getCiteDrivePreferences().shouldPersistRefreshToken());
+            assertEquals(
+                    CiteDrivePreferences.getDefault().shouldPersistRefreshToken(),
+                    preferences.getCiteDrivePreferences().shouldPersistRefreshToken());
             assertEquals(beforeReset, secrets);
             assertEquals(List.of(), trustStores.constructed());
             assertEquals(List.of(), sharedDatabases.constructed());
@@ -199,9 +211,10 @@ class JabRefCliPreferencesTest {
         Map<List<String>, String> secrets = new HashMap<>();
         Keyring keyring = inMemoryKeyring(secrets);
         try (MockedStatic<Preferences> preferencesFactory = Mockito.mockStatic(Preferences.class);
-             MockedStatic<Keyring> keyringFactory = Mockito.mockStatic(Keyring.class);
-             MockedConstruction<TrustStoreManager> trustStores = Mockito.mockConstruction(TrustStoreManager.class);
-             MockedConstruction<SharedDatabasePreferences> sharedDatabases = Mockito.mockConstruction(SharedDatabasePreferences.class)) {
+                MockedStatic<Keyring> keyringFactory = Mockito.mockStatic(Keyring.class);
+                MockedConstruction<TrustStoreManager> trustStores = Mockito.mockConstruction(TrustStoreManager.class);
+                MockedConstruction<SharedDatabasePreferences> sharedDatabases =
+                        Mockito.mockConstruction(SharedDatabasePreferences.class)) {
             // First call returns the mock (JabRefCliPreferences constructor). Later calls must be real:
             // the JDK's isUserNode() compares against userRoot(), and a mock makes Windows use the system hive.
             preferencesFactory.when(Preferences::userRoot).thenReturn(userRoot).thenCallRealMethod();
@@ -239,16 +252,22 @@ class JabRefCliPreferencesTest {
 
     private static Keyring inMemoryKeyring(Map<List<String>, String> secrets) throws PasswordAccessException {
         Keyring keyring = mock(Keyring.class);
-        when(keyring.getPassword(anyString(), anyString())).thenAnswer(invocation ->
-                secrets.getOrDefault(List.of(invocation.getArgument(0), invocation.getArgument(1)), ""));
+        when(keyring.getPassword(anyString(), anyString()))
+                .thenAnswer(invocation ->
+                        secrets.getOrDefault(List.of(invocation.getArgument(0), invocation.getArgument(1)), ""));
         doAnswer(invocation -> {
-            secrets.put(List.of(invocation.getArgument(0), invocation.getArgument(1)), invocation.getArgument(2));
-            return null;
-        }).when(keyring).setPassword(anyString(), anyString(), anyString());
+                    secrets.put(
+                            List.of(invocation.getArgument(0), invocation.getArgument(1)), invocation.getArgument(2));
+                    return null;
+                })
+                .when(keyring)
+                .setPassword(anyString(), anyString(), anyString());
         doAnswer(invocation -> {
-            secrets.remove(List.of(invocation.getArgument(0), invocation.getArgument(1)));
-            return null;
-        }).when(keyring).deletePassword(anyString(), anyString());
+                    secrets.remove(List.of(invocation.getArgument(0), invocation.getArgument(1)));
+                    return null;
+                })
+                .when(keyring)
+                .deletePassword(anyString(), anyString());
         return keyring;
     }
 }

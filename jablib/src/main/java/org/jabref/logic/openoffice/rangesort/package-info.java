@@ -6,12 +6,14 @@
 /// [WithinSetRangeOverlapFinder] reports equal ranges and consecutive overlap or touch findings within a collection;
 /// [BetweenSetsRangeOverlapFinder] finds the first conflict between two collections.
 /// [RangeOverlap] and [RangeOverlapKind] describe the findings.
-/// [RestorableTextViewCursor] provides a usable view cursor and retains its original position or selection for restoration.
+/// [RestorableTextViewCursor] provides a usable view cursor and retains its original position or selection for
+/// restoration.
 ///
 /// Citation-level ordering is coordinated by [org.jabref.logic.openoffice.frontend.DocumentOrder];
 /// document access helpers such as [org.jabref.logic.openoffice.uno.UnoTextRange] live in the UNO package.
 ///
-/// See [Citation ordering and layout limitations](https://devdocs.jabref.org/code-howtos/openoffice/order-of-appearance.html).
+/// See [Citation ordering and layout
+/// limitations](https://devdocs.jabref.org/code-howtos/openoffice/order-of-appearance.html).
 @NullMarked
 package org.jabref.logic.openoffice.rangesort;
 

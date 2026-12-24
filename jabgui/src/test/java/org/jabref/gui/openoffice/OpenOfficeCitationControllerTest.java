@@ -1,9 +1,29 @@
 package org.jabref.gui.openoffice;
 
+import static org.jabref.logic.l10n.Localization.lang;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockConstruction;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
+import static org.mockito.Mockito.when;
+
+import com.sun.star.lang.WrappedTargetException;
+import com.sun.star.text.XTextDocument;
+import com.sun.star.text.XTextViewCursor;
+import com.sun.star.uno.XComponentContext;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-
 import org.jabref.gui.DialogService;
 import org.jabref.logic.JabRefException;
 import org.jabref.logic.citationstyle.CitationStyle;
@@ -26,11 +46,6 @@ import org.jabref.model.openoffice.CitationEntry;
 import org.jabref.model.openoffice.style.CitationType;
 import org.jabref.model.openoffice.util.OOResult;
 import org.jabref.model.openoffice.util.OOVoidResult;
-
-import com.sun.star.lang.WrappedTargetException;
-import com.sun.star.text.XTextDocument;
-import com.sun.star.text.XTextViewCursor;
-import com.sun.star.uno.XComponentContext;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -41,23 +56,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InOrder;
 import org.mockito.MockedConstruction;
 import org.mockito.MockedStatic;
-
-import static org.jabref.logic.l10n.Localization.lang;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyBoolean;
-import static org.mockito.ArgumentMatchers.anyList;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.inOrder;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockConstruction;
-import static org.mockito.Mockito.mockStatic;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.verifyNoMoreInteractions;
-import static org.mockito.Mockito.when;
 
 @NullMarked
 @ResourceLock("Localization.lang")
@@ -91,18 +89,33 @@ class OpenOfficeCitationControllerTest {
         List<BibDatabase> databases = List.of(active, new BibDatabase());
         XTextViewCursor cursor = mock(XTextViewCursor.class);
         try (MockedConstruction<CitationEngine> engines = mockEngines();
-             MockedStatic<UnoCursor> cursors = mockStatic(UnoCursor.class)) {
+                MockedStatic<UnoCursor> cursors = mockStatic(UnoCursor.class)) {
             cursors.when(() -> UnoCursor.getViewCursor(document)).thenReturn(Optional.of(cursor));
             OpenOfficeCitationController citationController = controller();
             citationController.capabilities(style);
             CitationEngine engine = engines.constructed().getFirst();
-            when(engine.insert(List.of(entry), databases, style, CitationType.AUTHORYEAR_INTEXT, "p. 5", cursor, syncWhenCiting))
+            when(engine.insert(
+                            List.of(entry),
+                            databases,
+                            style,
+                            CitationType.AUTHORYEAR_INTEXT,
+                            "p. 5",
+                            cursor,
+                            syncWhenCiting))
                     .thenReturn(OOResult.ok(List.of()));
 
             citationController.insertCitation(List.of(entry), databases, style, CitationType.AUTHORYEAR_INTEXT, "p. 5");
 
             verify(engine).requiresFormatConversion(style);
-            verify(engine).insert(List.of(entry), databases, style, CitationType.AUTHORYEAR_INTEXT, "p. 5", cursor, syncWhenCiting);
+            verify(engine)
+                    .insert(
+                            List.of(entry),
+                            databases,
+                            style,
+                            CitationType.AUTHORYEAR_INTEXT,
+                            "p. 5",
+                            cursor,
+                            syncWhenCiting);
             verifyNoInteractions(dialogs);
             verify(document, never()).lockControllers();
             verify(document, never()).unlockControllers();
@@ -111,27 +124,35 @@ class OpenOfficeCitationControllerTest {
 
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
-        // [utest->req~openoffice.insertion-unresolved-warning~1]
+    // [utest->req~openoffice.insertion-unresolved-warning~1]
     void insertionWarnsWhenExistingCitationKeysAreUnresolved(boolean syncWhenCiting) {
         when(preferences.getSyncWhenCiting()).thenReturn(syncWhenCiting);
         BibEntry entry = new BibEntry().withCitationKey("new");
         List<BibDatabase> databases = List.of(new BibDatabase(List.of(entry)));
         XTextViewCursor cursor = mock(XTextViewCursor.class);
         try (MockedConstruction<CitationEngine> engines = mockEngines();
-             MockedStatic<UnoCursor> cursors = mockStatic(UnoCursor.class)) {
+                MockedStatic<UnoCursor> cursors = mockStatic(UnoCursor.class)) {
             cursors.when(() -> UnoCursor.getViewCursor(document)).thenReturn(Optional.of(cursor));
             OpenOfficeCitationController citationController = controller();
             citationController.capabilities(style);
             CitationEngine engine = engines.constructed().getFirst();
-            when(engine.insert(List.of(entry), databases, style, CitationType.AUTHORYEAR_PAR, "", cursor, syncWhenCiting))
+            when(engine.insert(
+                            List.of(entry), databases, style, CitationType.AUTHORYEAR_PAR, "", cursor, syncWhenCiting))
                     .thenReturn(OOResult.ok(List.of("old", "other")));
 
             citationController.insertCitation(List.of(entry), databases, style, CitationType.AUTHORYEAR_PAR, "");
 
             InOrder order = inOrder(engine, dialogs);
-            order.verify(engine).insert(List.of(entry), databases, style, CitationType.AUTHORYEAR_PAR, "", cursor, syncWhenCiting);
-            order.verify(dialogs).showWarningDialogAndWait(lang("Unresolved citations"),
-                    lang("The citation was inserted, but some existing citations could not be found in the selected libraries: %0. Open the corresponding libraries and refresh the document.", "old, other"));
+            order.verify(engine)
+                    .insert(List.of(entry), databases, style, CitationType.AUTHORYEAR_PAR, "", cursor, syncWhenCiting);
+            order.verify(dialogs)
+                    .showWarningDialogAndWait(
+                            lang("Unresolved citations"),
+                            lang(
+                                    "The citation was inserted, but some existing citations could not be found in the"
+                                            + " selected libraries: %0. Open the corresponding libraries and refresh"
+                                            + " the document.",
+                                    "old, other"));
             verify(dialogs, never()).showErrorDialogAndWait(anyString(), anyString());
         }
     }
@@ -142,7 +163,7 @@ class OpenOfficeCitationControllerTest {
         List<BibDatabase> databases = List.of(new BibDatabase(List.of(entry)));
         XTextViewCursor cursor = mock(XTextViewCursor.class);
         try (MockedConstruction<CitationEngine> engines = mockEngines();
-             MockedStatic<UnoCursor> cursors = mockStatic(UnoCursor.class)) {
+                MockedStatic<UnoCursor> cursors = mockStatic(UnoCursor.class)) {
             cursors.when(() -> UnoCursor.getViewCursor(document)).thenReturn(Optional.of(cursor));
             OpenOfficeCitationController citationController = controller();
             citationController.capabilities(style);
@@ -166,18 +187,34 @@ class OpenOfficeCitationControllerTest {
         BibDatabase database = new BibDatabase(List.of(entry));
         XTextViewCursor cursor = mock(XTextViewCursor.class);
         try (MockedConstruction<CitationEngine> engines = mockEngines();
-             MockedStatic<UnoCursor> cursors = mockStatic(UnoCursor.class)) {
+                MockedStatic<UnoCursor> cursors = mockStatic(UnoCursor.class)) {
             cursors.when(() -> UnoCursor.getViewCursor(document)).thenReturn(Optional.of(cursor));
             OpenOfficeCitationController citationController = controller();
             citationController.capabilities(style);
             CitationEngine engine = engines.constructed().getFirst();
-            when(engine.insert(List.of(entry), List.of(database), selectedStyle, CitationType.AUTHORYEAR_PAR, "", cursor, false))
+            when(engine.insert(
+                            List.of(entry),
+                            List.of(database),
+                            selectedStyle,
+                            CitationType.AUTHORYEAR_PAR,
+                            "",
+                            cursor,
+                            false))
                     .thenReturn(OOResult.ok(List.of()));
 
-            citationController.insertCitation(List.of(entry), List.of(database), selectedStyle, CitationType.AUTHORYEAR_PAR, "");
+            citationController.insertCitation(
+                    List.of(entry), List.of(database), selectedStyle, CitationType.AUTHORYEAR_PAR, "");
 
             verify(engine).requiresFormatConversion(selectedStyle);
-            verify(engine).insert(List.of(entry), List.of(database), selectedStyle, CitationType.AUTHORYEAR_PAR, "", cursor, false);
+            verify(engine)
+                    .insert(
+                            List.of(entry),
+                            List.of(database),
+                            selectedStyle,
+                            CitationType.AUTHORYEAR_PAR,
+                            "",
+                            cursor,
+                            false);
         }
     }
 
@@ -185,12 +222,9 @@ class OpenOfficeCitationControllerTest {
     @CsvSource({"csl, false", "csl, true", "jstyle, false", "jstyle, true", "bst, false", "bst, true"})
     void insertionWarnsBeforeMutationWhenFormatConversionIsRequired(String family, boolean zoteroMode) {
         OOStyle style = switch (family) {
-            case "jstyle" ->
-                    mock(JStyle.class);
-            case "bst" ->
-                    mock(BstStyle.class);
-            default ->
-                    mock(CitationStyle.class);
+            case "jstyle" -> mock(JStyle.class);
+            case "bst" -> mock(BstStyle.class);
+            default -> mock(CitationStyle.class);
         };
         when(preferences.getCurrentStyle()).thenReturn(style);
         when(preferences.getZoteroCompatibilityMode()).thenReturn(zoteroMode);
@@ -198,7 +232,7 @@ class OpenOfficeCitationControllerTest {
         List<BibDatabase> databases = List.of(new BibDatabase(List.of(entry)));
         XTextViewCursor cursor = mock(XTextViewCursor.class);
         try (MockedConstruction<CitationEngine> engines = mockEngines();
-             MockedStatic<UnoCursor> cursors = mockStatic(UnoCursor.class)) {
+                MockedStatic<UnoCursor> cursors = mockStatic(UnoCursor.class)) {
             cursors.when(() -> UnoCursor.getViewCursor(document)).thenReturn(Optional.of(cursor));
             OpenOfficeCitationController citationController = controller();
             citationController.capabilities(style);
@@ -212,8 +246,11 @@ class OpenOfficeCitationControllerTest {
             InOrder order = inOrder(cursor, engine, dialogs);
             order.verify(cursor).getStart();
             order.verify(engine).requiresFormatConversion(style);
-            order.verify(dialogs).showWarningDialogAndWait(lang("Reference mark format"), lang("Converting references to selected format"));
-            order.verify(engine).insert(List.of(entry), databases, style, CitationType.AUTHORYEAR_PAR, "", cursor, false);
+            order.verify(dialogs)
+                    .showWarningDialogAndWait(
+                            lang("Reference mark format"), lang("Converting references to selected format"));
+            order.verify(engine)
+                    .insert(List.of(entry), databases, style, CitationType.AUTHORYEAR_PAR, "", cursor, false);
         }
     }
 
@@ -223,12 +260,13 @@ class OpenOfficeCitationControllerTest {
         List<BibDatabase> databases = List.of(new BibDatabase(List.of(entry)));
         XTextViewCursor cursor = mock(XTextViewCursor.class);
         try (MockedConstruction<CitationEngine> engines = mockEngines();
-             MockedStatic<UnoCursor> cursors = mockStatic(UnoCursor.class)) {
+                MockedStatic<UnoCursor> cursors = mockStatic(UnoCursor.class)) {
             cursors.when(() -> UnoCursor.getViewCursor(document)).thenReturn(Optional.of(cursor));
             OpenOfficeCitationController citationController = controller();
             citationController.capabilities(style);
             CitationEngine engine = engines.constructed().getFirst();
-            when(engine.requiresFormatConversion(style)).thenReturn(OOResult.error(new JabRefException("conversion query failed")));
+            when(engine.requiresFormatConversion(style))
+                    .thenReturn(OOResult.error(new JabRefException("conversion query failed")));
 
             citationController.insertCitation(List.of(entry), databases, style, CitationType.AUTHORYEAR_PAR, "");
 
@@ -245,7 +283,8 @@ class OpenOfficeCitationControllerTest {
             citationController.capabilities(style);
             CitationEngine engine = engines.constructed().getFirst();
 
-            citationController.insertCitation(List.of(), List.of(new BibDatabase()), style, CitationType.AUTHORYEAR_PAR, "");
+            citationController.insertCitation(
+                    List.of(), List.of(new BibDatabase()), style, CitationType.AUTHORYEAR_PAR, "");
 
             verify(engine, never()).requiresFormatConversion(any());
             verify(engine, never()).insert(anyList(), anyList(), any(), any(), anyString(), any(), anyBoolean());
@@ -257,13 +296,14 @@ class OpenOfficeCitationControllerTest {
     void insertionWithoutCursorDoesNotQueryFormatConversion() {
         BibEntry entry = new BibEntry().withCitationKey("alpha");
         try (MockedConstruction<CitationEngine> engines = mockEngines();
-             MockedStatic<UnoCursor> cursors = mockStatic(UnoCursor.class)) {
+                MockedStatic<UnoCursor> cursors = mockStatic(UnoCursor.class)) {
             cursors.when(() -> UnoCursor.getViewCursor(document)).thenReturn(Optional.empty());
             OpenOfficeCitationController citationController = controller();
             citationController.capabilities(style);
             CitationEngine engine = engines.constructed().getFirst();
 
-            citationController.insertCitation(List.of(entry), List.of(new BibDatabase(List.of(entry))), style, CitationType.AUTHORYEAR_PAR, "");
+            citationController.insertCitation(
+                    List.of(entry), List.of(new BibDatabase(List.of(entry))), style, CitationType.AUTHORYEAR_PAR, "");
 
             verify(engine, never()).requiresFormatConversion(any());
             verify(engine, never()).insert(anyList(), anyList(), any(), any(), anyString(), any(), anyBoolean());
@@ -310,7 +350,8 @@ class OpenOfficeCitationControllerTest {
         try (MockedConstruction<CitationEngine> engines = mockEngines()) {
             OpenOfficeCitationController citationController = controller();
             citationController.capabilities(style);
-            when(engines.constructed().getFirst().refresh(databases, style)).thenReturn(OOResult.error(new JabRefException("refresh failed")));
+            when(engines.constructed().getFirst().refresh(databases, style))
+                    .thenReturn(OOResult.error(new JabRefException("refresh failed")));
 
             citationController.refresh(databases, style);
 
@@ -325,16 +366,20 @@ class OpenOfficeCitationControllerTest {
     void refreshDialogPreservesMissingStyleNameAndCorrectiveAction(String family) {
         String missingStyle = "Required research " + family + " style";
         RenderException cause = "character".equals(family)
-                                ? MissingWriterStyleException.character(missingStyle) : MissingWriterStyleException.paragraph(missingStyle);
+                ? MissingWriterStyleException.character(missingStyle)
+                : MissingWriterStyleException.paragraph(missingStyle);
         String expected = "character".equals(family)
-                          ? lang("You must create the following character style in LibreOffice: %0", missingStyle)
-                          : lang("You must create the following paragraph style in LibreOffice: %0", missingStyle);
+                ? lang("You must create the following character style in LibreOffice: %0", missingStyle)
+                : lang("You must create the following paragraph style in LibreOffice: %0", missingStyle);
         List<BibDatabase> databases = List.of(new BibDatabase());
         try (MockedConstruction<CitationEngine> engines = mockEngines()) {
             OpenOfficeCitationController citationController = controller();
             citationController.capabilities(style);
             when(engines.constructed().getFirst().refresh(databases, style))
-                    .thenReturn(OOResult.error(new JabRefException("Writer citation operation failed", cause.localizedMessage().orElseThrow(), cause)));
+                    .thenReturn(OOResult.error(new JabRefException(
+                            "Writer citation operation failed",
+                            cause.localizedMessage().orElseThrow(),
+                            cause)));
 
             citationController.refresh(databases, style);
 
@@ -352,12 +397,19 @@ class OpenOfficeCitationControllerTest {
             OpenOfficeCitationController citationController = controller();
             citationController.capabilities(style);
             when(engines.constructed().getFirst().refresh(databases, style))
-                    .thenReturn(OOResult.error(new JabRefException("Writer citation operation failed", cause.localizedMessage().orElseThrow(), cause)));
+                    .thenReturn(OOResult.error(new JabRefException(
+                            "Writer citation operation failed",
+                            cause.localizedMessage().orElseThrow(),
+                            cause)));
 
             citationController.refresh(databases, style);
 
-            verify(dialogs).showErrorDialogAndWait(lang("Unable to synchronize bibliography"),
-                    lang("The selected BST style does not define any citation format for style-defined citations.\nPlease choose either numeric or author-year."));
+            verify(dialogs)
+                    .showErrorDialogAndWait(
+                            lang("Unable to synchronize bibliography"),
+                            lang("The selected BST style does not define any citation format for style-defined"
+                                    + " citations.\n"
+                                    + "Please choose either numeric or author-year."));
         }
     }
 
@@ -367,13 +419,18 @@ class OpenOfficeCitationControllerTest {
         try (MockedConstruction<CitationEngine> engines = mockEngines()) {
             OpenOfficeCitationController citationController = controller();
             citationController.capabilities(style);
-            when(engines.constructed().getFirst().refresh(databases, style)).thenReturn(OOResult.ok(List.of("missing-alpha", "missing-beta")));
+            when(engines.constructed().getFirst().refresh(databases, style))
+                    .thenReturn(OOResult.ok(List.of("missing-alpha", "missing-beta")));
 
             citationController.refresh(databases, style);
 
-            verify(dialogs).showErrorDialogAndWait(lang("Unable to synchronize bibliography"),
-                    lang("Your OpenOffice/LibreOffice document references at least %0 citation keys which could not be found in your current library. Some of these are %1.",
-                            "2", "missing-alpha, missing-beta"));
+            verify(dialogs)
+                    .showErrorDialogAndWait(
+                            lang("Unable to synchronize bibliography"),
+                            lang(
+                                    "Your OpenOffice/LibreOffice document references at least %0 citation keys which"
+                                            + " could not be found in your current library. Some of these are %1.",
+                                    "2", "missing-alpha, missing-beta"));
         }
     }
 
@@ -418,8 +475,8 @@ class OpenOfficeCitationControllerTest {
         when(preferences.getZoteroCompatibilityMode()).thenReturn(zoteroMode);
         BibEntry entry = new BibEntry();
         List<BibEntry> entries = List.of(entry, new BibEntry(entry));
-        try (MockedConstruction<CitationEngine> engines = mockConstruction(CitationEngine.class,
-                (engine, _) -> when(engine.importCited()).thenReturn(OOResult.ok(entries)))) {
+        try (MockedConstruction<CitationEngine> engines = mockConstruction(
+                CitationEngine.class, (engine, _) -> when(engine.importCited()).thenReturn(OOResult.ok(entries)))) {
             Optional<List<BibEntry>> result = controller().importCited();
 
             assertSame(entries, result.orElseThrow());
@@ -446,8 +503,8 @@ class OpenOfficeCitationControllerTest {
     @Test
     void importCitedPresentsEngineFailureAndReturnsEmptyOptional() {
         JabRefException error = new JabRefException("Import read failed", "Document reference marks are unavailable");
-        try (MockedConstruction<CitationEngine> engines = mockConstruction(CitationEngine.class,
-                (engine, _) -> when(engine.importCited()).thenReturn(OOResult.error(error)))) {
+        try (MockedConstruction<CitationEngine> engines = mockConstruction(
+                CitationEngine.class, (engine, _) -> when(engine.importCited()).thenReturn(OOResult.error(error)))) {
             assertEquals(Optional.empty(), controller().importCited());
 
             verify(dialogs).showErrorDialogAndWait(lang("Unable to import cited entries"), error.getLocalizedMessage());
@@ -511,7 +568,8 @@ class OpenOfficeCitationControllerTest {
 
     @ParameterizedTest
     @ValueSource(classes = {CitationStyle.class, JStyle.class, BstStyle.class})
-    void documentSelectionRetainsThePreferredStyleWithoutSettingAStyle(Class<? extends OOStyle> styleClass) throws Exception {
+    void documentSelectionRetainsThePreferredStyleWithoutSettingAStyle(Class<? extends OOStyle> styleClass)
+            throws Exception {
         OOStyle preferredStyle = mock(styleClass);
         when(preferences.getCurrentStyle()).thenReturn(preferredStyle);
 
@@ -544,7 +602,9 @@ class OpenOfficeCitationControllerTest {
         CslStyleResolver resolver = mock(CslStyleResolver.class);
         when(resolver.resolve(document)).thenReturn(Optional.of(inferred));
 
-        assertEquals(Optional.of(inferred), controller().inferCslStyleFromDocument(resolver).get());
+        assertEquals(
+                Optional.of(inferred),
+                controller().inferCslStyleFromDocument(resolver).get());
         verify(preferences).setCurrentStyle(inferred);
         verify(resolver).resolve(document);
         verifyNoMoreInteractions(resolver);
@@ -555,7 +615,9 @@ class OpenOfficeCitationControllerTest {
         CslStyleResolver resolver = mock(CslStyleResolver.class);
         when(resolver.resolve(document)).thenReturn(Optional.empty());
 
-        assertEquals(Optional.empty(), controller().inferCslStyleFromDocument(resolver).get());
+        assertEquals(
+                Optional.empty(),
+                controller().inferCslStyleFromDocument(resolver).get());
         verify(preferences, never()).setCurrentStyle(any());
     }
 
@@ -564,7 +626,9 @@ class OpenOfficeCitationControllerTest {
         CslStyleResolver resolver = mock(CslStyleResolver.class);
         when(resolver.resolve(document)).thenThrow(new WrappedTargetException("document metadata unavailable"));
 
-        assertEquals("document metadata unavailable", controller().inferCslStyleFromDocument(resolver).getError().getLocalizedMessage());
+        assertEquals(
+                "document metadata unavailable",
+                controller().inferCslStyleFromDocument(resolver).getError().getLocalizedMessage());
         verify(preferences, never()).setCurrentStyle(any());
     }
 
@@ -600,7 +664,8 @@ class OpenOfficeCitationControllerTest {
             OpenOfficeCitationController citationController = controller();
             citationController.capabilities(style);
             CitationEngine engine = engines.constructed().getFirst();
-            when(connection.getXTextDocument()).thenReturn(OOResult.error(OOError.from(new WriterDocumentAccessException())));
+            when(connection.getXTextDocument())
+                    .thenReturn(OOResult.error(OOError.from(new WriterDocumentAccessException())));
 
             citationController.refresh(List.of(new BibDatabase()), style);
 
@@ -616,7 +681,8 @@ class OpenOfficeCitationControllerTest {
 
     private MockedConstruction<CitationEngine> mockEngines() {
         return mockConstruction(CitationEngine.class, (engine, _) -> {
-            when(engine.capabilities(any())).thenReturn(new StyleCapabilities(Set.of(CitationType.AUTHORYEAR_PAR), true, false, false));
+            when(engine.capabilities(any()))
+                    .thenReturn(new StyleCapabilities(Set.of(CitationType.AUTHORYEAR_PAR), true, false, false));
             when(engine.requiresFormatConversion(any())).thenReturn(OOResult.ok(false));
             when(engine.importCited()).thenReturn(OOResult.ok(List.of()));
             when(engine.refresh(anyList(), any())).thenReturn(OOResult.ok(List.of()));

@@ -17,12 +17,10 @@ import java.util.Set;
 import java.util.StringJoiner;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
-
 import javax.xml.stream.XMLInputFactory;
 import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamReader;
 import javax.xml.stream.events.XMLEvent;
-
 import org.jabref.logic.importer.ImportFormatPreferences;
 import org.jabref.logic.importer.Importer;
 import org.jabref.logic.importer.ParseException;
@@ -43,7 +41,6 @@ import org.jabref.model.entry.field.UnknownField;
 import org.jabref.model.entry.types.EntryType;
 import org.jabref.model.entry.types.EntryTypeFactory;
 import org.jabref.model.entry.types.StandardEntryType;
-
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -51,9 +48,11 @@ import org.slf4j.LoggerFactory;
 
 /// Importer for the MODS format.
 ///
-/// More details about the format can be found here <a href="http://www.loc.gov/standards/mods/">http://www.loc.gov/standards/mods/</a>.
+/// More details about the format can be found here <a
+/// href="http://www.loc.gov/standards/mods/">http://www.loc.gov/standards/mods/</a>.
 ///
-/// The newest xml schema can also be found here <a href="www.loc.gov/standards/mods/mods-schemas.html.">www.loc.gov/standards/mods/mods-schemas.html.</a>.
+/// The newest xml schema can also be found here <a
+/// href="www.loc.gov/standards/mods/mods-schemas.html.">www.loc.gov/standards/mods/mods-schemas.html.</a>.
 public class ModsImporter extends Importer implements Parser {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(ModsImporter.class);
@@ -72,7 +71,9 @@ public class ModsImporter extends Importer implements Parser {
     @Override
     public boolean isRecognizedFormat(@NonNull Reader input) throws IOException {
         BufferedReader bufferedReader = new BufferedReader(input);
-        return bufferedReader.lines().anyMatch(line -> MODS_PATTERN.matcher(line).find());
+        return bufferedReader
+                .lines()
+                .anyMatch(line -> MODS_PATTERN.matcher(line).find());
     }
 
     @Override
@@ -109,7 +110,8 @@ public class ModsImporter extends Importer implements Parser {
         }
     }
 
-    private void parseModsGroup(Map<Field, String> fields, XMLStreamReader reader, BibEntry entry) throws XMLStreamException {
+    private void parseModsGroup(Map<Field, String> fields, XMLStreamReader reader, BibEntry entry)
+            throws XMLStreamException {
         List<String> notes = new ArrayList<>();
         List<String> keywords = new ArrayList<>();
         Map<Field, List<String>> contributors = new HashMap<>();
@@ -139,10 +141,8 @@ public class ModsImporter extends Importer implements Parser {
                             typeHints.mainResource = reader.getText();
                         }
                     }
-                    case "language" ->
-                            parseLanguage(reader, fields);
-                    case "location" ->
-                            parseLocationAndUrl(reader, fields);
+                    case "language" -> parseLanguage(reader, fields);
+                    case "location" -> parseLocationAndUrl(reader, fields);
                     case "identifier" -> {
                         String type = reader.getAttributeValue(null, "type");
                         reader.next();
@@ -156,18 +156,12 @@ public class ModsImporter extends Importer implements Parser {
                             notes.add(reader.getText());
                         }
                     }
-                    case "recordInfo" ->
-                            parseRecordInfo(reader, fields);
-                    case "titleInfo" ->
-                            parseTitle(reader, fields);
-                    case "subject" ->
-                            parseSubject(reader, fields, keywords);
-                    case "originInfo" ->
-                            parseOriginInfo(reader, fields, typeHints, false);
-                    case "name" ->
-                            parseName(reader, fields, contributors);
-                    case "relatedItem" ->
-                            parseRelatedItem(reader, fields, typeHints);
+                    case "recordInfo" -> parseRecordInfo(reader, fields);
+                    case "titleInfo" -> parseTitle(reader, fields);
+                    case "subject" -> parseSubject(reader, fields, keywords);
+                    case "originInfo" -> parseOriginInfo(reader, fields, typeHints, false);
+                    case "name" -> parseName(reader, fields, contributors);
+                    case "relatedItem" -> parseRelatedItem(reader, fields, typeHints);
                 }
             }
 
@@ -180,8 +174,7 @@ public class ModsImporter extends Importer implements Parser {
         putIfListIsNotEmpty(fields, keywords, StandardField.KEYWORDS, this.keywordSeparator);
         contributors.forEach((field, names) -> putIfListIsNotEmpty(fields, names, field, " and "));
 
-        inferEntryType(typeHints)
-                .ifPresent(entry::setType);
+        inferEntryType(typeHints).ifPresent(entry::setType);
 
         putRelatedItemTitle(fields, typeHints, entry.getType());
     }
@@ -190,7 +183,8 @@ public class ModsImporter extends Importer implements Parser {
     /// But information like volume, issue and the pages appear here instead of in the ModsGroup.
     /// Also, if there appears a title field, then this indicates that is the name of the journal
     /// which the article belongs to.
-    private void parseRelatedItem(XMLStreamReader reader, Map<Field, String> fields, TypeHints typeHints) throws XMLStreamException {
+    private void parseRelatedItem(XMLStreamReader reader, Map<Field, String> fields, TypeHints typeHints)
+            throws XMLStreamException {
         String relatedItemType = reader.getAttributeValue(null, "type");
         boolean hostRelatedItem = "host".equals(relatedItemType);
 
@@ -214,12 +208,9 @@ public class ModsImporter extends Importer implements Parser {
                             typeHints.hostGenres.add(reader.getText());
                         }
                     }
-                    case "originInfo" ->
-                            parseOriginInfo(reader, fields, typeHints, hostRelatedItem);
-                    case "detail" ->
-                            handleDetail(reader, fields);
-                    case "extent" ->
-                            handleExtent(reader, fields);
+                    case "originInfo" -> parseOriginInfo(reader, fields, typeHints, hostRelatedItem);
+                    case "detail" -> handleDetail(reader, fields);
+                    case "extent" -> handleExtent(reader, fields);
                 }
             }
 
@@ -299,7 +290,8 @@ public class ModsImporter extends Importer implements Parser {
     }
 
     // [impl->req~export.mods.names~1]
-    private void parseName(XMLStreamReader reader, Map<Field, String> fields, Map<Field, List<String>> contributors) throws XMLStreamException {
+    private void parseName(XMLStreamReader reader, Map<Field, String> fields, Map<Field, List<String>> contributors)
+            throws XMLStreamException {
         boolean corporate = "corporate".equals(reader.getAttributeValue(null, "type"));
         List<Name> names = new ArrayList<>();
         Set<Field> contributorFields = new LinkedHashSet<>();
@@ -342,11 +334,11 @@ public class ModsImporter extends Importer implements Parser {
             // MODS uses successive name parts for organizational subdivisions.
             // https://www.loc.gov/standards/mods/userguide/name.html
             String organization = names.stream()
-                                       .filter(name -> StringUtil.isBlank(name.type()))
-                                       .map(Name::value)
-                                       .map(String::strip)
-                                       .filter(value -> !value.isEmpty())
-                                       .collect(Collectors.joining(". "));
+                    .filter(name -> StringUtil.isBlank(name.type()))
+                    .map(Name::value)
+                    .map(String::strip)
+                    .filter(value -> !value.isEmpty())
+                    .collect(Collectors.joining(". "));
             if (!organization.isEmpty()) {
                 contributorNames.add("{" + organization + "}");
             }
@@ -360,56 +352,27 @@ public class ModsImporter extends Importer implements Parser {
 
     private Optional<Field> contributorField(String role) {
         return switch (role) {
-            case "ann",
-                 "annotator" ->
-                    Optional.of(StandardField.ANNOTATOR);
-            case "asg",
-                 "assignee" ->
-                    Optional.of(StandardField.ASSIGNEE);
-            case "aut",
-                 "author",
-                 "cre",
-                 "creator" ->
-                    Optional.of(StandardField.AUTHOR);
-            case "cmp",
-                 "composer" ->
-                    Optional.of(new UnknownField("composer"));
-            case "ctb",
-                 "contributor" ->
-                    Optional.of(new UnknownField("contributor"));
-            case "cwt",
-                 "commentator for written text" ->
-                    Optional.of(StandardField.COMMENTATOR);
-            case "edt",
-                 "editor" ->
-                    Optional.of(StandardField.EDITOR);
-            case "ill",
-                 "illustrator" ->
-                    Optional.of(new UnknownField("illustrator"));
-            case "pth",
-                 "patent holder" ->
-                    Optional.of(StandardField.HOLDER);
-            case "ths",
-                 "thesis advisor" ->
-                    Optional.of(new UnknownField("thesisadvisor"));
-            case "trl",
-                 "translator" ->
-                    Optional.of(StandardField.TRANSLATOR);
-            case "waw",
-                 "writer of afterword" ->
-                    Optional.of(StandardField.AFTERWORD);
-            case "wfw",
-                 "writer of foreword" ->
-                    Optional.of(StandardField.FOREWORD);
-            case "win",
-                 "writer of introduction" ->
-                    Optional.of(StandardField.INTRODUCTION);
-            default ->
-                    Optional.empty();
+            case "ann", "annotator" -> Optional.of(StandardField.ANNOTATOR);
+            case "asg", "assignee" -> Optional.of(StandardField.ASSIGNEE);
+            case "aut", "author", "cre", "creator" -> Optional.of(StandardField.AUTHOR);
+            case "cmp", "composer" -> Optional.of(new UnknownField("composer"));
+            case "ctb", "contributor" -> Optional.of(new UnknownField("contributor"));
+            case "cwt", "commentator for written text" -> Optional.of(StandardField.COMMENTATOR);
+            case "edt", "editor" -> Optional.of(StandardField.EDITOR);
+            case "ill", "illustrator" -> Optional.of(new UnknownField("illustrator"));
+            case "pth", "patent holder" -> Optional.of(StandardField.HOLDER);
+            case "ths", "thesis advisor" -> Optional.of(new UnknownField("thesisadvisor"));
+            case "trl", "translator" -> Optional.of(StandardField.TRANSLATOR);
+            case "waw", "writer of afterword" -> Optional.of(StandardField.AFTERWORD);
+            case "wfw", "writer of foreword" -> Optional.of(StandardField.FOREWORD);
+            case "win", "writer of introduction" -> Optional.of(StandardField.INTRODUCTION);
+            default -> Optional.empty();
         };
     }
 
-    private void parseOriginInfo(XMLStreamReader reader, Map<Field, String> fields, TypeHints typeHints, boolean hostOriginInfo) throws XMLStreamException {
+    private void parseOriginInfo(
+            XMLStreamReader reader, Map<Field, String> fields, TypeHints typeHints, boolean hostOriginInfo)
+            throws XMLStreamException {
         List<String> places = new ArrayList<>();
 
         while (reader.hasNext()) {
@@ -446,10 +409,7 @@ public class ModsImporter extends Importer implements Parser {
                             putIfValueNotNull(fields, StandardField.EDITION, reader.getText());
                         }
                     }
-                    case "dateIssued",
-                         "dateCreated",
-                         "dateCaptured",
-                         "dateModified" -> {
+                    case "dateIssued", "dateCreated", "dateCaptured", "dateModified" -> {
                         reader.next();
                         if (!hostOriginInfo && isCharacterXMLEvent(reader)) {
                             putDate(fields, elementName, reader.getText());
@@ -466,7 +426,8 @@ public class ModsImporter extends Importer implements Parser {
         putIfListIsNotEmpty(fields, places, StandardField.ADDRESS, ", ");
     }
 
-    private void parseSubject(XMLStreamReader reader, Map<Field, String> fields, List<String> keywords) throws XMLStreamException {
+    private void parseSubject(XMLStreamReader reader, Map<Field, String> fields, List<String> keywords)
+            throws XMLStreamException {
         while (reader.hasNext()) {
             reader.next();
 
@@ -536,7 +497,8 @@ public class ModsImporter extends Importer implements Parser {
         while (reader.hasNext()) {
             reader.next();
 
-            if (isStartXMLEvent(reader) && "languageTerm".equals(reader.getName().getLocalPart())) {
+            if (isStartXMLEvent(reader)
+                    && "languageTerm".equals(reader.getName().getLocalPart())) {
                 reader.next();
                 if (isCharacterXMLEvent(reader)) {
                     putIfValueNotNull(fields, StandardField.LANGUAGE, reader.getText());
@@ -598,33 +560,22 @@ public class ModsImporter extends Importer implements Parser {
 
     private String mapGenre(String genre) {
         return switch (genre.toLowerCase(Locale.ROOT)) {
-            case "academic journal",
-                 "article" ->
-                    "article";
-            case "book" ->
-                    "book";
-            case "conference publication" ->
-                    "proceedings";
-            case "database" ->
-                    "dataset";
-            case "yearbook",
-                 "handbook" ->
-                    "book";
-            case "law report or digest",
-                 "technical report",
-                 "reporting" ->
-                    "report";
-            default ->
-                    genre;
+            case "academic journal", "article" -> "article";
+            case "book" -> "book";
+            case "conference publication" -> "proceedings";
+            case "database" -> "dataset";
+            case "yearbook", "handbook" -> "book";
+            case "law report or digest", "technical report", "reporting" -> "report";
+            default -> genre;
         };
     }
 
     private Optional<EntryType> inferEntryType(TypeHints typeHints) {
         Optional<EntryType> explicitMainType = typeHints.mainGenres.stream()
-                                                                   .map(this::mapGenre)
-                                                                   .map(this::parseKnownEntryType)
-                                                                   .flatMap(Optional::stream)
-                                                                   .findFirst();
+                .map(this::mapGenre)
+                .map(this::parseKnownEntryType)
+                .flatMap(Optional::stream)
+                .findFirst();
         if (explicitMainType.isPresent()) {
             return explicitMainType;
         }
@@ -647,7 +598,8 @@ public class ModsImporter extends Importer implements Parser {
         }
 
         if (typeHints.hostGenres.stream().anyMatch("book"::equalsIgnoreCase)
-                || ("text".equalsIgnoreCase(typeHints.mainResource) && "monographic".equalsIgnoreCase(typeHints.hostIssuance))) {
+                || ("text".equalsIgnoreCase(typeHints.mainResource)
+                        && "monographic".equalsIgnoreCase(typeHints.hostIssuance))) {
             return Optional.of(StandardEntryType.InBook);
         }
 
@@ -655,7 +607,9 @@ public class ModsImporter extends Importer implements Parser {
             return Optional.of(StandardEntryType.InCollection);
         }
 
-        if (typeHints.hostGenres.stream().anyMatch(genre -> "periodical".equalsIgnoreCase(genre) || "academic journal".equalsIgnoreCase(genre))) {
+        if (typeHints.hostGenres.stream()
+                .anyMatch(
+                        genre -> "periodical".equalsIgnoreCase(genre) || "academic journal".equalsIgnoreCase(genre))) {
             return Optional.of(StandardEntryType.Article);
         }
 
@@ -709,14 +663,16 @@ public class ModsImporter extends Importer implements Parser {
             Optional<Date> optionalParsedDate = Date.parse(date);
             switch (elementName) {
                 case "dateIssued" -> {
+                    optionalParsedDate.ifPresent(
+                            parsedDate -> fields.put(StandardField.DATE, parsedDate.getNormalized()));
+
                     optionalParsedDate
-                            .ifPresent(parsedDate -> fields.put(StandardField.DATE, parsedDate.getNormalized()));
+                            .flatMap(Date::getYear)
+                            .ifPresent(year -> fields.put(StandardField.YEAR, year.toString()));
 
-                    optionalParsedDate.flatMap(Date::getYear)
-                                      .ifPresent(year -> fields.put(StandardField.YEAR, year.toString()));
-
-                    optionalParsedDate.flatMap(Date::getMonth)
-                                      .ifPresent(month -> fields.put(StandardField.MONTH, month.getJabRefFormat()));
+                    optionalParsedDate
+                            .flatMap(Date::getMonth)
+                            .ifPresent(month -> fields.put(StandardField.MONTH, month.getJabRefFormat()));
                 }
                 case "dateCreated" -> {
                     // If there was no year in date issued, then take the year from date created
@@ -724,11 +680,11 @@ public class ModsImporter extends Importer implements Parser {
                     fields.put(new UnknownField("created"), date);
                 }
                 case "dateCaptured" ->
-                        optionalParsedDate
-                                .ifPresent(parsedDate -> fields.put(StandardField.CREATIONDATE, parsedDate.getNormalized()));
+                    optionalParsedDate.ifPresent(
+                            parsedDate -> fields.put(StandardField.CREATIONDATE, parsedDate.getNormalized()));
                 case "dateModified" ->
-                        optionalParsedDate
-                                .ifPresent(parsedDate -> fields.put(StandardField.MODIFICATIONDATE, parsedDate.getNormalized()));
+                    optionalParsedDate.ifPresent(
+                            parsedDate -> fields.put(StandardField.MODIFICATIONDATE, parsedDate.getNormalized()));
             }
         }
     }
@@ -770,7 +726,8 @@ public class ModsImporter extends Importer implements Parser {
         }
     }
 
-    private void addPersonalName(List<String> authors, String familyName, List<String> termsOfAddress, List<String> givenNames) {
+    private void addPersonalName(
+            List<String> authors, String familyName, List<String> termsOfAddress, List<String> givenNames) {
         String givenName = String.join(" ", givenNames);
         if (givenName.isBlank()) {
             // BibTeX removes trailing name commas, which would make the suffix a given name.
@@ -836,7 +793,9 @@ public class ModsImporter extends Importer implements Parser {
     @Override
     public List<BibEntry> parseEntries(InputStream inputStream) throws ParseException {
         try {
-            return importDatabase(new BufferedReader(new InputStreamReader(inputStream, StandardCharsets.UTF_8))).getDatabase().getEntries();
+            return importDatabase(new BufferedReader(new InputStreamReader(inputStream, StandardCharsets.UTF_8)))
+                    .getDatabase()
+                    .getEntries();
         } catch (IOException e) {
             LOGGER.error(e.getLocalizedMessage(), e);
         }

@@ -1,8 +1,8 @@
 package org.jabref.gui.mergeentries.threewaymerge.cell;
 
+import com.airhacks.afterburner.injection.Injector;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
-
 import org.jabref.gui.LibraryTab;
 import org.jabref.gui.StateManager;
 import org.jabref.gui.autocompleter.SuggestionProvider;
@@ -15,8 +15,6 @@ import org.jabref.logic.journals.JournalAbbreviationRepository;
 import org.jabref.logic.undo.JabRefUndoManager;
 import org.jabref.model.database.BibDatabaseContext;
 import org.jabref.model.entry.field.StandardField;
-
-import com.airhacks.afterburner.injection.Injector;
 import org.jspecify.annotations.NullMarked;
 
 @NullMarked
@@ -35,14 +33,15 @@ public class MergedGroupsCell extends ThreeWayMergeCell {
     /// The merge itself is recorded in the library's undo history as a single edit when the user confirms the dialog.
     private static GroupsEditor createGroupsEditor(GuiPreferences preferences, StateManager stateManager) {
         BibDatabaseContext databaseContext = stateManager.getActiveDatabase().orElseGet(BibDatabaseContext::new);
-        SuggestionProviders suggestionProviders = stateManager.activeTabProperty().get()
-                                                              .map(LibraryTab::getSuggestionProviders)
-                                                              .orElseGet(SuggestionProviders::new);
-        SuggestionProvider<?> suggestionProvider = FieldEditors.getSuggestionProvider(StandardField.GROUPS, suggestionProviders, databaseContext.getMetaData());
+        SuggestionProviders suggestionProviders = stateManager
+                .activeTabProperty()
+                .get()
+                .map(LibraryTab::getSuggestionProviders)
+                .orElseGet(SuggestionProviders::new);
+        SuggestionProvider<?> suggestionProvider = FieldEditors.getSuggestionProvider(
+                StandardField.GROUPS, suggestionProviders, databaseContext.getMetaData());
         FieldCheckers fieldCheckers = FieldEditors.createFieldCheckers(
-                databaseContext,
-                Injector.instantiateModelOrService(JournalAbbreviationRepository.class),
-                preferences);
+                databaseContext, Injector.instantiateModelOrService(JournalAbbreviationRepository.class), preferences);
 
         return new GroupsEditor(
                 StandardField.GROUPS,

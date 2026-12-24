@@ -4,7 +4,7 @@ import javafx.geometry.Insets;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.layout.VBox;
-
+import org.controlsfx.control.ToggleSwitch;
 import org.jabref.gui.DialogService;
 import org.jabref.gui.icon.IconTheme;
 import org.jabref.gui.preferences.GuiPreferences;
@@ -17,8 +17,6 @@ import org.jabref.gui.welcome.quicksettings.PushApplicationDialog;
 import org.jabref.gui.welcome.quicksettings.ThemeDialog;
 import org.jabref.logic.l10n.Localization;
 import org.jabref.logic.util.TaskExecutor;
-
-import org.controlsfx.control.ToggleSwitch;
 
 public class QuickSettings extends VBox {
 
@@ -39,13 +37,18 @@ public class QuickSettings extends VBox {
     }
 
     private VBox createContent() {
-        ToggleSwitch httpServerToggle = new ToggleSwitch(Localization.lang("Enable HTTP server (for browser extension)"));
-        httpServerToggle.selectedProperty().bindBidirectional(preferences.getRemotePreferences().enableHttpServerProperty());
+        ToggleSwitch httpServerToggle =
+                new ToggleSwitch(Localization.lang("Enable HTTP server (for browser extension)"));
+        httpServerToggle
+                .selectedProperty()
+                .bindBidirectional(preferences.getRemotePreferences().enableHttpServerProperty());
         httpServerToggle.setMaxWidth(Double.MAX_VALUE);
         httpServerToggle.setPadding(new Insets(5));
 
         ToggleSwitch coverImagesDownloadToggle = new ToggleSwitch(Localization.lang("Enable cover images download"));
-        coverImagesDownloadToggle.selectedProperty().bindBidirectional(preferences.getPreviewPreferences().shouldDownloadCoversProperty());
+        coverImagesDownloadToggle
+                .selectedProperty()
+                .bindBidirectional(preferences.getPreviewPreferences().shouldDownloadCoversProperty());
         coverImagesDownloadToggle.setMaxWidth(Double.MAX_VALUE);
         coverImagesDownloadToggle.setPadding(new Insets(5));
 
@@ -55,9 +58,7 @@ public class QuickSettings extends VBox {
                 this::showMainFileDirectoryDialog);
 
         Button themeButton = createButton(
-                Localization.lang("Change appearance"),
-                IconTheme.JabRefIcons.PREFERENCES,
-                this::showThemeDialog);
+                Localization.lang("Change appearance"), IconTheme.JabRefIcons.PREFERENCES, this::showThemeDialog);
 
         Button largeLibraryButton = createButton(
                 Localization.lang("Optimize for large libraries"),

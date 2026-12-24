@@ -1,15 +1,8 @@
 package org.jabref.logic.openoffice.integration;
 
-import java.net.InetAddress;
-import java.net.ServerSocket;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.time.Duration;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Optional;
-import java.util.concurrent.TimeUnit;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 import com.sun.star.beans.PropertyValue;
 import com.sun.star.bridge.XUnoUrlResolver;
@@ -24,13 +17,19 @@ import com.sun.star.lang.XComponent;
 import com.sun.star.text.XTextDocument;
 import com.sun.star.uno.UnoRuntime;
 import com.sun.star.uno.XComponentContext;
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.TimeUnit;
 import org.jspecify.annotations.NullMarked;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assertions.fail;
 
 /// Owns an isolated Writer process, its disposable profile, and every document opened by a test.
 @NullMarked
@@ -54,14 +53,18 @@ final class HeadlessLibreOffice implements AutoCloseable {
             port = socket.getLocalPort();
         }
         String executable = Optional.ofNullable(System.getenv("LIBREOFFICE_EXECUTABLE"))
-                                    .filter(value -> !value.isBlank())
-                                    .orElse("soffice");
+                .filter(value -> !value.isBlank())
+                .orElse("soffice");
         Path log = artifacts.resolve("libreoffice.log");
         Process writer = new ProcessBuilder(
-                executable,
-                "-env:UserInstallation=" + profile.toUri().toASCIIString(),
-                "--headless", "--nologo", "--nodefault", "--nofirststartwizard", "--norestore",
-                "--accept=socket,host=127.0.0.1,port=" + port + ",tcpNoDelay=1;urp;StarOffice.ServiceManager")
+                        executable,
+                        "-env:UserInstallation=" + profile.toUri().toASCIIString(),
+                        "--headless",
+                        "--nologo",
+                        "--nodefault",
+                        "--nofirststartwizard",
+                        "--norestore",
+                        "--accept=socket,host=127.0.0.1,port=" + port + ",tcpNoDelay=1;urp;StarOffice.ServiceManager")
                 .redirectErrorStream(true)
                 .redirectOutput(log.toFile())
                 .start();
@@ -69,13 +72,17 @@ final class HeadlessLibreOffice implements AutoCloseable {
 
         // UNO bootstrap adds its own entries to this map.
         XComponentContext localContext = Bootstrap.createInitialComponentContext(new HashMap<>());
-        XUnoUrlResolver resolver = query(XUnoUrlResolver.class, localContext.getServiceManager()
-                                                                            .createInstanceWithContext("com.sun.star.bridge.UnoUrlResolver", localContext));
+        XUnoUrlResolver resolver = query(
+                XUnoUrlResolver.class,
+                localContext
+                        .getServiceManager()
+                        .createInstanceWithContext("com.sun.star.bridge.UnoUrlResolver", localContext));
         long deadline = System.nanoTime() + STARTUP_TIMEOUT.toNanos();
         while (System.nanoTime() < deadline) {
             assertTrue(writer.isAlive(), () -> "LibreOffice exited during startup; see " + log);
             try {
-                Object remote = resolver.resolve("uno:socket,host=127.0.0.1,port=" + port + ";urp;StarOffice.ComponentContext");
+                Object remote =
+                        resolver.resolve("uno:socket,host=127.0.0.1,port=" + port + ";urp;StarOffice.ComponentContext");
                 context = Optional.of(query(XComponentContext.class, remote));
                 return;
             } catch (NoConnectException exception) {
@@ -100,10 +107,15 @@ final class HeadlessLibreOffice implements AutoCloseable {
 
     private XTextDocument loadUrl(String url) throws com.sun.star.uno.Exception {
         XComponentContext remote = context();
-        XComponentLoader loader = query(XComponentLoader.class, remote.getServiceManager()
-                                                                      .createInstanceWithContext("com.sun.star.frame.Desktop", remote));
-        XTextDocument document = query(XTextDocument.class, loader.loadComponentFromURL(url, "_blank", 0,
-                new PropertyValue[] {property("Hidden", true), property("UpdateDocMode", UpdateDocMode.NO_UPDATE), property("MacroExecutionMode", MacroExecMode.NEVER_EXECUTE)}));
+        XComponentLoader loader = query(
+                XComponentLoader.class,
+                remote.getServiceManager().createInstanceWithContext("com.sun.star.frame.Desktop", remote));
+        XTextDocument document =
+                query(XTextDocument.class, loader.loadComponentFromURL(url, "_blank", 0, new PropertyValue[] {
+                    property("Hidden", true),
+                    property("UpdateDocMode", UpdateDocMode.NO_UPDATE),
+                    property("MacroExecutionMode", MacroExecMode.NEVER_EXECUTE)
+                }));
         documents.add(document);
         return document;
     }
@@ -116,8 +128,9 @@ final class HeadlessLibreOffice implements AutoCloseable {
     }
 
     private void save(XTextDocument document, Path target) throws com.sun.star.io.IOException {
-        query(XStorable.class, document).storeToURL(target.toUri().toASCIIString(),
-                new PropertyValue[] {property("FilterName", "writer8"), property("Overwrite", true)});
+        query(XStorable.class, document).storeToURL(target.toUri().toASCIIString(), new PropertyValue[] {
+            property("FilterName", "writer8"), property("Overwrite", true)
+        });
     }
 
     /// Preserve even a failing test's documents for inspection in the CI artifact.
@@ -145,7 +158,9 @@ final class HeadlessLibreOffice implements AutoCloseable {
         try {
             if (context.isPresent() && writer.isAlive()) {
                 XComponentContext remote = context.orElseThrow();
-                XDesktop desktop = query(XDesktop.class, remote.getServiceManager().createInstanceWithContext("com.sun.star.frame.Desktop", remote));
+                XDesktop desktop = query(
+                        XDesktop.class,
+                        remote.getServiceManager().createInstanceWithContext("com.sun.star.frame.Desktop", remote));
                 assertTrue(desktop.terminate(), "Isolated Writer refused to terminate after closing its documents");
             }
         } finally {
@@ -172,6 +187,7 @@ final class HeadlessLibreOffice implements AutoCloseable {
     }
 
     static <T> T query(Class<T> type, Object object) {
-        return assertInstanceOf(type, UnoRuntime.queryInterface(type, object), () -> "Missing UNO interface " + type.getName());
+        return assertInstanceOf(
+                type, UnoRuntime.queryInterface(type, object), () -> "Missing UNO interface " + type.getName());
     }
 }

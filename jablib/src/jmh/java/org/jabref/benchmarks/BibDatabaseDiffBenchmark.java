@@ -3,7 +3,6 @@ package org.jabref.benchmarks;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
-
 import org.jabref.logic.bibtex.comparator.BibDatabaseDiff;
 import org.jabref.model.database.BibDatabase;
 import org.jabref.model.database.BibDatabaseContext;
@@ -14,7 +13,6 @@ import org.jabref.model.entry.BibEntryTypesManager;
 import org.jabref.model.entry.field.StandardField;
 import org.jabref.model.entry.types.EntryType;
 import org.jabref.model.entry.types.UnknownEntryType;
-
 import org.jspecify.annotations.NullMarked;
 import org.openjdk.jmh.annotations.Benchmark;
 import org.openjdk.jmh.annotations.BenchmarkMode;
@@ -50,7 +48,11 @@ public class BibDatabaseDiffBenchmark {
     public void setup() {
         EntryType type = new UnknownEntryType("measurement");
         entryTypesManager.addCustomOrModifiedType(
-                new BibEntryTypeBuilder().withType(type).withRequiredFields(StandardField.NUMBER).build(), BibDatabaseMode.BIBLATEX);
+                new BibEntryTypeBuilder()
+                        .withType(type)
+                        .withRequiredFields(StandardField.NUMBER)
+                        .build(),
+                BibDatabaseMode.BIBLATEX);
         List<BibEntry> originalEntries = new ArrayList<>(entryCount);
         List<BibEntry> changedEntries = new ArrayList<>(entryCount);
         for (int i = 0; i < entryCount; i++) {

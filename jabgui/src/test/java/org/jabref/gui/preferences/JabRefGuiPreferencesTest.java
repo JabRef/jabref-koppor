@@ -1,5 +1,11 @@
 package org.jabref.gui.preferences;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -7,20 +13,12 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.prefs.BackingStoreException;
 import java.util.prefs.Preferences;
-
 import org.jabref.gui.entryeditor.EntryEditorTabModel;
 import org.jabref.gui.preview.PreviewPreferences;
 import org.jabref.logic.preview.CustomizedPreviewStyle;
 import org.jabref.logic.preview.TextBasedPreviewLayout;
 import org.jabref.migrations.PreferencesMigrations;
-
 import org.junit.jupiter.api.Test;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 class JabRefGuiPreferencesTest {
 
@@ -46,17 +44,15 @@ class JabRefGuiPreferencesTest {
     @Test
     void storedTabOrderIsApplied() {
         List<EntryEditorTabModel> ordered = JabRefGuiPreferences.applyStoredTabOrder(
-                List.of(PREVIEW, MAIN, SOURCE),
-                List.of("SOURCE", "ALL_FIELDS"));
+                List.of(PREVIEW, MAIN, SOURCE), List.of("SOURCE", "ALL_FIELDS"));
 
         assertEquals(List.of(PREVIEW, SOURCE, MAIN), ordered);
     }
 
     @Test
     void tabsUnknownToStoredOrderAreAppendedInDefaultOrder() {
-        List<EntryEditorTabModel> ordered = JabRefGuiPreferences.applyStoredTabOrder(
-                List.of(PREVIEW, MAIN, SOURCE),
-                List.of("SOURCE"));
+        List<EntryEditorTabModel> ordered =
+                JabRefGuiPreferences.applyStoredTabOrder(List.of(PREVIEW, MAIN, SOURCE), List.of("SOURCE"));
 
         assertEquals(List.of(PREVIEW, SOURCE, MAIN), ordered);
     }
@@ -67,8 +63,7 @@ class JabRefGuiPreferencesTest {
         EntryEditorTabModel second = new EntryEditorTabModel.CustomizedFieldsTab("General", List.of("doi"));
 
         List<EntryEditorTabModel> ordered = JabRefGuiPreferences.applyStoredTabOrder(
-                List.of(PREVIEW, MAIN, first, second),
-                List.of("custom:General", "ALL_FIELDS"));
+                List.of(PREVIEW, MAIN, first, second), List.of("custom:General", "ALL_FIELDS"));
 
         // The stored-order entry consumes the first duplicate; the second survives at the end.
         assertEquals(List.of(PREVIEW, first, MAIN, second), ordered);
@@ -78,20 +73,20 @@ class JabRefGuiPreferencesTest {
     @Test
     void parseCustomTabsReadsPlainStringsAndExtractObjects() {
         assertEquals(
-                List.of(new EntryEditorTabModel.CustomizedFieldsTab(
-                        "My tab", List.of("author", "doi"), Set.of("doi"))),
-                JabRefGuiPreferences.parseCustomTabs(
-                        """
-                                {"My tab":["author",{"pattern":"doi","extract":true}]}
-                                """));
+                List.of(new EntryEditorTabModel.CustomizedFieldsTab("My tab", List.of("author", "doi"), Set.of("doi"))),
+                JabRefGuiPreferences.parseCustomTabs("""
+                    {"My tab":["author",{"pattern":"doi","extract":true}]}
+                    """));
     }
 
     @Test
     void migrateLegacyWindowsConsoleCommandKeepsExecutableWithSpaces() {
         List<String> expected = List.of("C:\\Program Files\\ConEmu\\ConEmu64.exe", "/single", "/dir", "%DIR");
 
-        assertEquals(expected, JabRefGuiPreferences.migrateLegacyCommand(
-                "C:\\Program Files\\ConEmu\\ConEmu64.exe /single /dir \"%DIR\"", expected));
+        assertEquals(
+                expected,
+                JabRefGuiPreferences.migrateLegacyCommand(
+                        "C:\\Program Files\\ConEmu\\ConEmu64.exe /single /dir \"%DIR\"", expected));
     }
 
     @Test
@@ -109,8 +104,10 @@ class JabRefGuiPreferencesTest {
         when(preferences.hasKey(CONSOLE_COMMAND_ARGUMENTS)).thenReturn(true);
         when(preferences.getStringList(CONSOLE_COMMAND_ARGUMENTS)).thenReturn(command);
 
-        assertEquals(command, JabRefGuiPreferences.getCommandArguments(
-                preferences, CONSOLE_COMMAND_ARGUMENTS, CONSOLE_COMMAND, List.of()));
+        assertEquals(
+                command,
+                JabRefGuiPreferences.getCommandArguments(
+                        preferences, CONSOLE_COMMAND_ARGUMENTS, CONSOLE_COMMAND, List.of()));
         verify(preferences).getStringList(CONSOLE_COMMAND_ARGUMENTS);
     }
 
@@ -121,8 +118,10 @@ class JabRefGuiPreferencesTest {
         when(preferences.hasKey(CONSOLE_COMMAND)).thenReturn(true);
         when(preferences.get(CONSOLE_COMMAND, "")).thenReturn("terminal '--title=a;b'");
 
-        assertEquals(command, JabRefGuiPreferences.getCommandArguments(
-                preferences, CONSOLE_COMMAND_ARGUMENTS, CONSOLE_COMMAND, List.of()));
+        assertEquals(
+                command,
+                JabRefGuiPreferences.getCommandArguments(
+                        preferences, CONSOLE_COMMAND_ARGUMENTS, CONSOLE_COMMAND, List.of()));
         verify(preferences).putStringList(CONSOLE_COMMAND_ARGUMENTS, command);
     }
 
@@ -136,7 +135,8 @@ class JabRefGuiPreferencesTest {
                 new CustomizedPreviewStyle("id5", "name5", "hello\nworld"));
         JabRefGuiPreferences jabRefGuiPreferences = new InMemoryGuiPreferences();
         jabRefGuiPreferences.storeCustomizedPreviewStyle(styles);
-        List<CustomizedPreviewStyle> customizedPreviewStyleList = jabRefGuiPreferences.getCustomizedPreviewStyle(List.of());
+        List<CustomizedPreviewStyle> customizedPreviewStyleList =
+                jabRefGuiPreferences.getCustomizedPreviewStyle(List.of());
         assertEquals(styles, customizedPreviewStyleList);
     }
 
@@ -148,8 +148,11 @@ class JabRefGuiPreferencesTest {
         JabRefGuiPreferences jabRefGuiPreferences = new InMemoryGuiPreferences();
         jabRefGuiPreferences.storeCustomizedPreviewStyle(defaults);
 
-        List<CustomizedPreviewStyle> customizedPreviewStyleList = jabRefGuiPreferences.getCustomizedPreviewStyle(defaults);
-        assertEquals(TextBasedPreviewLayout.NAME, customizedPreviewStyleList.getFirst().id());
+        List<CustomizedPreviewStyle> customizedPreviewStyleList =
+                jabRefGuiPreferences.getCustomizedPreviewStyle(defaults);
+        assertEquals(
+                TextBasedPreviewLayout.NAME,
+                customizedPreviewStyleList.getFirst().id());
         assertEquals(defaults, customizedPreviewStyleList);
     }
 
@@ -160,7 +163,8 @@ class JabRefGuiPreferencesTest {
         preferences.put(JabRefGuiPreferences.PREVIEW_STYLE, legacyText);
         PreferencesMigrations.upgradeLegacyCustomPreviewStyle(preferences);
 
-        CustomizedPreviewStyle expected = new CustomizedPreviewStyle(TextBasedPreviewLayout.NAME,
+        CustomizedPreviewStyle expected = new CustomizedPreviewStyle(
+                TextBasedPreviewLayout.NAME,
                 TextBasedPreviewLayout.defaultName(),
                 legacyText.replace("__NEWLINE__", "\n"));
         assertEquals(List.of(expected), preferences.getCustomizedPreviewStyle(List.of()));
@@ -170,10 +174,10 @@ class JabRefGuiPreferencesTest {
     void upgradeLegacyCustomPreviewStyleEmptyListIsNotRemigrated() {
         JabRefGuiPreferences preferences = new InMemoryGuiPreferences();
         preferences.put(JabRefGuiPreferences.PREVIEW_STYLE, "<b>\\bibtextype</b>__NEWLINE__");
-        PreferencesMigrations.upgradeLegacyCustomPreviewStyle(preferences);   // first startup
-        preferences.storeCustomizedPreviewStyle(List.of());                   // user deletes every style
+        PreferencesMigrations.upgradeLegacyCustomPreviewStyle(preferences); // first startup
+        preferences.storeCustomizedPreviewStyle(List.of()); // user deletes every style
 
-        PreferencesMigrations.upgradeLegacyCustomPreviewStyle(preferences);   // next startup
+        PreferencesMigrations.upgradeLegacyCustomPreviewStyle(preferences); // next startup
 
         assertEquals(List.of(), preferences.getCustomizedPreviewStyle(List.of()));
     }

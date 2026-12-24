@@ -22,21 +22,23 @@ public class OpenFolderAction extends SimpleCommand {
     private final TaskExecutor taskExecutor;
     private final NativeDesktop nativeDesktop;
 
-    public OpenFolderAction(DialogService dialogService,
-                            StateManager stateManager,
-                            GuiPreferences preferences,
-                            TaskExecutor taskExecutor,
-                            NativeDesktop nativeDesktop) {
+    public OpenFolderAction(
+            DialogService dialogService,
+            StateManager stateManager,
+            GuiPreferences preferences,
+            TaskExecutor taskExecutor,
+            NativeDesktop nativeDesktop) {
         this(dialogService, stateManager, preferences, null, null, taskExecutor, nativeDesktop);
     }
 
-    public OpenFolderAction(DialogService dialogService,
-                            StateManager stateManager,
-                            GuiPreferences preferences,
-                            BibEntry entry,
-                            LinkedFile linkedFile,
-                            TaskExecutor taskExecutor,
-                            NativeDesktop nativeDesktop) {
+    public OpenFolderAction(
+            DialogService dialogService,
+            StateManager stateManager,
+            GuiPreferences preferences,
+            BibEntry entry,
+            LinkedFile linkedFile,
+            TaskExecutor taskExecutor,
+            NativeDesktop nativeDesktop) {
         this.dialogService = dialogService;
         this.stateManager = stateManager;
         this.preferences = preferences;
@@ -56,26 +58,22 @@ public class OpenFolderAction extends SimpleCommand {
     public void execute() {
         stateManager.getActiveDatabase().ifPresent(databaseContext -> {
             if (entry == null) {
-                stateManager.getSelectedEntries().stream().filter(entry -> !entry.getFiles().isEmpty()).forEach(entry -> {
-                    LinkedFileViewModel linkedFileViewModel = new LinkedFileViewModel(
-                            entry.getFiles().getFirst(),
-                            entry,
-                            databaseContext,
-                            taskExecutor,
-                            dialogService,
-                            preferences,
-                            nativeDesktop);
-                    linkedFileViewModel.openFolder();
-                });
+                stateManager.getSelectedEntries().stream()
+                        .filter(entry -> !entry.getFiles().isEmpty())
+                        .forEach(entry -> {
+                            LinkedFileViewModel linkedFileViewModel = new LinkedFileViewModel(
+                                    entry.getFiles().getFirst(),
+                                    entry,
+                                    databaseContext,
+                                    taskExecutor,
+                                    dialogService,
+                                    preferences,
+                                    nativeDesktop);
+                            linkedFileViewModel.openFolder();
+                        });
             } else {
                 LinkedFileViewModel linkedFileViewModel = new LinkedFileViewModel(
-                        linkedFile,
-                        entry,
-                        databaseContext,
-                        taskExecutor,
-                        dialogService,
-                        preferences,
-                        nativeDesktop);
+                        linkedFile, entry, databaseContext, taskExecutor, dialogService, preferences, nativeDesktop);
                 linkedFileViewModel.openFolder();
             }
         });

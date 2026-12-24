@@ -16,10 +16,8 @@ import java.util.TreeSet;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
-
 import org.jabref.logic.journals.ltwa.LtwaRepository;
 import org.jabref.logic.util.TaskExecutor;
-
 import org.jooq.lambda.Unchecked;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.NullMarked;
@@ -27,16 +25,20 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 ///
-/// This class loads abbreviations from a CSV file and stores them into a MV file ([#readAbbreviationsFromCsvFile(Path)]).
-/// It can also create an [JournalAbbreviationRepository] based on an MV file ([#loadRepository(AbbreviationPreferences)]).
+/// This class loads abbreviations from a CSV file and stores them into a MV file
+/// ([#readAbbreviationsFromCsvFile(Path)]).
+/// It can also create an [JournalAbbreviationRepository] based on an MV file
+/// ([#loadRepository(AbbreviationPreferences)]).
 ///
 ///
-/// Abbreviations are available at <a href="https://github.com/JabRef/abbrv.jabref.org/">https://github.com/JabRef/abbrv.jabref.org/</a>.
+/// Abbreviations are available at <a
+/// href="https://github.com/JabRef/abbrv.jabref.org/">https://github.com/JabRef/abbrv.jabref.org/</a>.
 ///
 public class JournalAbbreviationLoader {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(JournalAbbreviationLoader.class);
-    private static final LtwaRepositoryCache LTWA_REPOSITORY = new LtwaRepositoryCache(Unchecked.supplier(JournalAbbreviationLoader::readLtwaRepository));
+    private static final LtwaRepositoryCache LTWA_REPOSITORY =
+            new LtwaRepositoryCache(Unchecked.supplier(JournalAbbreviationLoader::readLtwaRepository));
 
     /// LTWA trees are populated only during construction, and lookups keep parser state local.
     /// Cache successful initialization so journal-list reloads share this read-only bundled data.
@@ -70,11 +72,13 @@ public class JournalAbbreviationLoader {
         return loadRepositorySynchronously(abbreviationPreferences);
     }
 
-    public static JournalAbbreviationRepository loadRepositoryInBackground(AbbreviationPreferences abbreviationPreferences, TaskExecutor taskExecutor) {
+    public static JournalAbbreviationRepository loadRepositoryInBackground(
+            AbbreviationPreferences abbreviationPreferences, TaskExecutor taskExecutor) {
         return new AsyncJournalAbbreviationRepository(abbreviationPreferences, taskExecutor);
     }
 
-    private static JournalAbbreviationRepository loadRepositorySynchronously(AbbreviationPreferences abbreviationPreferences) {
+    private static JournalAbbreviationRepository loadRepositorySynchronously(
+            AbbreviationPreferences abbreviationPreferences) {
         JournalAbbreviationRepository repository;
 
         if (!abbreviationPreferences.shouldUseBuiltInJournalList()) {
@@ -86,7 +90,8 @@ public class JournalAbbreviationLoader {
             }
         } else {
             // Initialize with built-in list
-            try (InputStream resourceAsStream = JournalAbbreviationRepository.class.getResourceAsStream("/journals/journal-list.mv")) {
+            try (InputStream resourceAsStream =
+                    JournalAbbreviationRepository.class.getResourceAsStream("/journals/journal-list.mv")) {
                 if (resourceAsStream == null) {
                     LOGGER.warn("There is no journal-list.mv. We use a default journal list.");
                     repository = new JournalAbbreviationRepository();
@@ -110,8 +115,10 @@ public class JournalAbbreviationLoader {
         // Read external lists
         // [impl->req~journals.disable-external~1]
         List<String> lists = new ArrayList<>(abbreviationPreferences.getExternalJournalLists().stream()
-                                                                    .filter(path -> !abbreviationPreferences.getDisabledExternalJournalLists().contains(path))
-                                                                    .toList());
+                .filter(path -> !abbreviationPreferences
+                        .getDisabledExternalJournalLists()
+                        .contains(path))
+                .toList());
         if (!lists.isEmpty()) {
             // reversing ensures that the latest lists overwrites the former one
             Collections.reverse(lists);
@@ -137,7 +144,8 @@ public class JournalAbbreviationLoader {
     }
 
     private static LtwaRepository readLtwaRepository() throws IOException {
-        try (InputStream resourceAsStream = JournalAbbreviationRepository.class.getResourceAsStream("/journals/ltwa-list.mv")) {
+        try (InputStream resourceAsStream =
+                JournalAbbreviationRepository.class.getResourceAsStream("/journals/ltwa-list.mv")) {
             if (resourceAsStream == null) {
                 LOGGER.warn("There is no ltwa-list.mv. We cannot load the LTWA repository.");
                 throw new IOException("LTWA repository not found");
@@ -167,7 +175,8 @@ public class JournalAbbreviationLoader {
         private final AtomicReference<JournalAbbreviationRepository> currentRepository = new AtomicReference<>();
         private final Set<Abbreviation> pendingCustomAbbreviations = new TreeSet<>();
 
-        private AsyncJournalAbbreviationRepository(AbbreviationPreferences abbreviationPreferences, TaskExecutor taskExecutor) {
+        private AsyncJournalAbbreviationRepository(
+                AbbreviationPreferences abbreviationPreferences, TaskExecutor taskExecutor) {
             this.abbreviationPreferences = abbreviationPreferences;
             this.taskExecutor = taskExecutor;
         }
@@ -183,8 +192,7 @@ public class JournalAbbreviationLoader {
         @Override
         public Optional<String> getLtwaAbbreviation(String journalName) {
             ensureLoadingStarted();
-            return loadedDelegate()
-                    .flatMap(repository -> repository.getLtwaAbbreviation(journalName));
+            return loadedDelegate().flatMap(repository -> repository.getLtwaAbbreviation(journalName));
         }
 
         @Override
@@ -198,8 +206,7 @@ public class JournalAbbreviationLoader {
         @Override
         public Optional<Abbreviation> get(String input) {
             ensureLoadingStarted();
-            return loadedDelegate()
-                    .flatMap(repository -> repository.get(input));
+            return loadedDelegate().flatMap(repository -> repository.get(input));
         }
 
         @Override
@@ -229,29 +236,25 @@ public class JournalAbbreviationLoader {
         @Override
         public Optional<String> getNextAbbreviation(String text) {
             ensureLoadingStarted();
-            return loadedDelegate()
-                    .flatMap(repository -> repository.getNextAbbreviation(text));
+            return loadedDelegate().flatMap(repository -> repository.getNextAbbreviation(text));
         }
 
         @Override
         public Optional<String> getDefaultAbbreviation(String text) {
             ensureLoadingStarted();
-            return loadedDelegate()
-                    .flatMap(repository -> repository.getDefaultAbbreviation(text));
+            return loadedDelegate().flatMap(repository -> repository.getDefaultAbbreviation(text));
         }
 
         @Override
         public Optional<String> getDotless(String text) {
             ensureLoadingStarted();
-            return loadedDelegate()
-                    .flatMap(repository -> repository.getDotless(text));
+            return loadedDelegate().flatMap(repository -> repository.getDotless(text));
         }
 
         @Override
         public Optional<String> getShortestUniqueAbbreviation(String text) {
             ensureLoadingStarted();
-            return loadedDelegate()
-                    .flatMap(repository -> repository.getShortestUniqueAbbreviation(text));
+            return loadedDelegate().flatMap(repository -> repository.getShortestUniqueAbbreviation(text));
         }
 
         @Override
@@ -288,8 +291,8 @@ public class JournalAbbreviationLoader {
         protected void handleLoadFailure(long generation, AbbreviationPreferences preferences) {
             if (!loaded.get()) {
                 JournalAbbreviationRepository fallback = preferences.shouldUseBuiltInJournalList()
-                                                         ? new JournalAbbreviationRepository()
-                                                         : new JournalAbbreviationRepository(new LtwaRepository());
+                        ? new JournalAbbreviationRepository()
+                        : new JournalAbbreviationRepository(new LtwaRepository());
                 finishReload(generation, fallback);
             }
         }

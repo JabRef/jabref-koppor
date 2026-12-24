@@ -1,7 +1,6 @@
 package org.jabref.gui.welcome;
 
 import java.util.List;
-
 import javafx.scene.Node;
 import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
@@ -13,7 +12,6 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
-
 import org.jabref.gui.DialogService;
 import org.jabref.gui.LibraryTabContainer;
 import org.jabref.gui.StateManager;
@@ -58,20 +56,21 @@ public class WelcomeTab extends Tab {
 
     private final DonationProvider donationProvider;
 
-    public WelcomeTab(Stage stage,
-                      LibraryTabContainer tabContainer,
-                      GuiPreferences preferences,
-                      AiService aiService,
-                      DialogService dialogService,
-                      StateManager stateManager,
-                      FileUpdateMonitor fileUpdateMonitor,
-                      BibEntryTypesManager entryTypesManager,
-                      ClipBoardManager clipBoardManager,
-                      TaskExecutor taskExecutor,
-                      GitHandlerRegistry gitHandlerRegistry,
-                      FileHistoryMenu fileHistoryMenu,
-                      BuildInfo buildInfo,
-                      NativeDesktop nativeDesktop) {
+    public WelcomeTab(
+            Stage stage,
+            LibraryTabContainer tabContainer,
+            GuiPreferences preferences,
+            AiService aiService,
+            DialogService dialogService,
+            StateManager stateManager,
+            FileUpdateMonitor fileUpdateMonitor,
+            BibEntryTypesManager entryTypesManager,
+            ClipBoardManager clipBoardManager,
+            TaskExecutor taskExecutor,
+            GitHandlerRegistry gitHandlerRegistry,
+            FileHistoryMenu fileHistoryMenu,
+            BuildInfo buildInfo,
+            NativeDesktop nativeDesktop) {
         super(Localization.lang("Welcome"));
         setClosable(true);
         Node tabIcon = IconTheme.JabRefIcons.WELCOME.getGraphicNode();
@@ -92,7 +91,8 @@ public class WelcomeTab extends Tab {
         this.buildInfo = buildInfo;
         this.stage = stage;
 
-        VBox main = new VBox(createTopTitles(), createBlockSpacer(), createSections(), createBlockSpacer(), createCommunityBox());
+        VBox main = new VBox(
+                createTopTitles(), createBlockSpacer(), createSections(), createBlockSpacer(), createCommunityBox());
         main.getStyleClass().addAll("welcome-main-container", "align-center");
 
         StackPane rootPane = new StackPane(main);
@@ -130,8 +130,18 @@ public class WelcomeTab extends Tab {
 
     private ResponsiveColumnsPane createSections() {
         List<VBox> sections = List.of(
-                new StartSection(tabContainer, preferences, aiService, dialogService, stateManager, fileUpdateMonitor,
-                        entryTypesManager, clipBoardManager, taskExecutor, gitHandlerRegistry, nativeDesktop),
+                new StartSection(
+                        tabContainer,
+                        preferences,
+                        aiService,
+                        dialogService,
+                        stateManager,
+                        fileUpdateMonitor,
+                        entryTypesManager,
+                        clipBoardManager,
+                        taskExecutor,
+                        gitHandlerRegistry,
+                        nativeDesktop),
                 new RecentSection(fileHistoryMenu),
                 new QuickSettings(preferences, dialogService, taskExecutor),
                 new Walkthroughs(stage, tabContainer, stateManager, preferences));
@@ -158,14 +168,22 @@ public class WelcomeTab extends Tab {
         FlowPane container = new FlowPane();
         container.getStyleClass().addAll("gap-12", "align-center-left");
 
-        Hyperlink onlineHelpLink = createFooterLink(Localization.lang("Online help"), StandardActions.HELP, IconTheme.JabRefIcons.HELP);
-        Hyperlink privacyPolicyLink = createFooterLink(Localization.lang("Privacy policy"), StandardActions.OPEN_PRIVACY_POLICY, IconTheme.JabRefIcons.BOOK);
-        Hyperlink forumLink = createFooterLink(Localization.lang("Community forum"), StandardActions.OPEN_FORUM, IconTheme.JabRefIcons.FORUM);
-        Hyperlink mastodonLink = createFooterLink("Mastodon", StandardActions.OPEN_MASTODON, IconTheme.JabRefIcons.MASTODON);
-        Hyperlink linkedInLink = createFooterLink("LinkedIn", StandardActions.OPEN_LINKEDIN, IconTheme.JabRefIcons.LINKEDIN);
-        Hyperlink donationLink = createFooterLink(Localization.lang("Donation"), StandardActions.DONATE, IconTheme.JabRefIcons.DONATE);
+        Hyperlink onlineHelpLink =
+                createFooterLink(Localization.lang("Online help"), StandardActions.HELP, IconTheme.JabRefIcons.HELP);
+        Hyperlink privacyPolicyLink = createFooterLink(
+                Localization.lang("Privacy policy"), StandardActions.OPEN_PRIVACY_POLICY, IconTheme.JabRefIcons.BOOK);
+        Hyperlink forumLink = createFooterLink(
+                Localization.lang("Community forum"), StandardActions.OPEN_FORUM, IconTheme.JabRefIcons.FORUM);
+        Hyperlink mastodonLink =
+                createFooterLink("Mastodon", StandardActions.OPEN_MASTODON, IconTheme.JabRefIcons.MASTODON);
+        Hyperlink linkedInLink =
+                createFooterLink("LinkedIn", StandardActions.OPEN_LINKEDIN, IconTheme.JabRefIcons.LINKEDIN);
+        Hyperlink donationLink =
+                createFooterLink(Localization.lang("Donation"), StandardActions.DONATE, IconTheme.JabRefIcons.DONATE);
 
-        container.getChildren().addAll(onlineHelpLink, privacyPolicyLink, forumLink, mastodonLink, linkedInLink, donationLink);
+        container
+                .getChildren()
+                .addAll(onlineHelpLink, privacyPolicyLink, forumLink, mastodonLink, linkedInLink, donationLink);
         return container;
     }
 
@@ -173,12 +191,14 @@ public class WelcomeTab extends Tab {
         FlowPane container = new FlowPane();
         container.getStyleClass().addAll("gap-12", "align-center-left");
 
-        Hyperlink devVersionLink = createFooterLink(Localization.lang("Download development version"), StandardActions.OPEN_DEV_VERSION_LINK, null);
+        Hyperlink devVersionLink = createFooterLink(
+                Localization.lang("Download development version"), StandardActions.OPEN_DEV_VERSION_LINK, null);
 
         Label versionLabel = new Label(Localization.lang("Current JabRef version: %0", buildInfo.version));
         versionLabel.getStyleClass().addAll("text-subtle");
 
-        Hyperlink changelogLink = createFooterLink(Localization.lang("CHANGELOG"), StandardActions.OPEN_CHANGELOG, null);
+        Hyperlink changelogLink =
+                createFooterLink(Localization.lang("CHANGELOG"), StandardActions.OPEN_CHANGELOG, null);
         container.getChildren().addAll(devVersionLink, versionLabel, changelogLink);
         return container;
     }
@@ -187,24 +207,15 @@ public class WelcomeTab extends Tab {
         Hyperlink link = new Hyperlink(text);
         link.getStyleClass().addAll("welcome-community-link", "text-accent");
         String url = switch (action) {
-            case HELP ->
-                    URLs.HELP_URL;
-            case OPEN_FORUM ->
-                    URLs.FORUM_URL;
-            case OPEN_MASTODON ->
-                    URLs.MASTODON_URL;
-            case OPEN_LINKEDIN ->
-                    URLs.LINKEDIN_URL;
-            case DONATE ->
-                    URLs.DONATE_URL;
-            case OPEN_DEV_VERSION_LINK ->
-                    URLs.DEV_VERSION_LINK_URL;
-            case OPEN_CHANGELOG ->
-                    URLs.CHANGELOG_URL;
-            case OPEN_PRIVACY_POLICY ->
-                    URLs.PRIVACY_POLICY_URL;
-            default ->
-                    null;
+            case HELP -> URLs.HELP_URL;
+            case OPEN_FORUM -> URLs.FORUM_URL;
+            case OPEN_MASTODON -> URLs.MASTODON_URL;
+            case OPEN_LINKEDIN -> URLs.LINKEDIN_URL;
+            case DONATE -> URLs.DONATE_URL;
+            case OPEN_DEV_VERSION_LINK -> URLs.DEV_VERSION_LINK_URL;
+            case OPEN_CHANGELOG -> URLs.CHANGELOG_URL;
+            case OPEN_PRIVACY_POLICY -> URLs.PRIVACY_POLICY_URL;
+            default -> null;
         };
         if (url != null) {
             link.setOnAction(_ -> new OpenBrowserAction(url, dialogService, nativeDesktop).execute());

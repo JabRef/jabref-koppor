@@ -1,15 +1,27 @@
 package org.jabref.gui.openoffice;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import com.airhacks.afterburner.injection.Injector;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
-
 import javafx.scene.Parent;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.TabPane;
 import javafx.scene.control.TableView;
 import javafx.scene.layout.VBox;
-
 import org.jabref.gui.DialogService;
 import org.jabref.gui.WorkspacePreferences;
 import org.jabref.gui.clipboard.ClipBoardManager;
@@ -37,8 +49,6 @@ import org.jabref.logic.util.CurrentThreadTaskExecutor;
 import org.jabref.logic.util.TaskExecutor;
 import org.jabref.model.entry.BibEntryTypesManager;
 import org.jabref.model.entry.types.StandardEntryType;
-
-import com.airhacks.afterburner.injection.Injector;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -49,19 +59,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.atLeastOnce;
-import static org.mockito.Mockito.clearInvocations;
-import static org.mockito.Mockito.doNothing;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.spy;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 @NullMarked
 @ExtendWith(JavaFxExtension.class)
@@ -75,12 +72,14 @@ class StyleSelectDialogViewTest {
     private final CSLStyleLoader cslStyleLoader = mock(CSLStyleLoader.class);
     private final JStyleLoader jStyleLoader = mock(JStyleLoader.class);
     private final BstStyleLoader bstStyleLoader = mock(BstStyleLoader.class);
-    private final JournalAbbreviationRepository journalAbbreviationRepository = mock(JournalAbbreviationRepository.class);
+    private final JournalAbbreviationRepository journalAbbreviationRepository =
+            mock(JournalAbbreviationRepository.class);
     private final OpenOfficePreferences openOfficePreferences = mock(OpenOfficePreferences.class);
     private final List<CitationStyle> cslStyles = List.of(cslStyle("First CSL"), cslStyle("Latest CSL"));
     private final List<JStyle> jStyles = List.of(jStyle("first"), jStyle("latest"));
     private final List<BstStyle> bstStyles = List.of(bstStyle("first.bst"), bstStyle("latest.bst"));
-    private final List<BstPreviewLayout> bstLayouts = List.of(mock(BstPreviewLayout.class), mock(BstPreviewLayout.class));
+    private final List<BstPreviewLayout> bstLayouts =
+            List.of(mock(BstPreviewLayout.class), mock(BstPreviewLayout.class));
 
     private MockedStatic<CSLStyleLoader> cslDiscovery;
     private MockedStatic<BstPreviewLayout> bstPreviews;
@@ -103,9 +102,11 @@ class StyleSelectDialogViewTest {
             when(openOfficePreferences.getBstCitationFormat()).thenReturn(BstCitationFormat.NUMERIC);
             when(openOfficePreferences.getPandocPath()).thenReturn("");
             GuiPreferences preferences = mock(GuiPreferences.class);
-            when(preferences.getOpenOfficePreferences(journalAbbreviationRepository)).thenReturn(openOfficePreferences);
+            when(preferences.getOpenOfficePreferences(journalAbbreviationRepository))
+                    .thenReturn(openOfficePreferences);
             when(preferences.getWorkspacePreferences()).thenReturn(WorkspacePreferences.getDefault());
-            when(preferences.getExternalApplicationsPreferences()).thenReturn(mock(ExternalApplicationsPreferences.class));
+            when(preferences.getExternalApplicationsPreferences())
+                    .thenReturn(mock(ExternalApplicationsPreferences.class));
             Injector.setModelOrService(ClipBoardManager.class, mock(ClipBoardManager.class));
             Injector.setModelOrService(NativeDesktop.class, mock(NativeDesktop.class));
             Injector.setModelOrService(GuiPreferences.class, preferences);
@@ -122,7 +123,7 @@ class StyleSelectDialogViewTest {
         } finally {
             JavaFxExtension.invokeAndWait(() -> {
                 try (MockedStatic<CSLStyleLoader> ignoredCsl = cslDiscovery;
-                     MockedStatic<BstPreviewLayout> ignoredBst = bstPreviews) {
+                        MockedStatic<BstPreviewLayout> ignoredBst = bstPreviews) {
                     Injector.forgetAll();
                 }
             });
@@ -138,8 +139,12 @@ class StyleSelectDialogViewTest {
 
             assertEquals(activeFamily, tabs.getSelectionModel().getSelectedIndex());
             for (int family = 0; family < 3; family++) {
-                assertEquals(family == activeFamily ? 1 : 0, table(tabs, family).getSelectionModel().getSelectedIndex());
-                assertEquals(viewerCount(family), previewBox(tabs, family).getChildren().size());
+                assertEquals(
+                        family == activeFamily ? 1 : 0,
+                        table(tabs, family).getSelectionModel().getSelectedIndex());
+                assertEquals(
+                        viewerCount(family),
+                        previewBox(tabs, family).getChildren().size());
                 assertPreview(tabs, family, family == activeFamily ? 1 : 0);
             }
             assertEquals(4, viewers.size());
@@ -226,12 +231,9 @@ class StyleSelectDialogViewTest {
     void familyWithoutASelectionDoesNotCreatePreviewViewers(int emptyFamily) {
         JavaFxExtension.invokeAndWait(() -> {
             switch (emptyFamily) {
-                case 0 ->
-                        cslDiscovery.when(CSLStyleLoader::getStyles).thenReturn(List.of());
-                case 1 ->
-                        when(jStyleLoader.getStyles()).thenReturn(List.of());
-                default ->
-                        when(bstStyleLoader.getStyles()).thenReturn(List.of());
+                case 0 -> cslDiscovery.when(CSLStyleLoader::getStyles).thenReturn(List.of());
+                case 1 -> when(jStyleLoader.getStyles()).thenReturn(List.of());
+                default -> when(bstStyleLoader.getStyles()).thenReturn(List.of());
             }
             StyleSelectDialogView dialog = dialog((emptyFamily + 1) % 3, 0);
             TabPane tabs = tabs(dialog);
@@ -243,9 +245,14 @@ class StyleSelectDialogViewTest {
 
     private StyleSelectDialogView dialog(int family, int row) {
         when(openOfficePreferences.getCurrentStyle()).thenReturn(style(family, row));
-        return new StyleSelectDialogView(cslStyleLoader, jStyleLoader, bstStyleLoader, journalAbbreviationRepository,
+        return new StyleSelectDialogView(
+                cslStyleLoader,
+                jStyleLoader,
+                bstStyleLoader,
+                journalAbbreviationRepository,
                 (dialogService, preferences, taskExecutor, nativeDesktop) -> {
-                    PreviewViewer viewer = spy(new PreviewViewer(dialogService, preferences, taskExecutor, nativeDesktop));
+                    PreviewViewer viewer =
+                            spy(new PreviewViewer(dialogService, preferences, taskExecutor, nativeDesktop));
                     doNothing().when(viewer).setDatabaseContext(any());
                     doNothing().when(viewer).setEntry(any());
                     doNothing().when(viewer).setLayout(any());
@@ -256,12 +263,9 @@ class StyleSelectDialogViewTest {
 
     private OOStyle style(int family, int row) {
         return switch (family) {
-            case 0 ->
-                    cslStyles.get(row);
-            case 1 ->
-                    jStyles.get(row);
-            default ->
-                    bstStyles.get(row);
+            case 0 -> cslStyles.get(row);
+            case 1 -> jStyles.get(row);
+            default -> bstStyles.get(row);
         };
     }
 
@@ -270,11 +274,13 @@ class StyleSelectDialogViewTest {
     }
 
     private TableView<?> table(TabPane tabs, int family) {
-        return JavaFxExtension.lookup((Parent) tabs.getTabs().get(family).getContent(), TABLE_IDS.get(family), TableView.class);
+        return JavaFxExtension.lookup(
+                (Parent) tabs.getTabs().get(family).getContent(), TABLE_IDS.get(family), TableView.class);
     }
 
     private VBox previewBox(TabPane tabs, int family) {
-        return JavaFxExtension.lookup((Parent) tabs.getTabs().get(family).getContent(), PREVIEW_IDS.get(family), VBox.class);
+        return JavaFxExtension.lookup(
+                (Parent) tabs.getTabs().get(family).getContent(), PREVIEW_IDS.get(family), VBox.class);
     }
 
     private int viewerCount(int family) {
@@ -291,19 +297,22 @@ class StyleSelectDialogViewTest {
     }
 
     private void assertPreview(TabPane tabs, int family, int row) {
-        List<PreviewViewer> previews = previewBox(tabs, family).getChildren().stream().map(PreviewViewer.class::cast).toList();
+        List<PreviewViewer> previews = previewBox(tabs, family).getChildren().stream()
+                .map(PreviewViewer.class::cast)
+                .toList();
         assertEquals(viewerCount(family), previews.size());
         for (int index = 0; index < previews.size(); index++) {
             ArgumentCaptor<PreviewLayout> layout = ArgumentCaptor.forClass(PreviewLayout.class);
             verify(previews.get(index), atLeastOnce()).setLayout(layout.capture());
             PreviewLayout latest = layout.getAllValues().getLast();
             switch (family) {
-                case 0 ->
-                        assertEquals(cslStyles.get(row), ((CitationStylePreviewLayout) latest).citationStyle());
+                case 0 -> assertEquals(cslStyles.get(row), ((CitationStylePreviewLayout) latest).citationStyle());
                 case 1 ->
-                        assertEquals((index == 0 ? "article-" : "book-") + jStyles.get(row).getName(), latest.getText());
-                default ->
-                        assertEquals(bstLayouts.get(row), latest);
+                    assertEquals(
+                            (index == 0 ? "article-" : "book-")
+                                    + jStyles.get(row).getName(),
+                            latest.getText());
+                default -> assertEquals(bstLayouts.get(row), latest);
             }
         }
     }

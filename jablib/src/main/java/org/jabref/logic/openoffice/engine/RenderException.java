@@ -1,7 +1,6 @@
 package org.jabref.logic.openoffice.engine;
 
 import java.util.Optional;
-
 import org.jspecify.annotations.NullMarked;
 
 /// A rendering failure that must be handled before any document text is changed.

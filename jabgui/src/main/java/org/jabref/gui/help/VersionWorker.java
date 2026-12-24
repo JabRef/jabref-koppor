@@ -4,7 +4,6 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
-
 import org.jabref.gui.DialogService;
 import org.jabref.gui.desktop.os.NativeDesktop;
 import org.jabref.gui.preferences.GuiPreferences;
@@ -13,7 +12,6 @@ import org.jabref.logic.l10n.Localization;
 import org.jabref.logic.util.BackgroundTask;
 import org.jabref.logic.util.TaskExecutor;
 import org.jabref.logic.util.Version;
-
 import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -22,7 +20,8 @@ import org.slf4j.LoggerFactory;
 /// offering him multiple options to proceed (see changelog, go to the download page, ignore this version, and remind
 /// later).
 ///
-/// If the version check is executed manually and this is the latest version, it will also display a dialog to inform the
+/// If the version check is executed manually and this is the latest version, it will also display a dialog to inform
+/// the
 /// user.
 public class VersionWorker {
 
@@ -36,11 +35,12 @@ public class VersionWorker {
     private final InternalPreferences internalPreferences;
     private final NativeDesktop nativeDesktop;
 
-    public VersionWorker(@NonNull Version installedVersion,
-                         @NonNull DialogService dialogService,
-                         @NonNull TaskExecutor taskExecutor,
-                         @NonNull GuiPreferences preferences,
-                         @NonNull NativeDesktop nativeDesktop) {
+    public VersionWorker(
+            @NonNull Version installedVersion,
+            @NonNull DialogService dialogService,
+            @NonNull TaskExecutor taskExecutor,
+            @NonNull GuiPreferences preferences,
+            @NonNull NativeDesktop nativeDesktop) {
         this.installedVersion = installedVersion;
         this.dialogService = dialogService;
         this.taskExecutor = taskExecutor;
@@ -57,16 +57,16 @@ public class VersionWorker {
 
     public void checkForNewVersionAsync() {
         BackgroundTask.wrap(this::getNewVersion)
-                      .onSuccess(version -> showUpdateInfo(version, true))
-                      .onFailure(exception -> showConnectionError(exception, true))
-                      .executeWith(taskExecutor);
+                .onSuccess(version -> showUpdateInfo(version, true))
+                .onFailure(exception -> showConnectionError(exception, true))
+                .executeWith(taskExecutor);
     }
 
     public void checkForNewVersionDelayed() {
         BackgroundTask.wrap(this::getNewVersion)
-                      .onSuccess(version -> showUpdateInfo(version, false))
-                      .onFailure(exception -> showConnectionError(exception, false))
-                      .scheduleWith(taskExecutor, 30, TimeUnit.SECONDS);
+                .onSuccess(version -> showUpdateInfo(version, false))
+                .onFailure(exception -> showConnectionError(exception, false))
+                .scheduleWith(taskExecutor, 30, TimeUnit.SECONDS);
     }
 
     /// Prints the connection problem to the status bar and shows a dialog if it was executed manually
@@ -74,7 +74,8 @@ public class VersionWorker {
         if (manualExecution) {
             String couldNotConnect = Localization.lang("Could not connect to the update server.");
             String tryLater = Localization.lang("Please try again later and/or check your network connection.");
-            dialogService.showErrorDialogAndWait(Localization.lang("Error"), couldNotConnect + "\n" + tryLater, exception);
+            dialogService.showErrorDialogAndWait(
+                    Localization.lang("Error"), couldNotConnect + "\n" + tryLater, exception);
         }
         LOGGER.debug("Could not connect to the update server.", exception);
     }
@@ -83,15 +84,17 @@ public class VersionWorker {
     /// Shows a "New Version" Dialog to the user if there is.
     private void showUpdateInfo(Optional<Version> newerVersion, boolean manualExecution) {
         // no new version could be found, only respect the ignored version on automated version checks
-        if (newerVersion.isEmpty() || (newerVersion.get().equals(internalPreferences.getIgnoredVersion()) && !manualExecution)) {
+        if (newerVersion.isEmpty()
+                || (newerVersion.get().equals(internalPreferences.getIgnoredVersion()) && !manualExecution)) {
             if (manualExecution) {
                 dialogService.notify(Localization.lang("JabRef is up-to-date."));
             }
         } else {
             // notify the user about a newer version
-            if (dialogService.showCustomDialogAndWait(
-                                     new NewVersionDialog(installedVersion, newerVersion.get(), dialogService, nativeDesktop))
-                             .orElse(true)) {
+            if (dialogService
+                    .showCustomDialogAndWait(
+                            new NewVersionDialog(installedVersion, newerVersion.get(), dialogService, nativeDesktop))
+                    .orElse(true)) {
                 internalPreferences.setIgnoredVersion(newerVersion.get());
             }
         }

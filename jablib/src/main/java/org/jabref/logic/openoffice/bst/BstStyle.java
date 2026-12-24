@@ -5,11 +5,9 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-
+import org.antlr.v4.runtime.misc.ParseCancellationException;
 import org.jabref.logic.bst.BstVM;
 import org.jabref.logic.openoffice.style.OOStyle;
-
-import org.antlr.v4.runtime.misc.ParseCancellationException;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
@@ -38,11 +36,14 @@ public final class BstStyle implements OOStyle {
     private final BstVM bstVM;
     private final boolean hasSortCommand;
 
-    private BstStyle(@Nullable String resourcePath, @Nullable Path filePath, boolean internal, String source, BstVM bstVM) {
+    private BstStyle(
+            @Nullable String resourcePath, @Nullable Path filePath, boolean internal, String source, BstVM bstVM) {
         this.internal = internal;
         this.resourcePath = resourcePath;
         this.filePath = filePath;
-        String filename = internal ? Path.of(resourcePath).getFileName().toString() : filePath.getFileName().toString();
+        String filename = internal
+                ? Path.of(resourcePath).getFileName().toString()
+                : filePath.getFileName().toString();
         this.name = stripBstExtension(filename);
         this.source = source;
         this.bstVM = bstVM;
@@ -99,7 +100,8 @@ public final class BstStyle implements OOStyle {
 
     /// For external styles returns the absolute filesystem path.
     /// For internal styles returns the classpath resource path (starts with `/resource/openoffice/`).
-    /// This value is persisted by [org.jabref.logic.preferences.JabRefCliPreferences] and used to reconstruct the style on startup.
+    /// This value is persisted by [org.jabref.logic.preferences.JabRefCliPreferences] and used to reconstruct the style
+    /// on startup.
     @Override
     public String getPath() {
         if (filePath != null) {

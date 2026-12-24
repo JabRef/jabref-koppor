@@ -3,11 +3,9 @@ package org.jabref.gui.welcome.components;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.Reader;
-
 import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
 import javafx.scene.layout.VBox;
-
 import org.jabref.gui.DialogService;
 import org.jabref.gui.LibraryTab;
 import org.jabref.gui.LibraryTabContainer;
@@ -29,7 +27,6 @@ import org.jabref.logic.util.TaskExecutor;
 import org.jabref.model.database.BibDatabaseContext;
 import org.jabref.model.entry.BibEntryTypesManager;
 import org.jabref.model.util.FileUpdateMonitor;
-
 import org.jspecify.annotations.NullMarked;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -50,17 +47,18 @@ public class StartSection extends VBox {
     private final GitHandlerRegistry gitHandlerRegistry;
     private final NativeDesktop nativeDesktop;
 
-    public StartSection(LibraryTabContainer tabContainer,
-                        GuiPreferences preferences,
-                        AiService aiService,
-                        DialogService dialogService,
-                        StateManager stateManager,
-                        FileUpdateMonitor fileUpdateMonitor,
-                        BibEntryTypesManager entryTypesManager,
-                        ClipBoardManager clipBoardManager,
-                        TaskExecutor taskExecutor,
-                        GitHandlerRegistry gitHandlerRegistry,
-                        NativeDesktop nativeDesktop) {
+    public StartSection(
+            LibraryTabContainer tabContainer,
+            GuiPreferences preferences,
+            AiService aiService,
+            DialogService dialogService,
+            StateManager stateManager,
+            FileUpdateMonitor fileUpdateMonitor,
+            BibEntryTypesManager entryTypesManager,
+            ClipBoardManager clipBoardManager,
+            TaskExecutor taskExecutor,
+            GitHandlerRegistry gitHandlerRegistry,
+            NativeDesktop nativeDesktop) {
         this.tabContainer = tabContainer;
         this.preferences = preferences;
         this.aiService = aiService;
@@ -81,18 +79,30 @@ public class StartSection extends VBox {
     }
 
     private VBox createContent() {
-        Hyperlink newLibraryLink = createActionLink(Localization.lang("New empty library"),
+        Hyperlink newLibraryLink = createActionLink(
+                Localization.lang("New empty library"),
                 () -> new NewDatabaseAction(tabContainer, preferences).execute());
 
-        Hyperlink openLibraryLink = createActionLink(Localization.lang("Open library..."),
-                () -> new OpenDatabaseAction(tabContainer, preferences, aiService, dialogService,
-                        stateManager, fileUpdateMonitor, entryTypesManager, clipBoardManager,
-                        taskExecutor, gitHandlerRegistry, nativeDesktop).execute());
+        Hyperlink openLibraryLink = createActionLink(
+                Localization.lang("Open library..."),
+                () -> new OpenDatabaseAction(
+                                tabContainer,
+                                preferences,
+                                aiService,
+                                dialogService,
+                                stateManager,
+                                fileUpdateMonitor,
+                                entryTypesManager,
+                                clipBoardManager,
+                                taskExecutor,
+                                gitHandlerRegistry,
+                                nativeDesktop)
+                        .execute());
 
-        Hyperlink openExampleLibraryLink = createActionLink(Localization.lang("New example library"),
-                this::openExampleLibrary);
-        Hyperlink importIntoNewLibraryLink = createActionLink(Localization.lang("Import into new library..."),
-                this::importIntoNewLibrary);
+        Hyperlink openExampleLibraryLink =
+                createActionLink(Localization.lang("New example library"), this::openExampleLibrary);
+        Hyperlink importIntoNewLibraryLink =
+                createActionLink(Localization.lang("Import into new library..."), this::importIntoNewLibrary);
 
         VBox content = new VBox(newLibraryLink, openExampleLibraryLink, openLibraryLink, importIntoNewLibraryLink);
         content.getStyleClass().addAll("align-top-left", "spacing-8");
@@ -107,7 +117,15 @@ public class StartSection extends VBox {
     }
 
     private void importIntoNewLibrary() {
-        new ImportCommand(tabContainer, ImportCommand.ImportMethod.AS_NEW, preferences, stateManager, fileUpdateMonitor, taskExecutor, dialogService).execute();
+        new ImportCommand(
+                        tabContainer,
+                        ImportCommand.ImportMethod.AS_NEW,
+                        preferences,
+                        stateManager,
+                        fileUpdateMonitor,
+                        taskExecutor,
+                        dialogService)
+                .execute();
     }
 
     private void openExampleLibrary() {
@@ -120,8 +138,17 @@ public class StartSection extends VBox {
             BibtexParser bibtexParser = new BibtexParser(preferences.getImportFormatPreferences(), fileUpdateMonitor);
             ParserResult result = bibtexParser.parse(reader);
             BibDatabaseContext databaseContext = result.getDatabaseContext();
-            LibraryTab libraryTab = LibraryTab.createLibraryTab(databaseContext, tabContainer, dialogService, aiService,
-                    preferences, stateManager, fileUpdateMonitor, entryTypesManager, clipBoardManager, taskExecutor,
+            LibraryTab libraryTab = LibraryTab.createLibraryTab(
+                    databaseContext,
+                    tabContainer,
+                    dialogService,
+                    aiService,
+                    preferences,
+                    stateManager,
+                    fileUpdateMonitor,
+                    entryTypesManager,
+                    clipBoardManager,
+                    taskExecutor,
                     gitHandlerRegistry);
             tabContainer.addTab(libraryTab, true);
         } catch (IOException e) {

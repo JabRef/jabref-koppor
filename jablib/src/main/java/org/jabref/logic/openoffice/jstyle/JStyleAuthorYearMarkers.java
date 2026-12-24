@@ -5,7 +5,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-
 import org.jabref.model.openoffice.ootext.OOText;
 import org.jabref.model.openoffice.style.Citation;
 import org.jabref.model.openoffice.style.CitationGroup;
@@ -15,14 +14,12 @@ import org.jabref.model.openoffice.style.CitedReference;
 import org.jabref.model.openoffice.style.CitedReferences;
 import org.jabref.model.openoffice.style.NonUniqueCitationMarker;
 import org.jabref.model.openoffice.util.OOListUtil;
-
 import org.jspecify.annotations.NullMarked;
 
 @NullMarked
 class JStyleAuthorYearMarkers {
 
-    private JStyleAuthorYearMarkers() {
-    }
+    private JStyleAuthorYearMarkers() {}
 
     /// Fills `sortedCitedReferences//normalizedCitationMarker`
     private static void createNormalizedCitationMarkers(CitedReferences sortedCitedReferences, JStyle style) {
@@ -53,10 +50,12 @@ class JStyleAuthorYearMarkers {
         //
         Map<String, List<String>> normalizedCitationMarkerToClashingKeys = new HashMap<>();
         for (CitedReference citedReference : sortedCitedReferences.values()) {
-            String normalizedCitationMarker = OOText.toString(citedReference.getNormalizedCitationMarker().get());
+            String normalizedCitationMarker =
+                    OOText.toString(citedReference.getNormalizedCitationMarker().get());
             String citationKey = citedReference.citationKey;
 
-            List<String> clashingKeys = normalizedCitationMarkerToClashingKeys.putIfAbsent(normalizedCitationMarker, new ArrayList<>(1));
+            List<String> clashingKeys =
+                    normalizedCitationMarkerToClashingKeys.putIfAbsent(normalizedCitationMarker, new ArrayList<>(1));
             if (clashingKeys == null) {
                 clashingKeys = normalizedCitationMarkerToClashingKeys.get(normalizedCitationMarker);
             }
@@ -119,9 +118,7 @@ class JStyleAuthorYearMarkers {
 
             List<Citation> citations = group.getCitationsInLocalOrder();
             List<CitationMarkerEntry> citationMarkerEntries = OOListUtil.map(citations, citation -> citation);
-            OOText citMarker = style.createCitationMarker(citationMarkerEntries,
-                    group.citationType,
-                    strictlyUnique);
+            OOText citMarker = style.createCitationMarker(citationMarkerEntries, group.citationType, strictlyUnique);
             group.setCitationMarker(Optional.of(citMarker));
         }
     }

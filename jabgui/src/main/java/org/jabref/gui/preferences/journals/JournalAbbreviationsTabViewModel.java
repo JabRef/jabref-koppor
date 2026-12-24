@@ -8,7 +8,6 @@ import java.util.Map;
 import java.util.SequencedMap;
 import java.util.Set;
 import java.util.stream.Collectors;
-
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleIntegerProperty;
 import javafx.beans.property.SimpleListProperty;
@@ -16,7 +15,6 @@ import javafx.beans.property.SimpleObjectProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ListChangeListener;
 import javafx.stage.Window;
-
 import org.jabref.gui.DialogService;
 import org.jabref.gui.preferences.PreferenceTabViewModel;
 import org.jabref.gui.util.FileDialogConfiguration;
@@ -28,7 +26,6 @@ import org.jabref.logic.l10n.Localization;
 import org.jabref.logic.util.BackgroundTask;
 import org.jabref.logic.util.StandardFileType;
 import org.jabref.logic.util.TaskExecutor;
-
 import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -39,8 +36,10 @@ public class JournalAbbreviationsTabViewModel implements PreferenceTabViewModel 
 
     private final Logger LOGGER = LoggerFactory.getLogger(JournalAbbreviationsTabViewModel.class);
 
-    private final SimpleListProperty<AbbreviationsFileViewModel> journalFiles = new SimpleListProperty<>(FXCollections.observableArrayList());
-    private final SimpleListProperty<AbbreviationViewModel> abbreviations = new SimpleListProperty<>(FXCollections.observableArrayList());
+    private final SimpleListProperty<AbbreviationsFileViewModel> journalFiles =
+            new SimpleListProperty<>(FXCollections.observableArrayList());
+    private final SimpleListProperty<AbbreviationViewModel> abbreviations =
+            new SimpleListProperty<>(FXCollections.observableArrayList());
     private final SimpleIntegerProperty abbreviationsCount = new SimpleIntegerProperty();
 
     private final SimpleObjectProperty<AbbreviationsFileViewModel> currentFile = new SimpleObjectProperty<>();
@@ -61,10 +60,11 @@ public class JournalAbbreviationsTabViewModel implements PreferenceTabViewModel 
     private boolean shouldWriteLists;
     private long editRevision;
 
-    public JournalAbbreviationsTabViewModel(AbbreviationPreferences abbreviationsPreferences,
-                                            @NonNull DialogService dialogService,
-                                            @NonNull TaskExecutor taskExecutor,
-                                            @NonNull JournalAbbreviationRepository journalAbbreviationRepository) {
+    public JournalAbbreviationsTabViewModel(
+            AbbreviationPreferences abbreviationsPreferences,
+            @NonNull DialogService dialogService,
+            @NonNull TaskExecutor taskExecutor,
+            @NonNull JournalAbbreviationRepository journalAbbreviationRepository) {
         this.dialogService = dialogService;
         this.taskExecutor = taskExecutor;
         this.journalAbbreviationRepository = journalAbbreviationRepository;
@@ -73,7 +73,8 @@ public class JournalAbbreviationsTabViewModel implements PreferenceTabViewModel 
         abbreviationsCount.bind(abbreviations.sizeProperty());
         currentAbbreviation.addListener((_, _, newValue) -> {
             boolean isAbbreviation = (newValue != null) && !newValue.isPseudoAbbreviation();
-            boolean isEditableFile = (currentFile.get() != null) && !currentFile.get().isBuiltInListProperty().get();
+            boolean isEditableFile = (currentFile.get() != null)
+                    && !currentFile.get().isBuiltInListProperty().get();
             isEditableAndRemovable.set(isEditableFile);
             isAbbreviationEditableAndRemovable.set(isAbbreviation && isEditableFile);
         });
@@ -101,7 +102,11 @@ public class JournalAbbreviationsTabViewModel implements PreferenceTabViewModel 
         journalFiles.addListener((ListChangeListener<AbbreviationsFileViewModel>) lcl -> {
             if (lcl.next()) {
                 if (!lcl.wasReplaced()) {
-                    if (lcl.wasAdded() && !lcl.getAddedSubList().getFirst().isBuiltInListProperty().get()) {
+                    if (lcl.wasAdded()
+                            && !lcl.getAddedSubList()
+                                    .getFirst()
+                                    .isBuiltInListProperty()
+                                    .get()) {
                         currentFile.set(lcl.getAddedSubList().getFirst());
                     }
                 }
@@ -112,8 +117,8 @@ public class JournalAbbreviationsTabViewModel implements PreferenceTabViewModel 
     @Override
     public void setValues() {
         journalFiles.stream()
-                    .filter(file -> file.isBuiltInListProperty().get())
-                    .forEach(file -> file.enabledProperty().unbindBidirectional(useBuiltInJournalList));
+                .filter(file -> file.isBuiltInListProperty().get())
+                .forEach(file -> file.enabledProperty().unbindBidirectional(useBuiltInJournalList));
         journalFiles.clear();
 
         createFileObjects();
@@ -127,16 +132,17 @@ public class JournalAbbreviationsTabViewModel implements PreferenceTabViewModel 
     /// Read all saved file paths and read their abbreviations.
     public void createFileObjects() {
         abbreviationsPreferences.getExternalJournalLists().stream()
-                                .map(Path::of)
-                                .map(path -> path.toAbsolutePath().normalize())
-                                .distinct()
-                                .forEach(this::openFile);
+                .map(Path::of)
+                .map(path -> path.toAbsolutePath().normalize())
+                .distinct()
+                .forEach(this::openFile);
         Set<Path> disabledPaths = abbreviationsPreferences.getDisabledExternalJournalLists().stream()
-                                                          .map(Path::of)
-                                                          .map(path -> path.toAbsolutePath().normalize())
-                                                          .collect(Collectors.toSet());
-        journalFiles.forEach(file -> file.getAbsolutePath().ifPresent(path ->
-                file.enabledProperty().set(!disabledPaths.contains(path.toAbsolutePath().normalize()))));
+                .map(Path::of)
+                .map(path -> path.toAbsolutePath().normalize())
+                .collect(Collectors.toSet());
+        journalFiles.forEach(file -> file.getAbsolutePath()
+                .ifPresent(path -> file.enabledProperty()
+                        .set(!disabledPaths.contains(path.toAbsolutePath().normalize()))));
     }
 
     /// This will set the `currentFile` property to the [AbbreviationsFileViewModel] object that was added to
@@ -150,14 +156,14 @@ public class JournalAbbreviationsTabViewModel implements PreferenceTabViewModel 
 
     /// This will load the built in abbreviation files and add it to the list of journal abbreviation files.
     public void addBuiltInList() {
-        BackgroundTask
-                .wrap(() -> JournalAbbreviationLoader.loadBuiltInRepository().getAllLoaded().stream()
-                                                     .map(AbbreviationViewModel::new)
-                                                     .toList())
+        BackgroundTask.wrap(() -> JournalAbbreviationLoader.loadBuiltInRepository().getAllLoaded().stream()
+                        .map(AbbreviationViewModel::new)
+                        .toList())
                 .onRunning(() -> isLoading.setValue(true))
                 .onSuccess(builtInViewModels -> {
                     isLoading.setValue(false);
-                    AbbreviationsFileViewModel builtInList = new AbbreviationsFileViewModel(builtInViewModels, Localization.lang("JabRef built in list"));
+                    AbbreviationsFileViewModel builtInList = new AbbreviationsFileViewModel(
+                            builtInViewModels, Localization.lang("JabRef built in list"));
                     builtInList.enabledProperty().bindBidirectional(useBuiltInJournalList);
                     journalFiles.add(builtInList);
                     selectLastJournalFile();
@@ -186,18 +192,20 @@ public class JournalAbbreviationsTabViewModel implements PreferenceTabViewModel 
     private void openFile(Path filePath) {
         Path absolutePath = filePath.toAbsolutePath().normalize();
         if (journalFiles.stream()
-                        .flatMap(file -> file.getAbsolutePath().stream())
-                        .map(path -> path.toAbsolutePath().normalize())
-                        .anyMatch(absolutePath::equals)) {
-            dialogService.showErrorDialogAndWait(Localization.lang("Duplicated Journal File"),
+                .flatMap(file -> file.getAbsolutePath().stream())
+                .map(path -> path.toAbsolutePath().normalize())
+                .anyMatch(absolutePath::equals)) {
+            dialogService.showErrorDialogAndWait(
+                    Localization.lang("Duplicated Journal File"),
                     Localization.lang("Journal file %s already added", filePath.toString()));
             return;
         }
         AbbreviationsFileViewModel abbreviationsFile = new AbbreviationsFileViewModel(absolutePath);
         var pending = journalAbbreviationRepository.getPendingJournalList(absolutePath);
         if (pending.isPresent()) {
-            pending.orElseThrow().stream().map(AbbreviationViewModel::new)
-                   .forEach(abbreviationsFile.abbreviationsProperty()::add);
+            pending.orElseThrow().stream()
+                    .map(AbbreviationViewModel::new)
+                    .forEach(abbreviationsFile.abbreviationsProperty()::add);
         } else if (abbreviationsFile.exists()) {
             try {
                 abbreviationsFile.readAbbreviations();
@@ -237,8 +245,11 @@ public class JournalAbbreviationsTabViewModel implements PreferenceTabViewModel 
     public void addAbbreviation(Abbreviation abbreviationObject) {
         AbbreviationViewModel abbreviationViewModel = new AbbreviationViewModel(abbreviationObject);
         if (abbreviations.contains(abbreviationViewModel)) {
-            dialogService.showErrorDialogAndWait(Localization.lang("Duplicated Journal Abbreviation"),
-                    Localization.lang("Abbreviation '%0' for journal '%1' already defined.", abbreviationObject.getAbbreviation(), abbreviationObject.getName()));
+            dialogService.showErrorDialogAndWait(
+                    Localization.lang("Duplicated Journal Abbreviation"),
+                    Localization.lang(
+                            "Abbreviation '%0' for journal '%1' already defined.",
+                            abbreviationObject.getAbbreviation(), abbreviationObject.getName()));
         } else {
             abbreviations.add(abbreviationViewModel);
             currentAbbreviation.set(abbreviationViewModel);
@@ -262,8 +273,11 @@ public class JournalAbbreviationsTabViewModel implements PreferenceTabViewModel 
                 if (abbViewModel.equals(currentAbbreviation.get())) {
                     setCurrentAbbreviationNameAndAbbreviationIfValid(abbreviationObject);
                 } else {
-                    dialogService.showErrorDialogAndWait(Localization.lang("Duplicated Journal Abbreviation"),
-                            Localization.lang("Abbreviation '%0' for journal '%1' already defined.", abbreviationObject.getAbbreviation(), abbreviationObject.getName()));
+                    dialogService.showErrorDialogAndWait(
+                            Localization.lang("Duplicated Journal Abbreviation"),
+                            Localization.lang(
+                                    "Abbreviation '%0' for journal '%1' already defined.",
+                                    abbreviationObject.getAbbreviation(), abbreviationObject.getName()));
                 }
             } else {
                 setCurrentAbbreviationNameAndAbbreviationIfValid(abbreviationObject);
@@ -334,34 +348,48 @@ public class JournalAbbreviationsTabViewModel implements PreferenceTabViewModel 
         });
     }
 
-    /// This method first saves all external files to its internal list, then writes all abbreviations to their files and
+    /// This method first saves all external files to its internal list, then writes all abbreviations to their files
+    /// and
     /// finally updates the abbreviations auto complete.
     @Override
     public void storeSettings() {
         // [impl->req~journals.disable-built-in~1]
         SequencedMap<Path, AbbreviationsFileViewModel> externalFiles = new LinkedHashMap<>();
         journalFiles.stream()
-                    .filter(file -> !file.isBuiltInListProperty().get())
-                    .forEach(file -> file.getAbsolutePath().ifPresent(path ->
-                            externalFiles.putIfAbsent(path.toAbsolutePath().normalize(), file)));
+                .filter(file -> !file.isBuiltInListProperty().get())
+                .forEach(file -> file.getAbsolutePath()
+                        .ifPresent(path ->
+                                externalFiles.putIfAbsent(path.toAbsolutePath().normalize(), file)));
         Map<Path, List<Abbreviation>> filesToWrite = snapshotFilesToWrite(externalFiles);
-        abbreviationsPreferences.setExternalJournalLists(externalFiles.keySet().stream().map(Path::toString).toList());
+        abbreviationsPreferences.setExternalJournalLists(
+                externalFiles.keySet().stream().map(Path::toString).toList());
         // [impl->req~journals.disable-external~1]
         abbreviationsPreferences.setDisabledExternalJournalLists(externalFiles.entrySet().stream()
-                                                                              .filter(entry -> !entry.getValue().enabledProperty().get())
-                                                                              .map(entry -> entry.getKey().toString())
-                                                                              .toList());
+                .filter(entry -> !entry.getValue().enabledProperty().get())
+                .map(entry -> entry.getKey().toString())
+                .toList());
         abbreviationsPreferences.setUseFJournalField(useFJournal.get());
         abbreviationsPreferences.setUseBuiltInJournalList(useBuiltInJournalList.get());
         long savedRevision = editRevision;
-        journalAbbreviationRepository.saveJournalLists(filesToWrite, abbreviationsPreferences, taskExecutor,
+        journalAbbreviationRepository.saveJournalLists(
+                filesToWrite,
+                abbreviationsPreferences,
+                taskExecutor,
                 () -> {
                     if (savedRevision == editRevision) {
                         shouldWriteLists = false;
                     }
-                }, failedPaths -> dialogService.showErrorDialogAndWait(Localization.lang("Journal abbreviations"),
-                        Localization.lang("Could not save the following journal abbreviation lists:\n%0\n\nUnsaved changes will be lost when JabRef closes.",
-                                failedPaths.stream().map(Path::toString).sorted().collect(Collectors.joining("\n")))));
+                },
+                failedPaths -> dialogService.showErrorDialogAndWait(
+                        Localization.lang("Journal abbreviations"),
+                        Localization.lang(
+                                "Could not save the following journal abbreviation lists:\n"
+                                        + "%0\n\n"
+                                        + "Unsaved changes will be lost when JabRef closes.",
+                                failedPaths.stream()
+                                        .map(Path::toString)
+                                        .sorted()
+                                        .collect(Collectors.joining("\n")))));
     }
 
     /// Captures external list contents before background saving so later UI edits cannot change the pending write.
@@ -371,15 +399,15 @@ public class JournalAbbreviationsTabViewModel implements PreferenceTabViewModel 
         }
 
         return externalFiles.entrySet().stream()
-                            .collect(Collectors.toMap(Map.Entry::getKey, entry -> snapshotAbbreviations(entry.getValue())));
+                .collect(Collectors.toMap(Map.Entry::getKey, entry -> snapshotAbbreviations(entry.getValue())));
     }
 
     /// Copies abbreviation values from their view models, excluding placeholder rows that must not be saved.
     private List<Abbreviation> snapshotAbbreviations(AbbreviationsFileViewModel file) {
         return file.abbreviationsProperty().stream()
-                   .filter(abbreviation -> !abbreviation.isPseudoAbbreviation())
-                   .map(AbbreviationViewModel::getAbbreviationObject)
-                   .toList();
+                .filter(abbreviation -> !abbreviation.isPseudoAbbreviation())
+                .map(AbbreviationViewModel::getAbbreviationObject)
+                .toList();
     }
 
     public SimpleBooleanProperty isLoadingProperty() {

@@ -1,10 +1,21 @@
 package org.jabref.gui.frame;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import com.airhacks.afterburner.injection.Injector;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
-
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.collections.FXCollections;
 import javafx.event.Event;
@@ -19,7 +30,6 @@ import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.stage.Stage;
-
 import org.jabref.gui.DialogService;
 import org.jabref.gui.LibraryTab;
 import org.jabref.gui.LibraryTabContainer;
@@ -47,25 +57,12 @@ import org.jabref.model.ai.identifiers.FullBibEntry;
 import org.jabref.model.database.BibDatabaseContext;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.LinkedFile;
-
-import com.airhacks.afterburner.injection.Injector;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.parallel.ResourceLock;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.doReturn;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.spy;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 @ExtendWith(JavaFxExtension.class)
 @NullMarked
@@ -160,7 +157,9 @@ class JabRefFrameTest {
 
         assertEquals(Optional.empty(), SharedDatabaseUIManager.reserveTab(container, properties, retryTab));
         assertEquals(Optional.of(retryTab), SharedDatabaseUIManager.findOpenTab(container, properties));
-        assertEquals(Optional.of(retryTab), SharedDatabaseUIManager.reserveTab(container, properties, mock(LibraryTab.class)));
+        assertEquals(
+                Optional.of(retryTab),
+                SharedDatabaseUIManager.reserveTab(container, properties, mock(LibraryTab.class)));
     }
 
     // [utest->req~ai.chat.find.unavailable~1]
@@ -170,8 +169,10 @@ class JabRefFrameTest {
         StackPane root = new StackPane(target);
         List<String> handledBy = new ArrayList<>();
         target.addEventHandler(KeyEvent.KEY_PRESSED, _ -> handledBy.add("local"));
-        root.addEventFilter(KeyEvent.KEY_PRESSED,
-                event -> JabRefFrame.handleSearchKeyBinding(event, searchKeyBindings(), () -> handledBy.add("library")));
+        root.addEventFilter(
+                KeyEvent.KEY_PRESSED,
+                event ->
+                        JabRefFrame.handleSearchKeyBinding(event, searchKeyBindings(), () -> handledBy.add("library")));
 
         Event.fireEvent(target, new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.F10, false, false, false, false));
 
@@ -193,10 +194,13 @@ class JabRefFrameTest {
             stage.setScene(new Scene(root, 700, 500));
             stage.show();
             List<String> handledBy = new ArrayList<>();
-            root.addEventFilter(KeyEvent.KEY_PRESSED,
+            root.addEventFilter(
+                    KeyEvent.KEY_PRESSED,
                     event -> JabRefFrame.handleSearchKeyBinding(event, keyBindings, () -> handledBy.add("library")));
 
-            Event.fireEvent(chat.lookup("#userMessageTextArea"), new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.F10, false, false, false, false));
+            Event.fireEvent(
+                    chat.lookup("#userMessageTextArea"),
+                    new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.F10, false, false, false, false));
 
             assertEquals(available, chat.lookup("#findBar").isVisible());
             assertEquals(available ? List.of() : List.of("library"), handledBy);
@@ -207,8 +211,10 @@ class JabRefFrameTest {
     void unrelatedShortcutDoesNotFocusLibrarySearch() {
         StackPane root = new StackPane();
         List<String> handledBy = new ArrayList<>();
-        root.addEventFilter(KeyEvent.KEY_PRESSED,
-                event -> JabRefFrame.handleSearchKeyBinding(event, searchKeyBindings(), () -> handledBy.add("library")));
+        root.addEventFilter(
+                KeyEvent.KEY_PRESSED,
+                event ->
+                        JabRefFrame.handleSearchKeyBinding(event, searchKeyBindings(), () -> handledBy.add("library")));
 
         Event.fireEvent(root, new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.F11, false, false, false, false));
 
@@ -231,7 +237,8 @@ class JabRefFrameTest {
         when(preferences.getFilePreferences()).thenReturn(mock(FilePreferences.class));
         when(preferences.getKeyBindingRepository()).thenReturn(keyBindings);
         EmbeddingModelCache embeddingModelCache = mock(EmbeddingModelCache.class);
-        when(embeddingModelCache.getOrCreate(aiPreferences.getEmbeddingModel())).thenReturn(mock(AsyncEmbeddingModel.class));
+        when(embeddingModelCache.getOrCreate(aiPreferences.getEmbeddingModel()))
+                .thenReturn(mock(AsyncEmbeddingModel.class));
         AiService aiService = mock(AiService.class);
         when(aiService.getEmbeddingModelCache()).thenReturn(embeddingModelCache);
         when(aiService.getEmbeddingModelMetadataService()).thenReturn(mock(EmbeddingModelMetadataService.class));
@@ -246,7 +253,8 @@ class JabRefFrameTest {
         AiChatView chat = new AiChatView();
         BibEntry entry = new BibEntry();
         entry.addFile(new LinkedFile("Paper", "paper.pdf", "pdf"));
-        chat.entriesProperty().set(FXCollections.observableArrayList(new FullBibEntry(new BibDatabaseContext(), entry)));
+        chat.entriesProperty()
+                .set(FXCollections.observableArrayList(new FullBibEntry(new BibDatabaseContext(), entry)));
         return chat;
     }
 
@@ -267,10 +275,12 @@ class JabRefFrameTest {
             when(keyBindings.matches(any(KeyEvent.class), eq(KeyBinding.SEARCH)))
                     .thenAnswer(invocation -> ((KeyEvent) invocation.getArgument(0)).getCode() == KeyCode.SLASH);
             List<String> handledBy = new ArrayList<>();
-            root.addEventFilter(KeyEvent.KEY_PRESSED,
+            root.addEventFilter(
+                    KeyEvent.KEY_PRESSED,
                     event -> JabRefFrame.handleSearchKeyBinding(event, keyBindings, () -> handledBy.add("library")));
 
-            Event.fireEvent(target, new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.SLASH, false, false, false, false));
+            Event.fireEvent(
+                    target, new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.SLASH, false, false, false, false));
 
             assertEquals(List.of("library"), handledBy);
             assertEquals("draft", target.getText());

@@ -3,7 +3,6 @@ package org.jabref.logic.layout.format;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-
 import org.jabref.logic.layout.LayoutFormatter;
 import org.jabref.model.entry.Author;
 import org.jabref.model.entry.AuthorList;
@@ -25,10 +24,10 @@ public class CreateBibORDFAuthors implements LayoutFormatter {
             String id = "author" + UUID.randomUUID();
             authorIds.add(id);
             result.append("<dcterms:creator><foaf:Person rdf:nodeID=\"")
-                  .append(id)
-                  .append("\" foaf:name=\"")
-                  .append(xmlChars.format(author.getGivenFamily(false)))
-                  .append("\"/></dcterms:creator>\n");
+                    .append(id)
+                    .append("\" foaf:name=\"")
+                    .append(xmlChars.format(author.getGivenFamily(false)))
+                    .append("\"/></dcterms:creator>\n");
         }
         result.append("<bibo:authorList><rdf:Seq>\n");
         for (String id : authorIds) {

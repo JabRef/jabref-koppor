@@ -1,10 +1,9 @@
 package org.jabref.logic.os;
 
+import com.google.common.annotations.VisibleForTesting;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
-
-import com.google.common.annotations.VisibleForTesting;
 import org.jspecify.annotations.NullMarked;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -21,20 +20,23 @@ public class ProcessLauncher {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(ProcessLauncher.class);
 
-    private ProcessLauncher() {
-    }
+    private ProcessLauncher() {}
 
     /// Starts a program that never gets input and whose output JabRef does not need.
     ///
     /// The program reads from and writes to the null device, so no pipe connects it to JabRef:
     /// none stays open until garbage collection, no program blocks on a full pipe,
-    /// and no program is terminated by SIGPIPE when it writes after JabRef has exited (editors, readers, terminals and browsers outlive JabRef).
+    /// and no program is terminated by SIGPIPE when it writes after JabRef has exited (editors, readers, terminals and
+    /// browsers outlive JabRef).
     /// The process is neither waited for nor closed, as [Process#close()] waits for its termination.
     public static void startDetached(ProcessBuilder processBuilder) throws IOException {
         // The program's output is discarded, so this is the only trace of a failing launch.
         // The arguments are not logged: they may carry mail contents or login URLs.
         List<String> command = processBuilder.command();
-        LOGGER.debug("Starting {} with {} argument(s)", command.isEmpty() ? "" : command.getFirst(), Math.max(0, command.size() - 1));
+        LOGGER.debug(
+                "Starting {} with {} argument(s)",
+                command.isEmpty() ? "" : command.getFirst(),
+                Math.max(0, command.size() - 1));
         processBuilder.redirectInput(ProcessBuilder.Redirect.from(NULL_DEVICE.toFile()));
         processBuilder.redirectOutput(ProcessBuilder.Redirect.DISCARD);
         processBuilder.redirectError(ProcessBuilder.Redirect.DISCARD);

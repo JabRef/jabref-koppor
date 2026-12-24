@@ -13,7 +13,6 @@ import java.util.function.IntConsumer;
 import java.util.function.ObjIntConsumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-
 import org.jspecify.annotations.NullMarked;
 
 /// Finds unescaped LaTeX special characters in bibliography text.
@@ -24,21 +23,18 @@ public final class LatexSpecialCharacters {
             + "matrix|pmatrix|bmatrix|Bmatrix|vmatrix|Vmatrix)|(?<textalignment>tabular))\\*?";
 
     // Match backslash pairs and control symbols before considering their characters as text.
-    private static final Pattern TOKEN = Pattern.compile(
-            "\\\\(?:verb\\*?+(?<delimiter>[^A-Za-z\\s])"
-                    + "|begin\\s*+\\{(?<verbatim>verbatim\\*?)\\}"
-                    + "|(?<url>(?:url|nolinkurl|href)\\s*+\\{)"
-                    + "|(?<hrefoptions>href\\s*+)(?=\\[)"
-                    + "|(?:url|nolinkurl)(?![A-Za-z])\\s*+(?<urldelimiter>[^\\s{])"
-                    + "|(?<keycommand>cite\\*?+|ref\\*?+|label)(?=\\s*+[\\[{])"
-                    + "|(?<argumentmode>text|mbox|textrm|textbf|textit|textsf|texttt|textup|emph|ensuremath)\\s*+\\{"
-                    + "|(?<environmentcommand>begin|end)\\s*+\\{(?<environment>" + SCOPED_ENVIRONMENT + ")\\}"
-                    + "|[^\\r\\n])|\\$\\$?|[%#&_{}]");
+    private static final Pattern TOKEN = Pattern.compile("\\\\(?:verb\\*?+(?<delimiter>[^A-Za-z\\s])"
+            + "|begin\\s*+\\{(?<verbatim>verbatim\\*?)\\}"
+            + "|(?<url>(?:url|nolinkurl|href)\\s*+\\{)"
+            + "|(?<hrefoptions>href\\s*+)(?=\\[)"
+            + "|(?:url|nolinkurl)(?![A-Za-z])\\s*+(?<urldelimiter>[^\\s{])"
+            + "|(?<keycommand>cite\\*?+|ref\\*?+|label)(?=\\s*+[\\[{])"
+            + "|(?<argumentmode>text|mbox|textrm|textbf|textit|textsf|texttt|textup|emph|ensuremath)\\s*+\\{"
+            + "|(?<environmentcommand>begin|end)\\s*+\\{(?<environment>" + SCOPED_ENVIRONMENT + ")\\}"
+            + "|[^\\r\\n])|\\$\\$?|[%#&_{}]");
 
-    private static final IntConsumer IGNORE = _ -> {
-    };
-    private static final ObjIntConsumer<LiteralIssue> IGNORE_LITERAL_ISSUE = (_, _) -> {
-    };
+    private static final IntConsumer IGNORE = _ -> {};
+    private static final ObjIntConsumer<LiteralIssue> IGNORE_LITERAL_ISSUE = (_, _) -> {};
 
     @NullMarked
     public enum LiteralIssue {
@@ -56,11 +52,9 @@ public final class LatexSpecialCharacters {
     }
 
     @NullMarked
-    private record Scope(String end, int openingDollar, int braceDepth, Mode mode) {
-    }
+    private record Scope(String end, int openingDollar, int braceDepth, Mode mode) {}
 
-    private LatexSpecialCharacters() {
-    }
+    private LatexSpecialCharacters() {}
 
     public static String escapePercents(String value) {
         StringBuilder escaped = new StringBuilder(value.length());
@@ -111,15 +105,16 @@ public final class LatexSpecialCharacters {
         return separated.append(value, copiedThrough, value.length()).toString();
     }
 
-    private static void scan(TokenScanner scanner, IntConsumer report, IntConsumer unclosedDollar, IntConsumer adjacentInlineMath) {
+    private static void scan(
+            TokenScanner scanner, IntConsumer report, IntConsumer unclosedDollar, IntConsumer adjacentInlineMath) {
         Matcher tokens = scanner.tokens;
         Deque<Scope> scopes = new ArrayDeque<>();
         scopes.push(new Scope("", -1, 0, Mode.TEXT));
         int braceDepth = 0;
         while (scanner.find()) {
             String token = tokens.start("environmentcommand") >= 0
-                           ? "\\" + tokens.group("environmentcommand") + "{" + tokens.group("environment") + "}"
-                           : tokens.group();
+                    ? "\\" + tokens.group("environmentcommand") + "{" + tokens.group("environment") + "}"
+                    : tokens.group();
             Scope scope = scopes.getFirst();
             if (tokens.start("argumentmode") >= 0) {
                 Mode mode = "ensuremath".equals(tokens.group("argumentmode")) ? Mode.MATH : Mode.TEXT;
@@ -148,7 +143,9 @@ public final class LatexSpecialCharacters {
                 scopes.push(new Scope("\\end" + token.substring("\\begin".length()), -1, braceDepth, mode));
             } else if (scope.mode() == Mode.TEXT || scope.mode() == Mode.TEXT_ALIGNMENT) {
                 scanTextToken(tokens, scopes, braceDepth, report);
-            } else if ("%".equals(token) || "#".equals(token) || token.startsWith("$")
+            } else if ("%".equals(token)
+                    || "#".equals(token)
+                    || token.startsWith("$")
                     || ("&".equals(token) && scope.mode() != Mode.ALIGNMENT)) {
                 report.accept(tokens.start());
             }
@@ -163,25 +160,17 @@ public final class LatexSpecialCharacters {
 
     private static void scanTextToken(Matcher tokens, Deque<Scope> scopes, int braceDepth, IntConsumer report) {
         switch (tokens.group()) {
-            case "%",
-                 "#",
-                 "_" ->
-                    report.accept(tokens.start());
+            case "%", "#", "_" -> report.accept(tokens.start());
             case "&" -> {
                 Scope scope = scopes.getFirst();
                 if (scope.mode() != Mode.TEXT_ALIGNMENT || braceDepth != scope.braceDepth()) {
                     report.accept(tokens.start());
                 }
             }
-            case "$",
-                 "$$" ->
-                    scopes.push(new Scope(tokens.group(), tokens.start(), braceDepth, Mode.MATH));
-            case "\\(" ->
-                    scopes.push(new Scope("\\)", -1, braceDepth, Mode.MATH));
-            case "\\[" ->
-                    scopes.push(new Scope("\\]", -1, braceDepth, Mode.MATH));
-            default -> {
-            }
+            case "$", "$$" -> scopes.push(new Scope(tokens.group(), tokens.start(), braceDepth, Mode.MATH));
+            case "\\(" -> scopes.push(new Scope("\\)", -1, braceDepth, Mode.MATH));
+            case "\\[" -> scopes.push(new Scope("\\]", -1, braceDepth, Mode.MATH));
+            default -> {}
         }
     }
 
@@ -273,13 +262,9 @@ public final class LatexSpecialCharacters {
             }
             for (int position = start; position < end; position++) {
                 switch (value.charAt(position)) {
-                    case '\\' ->
-                            position++;
-                    case '%',
-                         '#' ->
-                            literalReport.accept(LiteralIssue.INLINE_URL_CHARACTER, position);
-                    default -> {
-                    }
+                    case '\\' -> position++;
+                    case '%', '#' -> literalReport.accept(LiteralIssue.INLINE_URL_CHARACTER, position);
+                    default -> {}
                 }
             }
         }
@@ -293,14 +278,8 @@ public final class LatexSpecialCharacters {
                 int position = end - Character.charCount(character);
                 ends[position] = nextEnds.getOrDefault(character, 0);
                 switch (character) {
-                    case '\r',
-                         '\n',
-                         0x85,
-                         0x2028,
-                         0x2029 ->
-                            nextEnds.clear();
-                    default -> {
-                    }
+                    case '\r', '\n', 0x85, 0x2028, 0x2029 -> nextEnds.clear();
+                    default -> {}
                 }
                 nextEnds.put(character, end);
                 end = position;
@@ -311,11 +290,15 @@ public final class LatexSpecialCharacters {
         private void findKeyArgument() {
             int position = skipWhitespace(tokens.end());
             if (tokens.group("keycommand").startsWith("cite")) {
-                for (int optional = 0; optional < 2 && position < value.length() && value.charAt(position) == '['; optional++) {
+                for (int optional = 0;
+                        optional < 2 && position < value.length() && value.charAt(position) == '[';
+                        optional++) {
                     position = skipWhitespace(argumentEnd(position).orElse(value.length()));
                 }
             }
-            if (position < value.length() && value.charAt(position) == '{' && argumentEnd(position).isPresent()) {
+            if (position < value.length()
+                    && value.charAt(position) == '{'
+                    && argumentEnd(position).isPresent()) {
                 keyArguments.add(position);
             }
         }
@@ -355,13 +338,9 @@ public final class LatexSpecialCharacters {
             for (int position = start; position < value.length(); position++) {
                 char character = value.charAt(position);
                 switch (character) {
-                    case '\\' ->
-                            position++;
-                    case '{',
-                         '[' ->
-                            openings.push(position);
-                    case '}',
-                         ']' -> {
+                    case '\\' -> position++;
+                    case '{', '[' -> openings.push(position);
+                    case '}', ']' -> {
                         // A closing bracket ends optional arguments at the current brace depth.
                         // Crossing a closing brace instead leaves those arguments unterminated.
                         while (!openings.isEmpty() && value.charAt(openings.getFirst()) == '[') {
@@ -374,8 +353,7 @@ public final class LatexSpecialCharacters {
                             ends[openings.pop()] = position + 1;
                         }
                     }
-                    default -> {
-                    }
+                    default -> {}
                 }
             }
             return ends;

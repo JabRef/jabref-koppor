@@ -1,9 +1,5 @@
 package org.jabref.logic.openoffice.uno;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
-
 import com.sun.star.beans.PropertyVetoException;
 import com.sun.star.beans.UnknownPropertyException;
 import com.sun.star.beans.XPropertySet;
@@ -17,6 +13,9 @@ import com.sun.star.text.XTextDocument;
 import com.sun.star.text.XTextRange;
 import com.sun.star.text.XTextRangeCompare;
 import com.sun.star.uno.UnoRuntime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -27,8 +26,7 @@ public class UnoRedlines {
     private static final Logger LOGGER = LoggerFactory.getLogger(UnoRedlines.class);
     private static final String REDLINE_TYPE_DELETE = "Delete";
 
-    public static boolean getRecordChanges(XTextDocument doc)
-            throws WrappedTargetException {
+    public static boolean getRecordChanges(XTextDocument doc) throws WrappedTargetException {
 
         // https://wiki.openoffice.org/wiki/Documentation/DevGuide/Text/Settings
         // "Properties of com.sun.star.text.TextDocument"
@@ -42,15 +40,13 @@ public class UnoRedlines {
         }
     }
 
-    public static void setRecordChanges(XTextDocument doc, boolean recordChanges)
-            throws WrappedTargetException {
+    public static void setRecordChanges(XTextDocument doc, boolean recordChanges) throws WrappedTargetException {
 
         XPropertySet propertySet = UnoInterfaces.query(XPropertySet.class, doc).get();
 
         try {
             propertySet.setPropertyValue("RecordChanges", recordChanges);
-        } catch (UnknownPropertyException | PropertyVetoException
-                 | com.sun.star.lang.IllegalArgumentException ex) {
+        } catch (UnknownPropertyException | PropertyVetoException | com.sun.star.lang.IllegalArgumentException ex) {
             throw new IllegalStateException("Could not set 'RecordChanges'", ex);
         }
     }
@@ -70,10 +66,11 @@ public class UnoRedlines {
             return List.of();
         }
         try {
-            XEnumerationAccess access = Optional.ofNullable(supplier.orElseThrow().getRedlines())
-                                                .orElseThrow(() -> inspectionFailure("Missing Writer redline collection"));
+            XEnumerationAccess access = Optional.ofNullable(
+                            supplier.orElseThrow().getRedlines())
+                    .orElseThrow(() -> inspectionFailure("Missing Writer redline collection"));
             XEnumeration changes = Optional.ofNullable(access.createEnumeration())
-                                           .orElseThrow(() -> inspectionFailure("Cannot enumerate pending Writer changes"));
+                    .orElseThrow(() -> inspectionFailure("Cannot enumerate pending Writer changes"));
             return collectDeletedRanges(changes);
         } catch (com.sun.star.uno.RuntimeException exception) {
             throw inspectionFailure("Cannot inspect pending Writer changes", exception);
@@ -90,14 +87,14 @@ public class UnoRedlines {
                 throw inspectionFailure("Cannot read pending Writer change", exception);
             }
             XPropertySet properties = UnoInterfaces.query(XPropertySet.class, change)
-                                                   .orElseThrow(() -> inspectionFailure("Missing Writer redline properties"));
+                    .orElseThrow(() -> inspectionFailure("Missing Writer redline properties"));
             if (!REDLINE_TYPE_DELETE.equals(redlineProperty(properties, "RedlineType"))) {
                 continue;
             }
             XTextRange start = UnoInterfaces.query(XTextRange.class, redlineProperty(properties, "RedlineStart"))
-                                            .orElseThrow(() -> inspectionFailure("Missing Writer deletion start anchor"));
+                    .orElseThrow(() -> inspectionFailure("Missing Writer deletion start anchor"));
             XTextRange end = UnoInterfaces.query(XTextRange.class, redlineProperty(properties, "RedlineEnd"))
-                                          .orElseThrow(() -> inspectionFailure("Missing Writer deletion end anchor"));
+                    .orElseThrow(() -> inspectionFailure("Missing Writer deletion end anchor"));
             if (!UnoRuntime.areSame(start.getText(), end.getText())) {
                 throw inspectionFailure("Writer deletion anchors belong to different text containers");
             }
@@ -108,7 +105,8 @@ public class UnoRedlines {
         return result;
     }
 
-    public static int countDeletedRangesTouching(XTextDocument doc, List<XTextRange> ranges) throws WriterDocumentAccessException {
+    public static int countDeletedRangesTouching(XTextDocument doc, List<XTextRange> ranges)
+            throws WriterDocumentAccessException {
         int count = 0;
         for (XTextRange deletedRange : getDeletedRanges(doc)) {
             for (XTextRange range : ranges) {
@@ -116,7 +114,7 @@ public class UnoRedlines {
                     continue;
                 }
                 XTextRangeCompare compare = UnoInterfaces.query(XTextRangeCompare.class, deletedRange.getText())
-                                                         .orElseThrow(() -> inspectionFailure("Cannot compare Writer deletion anchors"));
+                        .orElseThrow(() -> inspectionFailure("Cannot compare Writer deletion anchors"));
                 boolean disjoint;
                 try {
                     disjoint = UnoTextRange.compareStartsUnsafe(compare, deletedRange, range.getEnd()) > 0

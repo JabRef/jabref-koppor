@@ -8,7 +8,8 @@
 /// live in [org.jabref.logic.openoffice.backend], UNO helpers in [org.jabref.logic.openoffice.uno], and
 /// UNO-backed range ordering in [org.jabref.logic.openoffice.rangesort].
 ///
-/// @see <a href="https://devdocs.jabref.org/code-howtos/openoffice/overview.html#identifier-generation">Writer identifier policy</a>
+/// @see <a href="https://devdocs.jabref.org/code-howtos/openoffice/overview.html#identifier-generation">Writer
+/// identifier policy</a>
 @NullMarked
 package org.jabref.logic.openoffice;
 

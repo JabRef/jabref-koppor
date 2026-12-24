@@ -1,11 +1,17 @@
 package org.jabref.gui.keyboard;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
 import java.util.Optional;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
-
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.collections.ListChangeListener;
 import javafx.event.Event;
@@ -21,9 +27,7 @@ import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.StackPane;
 import javafx.stage.Stage;
 import javafx.stage.Window;
-
 import org.jabref.gui.testutils.JavaFxExtension;
-
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
@@ -32,13 +36,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
 @NullMarked
 @ExtendWith(JavaFxExtension.class)
@@ -62,7 +59,7 @@ class TextInputKeyBindingsTest {
     }
 
     @Test
-        // [utest->req~macos.text-editing-shortcuts~1]
+    // [utest->req~macos.text-editing-shortcuts~1]
     void centerCaretScrollsCaretLineToVerticalCenter() {
         JavaFxExtension.invokeAndWait(() -> {
             String text = numberedLines(60);
@@ -79,7 +76,7 @@ class TextInputKeyBindingsTest {
     }
 
     @Test
-        // [utest->req~macos.text-editing-shortcuts~1]
+    // [utest->req~macos.text-editing-shortcuts~1]
     void centerCaretDoesNotScrollAboveTextStart() {
         JavaFxExtension.invokeAndWait(() -> {
             TextArea area = layoutTextAreaWithCaretAt(numberedLines(60), 0);
@@ -94,11 +91,12 @@ class TextInputKeyBindingsTest {
     void centerCaretUsesViewportWhenHorizontalScrollbarIsVisible() {
         JavaFxExtension.invokeAndWait(() -> {
             String text = IntStream.rangeClosed(1, 60)
-                                   .mapToObj(i -> "Line " + i + " " + "wide text ".repeat(30))
-                                   .collect(Collectors.joining("\n"));
+                    .mapToObj(i -> "Line " + i + " " + "wide text ".repeat(30))
+                    .collect(Collectors.joining("\n"));
             TextArea area = layoutTextAreaWithCaretAt(text, text.indexOf("Line 30 "));
             Node viewport = area.lookup(".scroll-pane .viewport");
-            double viewportCenter = area.sceneToLocal(viewport.localToScene(viewport.getBoundsInLocal())).getCenterY();
+            double viewportCenter = area.sceneToLocal(viewport.localToScene(viewport.getBoundsInLocal()))
+                    .getCenterY();
             TextAreaSkin skin = (TextAreaSkin) area.getSkin();
             assertTrue(viewport.getBoundsInLocal().getHeight() < area.getHeight() - 5);
 
@@ -126,7 +124,8 @@ class TextInputKeyBindingsTest {
             stage.show();
             area.requestFocus();
             area.positionCaret(11);
-            Event.fireEvent(area, new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.BACK_SPACE, false, false, true, false));
+            Event.fireEvent(
+                    area, new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.BACK_SPACE, false, false, true, false));
             assertEquals("hello ", area.getText());
             stage.hide();
         });
@@ -147,7 +146,8 @@ class TextInputKeyBindingsTest {
                 TextField editor = dialog.getEditor();
                 editor.requestFocus();
                 editor.positionCaret(2);
-                Event.fireEvent(editor, new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.T, false, true, false, false));
+                Event.fireEvent(
+                        editor, new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.T, false, true, false, false));
                 assertEquals("acbd", editor.getText());
                 assertEquals(3, editor.getCaretPosition());
             } finally {
@@ -158,7 +158,7 @@ class TextInputKeyBindingsTest {
     }
 
     @Test
-        // [utest->req~macos.text-editing-shortcuts~1]
+    // [utest->req~macos.text-editing-shortcuts~1]
     void transposeCharactersAroundCaret() {
         TextField textField = new TextField("abcd");
         textField.positionCaret(2);
@@ -198,7 +198,9 @@ class TextInputKeyBindingsTest {
         Scene scene = mock(Scene.class);
         KeyBindingRepository repository = mock(KeyBindingRepository.class);
         when(scene.focusOwnerProperty()).thenReturn(new ReadOnlyObjectWrapper<Node>(area).getReadOnlyProperty());
-        for (KeyBinding binding : new KeyBinding[] {KeyBinding.EDITOR_TRANSPOSE_CHARACTERS, KeyBinding.EDITOR_KILL_LINE, KeyBinding.EDITOR_CAPITALIZE}) {
+        for (KeyBinding binding : new KeyBinding[] {
+            KeyBinding.EDITOR_TRANSPOSE_CHARACTERS, KeyBinding.EDITOR_KILL_LINE, KeyBinding.EDITOR_CAPITALIZE
+        }) {
             when(repository.mapToKeyBinding(any(KeyEvent.class))).thenReturn(Optional.of(binding));
             KeyEvent event = new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.T, false, true, false, false);
             TextInputKeyBindings.call(scene, event, repository);
@@ -276,7 +278,7 @@ class TextInputKeyBindingsTest {
 
     @ParameterizedTest
     @MethodSource("verticalNavigationBoundaryData")
-        // [utest->req~ux.text-editing.visual-line-navigation~1]
+    // [utest->req~ux.text-editing.visual-line-navigation~1]
     void verticalNavigationHandlesShortAndEmptyLines(KeyBinding binding, int start, int expected) {
         JavaFxExtension.invokeAndWait(() -> {
             TextArea area = new TextArea("abcdefghij\nx\n\nlastline");
@@ -311,10 +313,12 @@ class TextInputKeyBindingsTest {
     }
 
     @Test
-        // [utest->req~ux.text-editing.visual-line-navigation~1]
+    // [utest->req~ux.text-editing.visual-line-navigation~1]
     void verticalNavigationMovesAcrossWrappedVisualLines() {
         JavaFxExtension.invokeAndWait(() -> {
-            TextArea area = new TextArea("A long paragraph that wraps over multiple visible lines without any newline characters. More words to ensure wrapping.");
+            TextArea area = new TextArea(
+                    "A long paragraph that wraps over multiple visible lines without any newline characters. More"
+                            + " words to ensure wrapping.");
             area.setWrapText(true);
             StackPane root = new StackPane(area);
             new Scene(root, 150, 200);
@@ -339,21 +343,11 @@ class TextInputKeyBindingsTest {
 
         ReadOnlyObjectWrapper<Node> focusOwner = new ReadOnlyObjectWrapper<>(control);
 
-        when(scene.focusOwnerProperty())
-                .thenReturn(focusOwner.getReadOnlyProperty());
+        when(scene.focusOwnerProperty()).thenReturn(focusOwner.getReadOnlyProperty());
 
-        when(repository.mapToKeyBinding(any(KeyEvent.class)))
-                .thenReturn(Optional.of(binding));
+        when(repository.mapToKeyBinding(any(KeyEvent.class))).thenReturn(Optional.of(binding));
 
-        KeyEvent event = new KeyEvent(
-                KeyEvent.KEY_PRESSED,
-                "",
-                "",
-                KeyCode.A,
-                false,
-                true,
-                false,
-                false);
+        KeyEvent event = new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.A, false, true, false, false);
 
         TextInputKeyBindings.call(scene, event, repository);
 
@@ -361,7 +355,7 @@ class TextInputKeyBindingsTest {
     }
 
     @Test
-        // [utest->req~ux.text-editing.line-boundaries~2]
+    // [utest->req~ux.text-editing.line-boundaries~2]
     void killLinePreservesFollowingLines() {
         TextArea area = new TextArea(MULTILINE_TEXT);
         area.positionCaret(16);
@@ -387,7 +381,7 @@ class TextInputKeyBindingsTest {
 
     @ParameterizedTest
     @MethodSource("killLineTestData")
-        // [utest->req~ux.text-editing.line-boundaries~2]
+    // [utest->req~ux.text-editing.line-boundaries~2]
     void killLinePreservesBoundariesAndCanBeUndone(String text, int caretPosition, String expectedText) {
         TextArea area = new TextArea(text);
         area.positionCaret(caretPosition);
@@ -423,17 +417,27 @@ class TextInputKeyBindingsTest {
     }
 
     private static Stream<Arguments> nullTextTestData() {
-        return Stream.of(KeyBinding.EDITOR_BEGINNING, KeyBinding.EDITOR_END,
-                             KeyBinding.EDITOR_BEGINNING_DOC, KeyBinding.EDITOR_END_DOC,
-                             KeyBinding.EDITOR_UP, KeyBinding.EDITOR_DOWN, KeyBinding.EDITOR_KILL_LINE)
-                     .flatMap(binding -> Stream.<Supplier<TextInputControl>>of(TextArea::new, TextField::new)
-                                               .map(controlFactory -> Arguments.of(controlFactory, binding)));
+        return Stream.of(
+                        KeyBinding.EDITOR_BEGINNING,
+                        KeyBinding.EDITOR_END,
+                        KeyBinding.EDITOR_BEGINNING_DOC,
+                        KeyBinding.EDITOR_END_DOC,
+                        KeyBinding.EDITOR_UP,
+                        KeyBinding.EDITOR_DOWN,
+                        KeyBinding.EDITOR_KILL_LINE)
+                .flatMap(binding -> Stream.<Supplier<TextInputControl>>of(TextArea::new, TextField::new)
+                        .map(controlFactory -> Arguments.of(controlFactory, binding)));
     }
 
     @ParameterizedTest
     @MethodSource({"textFieldNavigationTestData", "textAreaNavigationTestData"})
-        // [utest->req~ux.text-editing.line-boundaries~2]
-    void navigationRespectsLineAndDocumentBoundaries(Supplier<TextInputControl> controlFactory, String text, int caretPosition, KeyBinding binding, int expectedPosition) {
+    // [utest->req~ux.text-editing.line-boundaries~2]
+    void navigationRespectsLineAndDocumentBoundaries(
+            Supplier<TextInputControl> controlFactory,
+            String text,
+            int caretPosition,
+            KeyBinding binding,
+            int expectedPosition) {
         TextInputControl control = controlFactory.get();
         control.setText(text);
         control.positionCaret(caretPosition);

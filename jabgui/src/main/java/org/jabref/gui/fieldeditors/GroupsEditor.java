@@ -1,10 +1,8 @@
 package org.jabref.gui.fieldeditors;
 
 import java.util.Optional;
-
 import javafx.scene.input.Dragboard;
 import javafx.scene.input.TransferMode;
-
 import org.jabref.gui.DragAndDropDataFormats;
 import org.jabref.gui.autocompleter.SuggestionProvider;
 import org.jabref.gui.util.CustomLocalDragboard;
@@ -23,13 +21,14 @@ public class GroupsEditor extends TagsEditor {
     private final CustomLocalDragboard localDragboard;
     private Optional<BibEntry> bibEntry = Optional.empty();
 
-    public GroupsEditor(Field field,
-                        SuggestionProvider<?> suggestionProvider,
-                        FieldCheckers fieldCheckers,
-                        BibEntryPreferences bibEntryPreferences,
-                        BibDatabaseContext databaseContext,
-                        UndoManager undoManager,
-                        CustomLocalDragboard localDragboard) {
+    public GroupsEditor(
+            Field field,
+            SuggestionProvider<?> suggestionProvider,
+            FieldCheckers fieldCheckers,
+            BibEntryPreferences bibEntryPreferences,
+            BibDatabaseContext databaseContext,
+            UndoManager undoManager,
+            CustomLocalDragboard localDragboard) {
 
         super(field, suggestionProvider, fieldCheckers, undoManager);
 

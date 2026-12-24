@@ -3,14 +3,11 @@ package org.jabref.logic.xmp;
 import java.io.IOException;
 import java.io.Reader;
 import java.util.List;
-
 import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.parsers.ParserConfigurationException;
-
-import org.jabref.logic.util.io.XMLUtil;
-
 import org.apache.xmpbox.XmpConstants;
 import org.apache.xmpbox.schema.DublinCoreSchema;
+import org.jabref.logic.util.io.XMLUtil;
 import org.jspecify.annotations.NullMarked;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -49,11 +46,15 @@ public class XmpRelationResourceReader {
             return List.of();
         }
 
-        return XMLUtil.asList(document.getElementsByTagNameNS(DUBLIN_CORE_NAMESPACE, DublinCoreSchema.RELATION)).stream()
-                      .map(Element.class::cast)
-                      .flatMap(relation -> XMLUtil.asList(relation.getElementsByTagNameNS(XmpConstants.RDF_NAMESPACE, XmpConstants.LIST_NAME)).stream())
-                      .map(item -> ((Element) item).getAttributeNS(XmpConstants.RDF_NAMESPACE, RDF_RESOURCE))
-                      .filter(resource -> !resource.isBlank())
-                      .toList();
+        return XMLUtil.asList(document.getElementsByTagNameNS(DUBLIN_CORE_NAMESPACE, DublinCoreSchema.RELATION))
+                .stream()
+                .map(Element.class::cast)
+                .flatMap(
+                        relation -> XMLUtil.asList(
+                                relation.getElementsByTagNameNS(XmpConstants.RDF_NAMESPACE, XmpConstants.LIST_NAME))
+                                .stream())
+                .map(item -> ((Element) item).getAttributeNS(XmpConstants.RDF_NAMESPACE, RDF_RESOURCE))
+                .filter(resource -> !resource.isBlank())
+                .toList();
     }
 }

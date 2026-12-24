@@ -4,7 +4,6 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-
 import org.jabref.logic.bibtex.comparator.FieldComparator;
 import org.jabref.logic.bibtex.comparator.FieldComparatorStack;
 import org.jabref.model.database.BibDatabase;
@@ -13,7 +12,6 @@ import org.jabref.model.entry.field.StandardField;
 import org.jabref.model.openoffice.style.Citation;
 import org.jabref.model.openoffice.style.CitationGroup;
 import org.jabref.model.openoffice.style.CitationGroups;
-
 import org.jspecify.annotations.NullMarked;
 
 @NullMarked
@@ -22,18 +20,19 @@ public class JStyleCitationProcessor {
     static final Comparator<BibEntry> AUTHOR_YEAR_TITLE_COMPARATOR = makeAuthorYearTitleComparator();
     static final Comparator<BibEntry> YEAR_AUTHOR_TITLE_COMPARATOR = makeYearAuthorTitleComparator();
 
-    private JStyleCitationProcessor() {
-    }
+    private JStyleCitationProcessor() {}
 
     private static Comparator<BibEntry> makeAuthorYearTitleComparator() {
-        List<Comparator<BibEntry>> ayt = List.of(new FieldComparator(StandardField.AUTHOR),
+        List<Comparator<BibEntry>> ayt = List.of(
+                new FieldComparator(StandardField.AUTHOR),
                 new FieldComparator(StandardField.YEAR),
                 new FieldComparator(StandardField.TITLE));
         return new FieldComparatorStack<>(ayt);
     }
 
     private static Comparator<BibEntry> makeYearAuthorTitleComparator() {
-        List<Comparator<BibEntry>> yat = List.of(new FieldComparator(StandardField.YEAR),
+        List<Comparator<BibEntry>> yat = List.of(
+                new FieldComparator(StandardField.YEAR),
                 new FieldComparator(StandardField.AUTHOR),
                 new FieldComparator(StandardField.TITLE));
         return new FieldComparatorStack<>(yat);
@@ -66,7 +65,8 @@ public class JStyleCitationProcessor {
 
     /// Fill citationGroups.bibliography and cgs.citationGroupsUnordered//CitationMarker
     /// according to style.
-    public static void produceCitationMarkers(CitationGroups citationGroups, List<BibDatabase> databases, JStyle style) {
+    public static void produceCitationMarkers(
+            CitationGroups citationGroups, List<BibDatabase> databases, JStyle style) {
         if (!citationGroups.hasGlobalOrder()) {
             throw new IllegalStateException("produceCitationMarkers: globalOrder is missing in citationGroups");
         }

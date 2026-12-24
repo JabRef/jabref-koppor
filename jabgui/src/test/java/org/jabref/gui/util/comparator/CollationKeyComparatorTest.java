@@ -1,16 +1,15 @@
 package org.jabref.gui.util.comparator;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
+
 import java.text.Collator;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
-
 import org.junit.jupiter.api.Test;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verifyNoInteractions;
 
 class CollationKeyComparatorTest {
 
@@ -20,7 +19,19 @@ class CollationKeyComparatorTest {
 
     @Test
     void sortsLikeCollator() {
-        List<String> values = List.of("Zebra", "apfel", "Äpfel", "Apfel", "ångström", "Ölberg", "Oase", "", "id000010", "id000002", "_underscore", "über");
+        List<String> values = List.of(
+                "Zebra",
+                "apfel",
+                "Äpfel",
+                "Apfel",
+                "ångström",
+                "Ölberg",
+                "Oase",
+                "",
+                "id000010",
+                "id000002",
+                "_underscore",
+                "über");
         List<String> sortedByCollator = new ArrayList<>(values);
         sortedByCollator.sort(GERMAN_COLLATOR);
         List<String> sortedByCollationKey = new ArrayList<>(values);

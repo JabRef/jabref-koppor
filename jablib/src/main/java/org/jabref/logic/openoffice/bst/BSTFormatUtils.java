@@ -2,7 +2,6 @@ package org.jabref.logic.openoffice.bst;
 
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-
 import org.apache.commons.text.StringEscapeUtils;
 import org.jspecify.annotations.NullMarked;
 
@@ -15,7 +14,8 @@ import org.jspecify.annotations.NullMarked;
 @NullMarked
 public final class BSTFormatUtils {
 
-    private static final Pattern INLINE_MATH_SPAN = Pattern.compile("(?s)<span\\s+class=\\\"math inline\\\"[^>]*>(.*?)</span>");
+    private static final Pattern INLINE_MATH_SPAN =
+            Pattern.compile("(?s)<span\\s+class=\\\"math inline\\\"[^>]*>(.*?)</span>");
     private static final Pattern BRACED_ETALCHAR_PATTERN = Pattern.compile("\\{\\\\etalchar\\{([^}]*)}}");
     private static final Pattern ETALCHAR_PATTERN = Pattern.compile("\\\\etalchar\\{([^}]*)}");
     private static final Pattern DIV_OPEN_TAG = Pattern.compile("<div[^>]*>");
@@ -28,18 +28,18 @@ public final class BSTFormatUtils {
     private static final Pattern BIBLIOGRAPHY_END = Pattern.compile("\\\\end\\{(?:mcite)?thebibliography}");
     private static final String MCITE_DEFAULT_END_PUNCTUATION = "\\mcitedefaultendpunct";
 
-    // End of an entry in mciteplus styles like achemso.bst. Group 1 is "true" or "false", group 2 is the end punctuation.
+    // End of an entry in mciteplus styles like achemso.bst. Group 1 is "true" or "false", group 2 is the end
+    // punctuation.
     private static final Pattern MCITE_END_OF_BIBITEM = Pattern.compile(
-            "(?:\\\\relax\\s*)?"                                   // optional \relax in front
+            "(?:\\\\relax\\s*)?" // optional \relax in front
                     + "\\\\mciteBstWouldAddEndPunct(true|false)\\s*"
                     + "\\\\mciteSetBstMidEndSepPunct\\s*"
-                    + "\\{[^}]*}\\s*"                                // first group: middle punctuation
-                    + "\\{([^}]*)}\\s*"                              // second group: end punctuation
-                    + "\\{[^}]*}"                                    // third group: separator punctuation
+                    + "\\{[^}]*}\\s*" // first group: middle punctuation
+                    + "\\{([^}]*)}\\s*" // second group: end punctuation
+                    + "\\{[^}]*}" // third group: separator punctuation
                     + "(?:\\s*\\\\relax)?\\s*\\\\EndOfBibitem");
 
-    private BSTFormatUtils() {
-    }
+    private BSTFormatUtils() {}
 
     // ---- Pandoc HTML -> OOText full conversion (wrapper used by LO path) ----
     public static String convertPandocHtmlToOOText(String pandocHtml) {
@@ -95,7 +95,8 @@ public final class BSTFormatUtils {
         return ETALCHAR_PATTERN.matcher(normalized).replaceAll("$1");
     }
 
-    /// Removes `\end{thebibliography}` and replaces the mciteplus end-of-entry macros by the end punctuation (or nothing).
+    /// Removes `\end{thebibliography}` and replaces the mciteplus end-of-entry macros by the end punctuation (or
+    /// nothing).
     public static String stripBibliographyStructure(String bibItemLatex) {
         String text = BIBLIOGRAPHY_END.matcher(bibItemLatex).replaceAll("");
 
@@ -149,7 +150,11 @@ public final class BSTFormatUtils {
                 } else if (c == '}') {
                     if (depth == 0) {
                         String content = input.substring(contentStart, pos);
-                        out.append('\\').append(modern).append('{').append(content).append('}');
+                        out.append('\\')
+                                .append(modern)
+                                .append('{')
+                                .append(content)
+                                .append('}');
                         i = pos + 1;
                         closed = true;
                         break;
@@ -178,10 +183,13 @@ public final class BSTFormatUtils {
         s = s.replaceAll("(?s)<strong>(.*?)</strong>", "<b>$1</b>");
         // style/class spans
         s = s.replaceAll("(?s)<span\\s+class=\"[^\"]*smallcaps[^\"]*\"[^>]*>(.*?)</span>", "<smallcaps>$1</smallcaps>");
-        s = s.replaceAll("(?s)<span\\s+style=\"[^\"]*font-variant\\s*:\\s*small-caps[^\"]*\"[^>]*>(.*?)</span>", "<smallcaps>$1</smallcaps>");
+        s = s.replaceAll(
+                "(?s)<span\\s+style=\"[^\"]*font-variant\\s*:\\s*small-caps[^\"]*\"[^>]*>(.*?)</span>",
+                "<smallcaps>$1</smallcaps>");
         s = s.replaceAll("(?s)<span\\s+style=\"[^\"]*font-weight\\s*:\\s*bold[^\"]*\"[^>]*>(.*?)</span>", "<b>$1</b>");
         s = s.replaceAll("(?s)<span\\s+style=\"[^\"]*font-style\\s*:\\s*italic[^\"]*\"[^>]*>(.*?)</span>", "<i>$1</i>");
-        s = s.replaceAll("(?s)<span\\s+style=\"[^\"]*text-decoration\\s*:\\s*underline[^\"]*\"[^>]*>(.*?)</span>", "<u>$1</u>");
+        s = s.replaceAll(
+                "(?s)<span\\s+style=\"[^\"]*text-decoration\\s*:\\s*underline[^\"]*\"[^>]*>(.*?)</span>", "<u>$1</u>");
         return s;
     }
 

@@ -1,10 +1,8 @@
 package org.jabref.logic.bibtex.comparator;
 
 import java.util.Comparator;
-
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.Month;
-
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
@@ -19,8 +17,7 @@ public class BibEntryByPublicationDateComparator implements Comparator<BibEntry>
 
     private BibEntryByPublicationDateComparator(Comparator<Long> keyOrder) {
         this.comparator = Comparator.comparing(
-                BibEntryByPublicationDateComparator::chronologicalKey,
-                Comparator.nullsLast(keyOrder));
+                BibEntryByPublicationDateComparator::chronologicalKey, Comparator.nullsLast(keyOrder));
     }
 
     public static BibEntryByPublicationDateComparator oldestFirst() {
@@ -43,11 +40,11 @@ public class BibEntryByPublicationDateComparator implements Comparator<BibEntry>
     /// Returns null if the entry has no usable publication date.
     private static @Nullable Long chronologicalKey(BibEntry entry) {
         return entry.getPublicationDate()
-                    .flatMap(date -> date.getYear().map(year -> {
-                        long month = date.getMonth().map(Month::getNumber).orElse(0);
-                        long day = month == 0 ? 0 : date.getDay().orElse(0);
-                        return year * 10_000L + month * 100L + day;
-                    }))
-                    .orElse(null);
+                .flatMap(date -> date.getYear().map(year -> {
+                    long month = date.getMonth().map(Month::getNumber).orElse(0);
+                    long day = month == 0 ? 0 : date.getDay().orElse(0);
+                    return year * 10_000L + month * 100L + day;
+                }))
+                .orElse(null);
     }
 }

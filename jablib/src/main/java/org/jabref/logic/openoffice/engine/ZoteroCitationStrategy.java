@@ -1,5 +1,16 @@
 package org.jabref.logic.openoffice.engine;
 
+import com.sun.star.beans.XPropertySet;
+import com.sun.star.lang.WrappedTargetException;
+import com.sun.star.text.XText;
+import com.sun.star.text.XTextContent;
+import com.sun.star.text.XTextCursor;
+import com.sun.star.text.XTextDocument;
+import com.sun.star.text.XTextRange;
+import com.sun.star.text.XTextRangeCompare;
+import com.sun.star.text.XTextSection;
+import com.sun.star.uno.UnoRuntime;
+import com.sun.star.uno.XComponentContext;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -7,7 +18,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
-
 import org.jabref.logic.JabRefException;
 import org.jabref.logic.citationstyle.CitationStyle;
 import org.jabref.logic.l10n.Localization;
@@ -45,18 +55,6 @@ import org.jabref.model.openoffice.style.CitationGroup;
 import org.jabref.model.openoffice.style.CitationGroupId;
 import org.jabref.model.openoffice.style.CitationType;
 import org.jabref.model.openoffice.util.OOResult;
-
-import com.sun.star.beans.XPropertySet;
-import com.sun.star.lang.WrappedTargetException;
-import com.sun.star.text.XText;
-import com.sun.star.text.XTextContent;
-import com.sun.star.text.XTextCursor;
-import com.sun.star.text.XTextDocument;
-import com.sun.star.text.XTextRange;
-import com.sun.star.text.XTextRangeCompare;
-import com.sun.star.text.XTextSection;
-import com.sun.star.uno.UnoRuntime;
-import com.sun.star.uno.XComponentContext;
 import org.jspecify.annotations.NullMarked;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -64,7 +62,8 @@ import org.slf4j.LoggerFactory;
 /// Separate Zotero storage strategy with action-local citation state and explicit CSL styles.
 /// Only Zotero names are parsed; legacy JabRef marks are neither read nor converted. The existing
 /// linker plans URI/duplicate matching in memory. Unchanged names are written in place; linked
-/// names are recreated with fully rendered text only after rendering succeeds. Sessions, undo and controller locking belong to
+/// names are recreated with fully rendered text only after rendering succeeds. Sessions, undo and controller locking
+/// belong to
 /// the caller. No adapter, preference listener or rendered-text property is retained.
 @NullMarked
 public final class ZoteroCitationStrategy implements AutoCloseable {
@@ -79,12 +78,20 @@ public final class ZoteroCitationStrategy implements AutoCloseable {
     private final WriterReferenceMarks ranges;
     private boolean closed;
 
-    public ZoteroCitationStrategy(XTextDocument document, XComponentContext context, OpenOfficePreferences preferences, BibEntryTypesManager entryTypes) {
+    public ZoteroCitationStrategy(
+            XTextDocument document,
+            XComponentContext context,
+            OpenOfficePreferences preferences,
+            BibEntryTypesManager entryTypes) {
         this(document, context, preferences, entryTypes, new WriterReferenceMarks());
     }
 
-    ZoteroCitationStrategy(XTextDocument document, XComponentContext context, OpenOfficePreferences preferences,
-                           BibEntryTypesManager entryTypes, WriterReferenceMarks ranges) {
+    ZoteroCitationStrategy(
+            XTextDocument document,
+            XComponentContext context,
+            OpenOfficePreferences preferences,
+            BibEntryTypesManager entryTypes,
+            WriterReferenceMarks ranges) {
         this.document = document;
         this.context = context;
         this.preferences = preferences;
@@ -93,22 +100,38 @@ public final class ZoteroCitationStrategy implements AutoCloseable {
     }
 
     // [impl->req~openoffice.zotero-modifier-compatibility~1]
-    public OOResult<List<String>, JabRefException> insert(List<BibEntry> entries, List<BibDatabase> databases,
-                                                          OOStyle style, CitationType type, String pageInfo,
-                                                          XTextCursor cursor, boolean rebuildBib) {
+    public OOResult<List<String>, JabRefException> insert(
+            List<BibEntry> entries,
+            List<BibDatabase> databases,
+            OOStyle style,
+            CitationType type,
+            String pageInfo,
+            XTextCursor cursor,
+            boolean rebuildBib) {
         try {
             CitationStyle cslStyle = requireStyle(style);
             CitationType zoteroType = requireType(type);
             if (!pageInfo.isEmpty()) {
-                throw new StrategyException(Reason.PAGE_INFO_NOT_SUPPORTED, "Zotero mode does not support page information", Localization.lang("Problem modifying citation"));
+                throw new StrategyException(
+                        Reason.PAGE_INFO_NOT_SUPPORTED,
+                        "Zotero mode does not support page information",
+                        Localization.lang("Problem modifying citation"));
             }
             if (entries.isEmpty()) {
-                throw new StrategyException(Reason.INVALID_ENTRY, "No entries selected for Zotero citation", Localization.lang("No entries selected for citation"));
+                throw new StrategyException(
+                        Reason.INVALID_ENTRY,
+                        "No entries selected for Zotero citation",
+                        Localization.lang("No entries selected for citation"));
             }
             List<String> keys = new ArrayList<>();
             for (BibEntry entry : entries) {
-                keys.add(entry.getCitationKey().filter(key -> !key.isBlank()).orElseThrow(() -> new StrategyException(Reason.INVALID_ENTRY,
-                        "A Zotero citation requires stable citation keys", Localization.lang("This operation requires all selected entries to have citation keys defined."))));
+                keys.add(entry.getCitationKey()
+                        .filter(key -> !key.isBlank())
+                        .orElseThrow(() -> new StrategyException(
+                                Reason.INVALID_ENTRY,
+                                "A Zotero citation requires stable citation keys",
+                                Localization.lang("This operation requires all selected entries to have citation"
+                                        + " keys defined."))));
             }
             List<BibDatabase> selected = new ArrayList<>(databases);
             selected.add(new BibDatabase(entries.stream().map(BibEntry::new).toList()));
@@ -122,37 +145,63 @@ public final class ZoteroCitationStrategy implements AutoCloseable {
             for (StoredCitation citation : citations) {
                 int maximum = ZoteroReferenceMark.getMaxItemId(citation.mark().name());
                 if (maximum > Integer.MAX_VALUE - entries.size()) {
-                    throw new StrategyException(Reason.INVALID_ENTRY, "Zotero citation item ids are exhausted", Localization.lang("Could not insert citation"));
+                    throw new StrategyException(
+                            Reason.INVALID_ENTRY,
+                            "Zotero citation item ids are exhausted",
+                            Localization.lang("Could not insert citation"));
                 }
                 nextItemId = Math.max(nextItemId, maximum + 1);
             }
             CitationGroup temporary = group("pending", keys, type);
-            CitationKeyResolution insertionData = new CitationKeyResolution(new RenderRequest(List.of(temporary), selected, options(false)));
+            CitationKeyResolution insertionData =
+                    new CitationKeyResolution(new RenderRequest(List.of(temporary), selected, options(false)));
             BibDatabase insertionDatabase = new BibDatabase(insertionData.flattenedEntries());
             List<BibEntry> orderedEntries = new ArrayList<>();
             for (String key : keys) {
-                orderedEntries.add(insertionDatabase.getEntryByCitationKey(key).orElseThrow(() -> new RenderException("Cannot resolve selected Zotero citation " + key)));
+                orderedEntries.add(insertionDatabase
+                        .getEntryByCitationKey(key)
+                        .orElseThrow(() -> new RenderException("Cannot resolve selected Zotero citation " + key)));
             }
-            ZoteroReferenceMark mark = ZoteroReferenceMark.buildReferenceMark(orderedEntries, keys,
-                    nextItemId, zoteroType, new BibDatabaseContext(insertionDatabase), entryTypes, uris);
+            ZoteroReferenceMark mark = ZoteroReferenceMark.buildReferenceMark(
+                    orderedEntries,
+                    keys,
+                    nextItemId,
+                    zoteroType,
+                    new BibDatabaseContext(insertionDatabase),
+                    entryTypes,
+                    uris);
             XTextCursor position = cursor.getText().createTextCursorByRange(cursor.getEnd());
             position.collapseToEnd();
-            StoredCitation inserted = new StoredCitation(mark, group(mark.name(), keys, type), position, Optional.empty(), mark.name());
+            StoredCitation inserted =
+                    new StoredCitation(mark, group(mark.name(), keys, type), position, Optional.empty(), mark.name());
             citations.add(inserted);
             List<StoredCitation> ordered = order(citations);
             RenderResult rendered = render(ordered, selected, cslStyle, rebuildBib);
-            WriterReferenceMark range = ranges.create(document, context, mark.name(), cursor,
+            WriterReferenceMark range = ranges.create(
+                    document,
+                    context,
+                    mark.name(),
+                    cursor,
                     preferences.getAddSpaceBefore() && !hasAdjacentSpace(cursor, false),
-                    preferences.getAddSpaceAfter() && !hasAdjacentSpace(cursor, true), BoundaryPolicy.TEMPORARY);
-            List<StoredCitation> stored = ordered.stream().map(citation -> citation == inserted
-                                                                           ? new StoredCitation(mark, inserted.group(), inserted.anchor(), Optional.of(range), mark.name())
-                                                                           : citation).toList();
+                    preferences.getAddSpaceAfter() && !hasAdjacentSpace(cursor, true),
+                    BoundaryPolicy.TEMPORARY);
+            List<StoredCitation> stored = ordered.stream()
+                    .map(citation -> citation == inserted
+                            ? new StoredCitation(
+                                    mark, inserted.group(), inserted.anchor(), Optional.of(range), mark.name())
+                            : citation)
+                    .toList();
             apply(stored, rendered, cslStyle, rebuildBib);
             return OOResult.ok(rendered.unresolvedKeys());
         } catch (StrategyException exception) {
             return OOResult.error(exception);
-        } catch (com.sun.star.uno.Exception | WriterOperationException | WriterDocumentAccessException | RenderException
-                 | IllegalArgumentException | IllegalStateException | com.sun.star.uno.RuntimeException exception) {
+        } catch (com.sun.star.uno.Exception
+                | WriterOperationException
+                | WriterDocumentAccessException
+                | RenderException
+                | IllegalArgumentException
+                | IllegalStateException
+                | com.sun.star.uno.RuntimeException exception) {
             return OOResult.error(failure(Localization.lang("Could not insert citation"), exception));
         }
     }
@@ -170,8 +219,13 @@ public final class ZoteroCitationStrategy implements AutoCloseable {
             return OOResult.ok(rendered.unresolvedKeys());
         } catch (StrategyException exception) {
             return OOResult.error(exception);
-        } catch (com.sun.star.uno.Exception | WriterOperationException | WriterDocumentAccessException | RenderException
-                 | IllegalArgumentException | IllegalStateException | com.sun.star.uno.RuntimeException exception) {
+        } catch (com.sun.star.uno.Exception
+                | WriterOperationException
+                | WriterDocumentAccessException
+                | RenderException
+                | IllegalArgumentException
+                | IllegalStateException
+                | com.sun.star.uno.RuntimeException exception) {
             return OOResult.error(failure(Localization.lang("Could not update bibliography"), exception));
         }
     }
@@ -181,12 +235,18 @@ public final class ZoteroCitationStrategy implements AutoCloseable {
     public OOResult<CitedEntryExporter.ExportResult, JabRefException> exportCited(List<BibDatabase> databases) {
         try {
             requireOpen();
-            List<String> keys = order(read()).stream().flatMap(citation -> citation.mark().citationKeys().stream()).distinct().toList();
+            List<String> keys = order(read()).stream()
+                    .flatMap(citation -> citation.mark().citationKeys().stream())
+                    .distinct()
+                    .toList();
             return OOResult.ok(CitedEntryExporter.export(keys, databases));
         } catch (StrategyException exception) {
             return OOResult.error(exception);
-        } catch (WriterDocumentAccessException | WrappedTargetException | IllegalArgumentException
-                 | IllegalStateException | com.sun.star.uno.RuntimeException exception) {
+        } catch (WriterDocumentAccessException
+                | WrappedTargetException
+                | IllegalArgumentException
+                | IllegalStateException
+                | com.sun.star.uno.RuntimeException exception) {
             return OOResult.error(failure(Localization.lang("Problem collecting citations"), exception));
         }
     }
@@ -194,40 +254,52 @@ public final class ZoteroCitationStrategy implements AutoCloseable {
     private void validate(List<StoredCitation> citations, Optional<XTextCursor> insertion)
             throws WriterDocumentAccessException, com.sun.star.uno.Exception, StrategyException {
         List<RangeForOverlapCheck<String>> citationRanges = citations.stream()
-                                                                     .map(citation -> protectedRange(citation.anchor(), citation.originalName(), RangeForOverlapCheck.REFERENCE_MARK_KIND)).toList();
+                .map(citation -> protectedRange(
+                        citation.anchor(), citation.originalName(), RangeForOverlapCheck.REFERENCE_MARK_KIND))
+                .toList();
         validateRanges(citationRanges, insertion, Set.of(BIBLIOGRAPHY_PREFIX));
     }
 
-    void validateRanges(List<RangeForOverlapCheck<String>> citationRanges, Optional<XTextCursor> insertion, Set<String> editedBibliographyPrefixes)
+    void validateRanges(
+            List<RangeForOverlapCheck<String>> citationRanges,
+            Optional<XTextCursor> insertion,
+            Set<String> editedBibliographyPrefixes)
             throws WriterDocumentAccessException, com.sun.star.uno.Exception, StrategyException {
         List<RangeForOverlapCheck<String>> managed = new ArrayList<>(citationRanges);
         managed.addAll(footnoteRanges(citationRanges));
         List<RangeForOverlapCheck<String>> unmanaged = new ArrayList<>();
-        Set<String> managedNames = citationRanges.stream().map(range -> range.idWithinKind).collect(Collectors.toSet());
+        Set<String> managedNames =
+                citationRanges.stream().map(range -> range.idWithinKind).collect(Collectors.toSet());
         for (String name : ranges.names(document)) {
             if (managedNames.contains(name)) {
                 continue;
             }
             WriterReferenceMark range = ranges.find(document, name, BoundaryPolicy.TEMPORARY)
-                                              .orElseThrow(() -> new WriterDocumentAccessException("Missing protected reference mark"));
-            XTextRange anchor = range.getMarkRange(document).orElseThrow(() -> new WriterDocumentAccessException("Missing protected reference-mark anchor"));
+                    .orElseThrow(() -> new WriterDocumentAccessException("Missing protected reference mark"));
+            XTextRange anchor = range.getMarkRange(document)
+                    .orElseThrow(() -> new WriterDocumentAccessException("Missing protected reference-mark anchor"));
             unmanaged.add(protectedRange(anchor, name, RangeForOverlapCheck.REFERENCE_MARK_KIND));
         }
         unmanaged.addAll(footnoteRanges(unmanaged));
         for (String name : UnoTextSection.getNameAccess(document).getElementNames()) {
             if (name.startsWith(BIBLIOGRAPHY_PREFIX) || BibliographySection.NAME.equals(name)) {
                 XTextRange anchor = UnoTextSection.getAnchor(document, name)
-                                                  .orElseThrow(() -> new WriterDocumentAccessException("Missing protected bibliography section"));
-                RangeForOverlapCheck<String> range = protectedRange(anchor, name, RangeForOverlapCheck.BIBLIOGRAPHY_MARK_KIND);
+                        .orElseThrow(() -> new WriterDocumentAccessException("Missing protected bibliography section"));
+                RangeForOverlapCheck<String> range =
+                        protectedRange(anchor, name, RangeForOverlapCheck.BIBLIOGRAPHY_MARK_KIND);
                 if (editedBibliographyPrefixes.stream().anyMatch(name::startsWith)) {
                     managed.add(range);
                 } else {
                     unmanaged.add(range);
                 }
             }
-            XTextSection section = UnoTextSection.getByName(document, name).orElseThrow(() -> new WriterDocumentAccessException("Missing text section"));
+            XTextSection section = UnoTextSection.getByName(document, name)
+                    .orElseThrow(() -> new WriterDocumentAccessException("Missing text section"));
             Optional<XPropertySet> properties = UnoInterfaces.query(XPropertySet.class, section);
-            if (properties.isPresent() && UnoProperties.getValueAsObject(properties.orElseThrow(), "IsProtected").filter(Boolean.TRUE::equals).isPresent()) {
+            if (properties.isPresent()
+                    && UnoProperties.getValueAsObject(properties.orElseThrow(), "IsProtected")
+                            .filter(Boolean.TRUE::equals)
+                            .isPresent()) {
                 unmanaged.add(protectedRange(section.getAnchor(), name, RangeForOverlapCheck.BIBLIOGRAPHY_MARK_KIND));
             }
         }
@@ -246,19 +318,27 @@ public final class ZoteroCitationStrategy implements AutoCloseable {
             protectedRanges.addAll(unmanaged);
             for (RangeForOverlapCheck<String> range : protectedRanges) {
                 if (overlaps(cursor, range.range, range.kind == RangeForOverlapCheck.BIBLIOGRAPHY_MARK_KIND)) {
-                    throw new StrategyException(Reason.PROTECTED_RANGE, "Zotero insertion intersects protected document content",
-                            Localization.lang("The cursor is in a protected area.") + "\n" + Localization.lang("Found overlapping ranges"));
+                    throw new StrategyException(
+                            Reason.PROTECTED_RANGE,
+                            "Zotero insertion intersects protected document content",
+                            Localization.lang("The cursor is in a protected area.") + "\n"
+                                    + Localization.lang("Found overlapping ranges"));
                 }
             }
         }
-        List<XTextRange> edited = new ArrayList<>(managed.stream().map(RangeForOverlapCheck::getRange).toList());
+        List<XTextRange> edited = new ArrayList<>(
+                managed.stream().map(RangeForOverlapCheck::getRange).toList());
         insertion.ifPresent(edited::add);
         // Pending deletions survive after recording is disabled, including while the caller's session is suspended.
         for (XTextRange deletion : UnoRedlines.getDeletedRanges(document)) {
             for (XTextRange range : edited) {
                 if (overlaps(deletion, range, true)) {
-                    throw new StrategyException(Reason.PENDING_DELETIONS, "Zotero edits touch an unaccepted deletion",
-                            Localization.lang("Citations inside deletions that have not been accepted yet may reappear.") + "\n"
+                    throw new StrategyException(
+                            Reason.PENDING_DELETIONS,
+                            "Zotero edits touch an unaccepted deletion",
+                            Localization.lang(
+                                            "Citations inside deletions that have not been accepted yet may reappear.")
+                                    + "\n"
                                     + Localization.lang("Use [Edit]/[Track Changes]/[Manage] to resolve them first."));
                 }
             }
@@ -294,36 +374,44 @@ public final class ZoteroCitationStrategy implements AutoCloseable {
 
     private void rejectOverlap(RangeForOverlapCheck<String> left, RangeForOverlapCheck<String> right)
             throws WriterDocumentAccessException, com.sun.star.lang.IllegalArgumentException, StrategyException {
-        if (left.kind == RangeForOverlapCheck.FOOTNOTE_MARK_KIND && right.kind == RangeForOverlapCheck.FOOTNOTE_MARK_KIND
+        if (left.kind == RangeForOverlapCheck.FOOTNOTE_MARK_KIND
+                && right.kind == RangeForOverlapCheck.FOOTNOTE_MARK_KIND
                 && sameRange(left.range, right.range)) {
             return;
         }
         if (overlaps(left.range, right.range, false)) {
-            throw new StrategyException(Reason.OVERLAPPING_RANGES, "Zotero protected ranges overlap", Localization.lang("Found overlapping ranges"));
+            throw new StrategyException(
+                    Reason.OVERLAPPING_RANGES,
+                    "Zotero protected ranges overlap",
+                    Localization.lang("Found overlapping ranges"));
         }
     }
 
-    private boolean sameRange(XTextRange left, XTextRange right) throws WriterDocumentAccessException, com.sun.star.lang.IllegalArgumentException {
+    private boolean sameRange(XTextRange left, XTextRange right)
+            throws WriterDocumentAccessException, com.sun.star.lang.IllegalArgumentException {
         if (!UnoRuntime.areSame(left.getText(), right.getText())) {
             return false;
         }
         XTextRangeCompare compare = UnoInterfaces.query(XTextRangeCompare.class, left.getText())
-                                                 .orElseThrow(() -> new WriterDocumentAccessException("Cannot compare protected Zotero ranges"));
+                .orElseThrow(() -> new WriterDocumentAccessException("Cannot compare protected Zotero ranges"));
         return compare.compareRegionStarts(left, right) == 0 && compare.compareRegionEnds(left, right) == 0;
     }
 
-    private boolean overlaps(XTextRange left, XTextRange right, boolean touching) throws WriterDocumentAccessException, com.sun.star.lang.IllegalArgumentException {
+    private boolean overlaps(XTextRange left, XTextRange right, boolean touching)
+            throws WriterDocumentAccessException, com.sun.star.lang.IllegalArgumentException {
         if (!UnoRuntime.areSame(left.getText(), right.getText())) {
             return false;
         }
         XTextRangeCompare compare = UnoInterfaces.query(XTextRangeCompare.class, left.getText())
-                                                 .orElseThrow(() -> new WriterDocumentAccessException("Cannot compare protected Zotero ranges"));
+                .orElseThrow(() -> new WriterDocumentAccessException("Cannot compare protected Zotero ranges"));
         if (compare.compareRegionStarts(left, right) == 0 && compare.compareRegionEnds(left, right) == 0) {
             return true;
         }
         int leftEndToRightStart = compare.compareRegionStarts(left.getEnd(), right.getStart());
         int rightEndToLeftStart = compare.compareRegionStarts(right.getEnd(), left.getStart());
-        return touching ? leftEndToRightStart <= 0 && rightEndToLeftStart <= 0 : leftEndToRightStart < 0 && rightEndToLeftStart < 0;
+        return touching
+                ? leftEndToRightStart <= 0 && rightEndToLeftStart <= 0
+                : leftEndToRightStart < 0 && rightEndToLeftStart < 0;
     }
 
     LinkPlan planLinks(List<StoredCitation> citations, List<BibDatabase> databases) {
@@ -331,19 +419,26 @@ public final class ZoteroCitationStrategy implements AutoCloseable {
             return new LinkPlan(List.of(), Map.of());
         }
         List<BibEntry> entries = databases.stream()
-                                          .flatMap(database -> database.getEntries().stream().map(entry -> database.resolveForStrings(entry, false)))
-                                          .distinct().toList();
-        return ZoteroCitationLinker.planLinks(citations.stream().map(StoredCitation::originalName).toList(),
-                new BibDatabaseContext(new BibDatabase(entries)), entryTypes);
+                .flatMap(database ->
+                        database.getEntries().stream().map(entry -> database.resolveForStrings(entry, false)))
+                .distinct()
+                .toList();
+        return ZoteroCitationLinker.planLinks(
+                citations.stream().map(StoredCitation::originalName).toList(),
+                new BibDatabaseContext(new BibDatabase(entries)),
+                entryTypes);
     }
 
     static List<StoredCitation> prepareLinks(List<StoredCitation> citations, LinkPlan links) throws RenderException {
         List<StoredCitation> planned = new ArrayList<>();
         for (StoredCitation citation : citations) {
             ZoteroReferenceMark mark = ZoteroReferenceMark.parse(links.updatedName(citation.originalName()))
-                                                          .orElseThrow(() -> new RenderException("Cannot parse planned Zotero URI link"));
-            CitationGroup group = new CitationGroup(citation.group().groupId, citation.group().citationType,
-                    mark.citationKeys().stream().map(Citation::new).toList(), Optional.empty());
+                    .orElseThrow(() -> new RenderException("Cannot parse planned Zotero URI link"));
+            CitationGroup group = new CitationGroup(
+                    citation.group().groupId,
+                    citation.group().citationType,
+                    mark.citationKeys().stream().map(Citation::new).toList(),
+                    Optional.empty());
             planned.add(new StoredCitation(mark, group, citation.anchor(), citation.range(), citation.originalName()));
         }
         return planned;
@@ -361,56 +456,74 @@ public final class ZoteroCitationStrategy implements AutoCloseable {
                 continue;
             }
             ZoteroReferenceMark mark = parsed.orElseThrow();
-            WriterReferenceMark range = ranges.find(document, name, BoundaryPolicy.TEMPORARY).orElseThrow(() -> new WriterDocumentAccessException("Missing Zotero citation range"));
-            XTextRange anchor = range.getMarkRange(document).orElseThrow(() -> new WriterDocumentAccessException("Missing Zotero citation anchor"));
-            result.add(new StoredCitation(mark, group(name, mark.citationKeys(), mark.citationType()), anchor, Optional.of(range), name));
+            WriterReferenceMark range = ranges.find(document, name, BoundaryPolicy.TEMPORARY)
+                    .orElseThrow(() -> new WriterDocumentAccessException("Missing Zotero citation range"));
+            XTextRange anchor = range.getMarkRange(document)
+                    .orElseThrow(() -> new WriterDocumentAccessException("Missing Zotero citation anchor"));
+            result.add(new StoredCitation(
+                    mark, group(name, mark.citationKeys(), mark.citationType()), anchor, Optional.of(range), name));
         }
         return result;
     }
 
     private static CitationGroup group(String id, List<String> keys, CitationType type) {
-        return new CitationGroup(new CitationGroupId(id), type, keys.stream().map(Citation::new).toList(), Optional.empty());
+        return new CitationGroup(
+                new CitationGroupId(id), type, keys.stream().map(Citation::new).toList(), Optional.empty());
     }
 
     private static List<StoredCitation> order(List<StoredCitation> citations) {
         Map<XText, List<RangeSortEntry<StoredCitation>>> partitions = new LinkedHashMap<>();
         for (StoredCitation citation : citations) {
-            partitions.computeIfAbsent(citation.anchor().getText(), _ -> new ArrayList<>()).add(new RangeSortEntry<>(citation.anchor(), 0, citation));
+            partitions
+                    .computeIfAbsent(citation.anchor().getText(), _ -> new ArrayList<>())
+                    .add(new RangeSortEntry<>(citation.anchor(), 0, citation));
         }
         Map<XText, List<RangeSortEntry<StoredCitation>>> mapped = new LinkedHashMap<>();
         for (List<RangeSortEntry<StoredCitation>> partition : partitions.values()) {
             RangeSort.sortWithinPartition(partition);
             for (int index = 0; index < partition.size(); index++) {
                 RangeSortEntry<StoredCitation> entry = partition.get(index);
-                XTextRange range = UnoTextRange.getFootnoteMarkRange(entry.getRange()).orElse(entry.getRange());
-                mapped.computeIfAbsent(range.getText(), _ -> new ArrayList<>()).add(new RangeSortEntry<>(range, index, entry.getContent()));
+                XTextRange range =
+                        UnoTextRange.getFootnoteMarkRange(entry.getRange()).orElse(entry.getRange());
+                mapped.computeIfAbsent(range.getText(), _ -> new ArrayList<>())
+                        .add(new RangeSortEntry<>(range, index, entry.getContent()));
             }
         }
         for (List<RangeSortEntry<StoredCitation>> partition : mapped.values()) {
             RangeSort.sortWithinPartition(partition);
         }
-        return mapped.values().stream().flatMap(List::stream).map(RangeSortEntry::getContent).toList();
+        return mapped.values().stream()
+                .flatMap(List::stream)
+                .map(RangeSortEntry::getContent)
+                .toList();
     }
 
-    private RenderResult render(List<StoredCitation> citations, List<BibDatabase> databases, CitationStyle style, boolean bibliography) throws RenderException {
-        return new CslRenderer(style, entryTypes).renderNative(new RenderRequest(citations.stream().map(StoredCitation::group).toList(), databases, options(bibliography)));
+    private RenderResult render(
+            List<StoredCitation> citations, List<BibDatabase> databases, CitationStyle style, boolean bibliography)
+            throws RenderException {
+        return new CslRenderer(style, entryTypes)
+                .renderNative(new RenderRequest(
+                        citations.stream().map(StoredCitation::group).toList(), databases, options(bibliography)));
     }
 
     private RenderOptions options(boolean bibliography) {
-        return new RenderOptions(BstCitationFormat.NUMERIC, bibliography, "", "", preferences.getCslBibliographyBodyFormat(), false);
+        return new RenderOptions(
+                BstCitationFormat.NUMERIC, bibliography, "", "", preferences.getCslBibliographyBodyFormat(), false);
     }
 
     private void apply(List<StoredCitation> citations, RenderResult rendered, CitationStyle style, boolean bibliography)
-            throws WriterDocumentAccessException, WriterOperationException, com.sun.star.uno.Exception, StrategyException {
+            throws WriterDocumentAccessException, WriterOperationException, com.sun.star.uno.Exception,
+                    StrategyException {
         for (StoredCitation citation : citations) {
             if (citation.range().isEmpty() || !rendered.markers().containsKey(citation.group().groupId)) {
                 throw new WriterOperationException("Missing Zotero citation range or rendered text");
             }
         }
         for (StoredCitation citation : citations) {
-            WriterReferenceMark range = citation.range().orElseThrow(() -> new WriterOperationException("Missing Zotero citation range"));
+            WriterReferenceMark range =
+                    citation.range().orElseThrow(() -> new WriterOperationException("Missing Zotero citation range"));
             OOText marker = Optional.ofNullable(rendered.markers().get(citation.group().groupId))
-                                    .orElseThrow(() -> new WriterOperationException("Missing rendered Zotero citation text"));
+                    .orElseThrow(() -> new WriterOperationException("Missing rendered Zotero citation text"));
             if (!citation.originalName().equals(citation.mark().name())) {
                 range = recreateLinkedMark(citation);
             }
@@ -420,26 +533,35 @@ public final class ZoteroCitationStrategy implements AutoCloseable {
             rebuildBibliography(rendered.bibliography());
         }
         if (!ZoteroDocumentPreferences.writeCitationStyle(document, style)) {
-            throw new StrategyException(Reason.DOCUMENT_FAILURE, "Cannot persist Zotero document preferences", Localization.lang("Could not update bibliography"));
+            throw new StrategyException(
+                    Reason.DOCUMENT_FAILURE,
+                    "Cannot persist Zotero document preferences",
+                    Localization.lang("Could not update bibliography"));
         }
     }
 
-    private WriterReferenceMark recreateLinkedMark(StoredCitation citation) throws WriterDocumentAccessException, WriterOperationException, com.sun.star.uno.Exception {
+    private WriterReferenceMark recreateLinkedMark(StoredCitation citation)
+            throws WriterDocumentAccessException, WriterOperationException, com.sun.star.uno.Exception {
         XTextContent content = WriterReferenceMarks.getAsTextContent(document, citation.originalName())
-                                                   .orElseThrow(() -> new WriterDocumentAccessException("Zotero mark disappeared before applying its planned link"));
-        XTextRange anchor = Optional.ofNullable(content.getAnchor()).orElseThrow(() -> new WriterDocumentAccessException("Missing Zotero link anchor"));
+                .orElseThrow(() ->
+                        new WriterDocumentAccessException("Zotero mark disappeared before applying its planned link"));
+        XTextRange anchor = Optional.ofNullable(content.getAnchor())
+                .orElseThrow(() -> new WriterDocumentAccessException("Missing Zotero link anchor"));
         XTextCursor position = anchor.getText().createTextCursorByRange(anchor);
         OOTextWriter.removeEscapementFormatting(position);
         anchor.getText().removeTextContent(content);
         position.collapseToStart();
-        return ranges.create(document, context, citation.mark().name(), position, false, false, BoundaryPolicy.TEMPORARY);
+        return ranges.create(
+                document, context, citation.mark().name(), position, false, false, BoundaryPolicy.TEMPORARY);
     }
 
-    private void write(WriterReferenceMark range, OOText marker) throws WriterDocumentAccessException, WriterOperationException, com.sun.star.uno.Exception {
+    private void write(WriterReferenceMark range, OOText marker)
+            throws WriterDocumentAccessException, WriterOperationException, com.sun.star.uno.Exception {
         ReferenceMarkTextWriter.write(document, context, range, marker);
     }
 
-    void rebuildBibliography(List<OOText> bibliography) throws WriterDocumentAccessException, WriterOperationException, WrappedTargetException {
+    void rebuildBibliography(List<OOText> bibliography)
+            throws WriterDocumentAccessException, WriterOperationException, WrappedTargetException {
         List<String> names = new ArrayList<>();
         for (String name : UnoTextSection.getNameAccess(document).getElementNames()) {
             if (name.startsWith(BIBLIOGRAPHY_PREFIX)) {
@@ -451,11 +573,14 @@ public final class ZoteroCitationStrategy implements AutoCloseable {
             end.gotoEnd(false);
             String name = BIBLIOGRAPHY_PREFIX + "{\"uncited\":[],\"omitted\":[],\"custom\":[]} CSL_BIBLIOGRAPHY RND"
                     + CitationIds.newId();
-            names.add(UnoTextSection.create(new NamedTextContentPlacement(document, name, end, false)).getName());
+            names.add(UnoTextSection.create(new NamedTextContentPlacement(document, name, end, false))
+                    .getName());
         }
-        OOText text = OOText.fromString(String.join("", bibliography.stream().map(entry -> entry.toString()).toList()));
+        OOText text = OOText.fromString(String.join(
+                "", bibliography.stream().map(entry -> entry.toString()).toList()));
         for (String name : names) {
-            XTextRange range = UnoTextSection.getAnchor(document, name).orElseThrow(() -> new WriterOperationException("Missing Zotero bibliography section"));
+            XTextRange range = UnoTextSection.getAnchor(document, name)
+                    .orElseThrow(() -> new WriterOperationException("Missing Zotero bibliography section"));
             XTextCursor cursor = range.getText().createTextCursorByRange(range);
             cursor.setString("");
             OOTextWriter.write(document, cursor, text);
@@ -467,22 +592,29 @@ public final class ZoteroCitationStrategy implements AutoCloseable {
         if (style instanceof CitationStyle cslStyle) {
             return cslStyle;
         }
-        throw new StrategyException(Reason.UNSUPPORTED_STYLE, "Zotero compatibility mode requires a CSL style", Localization.lang("Cannot generate citation based on selected citation style."));
+        throw new StrategyException(
+                Reason.UNSUPPORTED_STYLE,
+                "Zotero compatibility mode requires a CSL style",
+                Localization.lang("Cannot generate citation based on selected citation style."));
     }
 
     static CitationType requireType(CitationType type) throws StrategyException {
         return switch (type) {
-            case AUTHORYEAR_PAR,
-                 AUTHORYEAR_INTEXT ->
-                    type;
+            case AUTHORYEAR_PAR, AUTHORYEAR_INTEXT -> type;
             default ->
-                    throw new StrategyException(Reason.UNSUPPORTED_TYPE, "Zotero mode does not support this citation type", Localization.lang("Cannot generate citation based on selected citation style."));
+                throw new StrategyException(
+                        Reason.UNSUPPORTED_TYPE,
+                        "Zotero mode does not support this citation type",
+                        Localization.lang("Cannot generate citation based on selected citation style."));
         };
     }
 
     private void requireOpen() throws StrategyException {
         if (closed) {
-            throw new StrategyException(Reason.CLOSED, "Zotero citation strategy is closed", Localization.lang("Not connected to document"));
+            throw new StrategyException(
+                    Reason.CLOSED,
+                    "Zotero citation strategy is closed",
+                    Localization.lang("Not connected to document"));
         }
     }
 
@@ -494,7 +626,8 @@ public final class ZoteroCitationStrategy implements AutoCloseable {
 
     private static StrategyException failure(String localizedMessage, Throwable cause) {
         LOGGER.debug("Zotero citation operation failed", cause);
-        return new StrategyException(Reason.DOCUMENT_FAILURE, "Zotero citation operation failed", localizedMessage, cause);
+        return new StrategyException(
+                Reason.DOCUMENT_FAILURE, "Zotero citation operation failed", localizedMessage, cause);
     }
 
     @Override
@@ -535,6 +668,10 @@ public final class ZoteroCitationStrategy implements AutoCloseable {
     }
 
     @NullMarked
-    record StoredCitation(ZoteroReferenceMark mark, CitationGroup group, XTextRange anchor, Optional<WriterReferenceMark> range, String originalName) {
-    }
+    record StoredCitation(
+            ZoteroReferenceMark mark,
+            CitationGroup group,
+            XTextRange anchor,
+            Optional<WriterReferenceMark> range,
+            String originalName) {}
 }

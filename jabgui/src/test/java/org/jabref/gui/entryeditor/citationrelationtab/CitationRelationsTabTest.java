@@ -1,11 +1,20 @@
 package org.jabref.gui.entryeditor.citationrelationtab;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import com.airhacks.afterburner.injection.Injector;
+import io.github.kusoroadeolu.veneer.BibTeXSyntaxHighlighter;
 import java.util.List;
 import java.util.Optional;
-
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.collections.FXCollections;
-
 import org.jabref.gui.DialogService;
 import org.jabref.gui.StateManager;
 import org.jabref.gui.clipboard.ClipBoardManager;
@@ -37,24 +46,12 @@ import org.jabref.model.entry.BibEntryTypesManager;
 import org.jabref.model.entry.field.StandardField;
 import org.jabref.model.entry.types.StandardEntryType;
 import org.jabref.model.util.DummyFileUpdateMonitor;
-
-import com.airhacks.afterburner.injection.Injector;
-import io.github.kusoroadeolu.veneer.BibTeXSyntaxHighlighter;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Answers;
 import org.mockito.ArgumentCaptor;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyBoolean;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 @NullMarked
 @ExtendWith(JavaFxExtension.class)
@@ -74,8 +71,10 @@ class CitationRelationsTabTest {
         searchService = mock(SearchCitationsRelationsService.class);
         taskExecutor = new CurrentThreadTaskExecutor();
 
-        ImportFormatPreferences importFormatPreferences = mock(ImportFormatPreferences.class, Answers.RETURNS_DEEP_STUBS);
-        when(importFormatPreferences.bibEntryPreferences().getKeywordSeparator()).thenReturn(',');
+        ImportFormatPreferences importFormatPreferences =
+                mock(ImportFormatPreferences.class, Answers.RETURNS_DEEP_STUBS);
+        when(importFormatPreferences.bibEntryPreferences().getKeywordSeparator())
+                .thenReturn(',');
         when(preferences.getImportFormatPreferences()).thenReturn(importFormatPreferences);
 
         ImporterPreferences importerPreferences = mock(ImporterPreferences.class, Answers.RETURNS_DEEP_STUBS);
@@ -88,12 +87,15 @@ class CitationRelationsTabTest {
         when(preferences.getFieldPreferences()).thenReturn(fieldPreferences);
 
         when(preferences.getFilePreferences()).thenReturn(mock(FilePreferences.class));
-        when(preferences.getExternalApplicationsPreferences()).thenReturn(mock(ExternalApplicationsPreferences.class, Answers.RETURNS_DEEP_STUBS));
+        when(preferences.getExternalApplicationsPreferences())
+                .thenReturn(mock(ExternalApplicationsPreferences.class, Answers.RETURNS_DEEP_STUBS));
         when(preferences.getOwnerPreferences()).thenReturn(mock(OwnerPreferences.class, Answers.RETURNS_DEEP_STUBS));
-        when(preferences.getTimestampPreferences()).thenReturn(mock(TimestampPreferences.class, Answers.RETURNS_DEEP_STUBS));
+        when(preferences.getTimestampPreferences())
+                .thenReturn(mock(TimestampPreferences.class, Answers.RETURNS_DEEP_STUBS));
 
         CitationKeyPatternPreferences citationKeyPatternPreferences = mock(CitationKeyPatternPreferences.class);
-        when(citationKeyPatternPreferences.getKeyPatterns()).thenReturn(GlobalCitationKeyPatterns.fromPattern("[auth][year]"));
+        when(citationKeyPatternPreferences.getKeyPatterns())
+                .thenReturn(GlobalCitationKeyPatterns.fromPattern("[auth][year]"));
         when(preferences.getCitationKeyPatternPreferences()).thenReturn(citationKeyPatternPreferences);
 
         LibraryPreferences libraryPreferences = mock(LibraryPreferences.class);
@@ -101,7 +103,8 @@ class CitationRelationsTabTest {
         when(preferences.getLibraryPreferences()).thenReturn(libraryPreferences);
 
         EntryEditorPreferences entryEditorPreferences = mock(EntryEditorPreferences.class);
-        when(entryEditorPreferences.citationFetcherTypeProperty()).thenReturn(new SimpleObjectProperty<>(CitationFetcherType.SEMANTIC_SCHOLAR));
+        when(entryEditorPreferences.citationFetcherTypeProperty())
+                .thenReturn(new SimpleObjectProperty<>(CitationFetcherType.SEMANTIC_SCHOLAR));
         when(preferences.getEntryEditorPreferences()).thenReturn(entryEditorPreferences);
 
         when(stateManager.activeTabProperty()).thenReturn(OptionalObjectProperty.empty());
@@ -124,15 +127,13 @@ class CitationRelationsTabTest {
                     new BibEntryTypesManager(),
                     searchService,
                     mock(BibTeXSyntaxHighlighter.class),
-                    mock(NativeDesktop.class)
-            );
+                    mock(NativeDesktop.class));
         });
     }
 
     @Test
     void switchingToTabWithUnchangedDoiDoesNotTriggerAdditionalSearch() throws FetcherException {
-        BibEntry entry = new BibEntry(StandardEntryType.Article)
-                .withField(StandardField.DOI, "10.1145/782941.782993");
+        BibEntry entry = new BibEntry(StandardEntryType.Article).withField(StandardField.DOI, "10.1145/782941.782993");
 
         JavaFxExtension.invokeAndWait(() -> {
             tab.currentEntryProperty().set(entry);
@@ -147,8 +148,7 @@ class CitationRelationsTabTest {
 
     @Test
     void switchingToTabRefreshesWhenDoiChanged() throws FetcherException {
-        BibEntry entry = new BibEntry(StandardEntryType.Article)
-                .withField(StandardField.DOI, "10.1145/782941.782993");
+        BibEntry entry = new BibEntry(StandardEntryType.Article).withField(StandardField.DOI, "10.1145/782941.782993");
 
         JavaFxExtension.invokeAndWait(() -> {
             tab.currentEntryProperty().set(entry);
@@ -164,8 +164,7 @@ class CitationRelationsTabTest {
 
     @Test
     void citationSearchesKeepTheirOriginalDoiWhenEntryChanges() throws FetcherException {
-        BibEntry entry = new BibEntry(StandardEntryType.Article)
-                .withField(StandardField.DOI, "10.1145/782941.782993");
+        BibEntry entry = new BibEntry(StandardEntryType.Article).withField(StandardField.DOI, "10.1145/782941.782993");
 
         JavaFxExtension.invokeAndWait(() -> {
             tab.currentEntryProperty().set(entry);
@@ -177,14 +176,14 @@ class CitationRelationsTabTest {
         ArgumentCaptor<BibEntry> citedEntry = ArgumentCaptor.forClass(BibEntry.class);
         verify(searchService).searchCites(citingEntry.capture(), eq(false), any());
         verify(searchService).searchCitedBy(citedEntry.capture(), eq(false), any());
-        assertEquals(Optional.of("10.1145/782941.782993"), citingEntry.getValue().getField(StandardField.DOI));
+        assertEquals(
+                Optional.of("10.1145/782941.782993"), citingEntry.getValue().getField(StandardField.DOI));
         assertEquals(Optional.of("10.1145/782941.782993"), citedEntry.getValue().getField(StandardField.DOI));
     }
 
     @Test
     void clearingAndReAddingDoiRefreshesCitations() throws FetcherException {
-        BibEntry entry = new BibEntry(StandardEntryType.Article)
-                .withField(StandardField.DOI, "10.1145/782941.782993");
+        BibEntry entry = new BibEntry(StandardEntryType.Article).withField(StandardField.DOI, "10.1145/782941.782993");
 
         JavaFxExtension.invokeAndWait(() -> {
             tab.currentEntryProperty().set(entry);

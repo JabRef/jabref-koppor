@@ -5,10 +5,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-
 import org.jabref.logic.openoffice.ZoteroCitationMarkParser.ParsedEntry;
 import org.jabref.model.entry.BibEntry;
-
 import org.jspecify.annotations.NullMarked;
 
 /// Collects the entries cited in an OpenOffice/LibreOffice document, so that they can be imported into a library.
@@ -26,15 +24,14 @@ public class CitedEntryCollector {
     }
 
     @NullMarked
-    private record CitationIdentity(IdentityType type, String value) {
-    }
+    private record CitationIdentity(IdentityType type, String value) {}
 
-    private CitedEntryCollector() {
-    }
+    private CitedEntryCollector() {}
 
     /// Collects the entries cited by the Zotero-compatible reference marks of a document.
     ///
-    /// Citations with the same identity are collected once, in supplied mark order and with their first bibliographic data.
+    /// Citations with the same identity are collected once, in supplied mark order and with their first bibliographic
+    /// data.
     /// Native Zotero URIs take precedence over explicit citation keys, which take precedence over item ids.
     /// Key-only citations stay separate from native Zotero items, even when their citation keys match.
     /// An entry keeps the citation key that its reference mark names (the key in its JabRef URI or its `citation-key`),
@@ -53,20 +50,23 @@ public class CitedEntryCollector {
             }
 
             String cslJson = ZoteroReferenceMark.getCSLJson(referenceMarkName);
-            for (ParsedEntry parsedEntry : ZoteroCitationMarkParser.parseCslCitationJsonForImportWithIdentity(cslJson)) {
+            for (ParsedEntry parsedEntry :
+                    ZoteroCitationMarkParser.parseCslCitationJsonForImportWithIdentity(cslJson)) {
                 BibEntry entry = parsedEntry.entry();
-                getCitationIdentity(parsedEntry).ifPresentOrElse(
-                        citationIdentity -> {
-                            Optional<BibEntry> collectedEntry = Optional.ofNullable(citedEntriesByIdentity.putIfAbsent(citationIdentity, entry));
-                            collectedEntry.ifPresentOrElse(
-                                    firstEntry -> {
-                                        if (firstEntry.getCitationKey().isEmpty()) {
-                                            entry.getCitationKey().ifPresent(firstEntry::withCitationKey);
-                                        }
-                                    },
-                                    () -> citedEntries.add(entry));
-                        },
-                        () -> citedEntries.add(entry));
+                getCitationIdentity(parsedEntry)
+                        .ifPresentOrElse(
+                                citationIdentity -> {
+                                    Optional<BibEntry> collectedEntry = Optional.ofNullable(
+                                            citedEntriesByIdentity.putIfAbsent(citationIdentity, entry));
+                                    collectedEntry.ifPresentOrElse(
+                                            firstEntry -> {
+                                                if (firstEntry.getCitationKey().isEmpty()) {
+                                                    entry.getCitationKey().ifPresent(firstEntry::withCitationKey);
+                                                }
+                                            },
+                                            () -> citedEntries.add(entry));
+                                },
+                                () -> citedEntries.add(entry));
             }
         }
 
@@ -74,12 +74,16 @@ public class CitedEntryCollector {
     }
 
     private static Optional<CitationIdentity> getCitationIdentity(ParsedEntry parsedEntry) {
-        return parsedEntry.itemIdentity()
-                          .filter(identity -> identity.startsWith("uri:"))
-                          .map(uri -> new CitationIdentity(IdentityType.ZOTERO_ITEM, uri))
-                          .or(() -> parsedEntry.entry().getCitationKey()
-                                               .map(key -> new CitationIdentity(IdentityType.CITATION_KEY, key)))
-                          .or(() -> parsedEntry.itemIdentity()
-                                               .map(itemId -> new CitationIdentity(IdentityType.ZOTERO_ITEM, itemId)));
+        return parsedEntry
+                .itemIdentity()
+                .filter(identity -> identity.startsWith("uri:"))
+                .map(uri -> new CitationIdentity(IdentityType.ZOTERO_ITEM, uri))
+                .or(() -> parsedEntry
+                        .entry()
+                        .getCitationKey()
+                        .map(key -> new CitationIdentity(IdentityType.CITATION_KEY, key)))
+                .or(() -> parsedEntry
+                        .itemIdentity()
+                        .map(itemId -> new CitationIdentity(IdentityType.ZOTERO_ITEM, itemId)));
     }
 }

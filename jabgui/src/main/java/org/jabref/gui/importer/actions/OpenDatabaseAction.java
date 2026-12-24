@@ -1,5 +1,6 @@
 package org.jabref.gui.importer.actions;
 
+import com.google.common.annotations.VisibleForTesting;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -9,7 +10,6 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
-
 import org.jabref.gui.DialogService;
 import org.jabref.gui.LibraryTab;
 import org.jabref.gui.LibraryTabContainer;
@@ -41,8 +41,6 @@ import org.jabref.logic.util.io.FileHistory;
 import org.jabref.logic.util.io.FileUtil;
 import org.jabref.model.entry.BibEntryTypesManager;
 import org.jabref.model.util.FileUpdateMonitor;
-
-import com.google.common.annotations.VisibleForTesting;
 import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -56,8 +54,7 @@ public class OpenDatabaseAction extends SimpleCommand {
     // upgrade actions etc. that may depend on the JabRef version that wrote the file:
     private static final List<GUIPostOpenAction> POST_OPEN_ACTIONS = List.of(
             // Check for new custom entry types loaded from the BIB file:
-            new CheckForNewEntryTypesAction()
-    );
+            new CheckForNewEntryTypesAction());
 
     private final LibraryTabContainer tabContainer;
     private final GuiPreferences preferences;
@@ -71,17 +68,18 @@ public class OpenDatabaseAction extends SimpleCommand {
     private final TaskExecutor taskExecutor;
     private final GitHandlerRegistry gitHandlerRegistry;
 
-    public OpenDatabaseAction(LibraryTabContainer tabContainer,
-                              GuiPreferences preferences,
-                              AiService aiService,
-                              DialogService dialogService,
-                              StateManager stateManager,
-                              FileUpdateMonitor fileUpdateMonitor,
-                              BibEntryTypesManager entryTypesManager,
-                              ClipBoardManager clipBoardManager,
-                              TaskExecutor taskExecutor,
-                              GitHandlerRegistry gitHandlerRegistry,
-                              NativeDesktop nativeDesktop) {
+    public OpenDatabaseAction(
+            LibraryTabContainer tabContainer,
+            GuiPreferences preferences,
+            AiService aiService,
+            DialogService dialogService,
+            StateManager stateManager,
+            FileUpdateMonitor fileUpdateMonitor,
+            BibEntryTypesManager entryTypesManager,
+            ClipBoardManager clipBoardManager,
+            TaskExecutor taskExecutor,
+            GitHandlerRegistry gitHandlerRegistry,
+            NativeDesktop nativeDesktop) {
         this.tabContainer = tabContainer;
         this.preferences = preferences;
         this.nativeDesktop = nativeDesktop;
@@ -95,7 +93,8 @@ public class OpenDatabaseAction extends SimpleCommand {
         this.gitHandlerRegistry = gitHandlerRegistry;
     }
 
-    public static void performPostOpenActions(ParserResult result, DialogService dialogService, CliPreferences preferences) {
+    public static void performPostOpenActions(
+            ParserResult result, DialogService dialogService, CliPreferences preferences) {
         for (GUIPostOpenAction action : OpenDatabaseAction.POST_OPEN_ACTIONS) {
             if (action.isActionNecessary(result, dialogService, preferences)) {
                 action.performAction(result, dialogService, preferences);
@@ -146,8 +145,11 @@ public class OpenDatabaseAction extends SimpleCommand {
             // currentTab might not be a LibraryTab but the WelcomeTab
             return preferences.getFilePreferences().getWorkingDirectory();
         } else {
-            Optional<Path> databasePath = tabContainer.getCurrentLibraryTab().getBibDatabaseContext().getDatabasePath();
-            return databasePath.map(Path::getParent).orElse(preferences.getFilePreferences().getWorkingDirectory());
+            Optional<Path> databasePath =
+                    tabContainer.getCurrentLibraryTab().getBibDatabaseContext().getDatabasePath();
+            return databasePath
+                    .map(Path::getParent)
+                    .orElse(preferences.getFilePreferences().getWorkingDirectory());
         }
     }
 
@@ -168,9 +170,9 @@ public class OpenDatabaseAction extends SimpleCommand {
         // The resulting list must remain modifiable for downstream processing (iterator.remove() calls below).
         Path baseDirectoryPath = JabRefBaseDirectoryLocator.getBaseDirectoryPath();
         List<Path> resolvedFiles = filesToOpen.stream()
-                                              .map(FileUtil::resolveIfShortcut)
-                                              .filter(FileUtil::isBibFile)
-                                              .collect(Collectors.toList());
+                .map(FileUtil::resolveIfShortcut)
+                .filter(FileUtil::isBibFile)
+                .collect(Collectors.toList());
 
         LibraryTab toRaise = null;
         int initialCount = resolvedFiles.size();
@@ -183,7 +185,11 @@ public class OpenDatabaseAction extends SimpleCommand {
             Path file = iterator.next();
             for (LibraryTab libraryTab : tabContainer.getLibraryTabs()) {
                 if ((libraryTab.getBibDatabaseContext().getDatabasePath().isPresent())
-                        && libraryTab.getBibDatabaseContext().getDatabasePath().get().equals(file)) {
+                        && libraryTab
+                                .getBibDatabaseContext()
+                                .getDatabasePath()
+                                .get()
+                                .equals(file)) {
                     iterator.remove();
                     removed++;
                     // See if we removed the final one. If so, we must perhaps
@@ -206,7 +212,8 @@ public class OpenDatabaseAction extends SimpleCommand {
                 openTheFile(theFile);
                 Path file = theFile;
 
-                if (Files.exists(theFile) && preferences.getInternalPreferences().isMemoryStickMode()) {
+                if (Files.exists(theFile)
+                        && preferences.getInternalPreferences().isMemoryStickMode()) {
                     try {
                         file = baseDirectoryPath.relativize(file).normalize();
                     } catch (IllegalArgumentException _) {
@@ -226,7 +233,8 @@ public class OpenDatabaseAction extends SimpleCommand {
 
     /// This is the real file opening. Should be called via [#openFile(Path)]
     ///
-    /// Similar method: [org.jabref.gui.frame.JabRefFrame#addTab(org.jabref.model.database.BibDatabaseContext, boolean)].
+    /// Similar method: [org.jabref.gui.frame.JabRefFrame#addTab(org.jabref.model.database.BibDatabaseContext,
+    /// boolean)].
     ///
     /// @param file the file, may be NOT null, but may not be existing
     private void openTheFile(@NonNull Path file) {
@@ -255,7 +263,9 @@ public class OpenDatabaseAction extends SimpleCommand {
     }
 
     @VisibleForTesting
-    ParserResult loadDatabase(Path file) throws NotASharedDatabaseException, SQLException, InvalidDBMSConnectionPropertiesException, DatabaseNotSupportedException {
+    ParserResult loadDatabase(Path file)
+            throws NotASharedDatabaseException, SQLException, InvalidDBMSConnectionPropertiesException,
+                    DatabaseNotSupportedException {
         Path fileToLoad = file.toAbsolutePath();
 
         dialogService.notify(Localization.lang("Opening") + ": '" + file + "'");
@@ -267,16 +277,23 @@ public class OpenDatabaseAction extends SimpleCommand {
         if (BackupManager.backupFileDiffers(fileToLoad, backupDir)) {
             // In case the backup differs, ask the user what to do.
             // In case the user opted for restoring a backup, the content of the backup is contained in parserResult.
-            parserResult = BackupUIManager.showRestoreBackupDialog(dialogService, tabContainer, fileToLoad, preferences, entryTypesManager, fileUpdateMonitor, stateManager, nativeDesktop)
-                                          .orElse(null);
+            parserResult = BackupUIManager.showRestoreBackupDialog(
+                            dialogService,
+                            tabContainer,
+                            fileToLoad,
+                            preferences,
+                            entryTypesManager,
+                            fileUpdateMonitor,
+                            stateManager,
+                            nativeDesktop)
+                    .orElse(null);
         }
 
         try {
             if (parserResult == null) {
                 // No backup was restored, do the "normal" loading
-                parserResult = OpenDatabase.loadDatabase(fileToLoad,
-                        preferences.getImportFormatPreferences(),
-                        fileUpdateMonitor);
+                parserResult = OpenDatabase.loadDatabase(
+                        fileToLoad, preferences.getImportFormatPreferences(), fileUpdateMonitor);
             }
         } catch (IOException e) {
             parserResult = ParserResult.fromError(e);
@@ -286,15 +303,15 @@ public class OpenDatabaseAction extends SimpleCommand {
         if (parserResult.isInvalid()) {
             // The file could not be read at all. LibraryTab closes the tab again after this.
             // [impl->req~import.library.unreadable-reported~1]
-            String content = Localization.lang("Error opening file '%0'", fileToLoad.toString())
-                    + "\n\n" + parserResult.getErrorMessage();
-            UiTaskExecutor.runInJavaFXThread(() ->
-                    dialogService.showErrorDialogAndWait(Localization.lang("Open library error"), content));
+            String content = Localization.lang("Error opening file '%0'", fileToLoad.toString()) + "\n\n"
+                    + parserResult.getErrorMessage();
+            UiTaskExecutor.runInJavaFXThread(
+                    () -> dialogService.showErrorDialogAndWait(Localization.lang("Open library error"), content));
         } else if (parserResult.hasWarnings()) {
-            String content = Localization.lang("Please check your library file for wrong syntax.")
-                    + "\n\n" + parserResult.getErrorMessage();
-            UiTaskExecutor.runInJavaFXThread(() ->
-                    dialogService.showWarningDialogAndWait(Localization.lang("Open library error"), content));
+            String content = Localization.lang("Please check your library file for wrong syntax.") + "\n\n"
+                    + parserResult.getErrorMessage();
+            UiTaskExecutor.runInJavaFXThread(
+                    () -> dialogService.showWarningDialogAndWait(Localization.lang("Open library error"), content));
         }
 
         if (parserResult.getDatabase().isShared()) {
@@ -315,35 +332,39 @@ public class OpenDatabaseAction extends SimpleCommand {
         return parserResult;
     }
 
-    public static void openSharedDatabase(ParserResult parserResult,
-                                          LibraryTabContainer tabContainer,
-                                          DialogService dialogService,
-                                          GuiPreferences preferences,
-                                          AiService aiService,
-                                          StateManager stateManager,
-                                          BibEntryTypesManager entryTypesManager,
-                                          FileUpdateMonitor fileUpdateMonitor,
-                                          ClipBoardManager clipBoardManager,
-                                          TaskExecutor taskExecutor,
-                                          GitHandlerRegistry gitHandlerRegistry,
-                                          NativeDesktop nativeDesktop)
-            throws SQLException, DatabaseNotSupportedException, InvalidDBMSConnectionPropertiesException, NotASharedDatabaseException {
+    public static void openSharedDatabase(
+            ParserResult parserResult,
+            LibraryTabContainer tabContainer,
+            DialogService dialogService,
+            GuiPreferences preferences,
+            AiService aiService,
+            StateManager stateManager,
+            BibEntryTypesManager entryTypesManager,
+            FileUpdateMonitor fileUpdateMonitor,
+            ClipBoardManager clipBoardManager,
+            TaskExecutor taskExecutor,
+            GitHandlerRegistry gitHandlerRegistry,
+            NativeDesktop nativeDesktop)
+            throws SQLException, DatabaseNotSupportedException, InvalidDBMSConnectionPropertiesException,
+                    NotASharedDatabaseException {
         try {
             new SharedDatabaseUIManager(
-                    tabContainer,
-                    dialogService,
-                    preferences,
-                    aiService,
-                    stateManager,
-                    entryTypesManager,
-                    fileUpdateMonitor,
-                    clipBoardManager,
-                    taskExecutor,
-                    gitHandlerRegistry,
-                    nativeDesktop)
+                            tabContainer,
+                            dialogService,
+                            preferences,
+                            aiService,
+                            stateManager,
+                            entryTypesManager,
+                            fileUpdateMonitor,
+                            clipBoardManager,
+                            taskExecutor,
+                            gitHandlerRegistry,
+                            nativeDesktop)
                     .openSharedDatabaseFromParserResult(parserResult);
-        } catch (SQLException | DatabaseNotSupportedException | InvalidDBMSConnectionPropertiesException |
-                 NotASharedDatabaseException e) {
+        } catch (SQLException
+                | DatabaseNotSupportedException
+                | InvalidDBMSConnectionPropertiesException
+                | NotASharedDatabaseException e) {
             parserResult.getDatabaseContext().clearDatabasePath(); // do not open the original file
             parserResult.getDatabase().clearSharedDatabaseID();
 

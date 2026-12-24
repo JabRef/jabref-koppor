@@ -18,7 +18,7 @@ import javafx.scene.layout.ColumnConstraints;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
-
+import org.controlsfx.control.SearchableComboBox;
 import org.jabref.gui.actions.ActionFactory;
 import org.jabref.gui.actions.StandardActions;
 import org.jabref.gui.help.HelpAction;
@@ -30,8 +30,6 @@ import org.jabref.gui.util.ControlHelper;
 import org.jabref.gui.util.ViewModelListCellFactory;
 import org.jabref.logic.help.HelpFile;
 import org.jabref.logic.l10n.Localization;
-
-import org.controlsfx.control.SearchableComboBox;
 
 public class ExternalTab extends AbstractPreferenceTabView<ExternalTabViewModel> {
 
@@ -55,22 +53,31 @@ public class ExternalTab extends AbstractPreferenceTabView<ExternalTabViewModel>
     }
 
     private void buildView() {
-        setContent(form()
-
-                .section(Localization.lang("Sending of emails"), emails -> emails
-                        .stringField(Localization.lang("Subject for sending an email with references"), viewModel.eMailReferenceSubjectProperty())
-                        .stringField(Localization.lang("Email address for sending to Kindle"), viewModel.kindleEmailProperty())
-                        .checkbox(Localization.lang("Automatically open folders of attached files"), viewModel.autoOpenAttachedFoldersProperty()))
-
-                .section(Localization.lang("Push applications"), push -> push
-                        .custom(buildPushGrid(), grid -> grid
-                                .validate(viewModel.citeCommandValidationStatus(), citeCommand)))
-
-                .section(Localization.lang("Custom applications"), applications -> applications
-                        .custom(buildCustomApplicationsGrid(), grid -> grid
-                                .validate(viewModel.terminalCommandValidationStatus(), customTerminalCommand)
-                                .validate(viewModel.fileBrowserCommandValidationStatus(), customFileBrowserCommand)))
-
+        setContent(form().section(
+                        Localization.lang("Sending of emails"),
+                        emails -> emails.stringField(
+                                        Localization.lang("Subject for sending an email with references"),
+                                        viewModel.eMailReferenceSubjectProperty())
+                                .stringField(
+                                        Localization.lang("Email address for sending to Kindle"),
+                                        viewModel.kindleEmailProperty())
+                                .checkbox(
+                                        Localization.lang("Automatically open folders of attached files"),
+                                        viewModel.autoOpenAttachedFoldersProperty()))
+                .section(
+                        Localization.lang("Push applications"),
+                        push -> push.custom(
+                                buildPushGrid(),
+                                grid -> grid.validate(viewModel.citeCommandValidationStatus(), citeCommand)))
+                .section(
+                        Localization.lang("Custom applications"),
+                        applications -> applications.custom(
+                                buildCustomApplicationsGrid(),
+                                grid -> grid.validate(
+                                                viewModel.terminalCommandValidationStatus(), customTerminalCommand)
+                                        .validate(
+                                                viewModel.fileBrowserCommandValidationStatus(),
+                                                customFileBrowserCommand)))
                 .build());
     }
 
@@ -84,7 +91,10 @@ public class ExternalTab extends AbstractPreferenceTabView<ExternalTabViewModel>
         pushToApplicationCombo.itemsProperty().bind(viewModel.pushToApplicationsListProperty());
         pushToApplicationCombo.valueProperty().bindBidirectional(viewModel.selectedPushToApplication());
 
-        Button applicationSettings = ControlHelper.narrowIconButton(IconTheme.JabRefIcons.PREFERENCES, Localization.lang("Application settings"), viewModel::pushToApplicationSettings);
+        Button applicationSettings = ControlHelper.narrowIconButton(
+                IconTheme.JabRefIcons.PREFERENCES,
+                Localization.lang("Application settings"),
+                viewModel::pushToApplicationSettings);
 
         citeCommand = new TextField();
         citeCommand.setPrefWidth(300.0);
@@ -93,11 +103,15 @@ public class ExternalTab extends AbstractPreferenceTabView<ExternalTabViewModel>
         Button citeHelp = new Button();
         citeHelp.getStyleClass().addAll(StyleClasses.NARROW_ICON_BUTTON);
         citeHelp.setPrefSize(20.0, 20.0);
-        new ActionFactory().configureIconButton(
-                StandardActions.HELP_PUSH_TO_APPLICATION,
-                new HelpAction(HelpFile.PUSH_TO_APPLICATION, dialogService, nativeDesktop),
-                citeHelp);
-        Button resetCite = ControlHelper.narrowIconButton(IconTheme.JabRefIcons.REFRESH, Localization.lang("Reset to default"), viewModel::resetCiteCommandToDefault);
+        new ActionFactory()
+                .configureIconButton(
+                        StandardActions.HELP_PUSH_TO_APPLICATION,
+                        new HelpAction(HelpFile.PUSH_TO_APPLICATION, dialogService, nativeDesktop),
+                        citeHelp);
+        Button resetCite = ControlHelper.narrowIconButton(
+                IconTheme.JabRefIcons.REFRESH,
+                Localization.lang("Reset to default"),
+                viewModel::resetCiteCommandToDefault);
 
         GridPane grid = new GridPane();
         grid.setHgap(4.0);
@@ -117,14 +131,24 @@ public class ExternalTab extends AbstractPreferenceTabView<ExternalTabViewModel>
         CheckBox useCustomTerminal = new CheckBox(Localization.lang("Use custom terminal emulator"));
         useCustomTerminal.selectedProperty().bindBidirectional(viewModel.useCustomTerminalProperty());
         customTerminalCommand = commandField(viewModel.customTerminalCommandProperty(), useCustomTerminal);
-        Button terminalBrowse = browseButton(useCustomTerminal, () -> viewModel.customTerminalBrowse(this.getContent().getScene().getWindow()));
-        Button terminalArguments = argumentsButton(viewModel.customTerminalCommandProperty(), useCustomTerminal, Localization.lang("Terminal arguments"));
+        Button terminalBrowse = browseButton(
+                useCustomTerminal,
+                () -> viewModel.customTerminalBrowse(
+                        this.getContent().getScene().getWindow()));
+        Button terminalArguments = argumentsButton(
+                viewModel.customTerminalCommandProperty(), useCustomTerminal, Localization.lang("Terminal arguments"));
 
         CheckBox useCustomFileBrowser = new CheckBox(Localization.lang("Use custom file browser"));
         useCustomFileBrowser.selectedProperty().bindBidirectional(viewModel.useCustomFileBrowserProperty());
         customFileBrowserCommand = commandField(viewModel.customFileBrowserCommandProperty(), useCustomFileBrowser);
-        Button fileBrowserBrowse = browseButton(useCustomFileBrowser, () -> viewModel.customFileBrowserBrowse(this.getContent().getScene().getWindow()));
-        Button fileBrowserArguments = argumentsButton(viewModel.customFileBrowserCommandProperty(), useCustomFileBrowser, Localization.lang("File browser arguments"));
+        Button fileBrowserBrowse = browseButton(
+                useCustomFileBrowser,
+                () -> viewModel.customFileBrowserBrowse(
+                        this.getContent().getScene().getWindow()));
+        Button fileBrowserArguments = argumentsButton(
+                viewModel.customFileBrowserCommandProperty(),
+                useCustomFileBrowser,
+                Localization.lang("File browser arguments"));
 
         GridPane grid = new GridPane();
         grid.setHgap(4.0);
@@ -136,7 +160,8 @@ public class ExternalTab extends AbstractPreferenceTabView<ExternalTabViewModel>
         ColumnConstraints commandColumn = new ColumnConstraints();
         commandColumn.setHgrow(Priority.ALWAYS);
         commandColumn.setMinWidth(100.0);
-        grid.getColumnConstraints().addAll(checkColumn, commandColumn, new ColumnConstraints(), new ColumnConstraints());
+        grid.getColumnConstraints()
+                .addAll(checkColumn, commandColumn, new ColumnConstraints(), new ColumnConstraints());
         grid.add(useCustomTerminal, 0, 0);
         grid.add(customTerminalCommand, 1, 0);
         grid.add(terminalBrowse, 2, 0);
@@ -177,9 +202,10 @@ public class ExternalTab extends AbstractPreferenceTabView<ExternalTabViewModel>
     private static void configurePathEditing(TextField field, String executable) {
         boolean containsTab = executable.contains("\t");
         field.setEditable(!containsTab);
-        field.setTooltip(new Tooltip(containsTab
-                                     ? Localization.lang("This path contains tab characters. Use Browse to change it.")
-                                     : Localization.lang("Application")));
+        field.setTooltip(new Tooltip(
+                containsTab
+                        ? Localization.lang("This path contains tab characters. Use Browse to change it.")
+                        : Localization.lang("Application")));
     }
 
     private Button argumentsButton(StringProperty command, CheckBox enabler, String label) {
@@ -189,19 +215,21 @@ public class ExternalTab extends AbstractPreferenceTabView<ExternalTabViewModel>
         button.setOnAction(_ -> {
             TextArea arguments = new TextArea(ExternalTabViewModel.getArguments(command.get()));
             arguments.setPrefRowCount(5);
-            Label instructions = new Label(Localization.lang("Enter one argument per line. Use %DIR% for the library directory."));
+            Label instructions =
+                    new Label(Localization.lang("Enter one argument per line. Use %DIR% for the library directory."));
             instructions.setWrapText(true);
             DialogPane pane = new DialogPane();
             pane.setContent(new VBox(10, instructions, arguments));
             ButtonType clear = new ButtonType(Localization.lang("Clear"), ButtonBar.ButtonData.OTHER);
-            dialogService.showCustomDialogAndWait(label, pane, ButtonType.OK, clear, ButtonType.CANCEL)
-                         .ifPresent(result -> {
-                             if (result == ButtonType.OK) {
-                                 command.set(ExternalTabViewModel.replaceArguments(command.get(), arguments.getText()));
-                             } else if (result == clear) {
-                                 command.set(ExternalTabViewModel.getExecutable(command.get()));
-                             }
-                         });
+            dialogService
+                    .showCustomDialogAndWait(label, pane, ButtonType.OK, clear, ButtonType.CANCEL)
+                    .ifPresent(result -> {
+                        if (result == ButtonType.OK) {
+                            command.set(ExternalTabViewModel.replaceArguments(command.get(), arguments.getText()));
+                        } else if (result == clear) {
+                            command.set(ExternalTabViewModel.getExecutable(command.get()));
+                        }
+                    });
         });
         return button;
     }

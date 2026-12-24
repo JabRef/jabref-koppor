@@ -13,7 +13,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.regex.Pattern;
-
 import javax.xml.stream.XMLOutputFactory;
 import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamWriter;
@@ -23,7 +22,6 @@ import javax.xml.transform.TransformerException;
 import javax.xml.transform.TransformerFactory;
 import javax.xml.transform.stream.StreamResult;
 import javax.xml.transform.stream.StreamSource;
-
 import org.jabref.logic.util.StandardFileType;
 import org.jabref.logic.util.strings.StringUtil;
 import org.jabref.model.database.BibDatabaseContext;
@@ -35,7 +33,6 @@ import org.jabref.model.entry.field.StandardField;
 import org.jabref.model.entry.field.UnknownField;
 import org.jabref.model.entry.types.EntryType;
 import org.jabref.model.entry.types.IEEETranEntryType;
-
 import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -64,8 +61,7 @@ class ModsExporter extends Exporter {
             Map.entry(new UnknownField("illustrator"), "ill"),
             Map.entry(StandardField.INTRODUCTION, "win"),
             Map.entry(new UnknownField("thesisadvisor"), "ths"),
-            Map.entry(StandardField.TRANSLATOR, "trl")
-    );
+            Map.entry(StandardField.TRANSLATOR, "trl"));
 
     private static final Logger LOGGER = LoggerFactory.getLogger(ModsExporter.class);
 
@@ -74,9 +70,9 @@ class ModsExporter extends Exporter {
     }
 
     @Override
-    public void export(@NonNull final BibDatabaseContext databaseContext,
-                       final Path file,
-                       @NonNull List<BibEntry> entries) throws SaveException {
+    public void export(
+            @NonNull final BibDatabaseContext databaseContext, final Path file, @NonNull List<BibEntry> entries)
+            throws SaveException {
         if (entries.isEmpty()) { // Only export if entries exist
             return;
         }
@@ -109,8 +105,8 @@ class ModsExporter extends Exporter {
                     if (PERSON_NAME_ROLES.containsKey(field)) {
                         // MARC asg denotes a printing or publishing license assignee.
                         String role = field == StandardField.ASSIGNEE && bibEntry.getType() == IEEETranEntryType.Patent
-                                      ? "pth"
-                                      : PERSON_NAME_ROLES.get(field);
+                                ? "pth"
+                                : PERSON_NAME_ROLES.get(field);
                         handleNames(writer, value, role);
                     } else if (new UnknownField("affiliation").equals(field)) {
                         addAffiliation(writer, value);
@@ -177,7 +173,8 @@ class ModsExporter extends Exporter {
         writer.writeNamespace("mods", MODS_NAMESPACE_URI);
         writer.writeNamespace("ns2", "http://www.w3.org/1999/xlink");
         writer.writeNamespace("xsi", "http://www.w3.org/2001/XMLSchema-instance");
-        writer.writeAttribute("xsi", "http://www.w3.org/2001/XMLSchema-instance", "schemaLocation", MODS_SCHEMA_LOCATION);
+        writer.writeAttribute(
+                "xsi", "http://www.w3.org/2001/XMLSchema-instance", "schemaLocation", MODS_SCHEMA_LOCATION);
         return writer;
     }
 
@@ -192,7 +189,8 @@ class ModsExporter extends Exporter {
         }
     }
 
-    private void writeOriginInformation(XMLStreamWriter writer, List<String> originItems, Map<Field, String> fieldMap) throws XMLStreamException {
+    private void writeOriginInformation(XMLStreamWriter writer, List<String> originItems, Map<Field, String> fieldMap)
+            throws XMLStreamException {
         if (originItems.isEmpty()) {
             writer.writeEmptyElement("mods", "originInfo", MODS_NAMESPACE_URI);
         } else {
@@ -206,7 +204,9 @@ class ModsExporter extends Exporter {
         }
     }
 
-    private void writeRelatedInformation(XMLStreamWriter writer, List<String> parts, Map<Field, String> fieldMap, EntryType entryType) throws XMLStreamException {
+    private void writeRelatedInformation(
+            XMLStreamWriter writer, List<String> parts, Map<Field, String> fieldMap, EntryType entryType)
+            throws XMLStreamException {
         writer.writeStartElement("mods", "relatedItem", MODS_NAMESPACE_URI);
         writer.writeAttribute("type", "host");
 
@@ -236,7 +236,8 @@ class ModsExporter extends Exporter {
         return StandardField.JOURNAL;
     }
 
-    private void writePartInformation(XMLStreamWriter writer, List<String> parts, Map<Field, String> fieldMap) throws XMLStreamException {
+    private void writePartInformation(XMLStreamWriter writer, List<String> parts, Map<Field, String> fieldMap)
+            throws XMLStreamException {
         if (parts.isEmpty()) {
             writer.writeEmptyElement("mods", "part", MODS_NAMESPACE_URI);
         } else {
@@ -339,7 +340,8 @@ class ModsExporter extends Exporter {
         writer.writeEndElement();
     }
 
-    private void addJournal(XMLStreamWriter writer, String value) throws XMLStreamException { // this may also need to be called within second for loop?
+    private void addJournal(XMLStreamWriter writer, String value)
+            throws XMLStreamException { // this may also need to be called within second for loop?
         // Start TitleInfoDefinition
         writer.writeStartElement("mods", "titleInfo", MODS_NAMESPACE_URI);
 
@@ -395,8 +397,8 @@ class ModsExporter extends Exporter {
             writer.writeStartElement("mods", "name", MODS_NAMESPACE_URI);
             String familyName = author.getNamePrefixAndFamilyNameForDisplay();
             String givenName = author.getGivenNameWithOriginalPunctuation()
-                                     .or(() -> author.getExplicitGivenNameInitials().filter(initials -> !initials.isEmpty()))
-                                     .orElse("");
+                    .or(() -> author.getExplicitGivenNameInitials().filter(initials -> !initials.isEmpty()))
+                    .orElse("");
             String suffix = author.getNameSuffix().orElse("");
             // https://www.loc.gov/standards/mods/userguide/name.html
             if (StringUtil.isInCurlyBrackets(familyName) && givenName.isEmpty() && suffix.isEmpty()) {
@@ -421,7 +423,8 @@ class ModsExporter extends Exporter {
         }
     }
 
-    private void writePersonalNameParts(XMLStreamWriter writer, String familyName, String givenName, String suffix) throws XMLStreamException {
+    private void writePersonalNameParts(XMLStreamWriter writer, String familyName, String givenName, String suffix)
+            throws XMLStreamException {
         if (!familyName.isEmpty()) {
             writeNamePart(writer, "family", familyName);
         }

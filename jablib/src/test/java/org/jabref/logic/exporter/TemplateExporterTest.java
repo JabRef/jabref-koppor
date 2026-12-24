@@ -1,12 +1,15 @@
 package org.jabref.logic.exporter;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
-
 import org.jabref.logic.importer.fileformat.RisImporter;
 import org.jabref.logic.layout.LayoutFormatterPreferences;
 import org.jabref.logic.util.StandardFileType;
@@ -19,7 +22,6 @@ import org.jabref.model.entry.field.StandardField;
 import org.jabref.model.entry.types.IEEETranEntryType;
 import org.jabref.model.entry.types.StandardEntryType;
 import org.jabref.model.metadata.SaveOrder;
-
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
@@ -31,10 +33,6 @@ import org.junit.jupiter.api.parallel.ResourceLock;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
-
-import static org.junit.jupiter.api.Assertions.assertArrayEquals;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 
 @NullMarked
 @Execution(ExecutionMode.SAME_THREAD)
@@ -58,21 +56,27 @@ class TemplateExporterTest {
         layoutDirectory = Files.createDirectory(directory.resolve("layouts"));
         outputDirectory = Files.createDirectory(directory.resolve("output"));
         output = outputDirectory.resolve("references.txt");
-        entries = List.of(new BibEntry().withField(StandardField.AUTHOR, "Doe, Jane").withField(StandardField.TITLE, "Exported title"));
+        entries = List.of(new BibEntry()
+                .withField(StandardField.AUTHOR, "Doe, Jane")
+                .withField(StandardField.TITLE, "Exported title"));
         databaseContext = new BibDatabaseContext(new BibDatabase(entries));
-        exporter = new TemplateExporter("Test", layoutDirectory.resolve("custom.layout").toString(), "txt",
-                LayoutFormatterPreferences.getDefault(), SaveOrder.getDefaultSaveOrder());
+        exporter = new TemplateExporter(
+                "Test",
+                layoutDirectory.resolve("custom.layout").toString(),
+                "txt",
+                LayoutFormatterPreferences.getDefault(),
+                SaveOrder.getDefaultSaveOrder());
         exporter.setCustomExport(true);
     }
 
     // [utest->req~logic.exporter.preserve-output-on-template-failure~1]
     @ParameterizedTest
     @CsvSource(textBlock = """
-            true,  false
-            true,  true
-            false, false
-            false, true
-            """)
+        true,  false
+        true,  true
+        false, false
+        false, true
+        """)
     void missingLayoutDoesNotCommitOutput(boolean existingOutput, boolean writeHeader) throws IOException {
         if (existingOutput) {
             Files.write(output, ORIGINAL_CONTENT);
@@ -81,9 +85,11 @@ class TemplateExporterTest {
             Files.writeString(layoutDirectory.resolve("custom.begin.layout"), "Partial header\n".repeat(2048));
         }
 
-        IOException exception = assertThrows(IOException.class, () -> exporter.export(databaseContext, output, entries));
+        IOException exception =
+                assertThrows(IOException.class, () -> exporter.export(databaseContext, output, entries));
 
-        assertEquals("Cannot find layout file: '" + layoutDirectory.resolve("custom.layout") + "'.", exception.getMessage());
+        assertEquals(
+                "Cannot find layout file: '" + layoutDirectory.resolve("custom.layout") + "'.", exception.getMessage());
         if (existingOutput) {
             assertArrayEquals(ORIGINAL_CONTENT, Files.readAllBytes(output));
         }
@@ -115,11 +121,11 @@ class TemplateExporterTest {
 
     @ParameterizedTest
     @CsvSource(textBlock = """
-            true,  false
-            true,  true
-            false, false
-            false, true
-            """)
+        true,  false
+        true,  true
+        false, false
+        false, true
+        """)
     void successfulExportCommitsCompleteOutput(boolean existingOutput, boolean optionalLayouts) throws IOException {
         if (existingOutput) {
             Files.write(output, ORIGINAL_CONTENT);
@@ -132,7 +138,8 @@ class TemplateExporterTest {
 
         exporter.export(databaseContext, output, entries);
 
-        assertEquals(optionalLayouts ? "Header\nExported title\nFooter\n" : "Exported title\n", Files.readString(output));
+        assertEquals(
+                optionalLayouts ? "Header\nExported title\nFooter\n" : "Exported title\n", Files.readString(output));
         try (Stream<Path> files = Files.list(outputDirectory)) {
             assertEquals(List.of(output), files.toList());
         }
@@ -142,17 +149,17 @@ class TemplateExporterTest {
     // https://web.archive.org/web/20100726184637/http://www.refman.com/support/risformat_tags_06.asp
     @ParameterizedTest
     @CsvSource(textBlock = """
-            345-350, 345, 350
-            ' 345-350', 345, 350
-            S12–S18, S12, S18
-            App.1-App.3, App.1, App.3
-            """)
+        345-350, 345, 350
+        ' 345-350', 345, 350
+        S12–S18, S12, S18
+        App.1-App.3, App.1, App.3
+        """)
     void risExportSplitsPageRange(String pages, String firstPage, String lastPage) throws IOException {
         BibEntry article = new BibEntry(StandardEntryType.Article).withField(StandardField.PAGES, pages);
 
         List<String> pageLines = Files.readAllLines(exportRis(article)).stream()
-                                      .filter(line -> line.startsWith("SP  - ") || line.startsWith("EP  - "))
-                                      .toList();
+                .filter(line -> line.startsWith("SP  - ") || line.startsWith("EP  - "))
+                .toList();
         assertEquals(List.of("SP  - " + firstPage, "EP  - " + lastPage), pageLines);
     }
 
@@ -169,10 +176,14 @@ class TemplateExporterTest {
 
         Path risOutput = exportRis(book);
         List<String> serialNumbers = Files.readAllLines(risOutput).stream()
-                                          .filter(line -> line.startsWith("SN  - "))
-                                          .toList();
+                .filter(line -> line.startsWith("SN  - "))
+                .toList();
         assertEquals(List.of("SN  - 978-0-596-52068-7", "SN  - 1537-744X"), serialNumbers);
-        BibEntry imported = new RisImporter().importDatabase(Files.readString(risOutput)).getDatabase().getEntries().getFirst();
+        BibEntry imported = new RisImporter()
+                .importDatabase(Files.readString(risOutput))
+                .getDatabase()
+                .getEntries()
+                .getFirst();
         assertEquals(Optional.of("Smith, Jane"), imported.getField(StandardField.AUTHOR));
         assertEquals(Optional.of("Jones, Alice"), imported.getField(StandardField.EDITOR));
         assertEquals(Optional.of("978-0-596-52068-7"), imported.getField(StandardField.ISBN));
@@ -183,20 +194,25 @@ class TemplateExporterTest {
     // [utest->req~ris.publication-date~1]
     @ParameterizedTest
     @CsvSource(textBlock = """
-            2024, , 2024///
-            2024, may, 2024/05//
-            , may, /05//
-            , ,
-            """)
-    void risExportKeepsDateComponentSeparators(@Nullable String year, @Nullable String month, @Nullable String expected) throws IOException {
+        2024, , 2024///
+        2024, may, 2024/05//
+        , may, /05//
+        , ,
+        """)
+    void risExportKeepsDateComponentSeparators(@Nullable String year, @Nullable String month, @Nullable String expected)
+            throws IOException {
         BibEntry article = new BibEntry(StandardEntryType.Article);
         Optional.ofNullable(year).ifPresent(value -> article.withField(StandardField.YEAR, value));
         Optional.ofNullable(month).ifPresent(value -> article.withField(StandardField.MONTH, value));
 
         List<String> dateLines = Files.readAllLines(exportRis(article)).stream()
-                                      .filter(line -> line.startsWith("Y1  - "))
-                                      .toList();
-        assertEquals(Optional.ofNullable(expected).map(value -> List.of("Y1  - " + value)).orElseGet(List::of), dateLines);
+                .filter(line -> line.startsWith("Y1  - "))
+                .toList();
+        assertEquals(
+                Optional.ofNullable(expected)
+                        .map(value -> List.of("Y1  - " + value))
+                        .orElseGet(List::of),
+                dateLines);
     }
 
     // [utest->req~ris.patent-assignee~1]
@@ -208,11 +224,15 @@ class TemplateExporterTest {
         Path risOutput = exportRis(patent);
 
         List<String> patentFields = Files.readAllLines(risOutput).stream()
-                                         .filter(line -> line.startsWith("PB  - ") || line.startsWith("A2  - "))
-                                         .toList();
+                .filter(line -> line.startsWith("PB  - ") || line.startsWith("A2  - "))
+                .toList();
         assertEquals(List.of("PB  - Example Research", "A2  - Patent Office"), patentFields);
 
-        BibEntry imported = new RisImporter().importDatabase(Files.readString(risOutput)).getDatabase().getEntries().getFirst();
+        BibEntry imported = new RisImporter()
+                .importDatabase(Files.readString(risOutput))
+                .getDatabase()
+                .getEntries()
+                .getFirst();
         assertEquals(Optional.of("Example Research"), imported.getField(StandardField.ASSIGNEE));
         assertEquals(Optional.of("Patent Office"), imported.getField(StandardField.ORGANIZATION));
         assertEquals(Optional.empty(), imported.getField(StandardField.EDITOR));
@@ -222,19 +242,25 @@ class TemplateExporterTest {
     @Test
     void risPatentRoundTripKeepsAssigneeBeforeTypeAndRepeatedOrganizations() throws IOException {
         RisImporter importer = new RisImporter();
-        BibEntry patent = importer.importDatabase("""
-                A2  - First Patent Office
-                PB  - Example Research
-                TY  - PAT
-                A2  - Second Patent Office
-                ER  -
-                """).getDatabase().getEntries().getFirst();
+        BibEntry patent =
+                importer.importDatabase("""
+                    A2  - First Patent Office
+                    PB  - Example Research
+                    TY  - PAT
+                    A2  - Second Patent Office
+                    ER  -
+                    """).getDatabase().getEntries().getFirst();
 
-        BibEntry imported = importer.importDatabase(Files.readString(exportRis(patent))).getDatabase().getEntries().getFirst();
+        BibEntry imported = importer.importDatabase(Files.readString(exportRis(patent)))
+                .getDatabase()
+                .getEntries()
+                .getFirst();
 
         assertEquals(IEEETranEntryType.Patent, imported.getType());
         assertEquals(Optional.of("Example Research"), imported.getField(StandardField.ASSIGNEE));
-        assertEquals(Optional.of("First Patent Office and Second Patent Office"), imported.getField(StandardField.ORGANIZATION));
+        assertEquals(
+                Optional.of("First Patent Office and Second Patent Office"),
+                imported.getField(StandardField.ORGANIZATION));
         assertEquals(Optional.empty(), patent.getField(StandardField.EDITOR));
         assertEquals(Optional.empty(), patent.getField(StandardField.PUBLISHER));
     }
@@ -249,11 +275,15 @@ class TemplateExporterTest {
 
         Path risOutput = exportRis(article);
         List<String> pdfLines = Files.readAllLines(risOutput).stream()
-                                     .filter(line -> line.startsWith("L1  - "))
-                                     .toList();
+                .filter(line -> line.startsWith("L1  - "))
+                .toList();
         assertEquals(List.of("L1  - papers/article.pdf", "L1  - https://example.org/supplement.pdf"), pdfLines);
 
-        BibEntry imported = new RisImporter().importDatabase(Files.readString(risOutput)).getDatabase().getEntries().getFirst();
+        BibEntry imported = new RisImporter()
+                .importDatabase(Files.readString(risOutput))
+                .getDatabase()
+                .getEntries()
+                .getFirst();
         assertEquals(files, imported.getFiles());
     }
 
@@ -266,7 +296,8 @@ class TemplateExporterTest {
                 new LinkedFile("", secondLink, StandardFileType.PDF));
         String ris = Files.readString(exportRis(new BibEntry(StandardEntryType.Article).withFiles(files)));
 
-        BibEntry imported = new RisImporter().importDatabase(ris).getDatabase().getEntries().getFirst();
+        BibEntry imported =
+                new RisImporter().importDatabase(ris).getDatabase().getEntries().getFirst();
         assertEquals(files, imported.getFiles());
     }
 
@@ -280,11 +311,17 @@ class TemplateExporterTest {
         String unsafePath = String.join(lineBreak, "papers/unsafe.pdf", "ER  - ", "TY  - JOUR", "TI  - Injected");
         BibEntry article = new BibEntry(StandardEntryType.Article)
                 .withField(StandardField.TITLE, "Original")
-                .withFiles(List.of(safeFiles.getFirst(), new LinkedFile("", unsafePath, StandardFileType.PDF), safeFiles.getLast()));
+                .withFiles(List.of(
+                        safeFiles.getFirst(),
+                        new LinkedFile("", unsafePath, StandardFileType.PDF),
+                        safeFiles.getLast()));
 
         String ris = Files.readString(exportRis(article));
-        assertEquals(List.of("TY  - JOUR"), ris.lines().filter(line -> line.startsWith("TY  - ")).toList());
-        List<BibEntry> imported = new RisImporter().importDatabase(ris).getDatabase().getEntries();
+        assertEquals(
+                List.of("TY  - JOUR"),
+                ris.lines().filter(line -> line.startsWith("TY  - ")).toList());
+        List<BibEntry> imported =
+                new RisImporter().importDatabase(ris).getDatabase().getEntries();
         assertEquals(List.of(article.withFiles(safeFiles)), imported);
     }
 
@@ -294,15 +331,25 @@ class TemplateExporterTest {
         BibEntry article = new BibEntry(StandardEntryType.Article).withField(StandardField.MONTH, "may");
         Path risOutput = exportRis(article);
 
-        BibEntry imported = new RisImporter().importDatabase(Files.readString(risOutput)).getDatabase().getEntries().getFirst();
+        BibEntry imported = new RisImporter()
+                .importDatabase(Files.readString(risOutput))
+                .getDatabase()
+                .getEntries()
+                .getFirst();
         assertEquals(Optional.of(Month.MAY), imported.getMonth());
         assertEquals(Optional.empty(), imported.getField(StandardField.YEAR));
     }
 
     private Path exportRis(BibEntry entry) throws IOException {
         TemplateExporter risExporter = new TemplateExporter(
-                "RIS", "ris", "ris", "ris", StandardFileType.RIS,
-                LayoutFormatterPreferences.getDefault(), SaveOrder.getDefaultSaveOrder(), BlankLineBehaviour.DELETE_BLANKS);
+                "RIS",
+                "ris",
+                "ris",
+                "ris",
+                StandardFileType.RIS,
+                LayoutFormatterPreferences.getDefault(),
+                SaveOrder.getDefaultSaveOrder(),
+                BlankLineBehaviour.DELETE_BLANKS);
         Path risOutput = outputDirectory.resolve("references.ris");
         List<BibEntry> risEntries = List.of(entry);
         risExporter.export(new BibDatabaseContext(new BibDatabase(risEntries)), risOutput, risEntries);

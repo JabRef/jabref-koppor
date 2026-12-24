@@ -3,9 +3,7 @@ package org.jabref.gui.maintable;
 import java.io.IOException;
 import java.util.List;
 import java.util.Optional;
-
 import javafx.beans.binding.BooleanExpression;
-
 import org.jabref.gui.DialogService;
 import org.jabref.gui.StateManager;
 import org.jabref.gui.actions.ActionHelper;
@@ -24,15 +22,18 @@ public class OpenUrlAction extends SimpleCommand {
     private final GuiPreferences preferences;
     private final NativeDesktop nativeDesktop;
 
-    public OpenUrlAction(DialogService dialogService, StateManager stateManager, GuiPreferences preferences, NativeDesktop nativeDesktop) {
+    public OpenUrlAction(
+            DialogService dialogService,
+            StateManager stateManager,
+            GuiPreferences preferences,
+            NativeDesktop nativeDesktop) {
         this.dialogService = dialogService;
         this.stateManager = stateManager;
         this.preferences = preferences;
         this.nativeDesktop = nativeDesktop;
 
         BooleanExpression fieldIsSet = ActionHelper.isAnyFieldSetForSelectedEntry(
-                List.of(StandardField.URL, StandardField.DOI, StandardField.URI, StandardField.EPRINT),
-                stateManager);
+                List.of(StandardField.URL, StandardField.DOI, StandardField.URI, StandardField.EPRINT), stateManager);
         // [impl->req~ux.disabled-vs-hidden~1]
         this.executable.bind(ActionHelper.needsEntriesSelected(1, stateManager).and(fieldIsSet));
     }
@@ -72,7 +73,8 @@ public class OpenUrlAction extends SimpleCommand {
 
             if (link.isPresent()) {
                 try {
-                    if (field.equals(StandardField.DOI) && preferences.getDOIPreferences().shouldUseCustom()) {
+                    if (field.equals(StandardField.DOI)
+                            && preferences.getDOIPreferences().shouldUseCustom()) {
                         nativeDesktop.openCustomDoi(link.get(), dialogService);
                     } else {
                         nativeDesktop.openExternalViewer(databaseContext, link.get(), field, dialogService, entry);

@@ -3,7 +3,6 @@ package org.jabref.gui;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
-
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.IntegerProperty;
 import javafx.beans.property.ObjectProperty;
@@ -12,7 +11,6 @@ import javafx.beans.property.SimpleIntegerProperty;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
-
 import org.jabref.gui.theme.StyleSheet;
 import org.jabref.gui.theme.ThemeColorScheme;
 import org.jabref.gui.theme.ThemePreset;
@@ -38,19 +36,20 @@ public class WorkspacePreferences {
     private final BooleanProperty showLibraryTabEntryCount;
     private final ObservableList<String> selectedSlrCatalogs;
 
-    public WorkspacePreferences(Language language,
-                                boolean shouldOverrideDefaultFontSize,
-                                int mainFontSize,
-                                ThemePreset theme,
-                                ThemeColorScheme colorScheme,
-                                StyleSheet customTheme,
-                                boolean shouldOpenLastEdited,
-                                boolean showAdvancedHints,
-                                boolean confirmDelete,
-                                boolean confirmHideTabBar,
-                                boolean wrapMainTableText,
-                                boolean showLibraryTabEntryCount,
-                                List<String> selectedSlrCatalogs) {
+    public WorkspacePreferences(
+            Language language,
+            boolean shouldOverrideDefaultFontSize,
+            int mainFontSize,
+            ThemePreset theme,
+            ThemeColorScheme colorScheme,
+            StyleSheet customTheme,
+            boolean shouldOpenLastEdited,
+            boolean showAdvancedHints,
+            boolean confirmDelete,
+            boolean confirmHideTabBar,
+            boolean wrapMainTableText,
+            boolean showLibraryTabEntryCount,
+            List<String> selectedSlrCatalogs) {
         this.language = new SimpleObjectProperty<>(language);
         this.shouldOverrideDefaultFontSize = new SimpleBooleanProperty(shouldOverrideDefaultFontSize);
         this.mainFontSize = new SimpleIntegerProperty(mainFontSize);
@@ -71,19 +70,19 @@ public class WorkspacePreferences {
     private WorkspacePreferences() {
         this(
                 Language.getLanguageFor(Locale.getDefault().getLanguage()), // Default language
-                false,                                                      // Default font size override
-                DEF_FONT_SIZE,                                              // Default font size
-                ThemePreset.JABREF,                                         // Default theme
-                ThemeColorScheme.FOLLOW_SYSTEM,                             // Default color scheme is follow system
-                null,                                                       // Custom theme
-                true,                                                       // Default open last edited
-                true,                                                       // Default show advanced hints
-                true,                                                       // Default confirm delete
-                true,                                                       // Default confirm hide tab bar
-                true,                                                       // Default wrap main table text
-                true,                                                       // Default show number of entries in library tabs
-                List.of()                                                   // Default selected SLR catalogs
-        );
+                false, // Default font size override
+                DEF_FONT_SIZE, // Default font size
+                ThemePreset.JABREF, // Default theme
+                ThemeColorScheme.FOLLOW_SYSTEM, // Default color scheme is follow system
+                null, // Custom theme
+                true, // Default open last edited
+                true, // Default show advanced hints
+                true, // Default confirm delete
+                true, // Default confirm hide tab bar
+                true, // Default wrap main table text
+                true, // Default show number of entries in library tabs
+                List.of() // Default selected SLR catalogs
+                );
     }
 
     public static WorkspacePreferences getDefault() {

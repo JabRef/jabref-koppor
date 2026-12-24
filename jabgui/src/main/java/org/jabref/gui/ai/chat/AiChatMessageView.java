@@ -1,5 +1,7 @@
 package org.jabref.gui.ai.chat;
 
+import com.airhacks.afterburner.views.ViewLoader;
+import jakarta.inject.Inject;
 import javafx.beans.property.ObjectProperty;
 import javafx.beans.value.ObservableValue;
 import javafx.css.PseudoClass;
@@ -15,7 +17,6 @@ import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
-
 import org.jabref.gui.DialogService;
 import org.jabref.gui.StateManager;
 import org.jabref.gui.clipboard.ClipBoardManager;
@@ -30,33 +31,52 @@ import org.jabref.logic.ai.chatting.util.JsonAnswerFormatter;
 import org.jabref.logic.util.strings.StringUtil;
 import org.jabref.model.ai.chatting.ChatMessage;
 
-import com.airhacks.afterburner.views.ViewLoader;
-import jakarta.inject.Inject;
-
 public class AiChatMessageView extends HBox {
     private static final PseudoClass USER_PSEUDO_CLASS = PseudoClass.getPseudoClass("user");
     private static final PseudoClass AI_PSEUDO_CLASS = PseudoClass.getPseudoClass("ai");
     private static final PseudoClass ERROR_PSEUDO_CLASS = PseudoClass.getPseudoClass("error");
 
-    @FXML private VBox bubble;
+    @FXML
+    private VBox bubble;
 
-    @FXML private Label sourceLabel;
-    @FXML private StackPane markdownContentPane;
-    @FXML private ContextMenu contextMenu;
-    @FXML private MenuItem deleteMenuItem;
-    @FXML private MenuItem regenerateMenuItem;
+    @FXML
+    private Label sourceLabel;
 
-    @FXML private VBox buttons;
+    @FXML
+    private StackPane markdownContentPane;
+
+    @FXML
+    private ContextMenu contextMenu;
+
+    @FXML
+    private MenuItem deleteMenuItem;
+
+    @FXML
+    private MenuItem regenerateMenuItem;
+
+    @FXML
+    private VBox buttons;
     // [impl->feat~ai.chat.regenerate-response~1]
-    @FXML private Button regenerateButton;
+    @FXML
+    private Button regenerateButton;
     // [impl->feat~ai.chat.delete-messages~1]
-    @FXML private Button deleteButton;
+    @FXML
+    private Button deleteButton;
 
-    @Inject private ClipBoardManager clipboardManager;
-    @Inject private DialogService dialogService;
-    @Inject private StateManager stateManager;
-    @Inject private GuiPreferences preferences;
-    @Inject private NativeDesktop nativeDesktop;
+    @Inject
+    private ClipBoardManager clipboardManager;
+
+    @Inject
+    private DialogService dialogService;
+
+    @Inject
+    private StateManager stateManager;
+
+    @Inject
+    private GuiPreferences preferences;
+
+    @Inject
+    private NativeDesktop nativeDesktop;
 
     // Tooltip for the whole component.
     private final Tooltip tooltip = new Tooltip();
@@ -65,9 +85,7 @@ public class AiChatMessageView extends HBox {
     private AiChatMessageViewModel viewModel;
 
     public AiChatMessageView() {
-        ViewLoader.view(this)
-                  .root(this)
-                  .load();
+        ViewLoader.view(this).root(this).load();
     }
 
     @FXML
@@ -80,8 +98,7 @@ public class AiChatMessageView extends HBox {
 
         Tooltip.install(bubble, tooltip);
 
-        bubble.setOnContextMenuRequested(event ->
-                contextMenu.show(bubble, event.getScreenX(), event.getScreenY()));
+        bubble.setOnContextMenuRequested(event -> contextMenu.show(bubble, event.getScreenX(), event.getScreenY()));
 
         setupBindings();
         setupListeners();

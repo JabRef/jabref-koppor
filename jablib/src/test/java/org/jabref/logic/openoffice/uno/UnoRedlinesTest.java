@@ -1,9 +1,14 @@
 package org.jabref.logic.openoffice.uno;
 
-import java.util.IdentityHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.withSettings;
 
 import com.sun.star.beans.UnknownPropertyException;
 import com.sun.star.beans.XPropertySet;
@@ -16,6 +21,10 @@ import com.sun.star.text.XTextCursor;
 import com.sun.star.text.XTextDocument;
 import com.sun.star.text.XTextRange;
 import com.sun.star.text.XTextRangeCompare;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -23,20 +32,10 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
-import static org.mockito.Mockito.withSettings;
-
 @NullMarked
 class UnoRedlinesTest {
-    private final XTextDocument document = mock(XTextDocument.class,
-            withSettings().extraInterfaces(XRedlinesSupplier.class, XPropertySet.class));
+    private final XTextDocument document =
+            mock(XTextDocument.class, withSettings().extraInterfaces(XRedlinesSupplier.class, XPropertySet.class));
     private final XEnumeration changes = mock(XEnumeration.class);
     private final XText text = mock(XText.class, withSettings().extraInterfaces(XTextRangeCompare.class));
     private final Map<XTextRange, Integer> positions = new IdentityHashMap<>();
@@ -55,7 +54,8 @@ class UnoRedlinesTest {
 
         positions.put(anchoredDeletion, 2);
         when(((XTextRangeCompare) text).compareRegionStarts(any(XTextRange.class), any(XTextRange.class)))
-                .thenAnswer(invocation -> (short) Integer.compare(position(invocation.getArgument(1)), position(invocation.getArgument(0))));
+                .thenAnswer(invocation -> (short)
+                        Integer.compare(position(invocation.getArgument(1)), position(invocation.getArgument(0))));
     }
 
     @Test
@@ -75,7 +75,8 @@ class UnoRedlinesTest {
 
     @ParameterizedTest
     @CsvSource({"0, 1, 0", "0, 2, 1", "1, 3, 1", "2, 4, 1", "3, 3, 1", "4, 6, 1", "5, 6, 0"})
-    void deletionCountUsesAnchoredRangesAndIncludesTouchingBoundaries(int citationStart, int citationEnd, int expected) throws Exception {
+    void deletionCountUsesAnchoredRangesAndIncludesTouchingBoundaries(int citationStart, int citationEnd, int expected)
+            throws Exception {
         enumerate(deletion());
         XTextRange citation = point(citationStart);
         XTextRange citationEndRange = point(citationEnd);
@@ -140,7 +141,8 @@ class UnoRedlinesTest {
         when(change.getPropertyValue("RedlineEnd")).thenThrow(cause);
         enumerate(change);
 
-        WriterDocumentAccessException error = assertThrows(WriterDocumentAccessException.class, () -> UnoRedlines.getDeletedRanges(document));
+        WriterDocumentAccessException error =
+                assertThrows(WriterDocumentAccessException.class, () -> UnoRedlines.getDeletedRanges(document));
 
         assertSame(cause, error.getCause());
     }
@@ -152,7 +154,8 @@ class UnoRedlinesTest {
         when(changes.hasMoreElements()).thenReturn(true);
         when(changes.nextElement()).thenReturn(change).thenThrow(cause);
 
-        WriterDocumentAccessException error = assertThrows(WriterDocumentAccessException.class, () -> UnoRedlines.getDeletedRanges(document));
+        WriterDocumentAccessException error =
+                assertThrows(WriterDocumentAccessException.class, () -> UnoRedlines.getDeletedRanges(document));
 
         assertSame(cause, error.getCause());
     }
@@ -162,14 +165,16 @@ class UnoRedlinesTest {
         com.sun.star.uno.RuntimeException cause = new com.sun.star.uno.RuntimeException("Cannot enumerate redlines");
         when(changes.hasMoreElements()).thenThrow(cause);
 
-        WriterDocumentAccessException error = assertThrows(WriterDocumentAccessException.class, () -> UnoRedlines.getDeletedRanges(document));
+        WriterDocumentAccessException error =
+                assertThrows(WriterDocumentAccessException.class, () -> UnoRedlines.getDeletedRanges(document));
 
         assertSame(cause, error.getCause());
     }
 
     @Test
     void missingRedlineCollectionFailsClosed() {
-        XTextDocument missingCollection = mock(XTextDocument.class, withSettings().extraInterfaces(XRedlinesSupplier.class));
+        XTextDocument missingCollection =
+                mock(XTextDocument.class, withSettings().extraInterfaces(XRedlinesSupplier.class));
 
         assertThrows(WriterDocumentAccessException.class, () -> UnoRedlines.getDeletedRanges(missingCollection));
     }

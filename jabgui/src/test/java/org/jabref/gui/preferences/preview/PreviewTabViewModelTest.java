@@ -1,18 +1,25 @@
 package org.jabref.gui.preferences.preview;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-
 import javafx.beans.property.ListProperty;
 import javafx.collections.ObservableList;
 import javafx.scene.control.ListView;
 import javafx.scene.control.MultipleSelectionModel;
 import javafx.scene.control.SelectionMode;
 import javafx.scene.input.Dragboard;
-
 import org.jabref.gui.DialogService;
 import org.jabref.gui.DragAndDropDataFormats;
 import org.jabref.gui.StateManager;
@@ -33,24 +40,15 @@ import org.jabref.logic.preview.PreviewLayout;
 import org.jabref.logic.preview.TextBasedPreviewLayout;
 import org.jabref.logic.util.TaskExecutor;
 import org.jabref.model.entry.BibEntryTypesManager;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.Mockito;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
-
 class PreviewTabViewModelTest extends JavaFxTest {
 
-    private static final CitationStyle IEEE = CSLStyleUtils.createCitationStyleFromFile(CSLStyleLoader.DEFAULT_STYLE).orElseThrow();
+    private static final CitationStyle IEEE = CSLStyleUtils.createCitationStyleFromFile(CSLStyleLoader.DEFAULT_STYLE)
+            .orElseThrow();
 
     private DialogService dialogService;
     private LayoutFormatterPreferences layoutFormatterPreferences;
@@ -73,7 +71,8 @@ class PreviewTabViewModelTest extends JavaFxTest {
     void setUp() {
         dialogService = Mockito.mock(DialogService.class);
         layoutFormatterPreferences = Mockito.mock(LayoutFormatterPreferences.class);
-        when(layoutFormatterPreferences.getNameFormatterPreferences()).thenReturn(NameFormatterPreferences.getDefault());
+        when(layoutFormatterPreferences.getNameFormatterPreferences())
+                .thenReturn(NameFormatterPreferences.getDefault());
         stateManager = Mockito.mock(StateManager.class);
         when(stateManager.getLocalDragboard()).thenReturn(new CustomLocalDragboard());
         abbreviationRepository = Mockito.mock(JournalAbbreviationRepository.class);
@@ -86,8 +85,13 @@ class PreviewTabViewModelTest extends JavaFxTest {
     }
 
     private PreviewTabViewModel viewModelWith(PreviewPreferences previewPreferences) {
-        return new PreviewTabViewModel(dialogService, previewPreferences, layoutFormatterPreferences,
-                taskExecutor, stateManager, abbreviationRepository);
+        return new PreviewTabViewModel(
+                dialogService,
+                previewPreferences,
+                layoutFormatterPreferences,
+                taskExecutor,
+                stateManager,
+                abbreviationRepository);
     }
 
     private MultipleSelectionModel<PreviewLayout> selectionModelWith(ObservableList<PreviewLayout> items) {
@@ -95,8 +99,8 @@ class PreviewTabViewModelTest extends JavaFxTest {
     }
 
     private PreviewTabViewModel setUpViewModel() {
-        PreviewPreferences previewPreferences = new PreviewPreferences(
-                List.of(), 0, List.of(), false, false, 0, List.of(), false);
+        PreviewPreferences previewPreferences =
+                new PreviewPreferences(List.of(), 0, List.of(), false, false, 0, List.of(), false);
         PreviewTabViewModel viewModel = viewModelWith(previewPreferences);
         viewModel.setValues();
         return viewModel;
@@ -116,20 +120,23 @@ class PreviewTabViewModelTest extends JavaFxTest {
                 false,
                 0,
                 List.of(),
-                false
-        );
+                false);
         PreviewTabViewModel viewModel = viewModelWith(previewPreferences);
         viewModel.setValues();
 
         // check contents of customizedListProperty
         ListProperty<PreviewLayout> customizedListProperty = viewModel.customizedListProperty();
         assertEquals(3, viewModel.customizedListProperty().size());
-        assertInstanceOf(TextBasedPreviewLayout.class, customizedListProperty.getValue().getFirst());
-        TextBasedPreviewLayout customizedPreviewStyle = (TextBasedPreviewLayout) customizedListProperty.getValue().getFirst();
+        assertInstanceOf(
+                TextBasedPreviewLayout.class, customizedListProperty.getValue().getFirst());
+        TextBasedPreviewLayout customizedPreviewStyle =
+                (TextBasedPreviewLayout) customizedListProperty.getValue().getFirst();
         assertEquals(ID1, customizedPreviewStyle.getId());
-        customizedPreviewStyle = (TextBasedPreviewLayout) customizedListProperty.getValue().get(1);
+        customizedPreviewStyle =
+                (TextBasedPreviewLayout) customizedListProperty.getValue().get(1);
         assertEquals(NAME2, customizedPreviewStyle.getName());
-        customizedPreviewStyle = (TextBasedPreviewLayout) customizedListProperty.getValue().get(2);
+        customizedPreviewStyle =
+                (TextBasedPreviewLayout) customizedListProperty.getValue().get(2);
         assertEquals(TEXT3, customizedPreviewStyle.getText());
     }
 
@@ -137,36 +144,34 @@ class PreviewTabViewModelTest extends JavaFxTest {
     void setValuesLoadsChosenStylesIntoChosenList() {
         PreviewPreferences previewPreferences = new PreviewPreferences(
                 // populate chosenListProperty
-                List.of(ieeeLayout()),
-                0,
-                List.of(),
-                false,
-                false,
-                0,
-                List.of(),
-                false
-        );
+                List.of(ieeeLayout()), 0, List.of(), false, false, 0, List.of(), false);
         PreviewTabViewModel viewModel = viewModelWith(previewPreferences);
         viewModel.setValues();
 
         ListProperty<PreviewLayout> chosenListProperty = viewModel.chosenListProperty();
         assertEquals(1, chosenListProperty.size());
-        assertInstanceOf(CitationStylePreviewLayout.class, chosenListProperty.getValue().getFirst());
-        CitationStylePreviewLayout citationStylePreviewLayout1 = (CitationStylePreviewLayout) chosenListProperty.getValue().getFirst();
+        assertInstanceOf(
+                CitationStylePreviewLayout.class, chosenListProperty.getValue().getFirst());
+        CitationStylePreviewLayout citationStylePreviewLayout1 =
+                (CitationStylePreviewLayout) chosenListProperty.getValue().getFirst();
         assertSame(IEEE, citationStylePreviewLayout1.citationStyle());
     }
 
     @Test
     void storeSettingsPersistsAllCustomizedStyles() {
-        PreviewPreferences previewPreferences = new PreviewPreferences(
-                List.of(), 0, List.of(), false, false, 0, List.of(), false);
+        PreviewPreferences previewPreferences =
+                new PreviewPreferences(List.of(), 0, List.of(), false, false, 0, List.of(), false);
         PreviewTabViewModel viewModel = viewModelWith(previewPreferences);
         viewModel.setValues();
 
-        TextBasedPreviewLayout style1 = TextBasedPreviewLayout.fromStyle(new CustomizedPreviewStyle("id1", "name1", "<b>text1</b>"),
-                layoutFormatterPreferences, abbreviationRepository);
-        TextBasedPreviewLayout style2 = TextBasedPreviewLayout.fromStyle(new CustomizedPreviewStyle("id2", "name2", "<b>text2</b>"),
-                layoutFormatterPreferences, abbreviationRepository);
+        TextBasedPreviewLayout style1 = TextBasedPreviewLayout.fromStyle(
+                new CustomizedPreviewStyle("id1", "name1", "<b>text1</b>"),
+                layoutFormatterPreferences,
+                abbreviationRepository);
+        TextBasedPreviewLayout style2 = TextBasedPreviewLayout.fromStyle(
+                new CustomizedPreviewStyle("id2", "name2", "<b>text2</b>"),
+                layoutFormatterPreferences,
+                abbreviationRepository);
         viewModel.customizedListProperty().add(style1);
         viewModel.chosenListProperty().add(style2);
 
@@ -192,12 +197,13 @@ class PreviewTabViewModelTest extends JavaFxTest {
                 false,
                 0,
                 List.of(),
-                false
-        );
+                false);
         PreviewTabViewModel viewModel = viewModelWith(previewPreferences);
         viewModel.setValues();
-        assertInstanceOf(TextBasedPreviewLayout.class, viewModel.customizedListProperty().getFirst());
-        TextBasedPreviewLayout style = (TextBasedPreviewLayout) viewModel.customizedListProperty().getFirst();
+        assertInstanceOf(
+                TextBasedPreviewLayout.class, viewModel.customizedListProperty().getFirst());
+        TextBasedPreviewLayout style =
+                (TextBasedPreviewLayout) viewModel.customizedListProperty().getFirst();
 
         style.setName("renamed");
         style.setText("<b>editedText</b>");
@@ -221,13 +227,14 @@ class PreviewTabViewModelTest extends JavaFxTest {
                 false,
                 0,
                 List.of(),
-                false
-        );
+                false);
         PreviewTabViewModel viewModel = viewModelWith(previewPreferences);
         viewModel.setValues();
 
-        TextBasedPreviewLayout style = TextBasedPreviewLayout.fromStyle(new CustomizedPreviewStyle("id1", "existingName", "<b>text</b>"),
-                layoutFormatterPreferences, abbreviationRepository);
+        TextBasedPreviewLayout style = TextBasedPreviewLayout.fromStyle(
+                new CustomizedPreviewStyle("id1", "existingName", "<b>text</b>"),
+                layoutFormatterPreferences,
+                abbreviationRepository);
         viewModel.customizedListProperty().add(style);
         // chosenListProperty deliberately left empty, code defaults to looking at customized list
 
@@ -235,7 +242,8 @@ class PreviewTabViewModelTest extends JavaFxTest {
 
         ListProperty<PreviewLayout> chosenListProperty = viewModel.chosenListProperty();
         assertEquals(1, chosenListProperty.size());
-        assertInstanceOf(TextBasedPreviewLayout.class, viewModel.chosenListProperty().getFirst());
+        assertInstanceOf(
+                TextBasedPreviewLayout.class, viewModel.chosenListProperty().getFirst());
         TextBasedPreviewLayout customLayout = (TextBasedPreviewLayout) chosenListProperty.getFirst();
 
         assertEquals("id1", customLayout.getId());
@@ -291,8 +299,8 @@ class PreviewTabViewModelTest extends JavaFxTest {
         PreviewTabViewModel viewModel = setUpViewModel();
 
         // adds layout to chosen List
-        TextBasedPreviewLayout textBasedPreviewLayout = TextBasedPreviewLayout.fromStyle(new CustomizedPreviewStyle(ID1, NAME1, TEXT1),
-                layoutFormatterPreferences, abbreviationRepository);
+        TextBasedPreviewLayout textBasedPreviewLayout = TextBasedPreviewLayout.fromStyle(
+                new CustomizedPreviewStyle(ID1, NAME1, TEXT1), layoutFormatterPreferences, abbreviationRepository);
         viewModel.chosenListProperty().add(textBasedPreviewLayout);
 
         // adds layout to CSL List
@@ -332,7 +340,11 @@ class PreviewTabViewModelTest extends JavaFxTest {
 
         Dragboard dragboard = Mockito.mock(Dragboard.class);
         when(dragboard.hasContent(DragAndDropDataFormats.PREVIEWLAYOUTS)).thenReturn(true);
-        viewModel.dragDetected(viewModel.cslListProperty(), viewModel.availableSelectionModelProperty(), List.of(cslLayout), dragboard);
+        viewModel.dragDetected(
+                viewModel.cslListProperty(),
+                viewModel.availableSelectionModelProperty(),
+                List.of(cslLayout),
+                dragboard);
         boolean success = viewModel.dragDropped(viewModel.customizedListProperty(), dragboard);
 
         assertFalse(success);
@@ -351,7 +363,11 @@ class PreviewTabViewModelTest extends JavaFxTest {
 
         Dragboard dragboard = Mockito.mock(Dragboard.class);
         when(dragboard.hasContent(DragAndDropDataFormats.PREVIEWLAYOUTS)).thenReturn(true);
-        viewModel.dragDetected(viewModel.chosenListProperty(), viewModel.chosenSelectionModelProperty(), List.of(bstLayout), dragboard);
+        viewModel.dragDetected(
+                viewModel.chosenListProperty(),
+                viewModel.chosenSelectionModelProperty(),
+                List.of(bstLayout),
+                dragboard);
 
         assertFalse(viewModel.dragDropped(viewModel.cslListProperty(), dragboard));
         assertFalse(viewModel.dragDropped(viewModel.customizedListProperty(), dragboard));
@@ -380,7 +396,11 @@ class PreviewTabViewModelTest extends JavaFxTest {
         // simulate drag and drop layout from csl list to 'selected' chosen list
         Dragboard dragboard = Mockito.mock(Dragboard.class);
         when(dragboard.hasContent(DragAndDropDataFormats.PREVIEWLAYOUTS)).thenReturn(true);
-        viewModel.dragDetected(viewModel.cslListProperty(), viewModel.availableSelectionModelProperty(), List.of(cslLayout), dragboard);
+        viewModel.dragDetected(
+                viewModel.cslListProperty(),
+                viewModel.availableSelectionModelProperty(),
+                List.of(cslLayout),
+                dragboard);
         boolean success = viewModel.dragDropped(viewModel.chosenListProperty(), dragboard);
 
         assertTrue(success);
@@ -394,8 +414,8 @@ class PreviewTabViewModelTest extends JavaFxTest {
         PreviewTabViewModel viewModel = setUpViewModel();
 
         // adds layout to customized List
-        TextBasedPreviewLayout textBasedPreviewLayout = TextBasedPreviewLayout.fromStyle(new CustomizedPreviewStyle(ID1, NAME1, TEXT1),
-                layoutFormatterPreferences, abbreviationRepository);
+        TextBasedPreviewLayout textBasedPreviewLayout = TextBasedPreviewLayout.fromStyle(
+                new CustomizedPreviewStyle(ID1, NAME1, TEXT1), layoutFormatterPreferences, abbreviationRepository);
         viewModel.customizedListProperty().add(textBasedPreviewLayout);
 
         // simulate user 'selecting' from Customized list
@@ -403,10 +423,15 @@ class PreviewTabViewModelTest extends JavaFxTest {
         selectionModel.select(textBasedPreviewLayout);
         viewModel.availableSelectionModelProperty().setValue(selectionModel);
 
-        // simulate drag & drop layout from Customized list to itself. Prevents redundant action of add/drag to same list
+        // simulate drag & drop layout from Customized list to itself. Prevents redundant action of add/drag to same
+        // list
         Dragboard dragboard = Mockito.mock(Dragboard.class);
         when(dragboard.hasContent(DragAndDropDataFormats.PREVIEWLAYOUTS)).thenReturn(true);
-        viewModel.dragDetected(viewModel.customizedListProperty(), viewModel.availableSelectionModelProperty(), List.of(textBasedPreviewLayout), dragboard);
+        viewModel.dragDetected(
+                viewModel.customizedListProperty(),
+                viewModel.availableSelectionModelProperty(),
+                List.of(textBasedPreviewLayout),
+                dragboard);
         boolean success = viewModel.dragDropped(viewModel.customizedListProperty(), dragboard);
 
         assertFalse(success);
@@ -431,7 +456,11 @@ class PreviewTabViewModelTest extends JavaFxTest {
         // simulate drag & drop layout from csl list to itself. Prevents redundant action of add/drag to same list
         Dragboard dragboard = Mockito.mock(Dragboard.class);
         when(dragboard.hasContent(DragAndDropDataFormats.PREVIEWLAYOUTS)).thenReturn(true);
-        viewModel.dragDetected(viewModel.cslListProperty(), viewModel.availableSelectionModelProperty(), List.of(cslLayout), dragboard);
+        viewModel.dragDetected(
+                viewModel.cslListProperty(),
+                viewModel.availableSelectionModelProperty(),
+                List.of(cslLayout),
+                dragboard);
         boolean success = viewModel.dragDropped(viewModel.cslListProperty(), dragboard);
 
         assertFalse(success);
@@ -443,10 +472,10 @@ class PreviewTabViewModelTest extends JavaFxTest {
     void resetDefaultLayoutRestoresDefaultTemplateText() {
         PreviewTabViewModel viewModel = setUpViewModel();
 
-        TextBasedPreviewLayout textBasedPreviewLayout = TextBasedPreviewLayout.fromStyle(new CustomizedPreviewStyle(ID1, NAME1, TEXT1),
-                layoutFormatterPreferences, abbreviationRepository);
+        TextBasedPreviewLayout textBasedPreviewLayout = TextBasedPreviewLayout.fromStyle(
+                new CustomizedPreviewStyle(ID1, NAME1, TEXT1), layoutFormatterPreferences, abbreviationRepository);
         viewModel.setPreviewLayout(textBasedPreviewLayout);
-        viewModel.resetDefaultLayout();     // resets the given layout to default
+        viewModel.resetDefaultLayout(); // resets the given layout to default
 
         assertEquals(TextBasedPreviewLayout.DEFAULT.replace("__NEWLINE__", "\n"), textBasedPreviewLayout.getText());
         assertEquals(textBasedPreviewLayout, viewModel.selectedLayoutProperty().getValue());
@@ -473,8 +502,13 @@ class PreviewTabViewModelTest extends JavaFxTest {
         viewModel.addCustomizedStyle();
         viewModel.addCustomizedStyle();
 
-        assertEquals(List.of(Localization.lang("Customized preview style"), Localization.lang("Customized preview style %0", "1")),
-                viewModel.customizedListProperty().stream().map(PreviewLayout::getDisplayName).toList());
+        assertEquals(
+                List.of(
+                        Localization.lang("Customized preview style"),
+                        Localization.lang("Customized preview style %0", "1")),
+                viewModel.customizedListProperty().stream()
+                        .map(PreviewLayout::getDisplayName)
+                        .toList());
     }
 
     @Test
@@ -487,28 +521,34 @@ class PreviewTabViewModelTest extends JavaFxTest {
         viewModel.addCustomizedStyle();
 
         assertEquals(1, viewModel.customizedListProperty().size());
-        verify(dialogService).showWarningDialogAndWait(Localization.lang("Error"), Localization.lang("A style with this name already exists."));
+        verify(dialogService)
+                .showWarningDialogAndWait(
+                        Localization.lang("Error"), Localization.lang("A style with this name already exists."));
     }
 
     @Test
     void renameStyleDoesNotClashWithOwnName() {
         PreviewTabViewModel viewModel = setUpViewModel();
-        TextBasedPreviewLayout layout = TextBasedPreviewLayout.fromStyle(new CustomizedPreviewStyle(ID1, NAME1, TEXT1),
-                layoutFormatterPreferences, abbreviationRepository);
+        TextBasedPreviewLayout layout = TextBasedPreviewLayout.fromStyle(
+                new CustomizedPreviewStyle(ID1, NAME1, TEXT1), layoutFormatterPreferences, abbreviationRepository);
         viewModel.customizedListProperty().add(layout);
 
         viewModel.renameStyle("Name1", layout);
 
         assertEquals("Name1", layout.getDisplayName());
-        verify(dialogService, never()).showWarningDialogAndWait(Localization.lang("Error"), Localization.lang("A style with this name already exists."));
+        verify(dialogService, never())
+                .showWarningDialogAndWait(
+                        Localization.lang("Error"), Localization.lang("A style with this name already exists."));
     }
 
     @Test
     void renameStyleToBlankKeepsOwnDefaultName() {
         PreviewTabViewModel viewModel = setUpViewModel();
         String defaultName = Localization.lang("Customized preview style");
-        TextBasedPreviewLayout layout = TextBasedPreviewLayout.fromStyle(new CustomizedPreviewStyle(ID1, defaultName, TEXT1),
-                layoutFormatterPreferences, abbreviationRepository);
+        TextBasedPreviewLayout layout = TextBasedPreviewLayout.fromStyle(
+                new CustomizedPreviewStyle(ID1, defaultName, TEXT1),
+                layoutFormatterPreferences,
+                abbreviationRepository);
         viewModel.customizedListProperty().add(layout);
 
         viewModel.renameStyle(" ", layout);
@@ -521,8 +561,8 @@ class PreviewTabViewModelTest extends JavaFxTest {
         PreviewTabViewModel viewModel = setUpViewModel();
 
         // add new custom layout
-        TextBasedPreviewLayout textBasedPreviewLayout = TextBasedPreviewLayout.fromStyle(new CustomizedPreviewStyle(ID1, NAME1, TEXT1),
-                layoutFormatterPreferences, abbreviationRepository);
+        TextBasedPreviewLayout textBasedPreviewLayout = TextBasedPreviewLayout.fromStyle(
+                new CustomizedPreviewStyle(ID1, NAME1, TEXT1), layoutFormatterPreferences, abbreviationRepository);
         viewModel.customizedListProperty().add(textBasedPreviewLayout);
 
         // select newly added layout
@@ -551,10 +591,12 @@ class PreviewTabViewModelTest extends JavaFxTest {
         selectionModel.select(cslLayout);
         viewModel.availableSelectionModelProperty().setValue(selectionModel);
 
-        viewModel.removeStyle(cslLayout);  // not removed, style is not a custom layout (TextBasedPreviewLayout)
+        viewModel.removeStyle(cslLayout); // not removed, style is not a custom layout (TextBasedPreviewLayout)
 
         assertTrue(viewModel.cslListProperty().contains(cslLayout));
-        assertEquals(cslLayout, viewModel.availableSelectionModelProperty().getValue().getSelectedItem());
+        assertEquals(
+                cslLayout,
+                viewModel.availableSelectionModelProperty().getValue().getSelectedItem());
     }
 
     @Test
@@ -562,8 +604,8 @@ class PreviewTabViewModelTest extends JavaFxTest {
         PreviewTabViewModel viewModel = setUpViewModel();
 
         // add new custom layout
-        TextBasedPreviewLayout textBasedPreviewLayout = TextBasedPreviewLayout.fromStyle(new CustomizedPreviewStyle(ID1, NAME1, TEXT1),
-                layoutFormatterPreferences, abbreviationRepository);
+        TextBasedPreviewLayout textBasedPreviewLayout = TextBasedPreviewLayout.fromStyle(
+                new CustomizedPreviewStyle(ID1, NAME1, TEXT1), layoutFormatterPreferences, abbreviationRepository);
         viewModel.customizedListProperty().add(textBasedPreviewLayout);
         assertEquals(1, viewModel.customizedListProperty().size());
 
@@ -578,8 +620,8 @@ class PreviewTabViewModelTest extends JavaFxTest {
         PreviewTabViewModel viewModel = setUpViewModel();
 
         // add new custom layout
-        TextBasedPreviewLayout textBasedPreviewLayout = TextBasedPreviewLayout.fromStyle(new CustomizedPreviewStyle(ID1, NAME1, TEXT1),
-                layoutFormatterPreferences, abbreviationRepository);
+        TextBasedPreviewLayout textBasedPreviewLayout = TextBasedPreviewLayout.fromStyle(
+                new CustomizedPreviewStyle(ID1, NAME1, TEXT1), layoutFormatterPreferences, abbreviationRepository);
         viewModel.customizedListProperty().add(textBasedPreviewLayout);
         viewModel.setPreviewLayout(textBasedPreviewLayout);
 
@@ -595,14 +637,14 @@ class PreviewTabViewModelTest extends JavaFxTest {
         PreviewTabViewModel viewModel = setUpViewModel();
 
         // add new custom layout
-        TextBasedPreviewLayout existing = TextBasedPreviewLayout.fromStyle(new CustomizedPreviewStyle(ID1, NAME1, TEXT1),
-                layoutFormatterPreferences, abbreviationRepository);
-        TextBasedPreviewLayout textBasedPreviewLayout = TextBasedPreviewLayout.fromStyle(new CustomizedPreviewStyle(ID2, NAME2, TEXT2),
-                layoutFormatterPreferences, abbreviationRepository);
+        TextBasedPreviewLayout existing = TextBasedPreviewLayout.fromStyle(
+                new CustomizedPreviewStyle(ID1, NAME1, TEXT1), layoutFormatterPreferences, abbreviationRepository);
+        TextBasedPreviewLayout textBasedPreviewLayout = TextBasedPreviewLayout.fromStyle(
+                new CustomizedPreviewStyle(ID2, NAME2, TEXT2), layoutFormatterPreferences, abbreviationRepository);
         viewModel.customizedListProperty().addAll(existing, textBasedPreviewLayout);
         viewModel.setPreviewLayout(textBasedPreviewLayout);
 
-        viewModel.renameStyle(NAME1, textBasedPreviewLayout);   // can't rename to existing name
+        viewModel.renameStyle(NAME1, textBasedPreviewLayout); // can't rename to existing name
 
         assertEquals(ID2, textBasedPreviewLayout.getId());
         assertEquals(NAME2, textBasedPreviewLayout.getDisplayName());
@@ -613,12 +655,12 @@ class PreviewTabViewModelTest extends JavaFxTest {
     void renameStyleFailsOnDuplicateNameInChosenList() {
         PreviewTabViewModel viewModel = setUpViewModel();
 
-        TextBasedPreviewLayout chosenLayout = TextBasedPreviewLayout.fromStyle(new CustomizedPreviewStyle(ID1, NAME1, TEXT1),
-                layoutFormatterPreferences, abbreviationRepository);
+        TextBasedPreviewLayout chosenLayout = TextBasedPreviewLayout.fromStyle(
+                new CustomizedPreviewStyle(ID1, NAME1, TEXT1), layoutFormatterPreferences, abbreviationRepository);
         viewModel.chosenListProperty().add(chosenLayout);
 
-        TextBasedPreviewLayout layoutBeingRenamed = TextBasedPreviewLayout.fromStyle(new CustomizedPreviewStyle(ID2, NAME2, TEXT2),
-                layoutFormatterPreferences, abbreviationRepository);
+        TextBasedPreviewLayout layoutBeingRenamed = TextBasedPreviewLayout.fromStyle(
+                new CustomizedPreviewStyle(ID2, NAME2, TEXT2), layoutFormatterPreferences, abbreviationRepository);
         viewModel.customizedListProperty().add(layoutBeingRenamed);
         viewModel.setPreviewLayout(layoutBeingRenamed);
 
@@ -638,8 +680,8 @@ class PreviewTabViewModelTest extends JavaFxTest {
         viewModel.cslListProperty().add(cslLayout);
         assertTrue(viewModel.cslListProperty().contains(cslLayout));
 
-        TextBasedPreviewLayout layoutBeingRenamed = TextBasedPreviewLayout.fromStyle(new CustomizedPreviewStyle(ID2, NAME2, TEXT2),
-                layoutFormatterPreferences, abbreviationRepository);
+        TextBasedPreviewLayout layoutBeingRenamed = TextBasedPreviewLayout.fromStyle(
+                new CustomizedPreviewStyle(ID2, NAME2, TEXT2), layoutFormatterPreferences, abbreviationRepository);
         viewModel.customizedListProperty().add(layoutBeingRenamed);
         viewModel.setPreviewLayout(layoutBeingRenamed);
 
@@ -654,8 +696,8 @@ class PreviewTabViewModelTest extends JavaFxTest {
     void renameStyleToBlankNameUsesNextDefaultName() {
         PreviewTabViewModel viewModel = setUpViewModel();
 
-        TextBasedPreviewLayout textBasedPreviewLayout = TextBasedPreviewLayout.fromStyle(new CustomizedPreviewStyle(ID1, NAME1, TEXT1),
-                layoutFormatterPreferences, abbreviationRepository);
+        TextBasedPreviewLayout textBasedPreviewLayout = TextBasedPreviewLayout.fromStyle(
+                new CustomizedPreviewStyle(ID1, NAME1, TEXT1), layoutFormatterPreferences, abbreviationRepository);
         viewModel.customizedListProperty().add(textBasedPreviewLayout);
         viewModel.setPreviewLayout(textBasedPreviewLayout);
 
@@ -681,16 +723,18 @@ class PreviewTabViewModelTest extends JavaFxTest {
     @Test
     void setValuesListsUnchosenBstLayoutInBstList(@TempDir Path tempDir) throws IOException {
         Path bstPath = Files.writeString(tempDir.resolve("style.bst"), "READ");
-        PreviewPreferences previewPreferences = new PreviewPreferences(
-                List.of(), 0, List.of(), false, false, 0, List.of(bstPath), false);
+        PreviewPreferences previewPreferences =
+                new PreviewPreferences(List.of(), 0, List.of(), false, false, 0, List.of(bstPath), false);
         PreviewTabViewModel viewModel = viewModelWith(previewPreferences);
 
         viewModel.setValues();
 
         assertEquals(0, viewModel.chosenListProperty().size());
-        assertEquals(List.of(bstPath), viewModel.bstListProperty().stream()
-                                                .map(layout -> ((BstPreviewLayout) layout).getFilePath())
-                                                .toList());
+        assertEquals(
+                List.of(bstPath),
+                viewModel.bstListProperty().stream()
+                        .map(layout -> ((BstPreviewLayout) layout).getFilePath())
+                        .toList());
         assertTrue(viewModel.cslListProperty().isEmpty());
         assertTrue(viewModel.customizedListProperty().isEmpty());
     }
@@ -731,7 +775,8 @@ class PreviewTabViewModelTest extends JavaFxTest {
     void removeFromChosenReturnsEachLayoutToTheListOfItsType(@TempDir Path tempDir) throws IOException {
         PreviewTabViewModel viewModel = setUpViewModel();
         CitationStylePreviewLayout cslLayout = ieeeLayout();
-        TextBasedPreviewLayout textLayout = TextBasedPreviewLayout.fromStyle(new CustomizedPreviewStyle(ID1, NAME1, TEXT1), layoutFormatterPreferences, abbreviationRepository);
+        TextBasedPreviewLayout textLayout = TextBasedPreviewLayout.fromStyle(
+                new CustomizedPreviewStyle(ID1, NAME1, TEXT1), layoutFormatterPreferences, abbreviationRepository);
         BstPreviewLayout bstLayout = new BstPreviewLayout(Files.writeString(tempDir.resolve("style.bst"), "READ"));
         viewModel.chosenListProperty().addAll(cslLayout, textLayout, bstLayout);
         MultipleSelectionModel<PreviewLayout> selectionModel = selectionModelWith(viewModel.chosenListProperty());

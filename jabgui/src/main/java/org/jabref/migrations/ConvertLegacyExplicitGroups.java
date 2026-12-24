@@ -4,14 +4,12 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-
 import org.jabref.logic.importer.ParserResult;
 import org.jabref.logic.l10n.Localization;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.groups.ExplicitGroup;
 import org.jabref.model.groups.GroupTreeNode;
 import org.jabref.model.metadata.MetaData;
-
 import org.jspecify.annotations.NonNull;
 
 /// Converts legacy explicit groups, where the group contained a list of assigned entries, to the new format,
@@ -24,7 +22,11 @@ public class ConvertLegacyExplicitGroups implements PostOpenMigration {
     @Override
     public boolean isMigrationNecessary(ParserResult parserResult) {
         return parserResult.getMetaData().isGroupsInLegacyFormat()
-                || parserResult.getMetaData().getGroups().map(root -> !getExplicitGroupsWithLegacyKeys(root).isEmpty()).orElse(false);
+                || parserResult
+                        .getMetaData()
+                        .getGroups()
+                        .map(root -> !getExplicitGroupsWithLegacyKeys(root).isEmpty())
+                        .orElse(false);
     }
 
     @Override
@@ -34,7 +36,9 @@ public class ConvertLegacyExplicitGroups implements PostOpenMigration {
 
     @Override
     public String getDescription() {
-        return Localization.lang("Groups are stored in the format of JabRef 3. Convert them to the current format, which stores the members of a group in the field 'groups' of each entry.");
+        return Localization.lang(
+                "Groups are stored in the format of JabRef 3. Convert them to the current format, which stores the"
+                        + " members of a group in the field 'groups' of each entry.");
     }
 
     @Override
@@ -45,20 +49,26 @@ public class ConvertLegacyExplicitGroups implements PostOpenMigration {
     @Override
     public void performMigration(@NonNull ParserResult parserResult, List<BibEntry> entries) {
         MetaData metaData = parserResult.getMetaData();
-        metaData.getGroups().ifPresentOrElse(root -> {
-            List<ExplicitGroup> groups = getExplicitGroupsWithLegacyKeys(root);
-            if (!groups.isEmpty()) {
-                migrateMemberships(groups, entries);
-            }
-            metaData.markGroupsAsCurrent();
-            metaData.setGroups(root);
-        }, metaData::markGroupsAsCurrent);
+        metaData.getGroups()
+                .ifPresentOrElse(
+                        root -> {
+                            List<ExplicitGroup> groups = getExplicitGroupsWithLegacyKeys(root);
+                            if (!groups.isEmpty()) {
+                                migrateMemberships(groups, entries);
+                            }
+                            metaData.markGroupsAsCurrent();
+                            metaData.setGroups(root);
+                        },
+                        metaData::markGroupsAsCurrent);
     }
 
     private void migrateMemberships(List<ExplicitGroup> groups, List<BibEntry> entries) {
         Map<String, List<BibEntry>> entriesByCitationKey = new HashMap<>();
         for (BibEntry entry : entries) {
-            entry.getCitationKey().ifPresent(key -> entriesByCitationKey.computeIfAbsent(key, _ -> new ArrayList<>()).add(entry));
+            entry.getCitationKey()
+                    .ifPresent(key -> entriesByCitationKey
+                            .computeIfAbsent(key, _ -> new ArrayList<>())
+                            .add(entry));
         }
 
         for (ExplicitGroup group : groups) {

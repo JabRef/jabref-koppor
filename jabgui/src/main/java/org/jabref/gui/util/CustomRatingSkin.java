@@ -1,13 +1,11 @@
 package org.jabref.gui.util;
 
+import impl.org.controlsfx.skin.RatingSkin;
 import javafx.event.EventHandler;
 import javafx.scene.Node;
 import javafx.scene.input.MouseEvent;
-
-import org.jabref.gui.icon.IconTheme;
-
-import impl.org.controlsfx.skin.RatingSkin;
 import org.controlsfx.control.Rating;
+import org.jabref.gui.icon.IconTheme;
 import org.kordamp.ikonli.javafx.FontIcon;
 
 public class CustomRatingSkin extends RatingSkin {

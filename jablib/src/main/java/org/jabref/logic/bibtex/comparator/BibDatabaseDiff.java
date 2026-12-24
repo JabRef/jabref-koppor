@@ -10,7 +10,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
-
 import org.jabref.logic.database.DuplicateCheck;
 import org.jabref.logic.os.OS;
 import org.jabref.logic.util.strings.StringUtil;
@@ -21,7 +20,6 @@ import org.jabref.model.entry.BibEntryTypesManager;
 import org.jabref.model.entry.field.Field;
 import org.jabref.model.entry.field.StandardField;
 import org.jabref.model.entry.types.EntryType;
-
 import org.jspecify.annotations.NullMarked;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -36,7 +34,10 @@ public class BibDatabaseDiff {
     private final List<BibStringDiff> bibStringDiffs;
     private final List<BibEntryDiff> entryDiffs;
 
-    private BibDatabaseDiff(BibDatabaseContext originalDatabase, BibDatabaseContext newDatabase, BibEntryTypesManager entryTypesManager) {
+    private BibDatabaseDiff(
+            BibDatabaseContext originalDatabase,
+            BibDatabaseContext newDatabase,
+            BibEntryTypesManager entryTypesManager) {
         metaDataDiff = MetaDataDiff.compare(originalDatabase.getMetaData(), newDatabase.getMetaData());
         preambleDiff = PreambleDiff.compare(originalDatabase, newDatabase);
         bibStringDiffs = BibStringDiff.compare(originalDatabase.getDatabase(), newDatabase.getDatabase());
@@ -54,7 +55,8 @@ public class BibDatabaseDiff {
         return metaDataDiff.isEmpty() && preambleDiff.isEmpty() && bibStringDiffs.isEmpty() && entryDiffs.isEmpty();
     }
 
-    private List<BibEntryDiff> getBibEntryDiffs(BibDatabaseContext originalDatabase, BibDatabaseContext newDatabase, DuplicateCheck duplicateCheck) {
+    private List<BibEntryDiff> getBibEntryDiffs(
+            BibDatabaseContext originalDatabase, BibDatabaseContext newDatabase, DuplicateCheck duplicateCheck) {
         final List<BibEntryDiff> entryDiffs;
         // Sort both databases according to a common sort key.
         EntryComparator comparator = getEntryComparator();
@@ -65,7 +67,12 @@ public class BibDatabaseDiff {
         originalEntriesSorted.removeIf(BibEntry::isEmpty);
         newEntriesSorted.removeIf(BibEntry::isEmpty);
 
-        entryDiffs = compareEntries(originalEntriesSorted, newEntriesSorted, originalDatabase.getMode(), newDatabase.getMode(), duplicateCheck);
+        entryDiffs = compareEntries(
+                originalEntriesSorted,
+                newEntriesSorted,
+                originalDatabase.getMode(),
+                newDatabase.getMode(),
+                duplicateCheck);
         return entryDiffs;
     }
 
@@ -76,7 +83,12 @@ public class BibDatabaseDiff {
         return comparator;
     }
 
-    private static List<BibEntryDiff> compareEntries(List<BibEntry> originalEntries, List<BibEntry> newEntries, BibDatabaseMode originalMode, BibDatabaseMode newMode, DuplicateCheck duplicateCheck) {
+    private static List<BibEntryDiff> compareEntries(
+            List<BibEntry> originalEntries,
+            List<BibEntry> newEntries,
+            BibDatabaseMode originalMode,
+            BibDatabaseMode newMode,
+            DuplicateCheck duplicateCheck) {
         List<BibEntryDiff> differences = new ArrayList<>();
 
         // Without new entries, every original entry was deleted
@@ -96,24 +108,29 @@ public class BibDatabaseDiff {
 
         Map<ExactEntry, Deque<Integer>> exactMatches = new HashMap<>();
         for (int i = 0; i < newEntries.size(); i++) {
-            exactMatches.computeIfAbsent(ExactEntry.of(newEntries.get(i)), _ -> new ArrayDeque<>()).addLast(i);
+            exactMatches
+                    .computeIfAbsent(ExactEntry.of(newEntries.get(i)), _ -> new ArrayDeque<>())
+                    .addLast(i);
         }
 
         // Reserve exact matches before fuzzy matching can consume them. Buckets preserve repeated identical entries.
         for (BibEntry originalEntry : originalEntries) {
             Optional.ofNullable(exactMatches.get(ExactEntry.of(originalEntry)))
                     .filter(matches -> !matches.isEmpty())
-                    .ifPresentOrElse(matches -> matchedEntries.set(matches.removeFirst()), () -> notMatched.add(originalEntry));
+                    .ifPresentOrElse(
+                            matches -> matchedEntries.set(matches.removeFirst()), () -> notMatched.add(originalEntry));
         }
 
         // We've found all exact matches - and stored the non-matched entries in notMatched.
         // Look through the remaining entries, looking for close matches.
         for (BibEntry originalEntry : notMatched) {
             findMatch(originalEntry, newEntries, matchedEntries, originalMode, newMode, duplicateCheck)
-                    .ifPresentOrElse(index -> {
-                        matchedEntries.set(index);
-                        differences.add(new BibEntryDiff(originalEntry, newEntries.get(index)));
-                    }, () -> differences.add(new BibEntryDiff(originalEntry, null)));
+                    .ifPresentOrElse(
+                            index -> {
+                                matchedEntries.set(index);
+                                differences.add(new BibEntryDiff(originalEntry, newEntries.get(index)));
+                            },
+                            () -> differences.add(new BibEntryDiff(originalEntry, null)));
         }
 
         // Finally, look if there are still untouched entries in the new database. These may have been added.
@@ -126,8 +143,13 @@ public class BibDatabaseDiff {
         return differences;
     }
 
-    private static Optional<Integer> findMatch(BibEntry originalEntry, List<BibEntry> newEntries, BitSet matchedEntries,
-                                               BibDatabaseMode originalMode, BibDatabaseMode newMode, DuplicateCheck duplicateCheck) {
+    private static Optional<Integer> findMatch(
+            BibEntry originalEntry,
+            List<BibEntry> newEntries,
+            BitSet matchedEntries,
+            BibDatabaseMode originalMode,
+            BibDatabaseMode newMode,
+            DuplicateCheck duplicateCheck) {
         List<Candidate> candidates = new ArrayList<>();
         for (int i = matchedEntries.nextClearBit(0); i < newEntries.size(); i = matchedEntries.nextClearBit(i + 1)) {
             BibEntry candidate = newEntries.get(i);
@@ -145,31 +167,35 @@ public class BibDatabaseDiff {
                 return Optional.of(candidate.index());
             }
         }
-        return candidates.stream().findFirst()
-                         .filter(candidate -> candidate.score() > MATCH_THRESHOLD)
-                         .map(Candidate::index);
+        return candidates.stream()
+                .findFirst()
+                .filter(candidate -> candidate.score() > MATCH_THRESHOLD)
+                .map(Candidate::index);
     }
 
     @NullMarked
-    private record Candidate(int index, double score) {
-    }
+    private record Candidate(int index, double score) {}
 
     @NullMarked
     private record ExactEntry(EntryType type, Map<Field, String> fields, String comments) {
         private static ExactEntry of(BibEntry entry) {
             Map<Field, String> fields = entry.getFieldMap().entrySet().stream()
-                                             .collect(Collectors.toUnmodifiableMap(Map.Entry::getKey,
-                                                     field -> StringUtil.unifyLineBreaks(field.getValue(), OS.NEWLINE)));
-            return new ExactEntry(entry.getType(), fields, StringUtil.unifyLineBreaks(entry.getUserComments(), OS.NEWLINE));
+                    .collect(Collectors.toUnmodifiableMap(
+                            Map.Entry::getKey, field -> StringUtil.unifyLineBreaks(field.getValue(), OS.NEWLINE)));
+            return new ExactEntry(
+                    entry.getType(), fields, StringUtil.unifyLineBreaks(entry.getUserComments(), OS.NEWLINE));
         }
     }
 
     private static boolean hasEqualCitationKey(BibEntry oneEntry, BibEntry twoEntry) {
-        return oneEntry.hasCitationKey() && twoEntry.hasCitationKey() && oneEntry.getCitationKey().equals(twoEntry.getCitationKey());
+        return oneEntry.hasCitationKey()
+                && twoEntry.hasCitationKey()
+                && oneEntry.getCitationKey().equals(twoEntry.getCitationKey());
     }
 
     // [impl->req~ux.external-library-changes.custom-entry-types~1]
-    public static BibDatabaseDiff compare(BibDatabaseContext base, BibDatabaseContext changed, BibEntryTypesManager entryTypesManager) {
+    public static BibDatabaseDiff compare(
+            BibDatabaseContext base, BibDatabaseContext changed, BibEntryTypesManager entryTypesManager) {
         return new BibDatabaseDiff(base, changed, entryTypesManager);
     }
 

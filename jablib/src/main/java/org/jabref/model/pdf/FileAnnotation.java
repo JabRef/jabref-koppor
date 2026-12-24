@@ -5,7 +5,6 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.Objects;
 import java.util.Optional;
-
 import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotation;
 import org.slf4j.Logger;
@@ -34,14 +33,24 @@ public class FileAnnotation {
     /// @param pageNumber     The page of the pdf where the annotation occurs
     /// @param content        the actual content of the annotation
     /// @param annotationType the type of the annotation
-    public FileAnnotation(final String author, final LocalDateTime timeModified, final int pageNumber,
-                          final String content, final FileAnnotationType annotationType, final Optional<FileAnnotation> linkedFileAnnotation) {
+    public FileAnnotation(
+            final String author,
+            final LocalDateTime timeModified,
+            final int pageNumber,
+            final String content,
+            final FileAnnotationType annotationType,
+            final Optional<FileAnnotation> linkedFileAnnotation) {
         this(author, timeModified, pageNumber, content, annotationType, linkedFileAnnotation, Optional.empty());
     }
 
-    public FileAnnotation(final String author, final LocalDateTime timeModified, final int pageNumber,
-                          final String content, final FileAnnotationType annotationType,
-                          final Optional<FileAnnotation> linkedFileAnnotation, final Optional<AnnotationArea> area) {
+    public FileAnnotation(
+            final String author,
+            final LocalDateTime timeModified,
+            final int pageNumber,
+            final String content,
+            final FileAnnotationType annotationType,
+            final Optional<FileAnnotation> linkedFileAnnotation,
+            final Optional<AnnotationArea> area) {
         this.author = author;
         this.timeModified = timeModified;
         this.page = pageNumber;
@@ -57,9 +66,14 @@ public class FileAnnotation {
     /// @param pageNumber The page of the pdf where the annotation occurs
     /// @param area       Where the annotation sits on that page
     public FileAnnotation(final PDAnnotation annotation, final int pageNumber, final Optional<AnnotationArea> area) {
-        this(annotation.getCOSObject().getString(COSName.T),
+        this(
+                annotation.getCOSObject().getString(COSName.T),
                 extractModifiedTime(annotation.getModifiedDate()),
-                pageNumber, annotation.getContents(), FileAnnotationType.parse(annotation), Optional.empty(), area);
+                pageNumber,
+                annotation.getContents(),
+                FileAnnotationType.parse(annotation),
+                Optional.empty(),
+                area);
     }
 
     /// For creating a FileAnnotation that has a connection to another FileAnnotation. Needed when creating a text
@@ -69,10 +83,19 @@ public class FileAnnotation {
     /// @param pageNumber           The page of the pdf where the annotation occurs
     /// @param area                 Where the annotation sits on that page
     /// @param linkedFileAnnotation The corresponding note of a marked text area.
-    public FileAnnotation(final PDAnnotation annotation, final int pageNumber, final Optional<AnnotationArea> area,
-                          FileAnnotation linkedFileAnnotation) {
-        this(annotation.getCOSObject().getString(COSName.T), extractModifiedTime(annotation.getModifiedDate()),
-                pageNumber, annotation.getContents(), FileAnnotationType.parse(annotation), Optional.of(linkedFileAnnotation), area);
+    public FileAnnotation(
+            final PDAnnotation annotation,
+            final int pageNumber,
+            final Optional<AnnotationArea> area,
+            FileAnnotation linkedFileAnnotation) {
+        this(
+                annotation.getCOSObject().getString(COSName.T),
+                extractModifiedTime(annotation.getModifiedDate()),
+                pageNumber,
+                annotation.getContents(),
+                FileAnnotationType.parse(annotation),
+                Optional.of(linkedFileAnnotation),
+                area);
     }
 
     /// Parses a String into a LocalDateTime.
@@ -93,7 +116,8 @@ public class FileAnnotation {
         try {
             return LocalDateTime.parse(dateTimeString, DateTimeFormatter.ofPattern(ANNOTATION_DATE_FORMAT));
         } catch (DateTimeParseException _) {
-            LOGGER.info("Expected a parseable date string! However, this text could not be parsed: {}'", dateTimeString);
+            LOGGER.info(
+                    "Expected a parseable date string! However, this text could not be parsed: {}'", dateTimeString);
             return LocalDateTime.now();
         }
     }

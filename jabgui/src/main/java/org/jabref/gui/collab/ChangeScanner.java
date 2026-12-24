@@ -3,7 +3,6 @@ package org.jabref.gui.collab;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
-
 import org.jabref.gui.DialogService;
 import org.jabref.gui.StateManager;
 import org.jabref.gui.desktop.os.NativeDesktop;
@@ -14,7 +13,6 @@ import org.jabref.logic.importer.ParserResult;
 import org.jabref.model.database.BibDatabaseContext;
 import org.jabref.model.entry.BibEntryTypesManager;
 import org.jabref.model.util.DummyFileUpdateMonitor;
-
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -27,16 +25,18 @@ public class ChangeScanner {
 
     private final DatabaseChangeResolverFactory databaseChangeResolverFactory;
 
-    public ChangeScanner(BibDatabaseContext database,
-                         DialogService dialogService,
-                         GuiPreferences preferences,
-                         BibEntryTypesManager entryTypesManager,
-                         StateManager stateManager,
-                         NativeDesktop nativeDesktop) {
+    public ChangeScanner(
+            BibDatabaseContext database,
+            DialogService dialogService,
+            GuiPreferences preferences,
+            BibEntryTypesManager entryTypesManager,
+            StateManager stateManager,
+            NativeDesktop nativeDesktop) {
         this.database = database;
         this.preferences = preferences;
         this.entryTypesManager = entryTypesManager;
-        this.databaseChangeResolverFactory = new DatabaseChangeResolverFactory(dialogService, database, preferences, stateManager, nativeDesktop);
+        this.databaseChangeResolverFactory =
+                new DatabaseChangeResolverFactory(dialogService, database, preferences, stateManager, nativeDesktop);
     }
 
     public List<DatabaseChange> scanForChanges() {
@@ -54,13 +54,15 @@ public class ChangeScanner {
 
     public List<DatabaseChange> getDatabaseChanges(Path fileToCompare) throws IOException {
         ImportFormatPreferences importFormatPreferences = preferences.getImportFormatPreferences();
-        ParserResult result = OpenDatabase.loadDatabase(fileToCompare, importFormatPreferences, new DummyFileUpdateMonitor());
+        ParserResult result =
+                OpenDatabase.loadDatabase(fileToCompare, importFormatPreferences, new DummyFileUpdateMonitor());
 
         if (result.isInvalid() || result.isEmpty()) {
             return List.of();
         }
 
         BibDatabaseContext databaseOnDisk = result.getDatabaseContext();
-        return DatabaseChangeList.compareAndGetChanges(database, databaseOnDisk, entryTypesManager, databaseChangeResolverFactory);
+        return DatabaseChangeList.compareAndGetChanges(
+                database, databaseOnDisk, entryTypesManager, databaseChangeResolverFactory);
     }
 }

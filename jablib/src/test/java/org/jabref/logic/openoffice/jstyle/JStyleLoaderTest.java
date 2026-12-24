@@ -1,23 +1,5 @@
 package org.jabref.logic.openoffice.jstyle;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.List;
-
-import javafx.collections.FXCollections;
-
-import org.jabref.logic.journals.JournalAbbreviationRepository;
-import org.jabref.logic.layout.LayoutFormatterPreferences;
-import org.jabref.logic.openoffice.OpenOfficePreferences;
-
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
-import org.mockito.Answers;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -29,6 +11,21 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import javafx.collections.FXCollections;
+import org.jabref.logic.journals.JournalAbbreviationRepository;
+import org.jabref.logic.layout.LayoutFormatterPreferences;
+import org.jabref.logic.openoffice.OpenOfficePreferences;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.mockito.Answers;
 
 class JStyleLoaderTest {
 
@@ -60,17 +57,23 @@ class JStyleLoaderTest {
 
     @Test
     void throwNPEWithNullPreferences() {
-        assertThrows(NullPointerException.class, () -> loader = new JStyleLoader(null, layoutPreferences, abbreviationRepository));
+        assertThrows(
+                NullPointerException.class,
+                () -> loader = new JStyleLoader(null, layoutPreferences, abbreviationRepository));
     }
 
     @Test
     void throwNPEWithNullLayoutPreferences() {
-        assertThrows(NullPointerException.class, () -> loader = new JStyleLoader(mock(OpenOfficePreferences.class), null, abbreviationRepository));
+        assertThrows(
+                NullPointerException.class,
+                () -> loader = new JStyleLoader(mock(OpenOfficePreferences.class), null, abbreviationRepository));
     }
 
     @Test
     void throwNPEWithNullAbbreviationRepository() {
-        assertThrows(NullPointerException.class, () -> loader = new JStyleLoader(mock(OpenOfficePreferences.class), layoutPreferences, null));
+        assertThrows(
+                NullPointerException.class,
+                () -> loader = new JStyleLoader(mock(OpenOfficePreferences.class), layoutPreferences, null));
     }
 
     @Test
@@ -111,7 +114,9 @@ class JStyleLoaderTest {
 
     @Test
     void initializeWithIncorrectExternalFile() {
-        when(preferences.getExternalJStyles()).thenReturn(FXCollections.singletonObservableList(styleFolder.resolve("missing.jstyle").toString()));
+        when(preferences.getExternalJStyles())
+                .thenReturn(FXCollections.singletonObservableList(
+                        styleFolder.resolve("missing.jstyle").toString()));
 
         loader = new JStyleLoader(preferences, layoutPreferences, abbreviationRepository);
         assertEquals(NUMBER_OF_INTERNAL_STYLES, loader.getStyles().size());
@@ -186,7 +191,11 @@ class JStyleLoaderTest {
 
         assertEquals(selectedStyle, preferences.getCurrentStyle());
         assertEquals(List.of(jStyleFile.toString()), preferences.getExternalJStyles());
-        assertEquals(List.of(JStyleLoader.DEFAULT_AUTHORYEAR_STYLE_PATH, JStyleLoader.DEFAULT_NUMERICAL_STYLE_PATH, jStyleFile.toString()),
+        assertEquals(
+                List.of(
+                        JStyleLoader.DEFAULT_AUTHORYEAR_STYLE_PATH,
+                        JStyleLoader.DEFAULT_NUMERICAL_STYLE_PATH,
+                        jStyleFile.toString()),
                 loader.getStyles().stream().map(JStyle::getPath).toList());
     }
 
@@ -283,7 +292,10 @@ class JStyleLoaderTest {
         assertTrue(loader.addExternalStyle(style));
         assertTrue(loader.addExternalStyle(otherStyle));
 
-        assertEquals(List.of(style, otherStyle), loader.getStyles().subList(NUMBER_OF_INTERNAL_STYLES, loader.getStyles().size()));
+        assertEquals(
+                List.of(style, otherStyle),
+                loader.getStyles()
+                        .subList(NUMBER_OF_INTERNAL_STYLES, loader.getStyles().size()));
         verify(preferences).setExternalJStyles(List.of(jStyleFile.toString()));
         verify(preferences).setExternalJStyles(List.of(jStyleFile.toString(), otherFile.toString()));
         verify(preferences).getExternalJStyles();
@@ -300,7 +312,10 @@ class JStyleLoaderTest {
         assertTrue(loader.addExternalStyle(style));
         assertTrue(loader.addExternalStyle(changedStyle));
 
-        assertEquals(List.of(style, changedStyle), loader.getStyles().subList(NUMBER_OF_INTERNAL_STYLES, loader.getStyles().size()));
+        assertEquals(
+                List.of(style, changedStyle),
+                loader.getStyles()
+                        .subList(NUMBER_OF_INTERNAL_STYLES, loader.getStyles().size()));
         verify(preferences).setExternalJStyles(List.of(jStyleFile.toString()));
         verify(preferences).setExternalJStyles(List.of(jStyleFile.toString(), jStyleFile.toString()));
         verify(preferences).getExternalJStyles();
@@ -328,7 +343,8 @@ class JStyleLoaderTest {
         assertTrue(loader.removeStyle(style));
         assertFalse(loader.removeStyle(style));
 
-        assertEquals(List.of(JStyleLoader.DEFAULT_AUTHORYEAR_STYLE_PATH, JStyleLoader.DEFAULT_NUMERICAL_STYLE_PATH),
+        assertEquals(
+                List.of(JStyleLoader.DEFAULT_AUTHORYEAR_STYLE_PATH, JStyleLoader.DEFAULT_NUMERICAL_STYLE_PATH),
                 loader.getStyles().stream().map(JStyle::getPath).toList());
         verify(preferences).setExternalJStyles(List.of());
         verify(preferences).getExternalJStyles();
@@ -353,7 +369,8 @@ class JStyleLoaderTest {
 
         assertTrue(loader.addExternalStyle(style));
 
-        assertEquals(List.of(JStyleLoader.DEFAULT_AUTHORYEAR_STYLE_PATH, JStyleLoader.DEFAULT_NUMERICAL_STYLE_PATH),
+        assertEquals(
+                List.of(JStyleLoader.DEFAULT_AUTHORYEAR_STYLE_PATH, JStyleLoader.DEFAULT_NUMERICAL_STYLE_PATH),
                 styles.stream().map(JStyle::getPath).toList());
         assertSame(style, loader.getStyles().getLast());
     }
@@ -366,18 +383,28 @@ class JStyleLoaderTest {
 
         assertTrue(loader.removeStyle(styles.getLast()));
 
-        assertEquals(List.of(JStyleLoader.DEFAULT_AUTHORYEAR_STYLE_PATH, JStyleLoader.DEFAULT_NUMERICAL_STYLE_PATH, jStyleFile.toString()),
+        assertEquals(
+                List.of(
+                        JStyleLoader.DEFAULT_AUTHORYEAR_STYLE_PATH,
+                        JStyleLoader.DEFAULT_NUMERICAL_STYLE_PATH,
+                        jStyleFile.toString()),
                 styles.stream().map(JStyle::getPath).toList());
         assertEquals(NUMBER_OF_INTERNAL_STYLES, loader.getStyles().size());
     }
 
     @Test
     void loadingExternalStylesPreservesStoredDuplicatesWithoutPersisting() {
-        when(preferences.getExternalJStyles()).thenReturn(FXCollections.observableArrayList(jStyleFile.toString(), jStyleFile.toString()));
+        when(preferences.getExternalJStyles())
+                .thenReturn(FXCollections.observableArrayList(jStyleFile.toString(), jStyleFile.toString()));
 
         loader = new JStyleLoader(preferences, layoutPreferences, abbreviationRepository);
 
-        assertEquals(List.of(JStyleLoader.DEFAULT_AUTHORYEAR_STYLE_PATH, JStyleLoader.DEFAULT_NUMERICAL_STYLE_PATH, jStyleFile.toString(), jStyleFile.toString()),
+        assertEquals(
+                List.of(
+                        JStyleLoader.DEFAULT_AUTHORYEAR_STYLE_PATH,
+                        JStyleLoader.DEFAULT_NUMERICAL_STYLE_PATH,
+                        jStyleFile.toString(),
+                        jStyleFile.toString()),
                 loader.getStyles().stream().map(JStyle::getPath).toList());
         verify(preferences).getExternalJStyles();
         verifyNoMoreInteractions(preferences);

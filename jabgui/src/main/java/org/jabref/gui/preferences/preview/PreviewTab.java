@@ -1,8 +1,9 @@
 package org.jabref.gui.preferences.preview;
 
+import com.airhacks.afterburner.injection.Injector;
+import com.tobiasdiez.easybind.EasyBind;
 import java.util.ArrayList;
 import java.util.List;
-
 import javafx.beans.property.ListProperty;
 import javafx.event.EventHandler;
 import javafx.geometry.Pos;
@@ -30,7 +31,10 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
-
+import jfx.incubator.scene.control.richtext.CodeArea;
+import jfx.incubator.scene.control.richtext.LineEnding;
+import jfx.incubator.scene.control.richtext.TextPos;
+import org.controlsfx.control.textfield.CustomTextField;
 import org.jabref.gui.StateManager;
 import org.jabref.gui.actions.ActionFactory;
 import org.jabref.gui.actions.SimpleCommand;
@@ -50,18 +54,10 @@ import org.jabref.logic.util.StandardFileType;
 import org.jabref.logic.util.TestEntry;
 import org.jabref.model.database.BibDatabaseContext;
 
-import com.airhacks.afterburner.injection.Injector;
-import com.tobiasdiez.easybind.EasyBind;
-import jfx.incubator.scene.control.richtext.CodeArea;
-import jfx.incubator.scene.control.richtext.LineEnding;
-import jfx.incubator.scene.control.richtext.TextPos;
-import org.controlsfx.control.textfield.CustomTextField;
-
 public class PreviewTab extends AbstractPreferenceTabView<PreviewTabViewModel> {
 
     /// One tab of the 'Available' panel: the list view showing the layouts of one type.
-    private record AvailableList(Tab tab, ListView<PreviewLayout> listView, ListProperty<PreviewLayout> layouts) {
-    }
+    private record AvailableList(Tab tab, ListView<PreviewLayout> listView, ListProperty<PreviewLayout> layouts) {}
 
     // Controls of the custom available/chosen region, built in code and wired in wireControls().
     private ListView<PreviewLayout> cslListView;
@@ -104,13 +100,16 @@ public class PreviewTab extends AbstractPreferenceTabView<PreviewTabViewModel> {
         Node dualListRegion = buildDualListRegion();
         Node editorRegion = buildEditorRegion();
 
-        setContent(form()
-                .checkbox(Localization.lang("Show preview as a tab in entry editor"), viewModel.showAsExtraTabProperty())
-                .checkbox(Localization.lang("Show preview in entry table tooltip"), viewModel.showPreviewInEntryTableTooltip())
-                .stackedField(Localization.lang("Entry table tooltip duration in seconds (0 keeps it open)"), buildTooltipDurationSpinner())
+        setContent(form().checkbox(
+                        Localization.lang("Show preview as a tab in entry editor"), viewModel.showAsExtraTabProperty())
+                .checkbox(
+                        Localization.lang("Show preview in entry table tooltip"),
+                        viewModel.showPreviewInEntryTableTooltip())
+                .stackedField(
+                        Localization.lang("Entry table tooltip duration in seconds (0 keeps it open)"),
+                        buildTooltipDurationSpinner())
                 .checkbox(Localization.lang("Download cover images"), viewModel.shouldDownloadCoversProperty())
-                .custom(dualListRegion, lists -> lists
-                        .validate(viewModel.chosenListValidationStatus(), chosenListView))
+                .custom(dualListRegion, lists -> lists.validate(viewModel.chosenListValidationStatus(), chosenListView))
                 .custom(editorRegion)
                 .build());
 
@@ -118,8 +117,11 @@ public class PreviewTab extends AbstractPreferenceTabView<PreviewTabViewModel> {
     }
 
     private Spinner<Integer> buildTooltipDurationSpinner() {
-        Spinner<Integer> spinner = new Spinner<>(0, 300, viewModel.tooltipDurationProperty().get());
-        spinner.getValueFactory().valueProperty().bindBidirectional(viewModel.tooltipDurationProperty().asObject());
+        Spinner<Integer> spinner =
+                new Spinner<>(0, 300, viewModel.tooltipDurationProperty().get());
+        spinner.getValueFactory()
+                .valueProperty()
+                .bindBidirectional(viewModel.tooltipDurationProperty().asObject());
         spinner.setMaxWidth(100);
         return spinner;
     }
@@ -147,20 +149,32 @@ public class PreviewTab extends AbstractPreferenceTabView<PreviewTabViewModel> {
         addCustomizedStyleNameField = new TextField();
         addCustomizedStyleNameField.setPromptText(Localization.lang("Type new preview style name..."));
         addCustomizedStyleNameField.setOnAction(_ -> addCustomizedStyleFromField());
-        Button addCustomizedStyleButton = addButton(Localization.lang("Add a new preview style"), this::addCustomizedStyleFromField);
+        Button addCustomizedStyleButton =
+                addButton(Localization.lang("Add a new preview style"), this::addCustomizedStyleFromField);
         HBox addCustomizedStyleRow = new HBox(5, addCustomizedStyleNameField, addCustomizedStyleButton);
         HBox.setHgrow(addCustomizedStyleNameField, Priority.ALWAYS);
 
         Region addBstStyleSpacer = new Region();
         HBox.setHgrow(addBstStyleSpacer, Priority.ALWAYS);
-        HBox addBstStyleRow = new HBox(5, addBstStyleSpacer, addButton(Localization.lang("Add BST file"), this::selectBstFile));
+        HBox addBstStyleRow =
+                new HBox(5, addBstStyleSpacer, addButton(Localization.lang("Add BST file"), this::selectBstFile));
 
         // [impl->feat~entry-preview.tabs~1]
         availableLists = List.of(
-                new AvailableList(new Tab(Localization.lang("CSL"), cslListView), cslListView, viewModel.cslListProperty()),
-                new AvailableList(new Tab(Localization.lang("Customized"), listWithActions(customizedListView, addCustomizedStyleRow)), customizedListView, viewModel.customizedListProperty()),
-                new AvailableList(new Tab(Localization.lang("BST"), listWithActions(bstListView, addBstStyleRow)), bstListView, viewModel.bstListProperty()));
-        availableTabPane = new TabPane(availableLists.stream().map(AvailableList::tab).toArray(Tab[]::new));
+                new AvailableList(
+                        new Tab(Localization.lang("CSL"), cslListView), cslListView, viewModel.cslListProperty()),
+                new AvailableList(
+                        new Tab(
+                                Localization.lang("Customized"),
+                                listWithActions(customizedListView, addCustomizedStyleRow)),
+                        customizedListView,
+                        viewModel.customizedListProperty()),
+                new AvailableList(
+                        new Tab(Localization.lang("BST"), listWithActions(bstListView, addBstStyleRow)),
+                        bstListView,
+                        viewModel.bstListProperty()));
+        availableTabPane =
+                new TabPane(availableLists.stream().map(AvailableList::tab).toArray(Tab[]::new));
         availableTabPane.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
 
         VBox.setVgrow(availableTabPane, Priority.ALWAYS);
@@ -212,8 +226,7 @@ public class PreviewTab extends AbstractPreferenceTabView<PreviewTabViewModel> {
         resetDefaultButton.setPrefSize(20.0, 20.0);
         resetDefaultButton.setTooltip(new Tooltip(Localization.lang("Reset to default")));
         resetDefaultButton.setOnAction(_ -> resetDefaultButtonAction());
-        HBox topRight = new HBox(10, readOnlyLabel,
-                resetDefaultButton);
+        HBox topRight = new HBox(10, readOnlyLabel, resetDefaultButton);
 
         topRight.setAlignment(Pos.CENTER_RIGHT);
         AnchorPane.setTopAnchor(topRight, 2.0);
@@ -279,14 +292,10 @@ public class PreviewTab extends AbstractPreferenceTabView<PreviewTabViewModel> {
         public void execute() {
             if (editArea != null) {
                 switch (command) {
-                    case COPY ->
-                            editArea.copy();
-                    case CUT ->
-                            editArea.cut();
-                    case PASTE ->
-                            editArea.paste();
-                    case SELECT_ALL ->
-                            editArea.selectAll();
+                    case COPY -> editArea.copy();
+                    case CUT -> editArea.cut();
+                    case PASTE -> editArea.paste();
+                    case SELECT_ALL -> editArea.selectAll();
                 }
                 editArea.requestFocus();
             }
@@ -300,7 +309,10 @@ public class PreviewTab extends AbstractPreferenceTabView<PreviewTabViewModel> {
                 .withInitialDirectory(preferences.getFilePreferences().getWorkingDirectory())
                 .build();
 
-        dialogService.showFileOpenDialog(fileDialogConfiguration, this.getContent().getScene().getWindow()).ifPresent(bstFile -> viewModel.addBstStyle(bstFile));
+        dialogService
+                .showFileOpenDialog(
+                        fileDialogConfiguration, this.getContent().getScene().getWindow())
+                .ifPresent(bstFile -> viewModel.addBstStyle(bstFile));
     }
 
     private void wireControls() {
@@ -308,12 +320,13 @@ public class PreviewTab extends AbstractPreferenceTabView<PreviewTabViewModel> {
         searchBox.setLeft(IconTheme.JabRefIcons.SEARCH.getGraphicNode());
 
         ActionFactory factory = new ActionFactory();
-        contextMenu.getItems().addAll(
-                factory.createMenuItem(StandardActions.CUT, new EditAction(StandardActions.CUT)),
-                factory.createMenuItem(StandardActions.COPY, new EditAction(StandardActions.COPY)),
-                factory.createMenuItem(StandardActions.PASTE, new EditAction(StandardActions.PASTE)),
-                factory.createMenuItem(StandardActions.SELECT_ALL, new EditAction(StandardActions.SELECT_ALL))
-        );
+        contextMenu
+                .getItems()
+                .addAll(
+                        factory.createMenuItem(StandardActions.CUT, new EditAction(StandardActions.CUT)),
+                        factory.createMenuItem(StandardActions.COPY, new EditAction(StandardActions.COPY)),
+                        factory.createMenuItem(StandardActions.PASTE, new EditAction(StandardActions.PASTE)),
+                        factory.createMenuItem(StandardActions.SELECT_ALL, new EditAction(StandardActions.SELECT_ALL)));
         contextMenu.getItems().forEach(item -> item.setGraphic(null));
         contextMenu.getStyleClass().add("context-menu");
 
@@ -322,17 +335,18 @@ public class PreviewTab extends AbstractPreferenceTabView<PreviewTabViewModel> {
         bstListView.setItems(viewModel.getFilteredBstLayouts());
 
         viewModel.availableSelectionModelProperty().setValue(cslListView.getSelectionModel());
-        availableTabPane.getSelectionModel()
-                        .selectedItemProperty()
-                        .addListener((_, _, newTab) -> availableLists.stream()
-                                                                     .filter(available -> available.tab() == newTab)
-                                                                     .findFirst()
-                                                                     .ifPresent(available -> {
-                                                                         ListView<PreviewLayout> activeListView = available.listView();
-                                                                         viewModel.availableSelectionModelProperty().setValue(activeListView.getSelectionModel());
-                                                                         showSelectedLayoutOf(activeListView);
-                                                                         focusRightButtonBinding();
-                                                                     }));
+        availableTabPane
+                .getSelectionModel()
+                .selectedItemProperty()
+                .addListener((_, _, newTab) -> availableLists.stream()
+                        .filter(available -> available.tab() == newTab)
+                        .findFirst()
+                        .ifPresent(available -> {
+                            ListView<PreviewLayout> activeListView = available.listView();
+                            viewModel.availableSelectionModelProperty().setValue(activeListView.getSelectionModel());
+                            showSelectedLayoutOf(activeListView);
+                            focusRightButtonBinding();
+                        }));
         new ViewModelListCellFactory<PreviewLayout>()
                 .withText(PreviewLayout::getDisplayName)
                 .install(cslListView);
@@ -353,10 +367,34 @@ public class PreviewTab extends AbstractPreferenceTabView<PreviewTabViewModel> {
 
         // [impl->feat~entry-preview.create-custom-style~1]
         viewModel.newCustomizedStyleNameProperty().bindBidirectional(addCustomizedStyleNameField.textProperty());
-        toRightButton.disableProperty().bind(viewModel.availableSelectionModelProperty().getValue().selectedItemProperty().isNull());
-        toLeftButton.disableProperty().bind(viewModel.chosenSelectionModelProperty().getValue().selectedItemProperty().isNull());
-        sortUpButton.disableProperty().bind(viewModel.chosenSelectionModelProperty().getValue().selectedItemProperty().isNull());
-        sortDownButton.disableProperty().bind(viewModel.chosenSelectionModelProperty().getValue().selectedItemProperty().isNull());
+        toRightButton
+                .disableProperty()
+                .bind(viewModel
+                        .availableSelectionModelProperty()
+                        .getValue()
+                        .selectedItemProperty()
+                        .isNull());
+        toLeftButton
+                .disableProperty()
+                .bind(viewModel
+                        .chosenSelectionModelProperty()
+                        .getValue()
+                        .selectedItemProperty()
+                        .isNull());
+        sortUpButton
+                .disableProperty()
+                .bind(viewModel
+                        .chosenSelectionModelProperty()
+                        .getValue()
+                        .selectedItemProperty()
+                        .isNull());
+        sortDownButton
+                .disableProperty()
+                .bind(viewModel
+                        .chosenSelectionModelProperty()
+                        .getValue()
+                        .selectedItemProperty()
+                        .isNull());
 
         PreviewViewer previewViewer = new PreviewViewer(dialogService, preferences, taskExecutor, nativeDesktop);
         previewViewer.setDatabaseContext(new BibDatabaseContext());
@@ -384,10 +422,22 @@ public class PreviewTab extends AbstractPreferenceTabView<PreviewTabViewModel> {
 
         searchBox.textProperty().addListener((_, _, searchTerm) -> viewModel.setAvailableFilter(searchTerm));
 
-        readOnlyLabel.visibleProperty().bind(viewModel.selectedIsEditableProperty().not());
-        resetDefaultButton.disableProperty().bind(viewModel.selectedIsEditableProperty().not());
-        contextMenu.getItems().getFirst().disableProperty().bind(viewModel.selectedIsEditableProperty().not());
-        contextMenu.getItems().get(2).disableProperty().bind(viewModel.selectedIsEditableProperty().not());
+        readOnlyLabel
+                .visibleProperty()
+                .bind(viewModel.selectedIsEditableProperty().not());
+        resetDefaultButton
+                .disableProperty()
+                .bind(viewModel.selectedIsEditableProperty().not());
+        contextMenu
+                .getItems()
+                .getFirst()
+                .disableProperty()
+                .bind(viewModel.selectedIsEditableProperty().not());
+        contextMenu
+                .getItems()
+                .get(2)
+                .disableProperty()
+                .bind(viewModel.selectedIsEditableProperty().not());
         editArea.editableProperty().bind(viewModel.selectedIsEditableProperty());
     }
 
@@ -414,13 +464,18 @@ public class PreviewTab extends AbstractPreferenceTabView<PreviewTabViewModel> {
 
     /// Wires what all three list views share: drag and drop, jumping by typed keys, multiple selection, and
     /// showing the selected layout in the editor.
-    private void wireListView(ListView<PreviewLayout> listView, ListProperty<PreviewLayout> listProperty, EventHandler<MouseEvent> onDragDetected) {
+    private void wireListView(
+            ListView<PreviewLayout> listView,
+            ListProperty<PreviewLayout> listProperty,
+            EventHandler<MouseEvent> onDragDetected) {
         listView.setOnDragOver(event -> viewModel.dragOver(listProperty, event));
         listView.setOnDragDetected(onDragDetected);
         listView.setOnDragDropped(event -> dragDropped(listProperty, event));
         listView.setOnKeyTyped(event -> jumpToSearchKey(listView, event));
         listView.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
-        listView.getSelectionModel().selectedItemProperty().addListener((_, _, newValue) -> viewModel.setPreviewLayout(newValue));
+        listView.getSelectionModel()
+                .selectedItemProperty()
+                .addListener((_, _, newValue) -> viewModel.setPreviewLayout(newValue));
         // Each list keeps its own selection and the editor only follows selection changes. Re-entering a list whose
         // item is still selected changes nothing, so the editor would stay bound to the layout picked in another list.
         listView.focusedProperty().addListener((_, _, focused) -> {
@@ -448,24 +503,34 @@ public class PreviewTab extends AbstractPreferenceTabView<PreviewTabViewModel> {
 
         lastKeyPressTime = System.currentTimeMillis();
 
-        list.getItems().stream().filter(item -> item.getDisplayName().toLowerCase().startsWith(listSearchTerm))
-            .findFirst().ifPresent(list::scrollTo);
+        list.getItems().stream()
+                .filter(item -> item.getDisplayName().toLowerCase().startsWith(listSearchTerm))
+                .findFirst()
+                .ifPresent(list::scrollTo);
     }
 
-    private void dragDetectedInAvailable(ListView<PreviewLayout> sourceListView, ListProperty<PreviewLayout> sourceListProperty, MouseEvent event) {
-        List<PreviewLayout> selectedLayouts = new ArrayList<>(viewModel.availableSelectionModelProperty().getValue().getSelectedItems());
+    private void dragDetectedInAvailable(
+            ListView<PreviewLayout> sourceListView, ListProperty<PreviewLayout> sourceListProperty, MouseEvent event) {
+        List<PreviewLayout> selectedLayouts = new ArrayList<>(
+                viewModel.availableSelectionModelProperty().getValue().getSelectedItems());
         if (!selectedLayouts.isEmpty()) {
             Dragboard dragboard = sourceListView.startDragAndDrop(TransferMode.MOVE);
-            viewModel.dragDetected(sourceListProperty, viewModel.availableSelectionModelProperty(), selectedLayouts, dragboard);
+            viewModel.dragDetected(
+                    sourceListProperty, viewModel.availableSelectionModelProperty(), selectedLayouts, dragboard);
         }
         event.consume();
     }
 
     private void dragDetectedInChosen(MouseEvent event) {
-        List<PreviewLayout> selectedLayouts = new ArrayList<>(viewModel.chosenSelectionModelProperty().getValue().getSelectedItems());
+        List<PreviewLayout> selectedLayouts = new ArrayList<>(
+                viewModel.chosenSelectionModelProperty().getValue().getSelectedItems());
         if (!selectedLayouts.isEmpty()) {
             Dragboard dragboard = chosenListView.startDragAndDrop(TransferMode.MOVE);
-            viewModel.dragDetected(viewModel.chosenListProperty(), viewModel.chosenSelectionModelProperty(), selectedLayouts, dragboard);
+            viewModel.dragDetected(
+                    viewModel.chosenListProperty(),
+                    viewModel.chosenSelectionModelProperty(),
+                    selectedLayouts,
+                    dragboard);
         }
         event.consume();
     }
@@ -556,10 +621,13 @@ public class PreviewTab extends AbstractPreferenceTabView<PreviewTabViewModel> {
 
     private void focusRightButtonBinding() {
         toRightButton.disableProperty().unbind();
-        toRightButton.disableProperty().bind(viewModel.availableSelectionModelProperty()
-                                                      .getValue()
-                                                      .selectedItemProperty()
-                                                      .isNull());
+        toRightButton
+                .disableProperty()
+                .bind(viewModel
+                        .availableSelectionModelProperty()
+                        .getValue()
+                        .selectedItemProperty()
+                        .isNull());
     }
 
     private void focusAvailableOnLastRoutedLayout() {
@@ -567,17 +635,17 @@ public class PreviewTab extends AbstractPreferenceTabView<PreviewTabViewModel> {
         if (lastLayout != null) {
             ListProperty<PreviewLayout> destination = viewModel.destinationFor(lastLayout);
             availableLists.stream()
-                          .filter(available -> available.layouts() == destination)
-                          .findFirst()
-                          .ifPresent(available -> {
-                              availableTabPane.getSelectionModel().select(available.tab());
+                    .filter(available -> available.layouts() == destination)
+                    .findFirst()
+                    .ifPresent(available -> {
+                        availableTabPane.getSelectionModel().select(available.tab());
 
-                              viewModel.availableSelectionModelProperty().getValue().clearSelection();
-                              viewModel.availableSelectionModelProperty().getValue().select(lastLayout);
+                        viewModel.availableSelectionModelProperty().getValue().clearSelection();
+                        viewModel.availableSelectionModelProperty().getValue().select(lastLayout);
 
-                              available.listView().scrollTo(lastLayout);
-                              available.listView().requestFocus();
-                          });
+                        available.listView().scrollTo(lastLayout);
+                        available.listView().requestFocus();
+                    });
         }
     }
 
@@ -598,7 +666,8 @@ public class PreviewTab extends AbstractPreferenceTabView<PreviewTabViewModel> {
             private final TextField editField = new TextField();
             private final Button editButton = rowActionButton(IconTheme.JabRefIcons.EDIT, Localization.lang("Rename"));
 
-            private final Button deleteButton = rowActionButton(IconTheme.JabRefIcons.DELETE_ENTRY, Localization.lang("Remove"));
+            private final Button deleteButton =
+                    rowActionButton(IconTheme.JabRefIcons.DELETE_ENTRY, Localization.lang("Remove"));
             private final HBox actions = new HBox(2, editButton, deleteButton);
             private final HBox content;
             private boolean renaming = false;
@@ -609,7 +678,8 @@ public class PreviewTab extends AbstractPreferenceTabView<PreviewTabViewModel> {
                 content = new HBox(5, nameLabel, spacer, actions);
                 content.setAlignment(Pos.CENTER_LEFT);
 
-                actions.visibleProperty().bind(hoverProperty().and(emptyProperty().not()));
+                actions.visibleProperty()
+                        .bind(hoverProperty().and(emptyProperty().not()));
                 actions.managedProperty().bind(actions.visibleProperty());
 
                 editButton.setOnAction(_ -> startRename());

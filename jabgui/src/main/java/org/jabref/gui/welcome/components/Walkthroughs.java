@@ -4,7 +4,6 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
-
 import org.jabref.gui.LibraryTabContainer;
 import org.jabref.gui.StateManager;
 import org.jabref.gui.icon.IconTheme;
@@ -20,7 +19,8 @@ public class Walkthroughs extends VBox {
     private final StateManager stateManager;
     private final GuiPreferences preferences;
 
-    public Walkthroughs(Stage stage, LibraryTabContainer tabContainer, StateManager stateManager, GuiPreferences preferences) {
+    public Walkthroughs(
+            Stage stage, LibraryTabContainer tabContainer, StateManager stateManager, GuiPreferences preferences) {
         this.stage = stage;
         this.tabContainer = tabContainer;
         this.stateManager = stateManager;
@@ -58,12 +58,13 @@ public class Walkthroughs extends VBox {
                 IconTheme.JabRefIcons.SEARCH,
                 WalkthroughAction.SEARCH_WALKTHROUGH_NAME);
 
-        content.getChildren().addAll(
-                mainFileDirWalkthroughButton,
-                entryTableWalkthroughButton,
-                linkPdfWalkthroughButton,
-                groupButton,
-                searchButton);
+        content.getChildren()
+                .addAll(
+                        mainFileDirWalkthroughButton,
+                        entryTableWalkthroughButton,
+                        linkPdfWalkthroughButton,
+                        groupButton,
+                        searchButton);
         return content;
     }
 
@@ -72,7 +73,8 @@ public class Walkthroughs extends VBox {
         button.setGraphic(icon.getGraphicNode());
         button.getStyleClass().addAll("quick-settings-button", "padding-12", "align-center-left");
         button.setMaxWidth(Double.MAX_VALUE);
-        button.setOnAction(_ -> new WalkthroughAction(stage, tabContainer, stateManager, preferences, walkthroughId).execute());
+        button.setOnAction(
+                _ -> new WalkthroughAction(stage, tabContainer, stateManager, preferences, walkthroughId).execute());
         return button;
     }
 }

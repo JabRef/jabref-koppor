@@ -1,5 +1,10 @@
 package org.jabref.logic.openoffice;
 
+import com.sun.star.beans.IllegalTypeException;
+import com.sun.star.beans.NotRemoveableException;
+import com.sun.star.beans.PropertyVetoException;
+import com.sun.star.lang.WrappedTargetException;
+import com.sun.star.text.XTextDocument;
 import java.io.IOException;
 import java.io.Reader;
 import java.io.StringWriter;
@@ -8,7 +13,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.parsers.ParserConfigurationException;
@@ -18,15 +22,8 @@ import javax.xml.transform.TransformerException;
 import javax.xml.transform.TransformerFactory;
 import javax.xml.transform.dom.DOMSource;
 import javax.xml.transform.stream.StreamResult;
-
 import org.jabref.logic.citationstyle.CitationStyle;
 import org.jabref.logic.openoffice.uno.UnoUserDefinedProperty;
-
-import com.sun.star.beans.IllegalTypeException;
-import com.sun.star.beans.NotRemoveableException;
-import com.sun.star.beans.PropertyVetoException;
-import com.sun.star.lang.WrappedTargetException;
-import com.sun.star.text.XTextDocument;
 import org.jspecify.annotations.NullMarked;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -46,14 +43,14 @@ public final class ZoteroDocumentPreferences {
     private static final String STYLE = "style";
     private static final String STYLE_ID = "id";
     private static final String EMPTY_XML_DOCUMENT_DATA = """
-            <data data-version="3" zotero-version="">\
-            <session id=""/>\
-            <style id="" hasBibliography="0" bibliographyStyleHasBeenSet="0"/>\
-            <prefs><pref name="fieldType" value="ReferenceMark"/></prefs>\
-            </data>""";
+        <data data-version="3" zotero-version="">\
+        <session id=""/>\
+        <style id="" hasBibliography="0" bibliographyStyleHasBeenSet="0"/>\
+        <prefs><pref name="fieldType" value="ReferenceMark"/></prefs>\
+        </data>\
+        """;
 
-    private ZoteroDocumentPreferences() {
-    }
+    private ZoteroDocumentPreferences() {}
 
     public static Optional<CitationStyle> findCitationStyle(XTextDocument document, List<CitationStyle> availableStyles)
             throws WrappedTargetException {
@@ -74,15 +71,13 @@ public final class ZoteroDocumentPreferences {
     }
 
     public static boolean writeCitationStyle(XTextDocument document, CitationStyle citationStyle)
-            throws
-            IllegalTypeException,
-            NotRemoveableException,
-            PropertyVetoException,
-            WrappedTargetException {
+            throws IllegalTypeException, NotRemoveableException, PropertyVetoException, WrappedTargetException {
         try {
-            for (Map.Entry<String, Optional<String>> property : prepareCitationStyle(document, citationStyle).entrySet()) {
+            for (Map.Entry<String, Optional<String>> property :
+                    prepareCitationStyle(document, citationStyle).entrySet()) {
                 if (property.getValue().isPresent()) {
-                    UnoUserDefinedProperty.setStringProperty(document, property.getKey(), property.getValue().orElseThrow());
+                    UnoUserDefinedProperty.setStringProperty(
+                            document, property.getKey(), property.getValue().orElseThrow());
                 } else {
                     UnoUserDefinedProperty.removeIfExists(document, property.getKey());
                 }
@@ -164,8 +159,7 @@ public final class ZoteroDocumentPreferences {
         }
     }
 
-    private static Optional<String> readSerializedData(XTextDocument document)
-            throws WrappedTargetException {
+    private static Optional<String> readSerializedData(XTextDocument document) throws WrappedTargetException {
         Optional<String> serializedData = readChunkedProperty(document, ZOTERO_PREF);
         if (serializedData.isEmpty()) {
             serializedData = readChunkedProperty(document, CSL_PREF);
@@ -195,9 +189,10 @@ public final class ZoteroDocumentPreferences {
     }
 
     /// Prepare every property delta before citation conversion starts changing the document.
-    public static Map<String, Optional<String>> prepareCitationStyle(XTextDocument document, CitationStyle citationStyle)
-            throws WrappedTargetException, IOException {
-        String value = createOrUpdatePrefWithStyleId(readSerializedData(document).orElse(EMPTY_XML_DOCUMENT_DATA), citationStyle.getStyleId());
+    public static Map<String, Optional<String>> prepareCitationStyle(
+            XTextDocument document, CitationStyle citationStyle) throws WrappedTargetException, IOException {
+        String value = createOrUpdatePrefWithStyleId(
+                readSerializedData(document).orElse(EMPTY_XML_DOCUMENT_DATA), citationStyle.getStyleId());
         String propertyName = ZOTERO_PREF;
         Map<String, Optional<String>> properties = new LinkedHashMap<>();
         int chunkCount = Math.ceilDiv(value.length(), MAX_LENGTH);

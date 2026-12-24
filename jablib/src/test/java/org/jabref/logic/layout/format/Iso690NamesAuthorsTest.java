@@ -1,11 +1,10 @@
 package org.jabref.logic.layout.format;
 
-import org.jabref.logic.layout.LayoutFormatter;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import org.jabref.logic.layout.LayoutFormatter;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class Iso690NamesAuthorsTest {
 
@@ -40,19 +39,20 @@ class Iso690NamesAuthorsTest {
 
     @Test
     void formatThreeAuthors() {
-        assertEquals("ONE, Author, TWO, Author y THREE, Author",
+        assertEquals(
+                "ONE, Author, TWO, Author y THREE, Author",
                 formatter.format("Author One and Author Two and Author Three"));
     }
 
     @Test
     void formatBracedOrganization() {
-        assertEquals("{RESEARCH AND DEVELOPMENT INSTITUTE}",
-                formatter.format("{Research and Development Institute}"));
+        assertEquals("{RESEARCH AND DEVELOPMENT INSTITUTE}", formatter.format("{Research and Development Institute}"));
     }
 
     @Test
     void formatOrganizationAndAuthor() {
-        assertEquals("{RESEARCH AND DEVELOPMENT INSTITUTE} y DOE, Jane",
+        assertEquals(
+                "{RESEARCH AND DEVELOPMENT INSTITUTE} y DOE, Jane",
                 formatter.format("{Research and Development Institute} and Jane Doe"));
     }
 

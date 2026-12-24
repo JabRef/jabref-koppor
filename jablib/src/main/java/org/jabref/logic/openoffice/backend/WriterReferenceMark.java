@@ -1,14 +1,5 @@
 package org.jabref.logic.openoffice.backend;
 
-import java.util.Optional;
-
-import org.jabref.logic.openoffice.uno.NamedTextContentPlacement;
-import org.jabref.logic.openoffice.uno.UnoCursor;
-import org.jabref.logic.openoffice.uno.UnoDispatch;
-import org.jabref.logic.openoffice.uno.UnoInterfaces;
-import org.jabref.logic.openoffice.uno.WriterDocumentAccessException;
-import org.jabref.logic.openoffice.uno.WriterOperationException;
-
 import com.sun.star.beans.UnknownPropertyException;
 import com.sun.star.beans.XPropertySet;
 import com.sun.star.lang.WrappedTargetException;
@@ -18,6 +9,13 @@ import com.sun.star.text.XTextCursor;
 import com.sun.star.text.XTextDocument;
 import com.sun.star.text.XTextRange;
 import com.sun.star.uno.XComponentContext;
+import java.util.Optional;
+import org.jabref.logic.openoffice.uno.NamedTextContentPlacement;
+import org.jabref.logic.openoffice.uno.UnoCursor;
+import org.jabref.logic.openoffice.uno.UnoDispatch;
+import org.jabref.logic.openoffice.uno.UnoInterfaces;
+import org.jabref.logic.openoffice.uno.WriterDocumentAccessException;
+import org.jabref.logic.openoffice.uno.WriterOperationException;
 import org.jspecify.annotations.NullMarked;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -61,8 +59,13 @@ public final class WriterReferenceMark {
         return cursor;
     }
 
-    void createInDocument(XTextDocument doc, Optional<XComponentContext> context, XTextCursor position,
-                          boolean insertSpaceBefore, boolean insertSpaceAfter) throws WriterOperationException {
+    void createInDocument(
+            XTextDocument doc,
+            Optional<XComponentContext> context,
+            XTextCursor position,
+            boolean insertSpaceBefore,
+            boolean insertSpaceAfter)
+            throws WriterOperationException {
         position.collapseToEnd();
         XTextCursor cursor = safeInsertSpacesBetweenReferenceMarks(position.getEnd(), 2);
         XTextCursor cursorBefore = cursor.getText().createTextCursorByRange(cursor.getStart());
@@ -89,12 +92,13 @@ public final class WriterReferenceMark {
 
     private static Optional<XComponentContext> findComponentContext(XTextDocument doc) {
         Optional<XPropertySet> properties = UnoInterfaces.query(XMultiServiceFactory.class, doc)
-                                                         .flatMap(factory -> UnoInterfaces.query(XPropertySet.class, factory));
+                .flatMap(factory -> UnoInterfaces.query(XPropertySet.class, factory));
         if (properties.isEmpty()) {
             return Optional.empty();
         }
         try {
-            return UnoInterfaces.query(XComponentContext.class, properties.orElseThrow().getPropertyValue("DefaultContext"));
+            return UnoInterfaces.query(
+                    XComponentContext.class, properties.orElseThrow().getPropertyValue("DefaultContext"));
         } catch (UnknownPropertyException | WrappedTargetException exception) {
             LOGGER.debug("Could not resolve LibreOffice component context from document", exception);
             return Optional.empty();
@@ -110,22 +114,27 @@ public final class WriterReferenceMark {
     }
 
     /// Returns an empty optional when the mark has disappeared from the document.
-    public Optional<XTextRange> getMarkRange(XTextDocument doc) throws WriterDocumentAccessException, WrappedTargetException {
+    public Optional<XTextRange> getMarkRange(XTextDocument doc)
+            throws WriterDocumentAccessException, WrappedTargetException {
         return WriterReferenceMarks.getAnchor(doc, rangeName);
     }
 
     /// The mark's full cursor, without preparing it for filling or requiring cleanup.
-    public Optional<XTextCursor> getRawCursor(XTextDocument doc) throws WriterDocumentAccessException, WrappedTargetException {
+    public Optional<XTextCursor> getRawCursor(XTextDocument doc)
+            throws WriterDocumentAccessException, WrappedTargetException {
         return WriterReferenceMarks.getAsTextContent(doc, rangeName)
-                                   .flatMap(UnoCursor::getTextCursorOfTextContentAnchor);
+                .flatMap(UnoCursor::getTextCursorOfTextContentAnchor);
     }
 
-    private XTextCursor requireRawCursor(XTextDocument doc) throws WriterDocumentAccessException, WrappedTargetException {
-        return getRawCursor(doc).orElseThrow(() -> new WriterDocumentAccessException("Missing reference mark cursor: " + rangeName));
+    private XTextCursor requireRawCursor(XTextDocument doc)
+            throws WriterDocumentAccessException, WrappedTargetException {
+        return getRawCursor(doc)
+                .orElseThrow(() -> new WriterDocumentAccessException("Missing reference mark cursor: " + rangeName));
     }
 
     /// Obtain a cursor strictly inside the mark. Must be followed by [#cleanFillCursor].
-    public XTextCursor getFillCursor(XTextDocument doc) throws WriterDocumentAccessException, WrappedTargetException, WriterOperationException {
+    public XTextCursor getFillCursor(XTextDocument doc)
+            throws WriterDocumentAccessException, WrappedTargetException, WriterOperationException {
         XTextCursor full = requireRawCursor(doc);
         String fullText = full.getString();
         if (boundaryPolicy == BoundaryPolicy.PERSISTENT) {

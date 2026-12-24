@@ -2,10 +2,8 @@ package org.jabref.logic.openoffice.engine;
 
 import java.util.List;
 import java.util.Map;
-
 import org.jabref.model.openoffice.ootext.OOText;
 import org.jabref.model.openoffice.style.CitationGroupId;
-
 import org.jspecify.annotations.NullMarked;
 
 /// Prepared formatted text; applying it to a document is a separate operation.
@@ -14,10 +12,11 @@ import org.jspecify.annotations.NullMarked;
 /// `refreshCitedOnPages` requests the existing JStyle cross-reference refresh after bibliography
 /// writing; all page-reference markup is already included in the rendered bibliography.
 @NullMarked
-public record RenderResult(Map<CitationGroupId, OOText> markers,
-                           List<OOText> bibliography,
-                           List<String> unresolvedKeys,
-                           boolean refreshCitedOnPages) {
+public record RenderResult(
+        Map<CitationGroupId, OOText> markers,
+        List<OOText> bibliography,
+        List<String> unresolvedKeys,
+        boolean refreshCitedOnPages) {
     public RenderResult(Map<CitationGroupId, OOText> markers, List<OOText> bibliography, List<String> unresolvedKeys) {
         this(markers, bibliography, unresolvedKeys, false);
     }

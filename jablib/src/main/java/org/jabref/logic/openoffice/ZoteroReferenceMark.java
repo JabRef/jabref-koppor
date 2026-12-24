@@ -1,5 +1,11 @@
 package org.jabref.logic.openoffice;
 
+import com.google.gson.Gson;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
+import com.google.gson.JsonParser;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -8,7 +14,6 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-
 import org.jabref.logic.citationstyle.JabRefItemDataProvider;
 import org.jabref.logic.util.strings.StringUtil;
 import org.jabref.model.database.BibDatabaseContext;
@@ -16,23 +21,12 @@ import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.BibEntryTypesManager;
 import org.jabref.model.entry.Date;
 import org.jabref.model.openoffice.style.CitationType;
-
-import com.google.gson.Gson;
-import com.google.gson.JsonArray;
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParseException;
-import com.google.gson.JsonParser;
 import org.jspecify.annotations.NullMarked;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 @NullMarked
-public record ZoteroReferenceMark(
-        String name,
-        List<String> citationKeys,
-        String uniqueId,
-        CitationType citationType) {
+public record ZoteroReferenceMark(String name, List<String> citationKeys, String uniqueId, CitationType citationType) {
     public static final String PREFIX = "ZOTERO_ITEM CSL_CITATION ";
 
     private static final Logger LOGGER = LoggerFactory.getLogger(ZoteroReferenceMark.class);
@@ -54,13 +48,14 @@ public record ZoteroReferenceMark(
     }
 
     /// Example: "ZOTERO_ITEM CSL_CITATION {json} RNDxxxxxxx"
-    public static ZoteroReferenceMark buildReferenceMark(List<BibEntry> entries,
-                                                         List<String> citationKeys,
-                                                         int firstItemId,
-                                                         CitationType citationType,
-                                                         BibDatabaseContext bibDatabaseContext,
-                                                         BibEntryTypesManager entryTypesManager,
-                                                         Map<String, String> zoteroUriByCitationKey) {
+    public static ZoteroReferenceMark buildReferenceMark(
+            List<BibEntry> entries,
+            List<String> citationKeys,
+            int firstItemId,
+            CitationType citationType,
+            BibDatabaseContext bibDatabaseContext,
+            BibEntryTypesManager entryTypesManager,
+            Map<String, String> zoteroUriByCitationKey) {
         String citationId = CitationIds.newId(CITATION_ID_LENGTH);
         String suffix = createRandomSuffix();
         JabRefItemDataProvider itemDataProvider = new JabRefItemDataProvider();
@@ -79,8 +74,7 @@ public record ZoteroReferenceMark(
                     itemDataProvider.toJson(entries.get(i), bibDatabaseContext, entryTypesManager),
                     ZoteroCitationData.ItemData.class);
             ZoteroCitationData.IssuedData issued = itemData.issued;
-            if (issued != null &&
-                    ((issued.dateParts == null) || issued.dateParts.isEmpty())) {
+            if (issued != null && ((issued.dateParts == null) || issued.dateParts.isEmpty())) {
                 String rawDate = issued.raw;
                 if (rawDate != null && !StringUtil.isBlank(rawDate)) {
                     Date.parse(rawDate).ifPresent(date -> {
@@ -111,11 +105,7 @@ public record ZoteroReferenceMark(
         citation.citationItems = citationItems;
 
         String referenceMarkName = PREFIX + GSON.toJson(citation) + " " + suffix;
-        return new ZoteroReferenceMark(
-                referenceMarkName,
-                List.copyOf(citationKeys),
-                suffix,
-                citationType);
+        return new ZoteroReferenceMark(referenceMarkName, List.copyOf(citationKeys), suffix, citationType);
     }
 
     public static Optional<ZoteroReferenceMark> parse(String referenceMarkName) {
@@ -126,9 +116,11 @@ public record ZoteroReferenceMark(
             ZoteroCitationData citation = getCitationData(referenceMarkName);
             List<String> citationKeys = new ArrayList<>();
             boolean suppressesAuthor = false;
-            for (ZoteroCitationData.CitationItemData citationItem : Optional.ofNullable(citation.citationItems).orElse(List.of())) {
+            for (ZoteroCitationData.CitationItemData citationItem :
+                    Optional.ofNullable(citation.citationItems).orElse(List.of())) {
                 getCitationKey(citationItem).ifPresent(citationKeys::add);
-                suppressesAuthor = suppressesAuthor || Optional.ofNullable(citationItem.suppressAuthor).orElse(false);
+                suppressesAuthor = suppressesAuthor
+                        || Optional.ofNullable(citationItem.suppressAuthor).orElse(false);
             }
 
             if (citationKeys.isEmpty()) {
@@ -139,11 +131,8 @@ public record ZoteroReferenceMark(
 
             CitationType citationType = suppressesAuthor ? CitationType.AUTHORYEAR_INTEXT : CitationType.AUTHORYEAR_PAR;
 
-            return Optional.of(new ZoteroReferenceMark(
-                    referenceMarkName,
-                    List.copyOf(citationKeys),
-                    uniqueId,
-                    citationType));
+            return Optional.of(
+                    new ZoteroReferenceMark(referenceMarkName, List.copyOf(citationKeys), uniqueId, citationType));
         } catch (RuntimeException e) {
             LOGGER.debug("Could not parse Zotero reference mark", e);
             return Optional.empty();
@@ -156,9 +145,9 @@ public record ZoteroReferenceMark(
             if (!StringUtil.isBlank(citationItem.id)) {
                 maxItemId = Math.max(maxItemId, boundedItemId(citationItem.id).orElse(0));
             }
-            if (citationItem.itemData != null &&
-                    !StringUtil.isBlank(citationItem.itemData.id)) {
-                maxItemId = Math.max(maxItemId, boundedItemId(citationItem.itemData.id).orElse(0));
+            if (citationItem.itemData != null && !StringUtil.isBlank(citationItem.itemData.id)) {
+                maxItemId = Math.max(
+                        maxItemId, boundedItemId(citationItem.itemData.id).orElse(0));
             }
         }
         return maxItemId;
@@ -203,7 +192,8 @@ public record ZoteroReferenceMark(
 
     static String addJabRefUri(String referenceMarkName, int citationItemIndex, String jabRefUri) {
         try {
-            JsonObject citation = JsonParser.parseString(getCSLJson(referenceMarkName)).getAsJsonObject();
+            JsonObject citation =
+                    JsonParser.parseString(getCSLJson(referenceMarkName)).getAsJsonObject();
             JsonArray citationItems = citation.getAsJsonArray("citationItems");
 
             JsonObject citationItem = citationItems.get(citationItemIndex).getAsJsonObject();
@@ -217,7 +207,10 @@ public record ZoteroReferenceMark(
             }
             return PREFIX + GSON.toJson(citation) + " " + suffix;
         } catch (JsonParseException | IllegalStateException e) {
-            LOGGER.debug("Could not add JabRef URI to Zotero reference mark at citation item index {}", citationItemIndex, e);
+            LOGGER.debug(
+                    "Could not add JabRef URI to Zotero reference mark at citation item index {}",
+                    citationItemIndex,
+                    e);
             return referenceMarkName;
         }
     }
@@ -227,7 +220,8 @@ public record ZoteroReferenceMark(
             citationType = CitationType.AUTHORYEAR_PAR;
         }
 
-        JsonObject citation = JsonParser.parseString(getCSLJson(referenceMarkName)).getAsJsonObject();
+        JsonObject citation =
+                JsonParser.parseString(getCSLJson(referenceMarkName)).getAsJsonObject();
         for (JsonElement item : citation.getAsJsonArray("citationItems")) {
             JsonObject citationItem = item.getAsJsonObject();
             if (citationType == CitationType.AUTHORYEAR_INTEXT) {
@@ -258,7 +252,8 @@ public record ZoteroReferenceMark(
     }
 
     static List<ZoteroCitationData.CitationItemData> getCitationItems(String referenceMarkName) {
-        return Optional.ofNullable(getCitationData(referenceMarkName).citationItems).orElse(List.of());
+        return Optional.ofNullable(getCitationData(referenceMarkName).citationItems)
+                .orElse(List.of());
     }
 
     /// Create a map of "citationKey -> ZoteroUri".
@@ -271,7 +266,8 @@ public record ZoteroReferenceMark(
         Map<String, String> zoteroUriByCitationKey = new HashMap<>();
         ZoteroCitationData citationData = getCitationData(referenceMarkName);
 
-        for (ZoteroCitationData.CitationItemData citationItem : Optional.ofNullable(citationData.citationItems).orElse(List.of())) {
+        for (ZoteroCitationData.CitationItemData citationItem :
+                Optional.ofNullable(citationData.citationItems).orElse(List.of())) {
             Optional<String> extractedCitationKey = getCitationKey(citationItem);
             if (extractedCitationKey.isEmpty()) {
                 continue;
@@ -293,8 +289,10 @@ public record ZoteroReferenceMark(
                 .or(() -> getZoteroItemId(citationItem).map(ZoteroReferenceMark::normalizeZoteroItemId));
     }
 
-    /// Returns the citation key that the citation item names itself: the key in its JabRef URI, else its `citation-key`.
-    /// Unlike [#getCitationKey(ZoteroCitationData.CitationItemData)], this does not fall back to a placeholder derived from the Zotero item id.
+    /// Returns the citation key that the citation item names itself: the key in its JabRef URI, else its
+    /// `citation-key`.
+    /// Unlike [#getCitationKey(ZoteroCitationData.CitationItemData)], this does not fall back to a placeholder derived
+    /// from the Zotero item id.
     static Optional<String> getExplicitCitationKey(ZoteroCitationData.CitationItemData citationItem) {
         for (String uri : Optional.ofNullable(citationItem.uris).orElse(List.of())) {
             if (StringUtil.isBlank(uri)) {
@@ -308,14 +306,15 @@ public record ZoteroReferenceMark(
         }
 
         return Optional.ofNullable(citationItem.itemData)
-                       .map(itemData -> itemData.citationKey)
-                       .filter(citationKey -> !StringUtil.isBlank(citationKey));
+                .map(itemData -> itemData.citationKey)
+                .filter(citationKey -> !StringUtil.isBlank(citationKey));
     }
 
     /// Returns an identity for the Zotero item that is independent of its bibliographic fields.
     ///
     /// The Zotero URI is preferred, because it identifies the item across Zotero libraries,
-    /// whereas a Zotero item id is only unique within one library. The item id is used when the citation item has no Zotero URI.
+    /// whereas a Zotero item id is only unique within one library. The item id is used when the citation item has no
+    /// Zotero URI.
     static Optional<String> getItemIdentity(ZoteroCitationData.CitationItemData citationItem) {
         return getZoteroUri(citationItem)
                 .map(uri -> "uri:" + uri)
@@ -323,22 +322,19 @@ public record ZoteroReferenceMark(
     }
 
     private static Optional<String> getZoteroUri(ZoteroCitationData.CitationItemData citationItem) {
-        return Optional.ofNullable(citationItem.uris)
-                       .orElse(List.of())
-                       .stream()
-                       .filter(uri -> !StringUtil.isBlank(uri))
-                       .filter(ZoteroReferenceMark::isZoteroUri)
-                       .findFirst()
-                       .map(String::trim);
+        return Optional.ofNullable(citationItem.uris).orElse(List.of()).stream()
+                .filter(uri -> !StringUtil.isBlank(uri))
+                .filter(ZoteroReferenceMark::isZoteroUri)
+                .findFirst()
+                .map(String::trim);
     }
 
     /// Returns the Zotero item id of the citation item: the id of its item data, else its own id.
     private static Optional<String> getZoteroItemId(ZoteroCitationData.CitationItemData citationItem) {
         return Optional.ofNullable(citationItem.itemData)
-                       .map(itemData -> itemData.id)
-                       .filter(itemId -> !StringUtil.isBlank(itemId))
-                       .or(() -> Optional.ofNullable(citationItem.id)
-                                         .filter(itemId -> !StringUtil.isBlank(itemId)));
+                .map(itemData -> itemData.id)
+                .filter(itemId -> !StringUtil.isBlank(itemId))
+                .or(() -> Optional.ofNullable(citationItem.id).filter(itemId -> !StringUtil.isBlank(itemId)));
     }
 
     static String createJabRefUri(String citationKey) {

@@ -5,7 +5,6 @@ import org.jabref.logic.openoffice.bst.BstStyle;
 import org.jabref.logic.openoffice.jstyle.JStyle;
 import org.jabref.logic.openoffice.style.OOStyle;
 import org.jabref.model.entry.BibEntryTypesManager;
-
 import org.jspecify.annotations.NullMarked;
 
 /// The single style-family dispatch boundary. Renderers receive explicit dependencies and never
@@ -23,12 +22,9 @@ public final class RendererFactory {
 
     public CitationRenderer create(OOStyle style) throws RenderException {
         return switch (style) {
-            case JStyle jStyle ->
-                    new JStyleRenderer(jStyle);
-            case CitationStyle citationStyle ->
-                    new CslRenderer(citationStyle, entryTypesManager);
-            case BstStyle bstStyle ->
-                    new BstRenderer(bstStyle, pandocPath);
+            case JStyle jStyle -> new JStyleRenderer(jStyle);
+            case CitationStyle citationStyle -> new CslRenderer(citationStyle, entryTypesManager);
+            case BstStyle bstStyle -> new BstRenderer(bstStyle, pandocPath);
         };
     }
 }

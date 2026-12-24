@@ -7,7 +7,6 @@ import java.util.Set;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
-
 import org.jabref.gui.DialogService;
 import org.jabref.gui.StateManager;
 import org.jabref.gui.desktop.os.NativeDesktop;
@@ -16,7 +15,6 @@ import org.jabref.logic.git.GitHandler;
 import org.jabref.logic.git.util.GitHandlerRegistry;
 import org.jabref.logic.util.TaskExecutor;
 import org.jabref.model.database.BibDatabaseContext;
-
 import org.jspecify.annotations.NullMarked;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -37,15 +35,16 @@ public class GitPullScheduler {
     private final ScheduledThreadPoolExecutor executor;
     private final BooleanSupplier hasUnsavedChanges;
 
-    private GitPullScheduler(BibDatabaseContext bibDatabaseContext, GitAutoSync gitAutoSync, BooleanSupplier hasUnsavedChanges, int intervalInMinutes) {
+    private GitPullScheduler(
+            BibDatabaseContext bibDatabaseContext,
+            GitAutoSync gitAutoSync,
+            BooleanSupplier hasUnsavedChanges,
+            int intervalInMinutes) {
         this.bibDatabaseContext = bibDatabaseContext;
         this.hasUnsavedChanges = hasUnsavedChanges;
         this.executor = new ScheduledThreadPoolExecutor(1);
         this.executor.scheduleAtFixedRate(
-                () -> pull(gitAutoSync),
-                intervalInMinutes,
-                intervalInMinutes,
-                TimeUnit.MINUTES);
+                () -> pull(gitAutoSync), intervalInMinutes, intervalInMinutes, TimeUnit.MINUTES);
     }
 
     /// Runs one scheduled pull. Skips while the library has unsaved changes, because a merge would be
@@ -53,10 +52,13 @@ public class GitPullScheduler {
     /// silently cancels the schedule for the rest of the session if the task throws.
     private void pull(GitAutoSync gitAutoSync) {
         try {
-            if (hasUnsavedChanges.getAsBoolean() || !bibDatabaseContext.getMetaData().isGitAutoPull()) {
+            if (hasUnsavedChanges.getAsBoolean()
+                    || !bibDatabaseContext.getMetaData().isGitAutoPull()) {
                 return;
             }
-            bibDatabaseContext.getDatabasePath().ifPresent(path -> gitAutoSync.pull(path, bibDatabaseContext, hasUnsavedChanges));
+            bibDatabaseContext
+                    .getDatabasePath()
+                    .ifPresent(path -> gitAutoSync.pull(path, bibDatabaseContext, hasUnsavedChanges));
         } catch (RuntimeException e) {
             LOGGER.warn("Scheduled Git pull failed", e);
         }
@@ -67,17 +69,19 @@ public class GitPullScheduler {
     /// This method is not thread-safe. The caller has to ensure that this method is not called in parallel.
     ///
     /// @param bibDatabaseContext Associated [BibDatabaseContext]
-    public static void start(BibDatabaseContext bibDatabaseContext,
-                             DialogService dialogService,
-                             GuiPreferences preferences,
-                             StateManager stateManager,
-                             TaskExecutor taskExecutor,
-                             GitHandlerRegistry gitHandlerRegistry,
-                             BooleanSupplier hasUnsavedChanges,
-                             NativeDesktop nativeDesktop) {
+    public static void start(
+            BibDatabaseContext bibDatabaseContext,
+            DialogService dialogService,
+            GuiPreferences preferences,
+            StateManager stateManager,
+            TaskExecutor taskExecutor,
+            GitHandlerRegistry gitHandlerRegistry,
+            BooleanSupplier hasUnsavedChanges,
+            NativeDesktop nativeDesktop) {
 
         Optional<Path> databasePath = bibDatabaseContext.getDatabasePath();
-        if (databasePath.isEmpty() || GitHandler.findRepositoryRoot(databasePath.get()).isEmpty()) {
+        if (databasePath.isEmpty()
+                || GitHandler.findRepositoryRoot(databasePath.get()).isEmpty()) {
             return;
         }
 
@@ -91,13 +95,10 @@ public class GitPullScheduler {
             return;
         }
 
-        GitAutoSync gitAutoSync = new GitAutoSync(dialogService,
-                gitHandlerRegistry,
-                taskExecutor,
-                preferences,
-                stateManager,
-                nativeDesktop);
-        RUNNING_INSTANCES.add(new GitPullScheduler(bibDatabaseContext, gitAutoSync, hasUnsavedChanges, intervalInMinutes));
+        GitAutoSync gitAutoSync = new GitAutoSync(
+                dialogService, gitHandlerRegistry, taskExecutor, preferences, stateManager, nativeDesktop);
+        RUNNING_INSTANCES.add(
+                new GitPullScheduler(bibDatabaseContext, gitAutoSync, hasUnsavedChanges, intervalInMinutes));
     }
 
     static boolean isRunning(BibDatabaseContext bibDatabaseContext) {

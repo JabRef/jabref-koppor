@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-
+import org.antlr.v4.runtime.misc.ParseCancellationException;
 import org.jabref.logic.bst.BstVM;
 import org.jabref.logic.cleanup.ConvertToBibtexCleanup;
 import org.jabref.logic.formatter.bibtexfields.RemoveNewlinesFormatter;
@@ -24,8 +24,6 @@ import org.jabref.model.database.BibDatabaseContext;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.field.Field;
 import org.jabref.model.strings.LatexToUnicodeAdapter;
-
-import org.antlr.v4.runtime.misc.ParseCancellationException;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -50,8 +48,12 @@ public final class BstPreviewLayout implements PreviewLayout {
     private final Path path;
     private String source;
     private final String name;
-    @Nullable private BstVM bstVM;
-    @Nullable private String error;
+
+    @Nullable
+    private BstVM bstVM;
+
+    @Nullable
+    private String error;
 
     /// Private constructor used by [of(BstStyle)] for pre-built internal styles.
     private BstPreviewLayout(Path path, String source, @Nullable BstVM bstVM, @Nullable String error) {
@@ -107,12 +109,12 @@ public final class BstPreviewLayout implements PreviewLayout {
             return new BstPreviewLayout(Path.of(styleName), source, vm, null);
         } catch (IOException e) {
             LOGGER.error("Could not load internal BST style for preview: {}", resourcePath, e);
-            return new BstPreviewLayout(Path.of(styleName), "", null,
-                    Localization.lang("Error opening file '%0'", styleName));
+            return new BstPreviewLayout(
+                    Path.of(styleName), "", null, Localization.lang("Error opening file '%0'", styleName));
         } catch (ParseCancellationException e) {
             LOGGER.warn("Could not parse internal BST style for preview: {}", resourcePath, e);
-            return new BstPreviewLayout(Path.of(styleName), "", null,
-                    Localization.lang("Error parsing file '%0'", styleName));
+            return new BstPreviewLayout(
+                    Path.of(styleName), "", null, Localization.lang("Error parsing file '%0'", styleName));
         }
     }
 
@@ -131,7 +133,8 @@ public final class BstPreviewLayout implements PreviewLayout {
         new ConvertToBibtexCleanup().cleanup(entry);
         convertBracedMathToUnicode(entry);
         String result = bstVM.renderWithoutPreamble(List.of(entry), databaseContext.getDatabase());
-        // Only one entry is rendered, so anything before its \bibitem is preamble (e.g., \providecommand in amsalpha.bst)
+        // Only one entry is rendered, so anything before its \bibitem is preamble (e.g., \providecommand in
+        // amsalpha.bst)
         result = COMMENT_PATTERN.matcher(result).replaceAll("");
         Matcher bibitemStart = BIBITEM_START_PATTERN.matcher(result);
         if (!bibitemStart.find()) {
@@ -139,9 +142,11 @@ public final class BstPreviewLayout implements PreviewLayout {
             return "";
         }
         result = result.substring(bibitemStart.start(1));
-        // The RemoveLatexCommandsFormatter keeps the words inside latex environments. Therefore, we remove them manually
+        // The RemoveLatexCommandsFormatter keeps the words inside latex environments. Therefore, we remove them
+        // manually
         result = BSTFormatUtils.stripBibliographyStructure(result);
-        // The RemoveLatexCommandsFormatter keeps the word inside the latex command, but we want to remove that completely
+        // The RemoveLatexCommandsFormatter keeps the word inside the latex command, but we want to remove that
+        // completely
         result = BIBITEM_PATTERN.matcher(result).replaceAll("");
         // We want to replace \\newblock by a space instead of completely removing it
         result = result.replace("\\newblock", " ");

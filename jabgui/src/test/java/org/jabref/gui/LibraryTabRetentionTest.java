@@ -1,5 +1,14 @@
 package org.jabref.gui;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import com.airhacks.afterburner.injection.Injector;
+import com.tobiasdiez.easybind.Subscription;
 import java.io.IOException;
 import java.lang.ref.Reference;
 import java.nio.file.Files;
@@ -17,7 +26,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.prefs.BackingStoreException;
 import java.util.prefs.Preferences;
-
 import javafx.application.Platform;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleIntegerProperty;
@@ -30,7 +38,7 @@ import javafx.scene.control.ButtonBar;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
 import javafx.scene.layout.HBox;
-
+import one.jpro.jmemorybuddy.JMemoryBuddy;
 import org.jabref.gui.clipboard.ClipBoardManager;
 import org.jabref.gui.desktop.os.NativeDesktop;
 import org.jabref.gui.dialogs.AutosaveUiManager;
@@ -68,10 +76,6 @@ import org.jabref.model.entry.types.StandardEntryType;
 import org.jabref.model.search.SearchDisplayMode;
 import org.jabref.model.util.DummyFileUpdateMonitor;
 import org.jabref.model.util.FileUpdateMonitor;
-
-import com.airhacks.afterburner.injection.Injector;
-import com.tobiasdiez.easybind.Subscription;
-import one.jpro.jmemorybuddy.JMemoryBuddy;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
@@ -83,13 +87,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.Answers;
 import org.mockito.Mockito;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
 /// Closing a library has to release the tab that showed it.
 ///
@@ -114,26 +111,33 @@ class LibraryTabRetentionTest {
         preferences = mock(GuiPreferences.class, Answers.RETURNS_DEEP_STUBS);
         when(preferences.getOwnerPreferences().getDefaultOwner()).thenReturn("owner");
         when(preferences.getAutoCompletePreferences().shouldAutoComplete()).thenReturn(true);
-        when(preferences.getSearchPreferences().usePostgresSearchProperty()).thenReturn(new SimpleBooleanProperty(false));
+        when(preferences.getSearchPreferences().usePostgresSearchProperty())
+                .thenReturn(new SimpleBooleanProperty(false));
         when(preferences.getSearchPreferences().isFulltext()).thenReturn(false);
         when(preferences.getFilePreferences().shouldCreateBackup()).thenReturn(false);
         ExternalApplicationsPreferences externalApplicationsPreferences = mock(ExternalApplicationsPreferences.class);
         when(externalApplicationsPreferences.getExternalFileTypes())
-                .thenReturn(FXCollections.observableSet(new TreeSet<>(ExternalFileTypes.getDefaultExternalFileTypes())));
+                .thenReturn(
+                        FXCollections.observableSet(new TreeSet<>(ExternalFileTypes.getDefaultExternalFileTypes())));
         when(preferences.getExternalApplicationsPreferences()).thenReturn(externalApplicationsPreferences);
         when(preferences.getKeyBindingRepository()).thenReturn(new KeyBindingRepository());
         when(preferences.getImporterPreferences().getCustomImporters()).thenReturn(FXCollections.observableSet());
-        when(preferences.getMainTablePreferences().getColumnPreferences().getColumnSortOrder()).thenReturn(FXCollections.observableArrayList());
-        when(preferences.getMainTablePreferences().getColumnPreferences().getColumns()).thenReturn(FXCollections.observableArrayList());
+        when(preferences.getMainTablePreferences().getColumnPreferences().getColumnSortOrder())
+                .thenReturn(FXCollections.observableArrayList());
+        when(preferences.getMainTablePreferences().getColumnPreferences().getColumns())
+                .thenReturn(FXCollections.observableArrayList());
 
         // Real properties wherever the code under test registers a listener: a mock remembers the
         // listener it was handed, and Mockito's bookkeeping would then root everything that listener
         // captures - the very objects this test asserts are gone.
-        when(preferences.getSearchPreferences().searchDisplayModeProperty()).thenReturn(new SimpleObjectProperty<>(SearchDisplayMode.FILTER));
+        when(preferences.getSearchPreferences().searchDisplayModeProperty())
+                .thenReturn(new SimpleObjectProperty<>(SearchDisplayMode.FILTER));
         when(preferences.getGroupsPreferences()).thenReturn(GroupsPreferences.getDefault());
         when(preferences.getWorkspacePreferences()).thenReturn(WorkspacePreferences.getDefault());
-        when(preferences.getFilePreferences().fulltextIndexLinkedFilesProperty()).thenReturn(new SimpleBooleanProperty(false));
-        when(preferences.getMainTablePreferences().resizeColumnsToFitProperty()).thenReturn(new SimpleBooleanProperty(false));
+        when(preferences.getFilePreferences().fulltextIndexLinkedFilesProperty())
+                .thenReturn(new SimpleBooleanProperty(false));
+        when(preferences.getMainTablePreferences().resizeColumnsToFitProperty())
+                .thenReturn(new SimpleBooleanProperty(false));
 
         stateManager = new JabRefGuiStateManager() {
             @Override
@@ -175,22 +179,30 @@ class LibraryTabRetentionTest {
     private void setUpTabPane() {
         JavaFxExtension.invokeAndWait(() -> {
             tabPane = new TabPane();
-            BindingsHelper.bindContentFiltered(tabPane.getTabs(), stateManager.getOpenDatabases(), LibraryTab.class::isInstance);
+            BindingsHelper.bindContentFiltered(
+                    tabPane.getTabs(), stateManager.getOpenDatabases(), LibraryTab.class::isInstance);
             // ... and the active library follows the selected tab, so closing one hands the state
             // manager the tab that takes over instead of leaving the closed one behind.
-            com.tobiasdiez.easybind.EasyBind.subscribe(tabPane.getSelectionModel().selectedItemProperty(), selected -> {
-                if (selected instanceof LibraryTab libraryTab) {
-                    stateManager.setActiveDatabase(libraryTab.getBibDatabaseContext());
-                    stateManager.activeTabProperty().set(Optional.of(libraryTab));
-                    // The frame also binds the normal search result count to the selected library's table.
-                    stateManager.searchResultSize(SearchType.NORMAL_SEARCH).bind(libraryTab.resultSizeProperty());
-                } else {
-                    stateManager.setActiveDatabase(null);
-                    stateManager.activeTabProperty().set(Optional.empty());
-                    stateManager.searchResultSize(SearchType.NORMAL_SEARCH).unbind();
-                    stateManager.searchResultSize(SearchType.NORMAL_SEARCH).set(0);
-                }
-            });
+            com.tobiasdiez.easybind.EasyBind.subscribe(
+                    tabPane.getSelectionModel().selectedItemProperty(), selected -> {
+                        if (selected instanceof LibraryTab libraryTab) {
+                            stateManager.setActiveDatabase(libraryTab.getBibDatabaseContext());
+                            stateManager.activeTabProperty().set(Optional.of(libraryTab));
+                            // The frame also binds the normal search result count to the selected library's table.
+                            stateManager
+                                    .searchResultSize(SearchType.NORMAL_SEARCH)
+                                    .bind(libraryTab.resultSizeProperty());
+                        } else {
+                            stateManager.setActiveDatabase(null);
+                            stateManager.activeTabProperty().set(Optional.empty());
+                            stateManager
+                                    .searchResultSize(SearchType.NORMAL_SEARCH)
+                                    .unbind();
+                            stateManager
+                                    .searchResultSize(SearchType.NORMAL_SEARCH)
+                                    .set(0);
+                        }
+                    });
         });
     }
 
@@ -204,13 +216,12 @@ class LibraryTabRetentionTest {
         LibraryTabContainer tabContainer = mock(LibraryTabContainer.class);
         when(tabContainer.getLibraryTabs()).thenReturn(FXCollections.observableArrayList());
 
-        BibDatabase database = new BibDatabase(List.of(
-                new BibEntry(StandardEntryType.Article)
-                        // Distinct content per library: BibDatabaseContext#equals compares content,
-                        // and the open-database list removes by equality when a tab closes.
-                        .withCitationKey("Author2021_" + libraryCount++)
-                        .withField(StandardField.AUTHOR, "Author, A.")
-                        .withField(StandardField.TITLE, "Title")));
+        BibDatabase database = new BibDatabase(List.of(new BibEntry(StandardEntryType.Article)
+                // Distinct content per library: BibDatabaseContext#equals compares content,
+                // and the open-database list removes by equality when a tab closes.
+                .withCitationKey("Author2021_" + libraryCount++)
+                .withField(StandardField.AUTHOR, "Author, A.")
+                .withField(StandardField.TITLE, "Title")));
         return openTab(new BibDatabaseContext(database), tabContainer, closeImmediately);
     }
 
@@ -300,10 +311,12 @@ class LibraryTabRetentionTest {
             subscription[0] = BindingsHelper.subscribeSizeForUI(source, observedSizes::add);
             // Hold FX until the background caller finishes the burst.
             CompletableFuture.runAsync(() -> {
-                for (int i = 0; i < 1000; i++) {
-                    source.add(new BibEntry());
-                }
-            }).orTimeout(10, TimeUnit.SECONDS).join();
+                        for (int i = 0; i < 1000; i++) {
+                            source.add(new BibEntry());
+                        }
+                    })
+                    .orTimeout(10, TimeUnit.SECONDS)
+                    .join();
         });
         JavaFxExtension.awaitEvents();
         assertEquals(List.of(0, 1000), observedSizes);
@@ -316,7 +329,9 @@ class LibraryTabRetentionTest {
         List<Integer> observedSizes = new ArrayList<>();
         JavaFxExtension.invokeAndWait(() -> {
             Subscription subscription = BindingsHelper.subscribeSizeForUI(source, observedSizes::add);
-            CompletableFuture.runAsync(() -> source.add(new BibEntry())).orTimeout(10, TimeUnit.SECONDS).join();
+            CompletableFuture.runAsync(() -> source.add(new BibEntry()))
+                    .orTimeout(10, TimeUnit.SECONDS)
+                    .join();
             subscription.unsubscribe();
         });
         JavaFxExtension.awaitEvents();
@@ -342,7 +357,8 @@ class LibraryTabRetentionTest {
     /// The save action changes the title on the JavaFX thread, so the autosave cannot finish before the tab is closed.
     // [utest->req~jabgui.autosaveandbackup.autosave-shutdown~1]
     @Test
-    void autosaveRunningWhileTheTabIsClosedCompletesWithoutLeavingAnUndoManager(@TempDir Path tempDir) throws Exception {
+    void autosaveRunningWhileTheTabIsClosedCompletesWithoutLeavingAnUndoManager(@TempDir Path tempDir)
+            throws Exception {
         setUpTabPane();
         Path file = tempDir.resolve("library.bib");
         LibraryTab tab = openTabWithSaveAction(file);
@@ -386,7 +402,8 @@ class LibraryTabRetentionTest {
     // [utest->req~jabgui.autosaveandbackup.autosave-shutdown~1]
     @ParameterizedTest
     @CsvSource({"NO, true", "CANCEL_CLOSE, false"})
-    void autosaveDoesNotStartWhileAskingToSaveBeforeClosing(ButtonBar.ButtonData choice, boolean closes, @TempDir Path tempDir) throws Exception {
+    void autosaveDoesNotStartWhileAskingToSaveBeforeClosing(
+            ButtonBar.ButtonData choice, boolean closes, @TempDir Path tempDir) throws Exception {
         setUpTabPane();
         Path file = tempDir.resolve("library.bib");
         LibraryTab tab = openTabWithSaveAction(file);
@@ -394,9 +411,12 @@ class LibraryTabRetentionTest {
         stateManager.getUndoManager(tab.getBibDatabaseContext()).markChanged();
         JavaFxExtension.awaitEvents();
         when(dialogService.showCustomDialogAndWait(any(FXDialog.class))).thenAnswer(invocation -> {
-            CompletableFuture.runAsync(() -> autosave.listen(new AutosaveEvent())).get(10, TimeUnit.SECONDS);
+            CompletableFuture.runAsync(() -> autosave.listen(new AutosaveEvent()))
+                    .get(10, TimeUnit.SECONDS);
             FXDialog dialog = invocation.getArgument(0);
-            return dialog.getButtonTypes().stream().filter(button -> button.getButtonData() == choice).findFirst();
+            return dialog.getButtonTypes().stream()
+                    .filter(button -> button.getButtonData() == choice)
+                    .findFirst();
         });
         AtomicBoolean confirmed = new AtomicBoolean();
 
@@ -411,8 +431,7 @@ class LibraryTabRetentionTest {
     @Test
     void tabIsNotClosedWhileTheChangeMonitorResumes(@TempDir Path tempDir) throws Exception {
         setUpTabPane();
-        AtomicReference<Runnable> onScan = new AtomicReference<>(() -> {
-        });
+        AtomicReference<Runnable> onScan = new AtomicReference<>(() -> {});
         taskExecutor = new CurrentThreadTaskExecutor() {
             @Override
             public <V> Future<V> execute(BackgroundTask<V> task) {
@@ -451,18 +470,25 @@ class LibraryTabRetentionTest {
         BibEntry entry = new BibEntry().withCitationKey("Key").withField(StandardField.TITLE, "UPPERCASE TITLE");
         BibDatabaseContext context = new BibDatabaseContext(new BibDatabase(List.of(entry)));
         context.setDatabasePath(file);
-        context.getMetaData().setSaveActions(new FieldFormatterCleanupActions(
-                true,
-                List.of(new FieldFormatterCleanup(StandardField.TITLE, new LowerCaseFormatter()))));
+        context.getMetaData()
+                .setSaveActions(new FieldFormatterCleanupActions(
+                        true, List.of(new FieldFormatterCleanup(StandardField.TITLE, new LowerCaseFormatter()))));
         when(preferences.getFieldPreferences().getNonWrappableFields()).thenReturn(FXCollections.observableArrayList());
-        when(preferences.getCitationKeyPatternPreferences().getKeyPatterns()).thenReturn(GlobalCitationKeyPatterns.fromPattern("[auth][year]"));
+        when(preferences.getCitationKeyPatternPreferences().getKeyPatterns())
+                .thenReturn(GlobalCitationKeyPatterns.fromPattern("[auth][year]"));
         LibraryTabContainer tabContainer = mock(LibraryTabContainer.class);
         when(tabContainer.getLibraryTabs()).thenReturn(FXCollections.observableArrayList());
         return openTab(context, tabContainer, false);
     }
 
     private AutosaveUiManager createAutosave(LibraryTab tab) {
-        return new AutosaveUiManager(tab, mock(DialogService.class), preferences, new BibEntryTypesManager(), stateManager, mock(JournalAbbreviationRepository.class));
+        return new AutosaveUiManager(
+                tab,
+                mock(DialogService.class),
+                preferences,
+                new BibEntryTypesManager(),
+                stateManager,
+                mock(JournalAbbreviationRepository.class));
     }
 
     @Test
@@ -473,7 +499,8 @@ class LibraryTabRetentionTest {
         Node entryCountLabel = tabGraphic.getChildren().get(1);
         assertTrue(entryCountLabel.isVisible());
 
-        JavaFxExtension.invokeAndWait(() -> preferences.getWorkspacePreferences().setShowLibraryTabEntryCount(false));
+        JavaFxExtension.invokeAndWait(
+                () -> preferences.getWorkspacePreferences().setShowLibraryTabEntryCount(false));
 
         assertFalse(entryCountLabel.isVisible());
         assertFalse(entryCountLabel.isManaged());

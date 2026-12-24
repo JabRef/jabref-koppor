@@ -1,15 +1,31 @@
 package org.jabref.gui.openoffice;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.same;
+import static org.mockito.Mockito.CALLS_REAL_METHODS;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
+import static org.mockito.Mockito.when;
+
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
-
 import javafx.scene.control.Tab;
 import javafx.stage.FileChooser.ExtensionFilter;
 import javafx.stage.Window;
-
 import org.jabref.gui.DialogService;
 import org.jabref.gui.desktop.os.NativeDesktop;
 import org.jabref.gui.frame.ExternalApplicationsPreferences;
@@ -32,7 +48,6 @@ import org.jabref.logic.util.CurrentThreadTaskExecutor;
 import org.jabref.logic.util.StandardFileType;
 import org.jabref.logic.util.TaskExecutor;
 import org.jabref.model.entry.BibEntryTypesManager;
-
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -46,24 +61,6 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.same;
-import static org.mockito.Mockito.CALLS_REAL_METHODS;
-import static org.mockito.Mockito.clearInvocations;
-import static org.mockito.Mockito.doReturn;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.spy;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.verifyNoMoreInteractions;
-import static org.mockito.Mockito.when;
 
 @NullMarked
 @Isolated("CSLStyleLoader shares its external styles across instances")
@@ -117,7 +114,11 @@ class StyleSelectDialogViewModelTest {
 
         verify(jStyleLoader).addStyleIfValid(stylePath);
         assertEquals(addedStyle, viewModel.selectedJStyleProperty().get().getJStyle());
-        assertEquals(List.of(currentStyle, addedStyle), viewModel.jStylesProperty().stream().map(JStyleSelectViewModel::getJStyle).toList());
+        assertEquals(
+                List.of(currentStyle, addedStyle),
+                viewModel.jStylesProperty().stream()
+                        .map(JStyleSelectViewModel::getJStyle)
+                        .toList());
         assertEquals(currentStyle, openOfficePreferences.getCurrentStyle());
 
         viewModel.setSelectedTab(new Tab("JStyles"));
@@ -129,22 +130,19 @@ class StyleSelectDialogViewModelTest {
     @Test
     void matchStyleSearchIgnoresPunctuationSeparators() {
         assertTrue(StyleSelectDialogViewModel.matchStyleSearch(
-                "Springer - Lecture Notes in Computer Science",
-                "springer "));
+                "Springer - Lecture Notes in Computer Science", "springer "));
     }
 
     @Test
     void matchStyleSearchFindsCapitalizedSubsetTerms() {
         assertTrue(StyleSelectDialogViewModel.matchStyleSearch(
-                "Springer - Lecture Notes in Computer Science",
-                "Springer lecture"));
+                "Springer - Lecture Notes in Computer Science", "Springer lecture"));
     }
 
     @Test
     void matchStyleSearchKeepsUnmatchedTermsHidden() {
         assertFalse(StyleSelectDialogViewModel.matchStyleSearch(
-                "Springer - Lecture Notes in Computer Science",
-                "springer medicine"));
+                "Springer - Lecture Notes in Computer Science", "springer medicine"));
     }
 
     @Nested
@@ -152,12 +150,13 @@ class StyleSelectDialogViewModelTest {
     class StyleFileLifecycleTest {
 
         private final List<CitationStyle> previousExternalStyles = CSLStyleLoader.getStyles().stream()
-                                                                                 .filter(style -> !style.isInternalStyle())
-                                                                                 .toList();
+                .filter(style -> !style.isInternalStyle())
+                .toList();
         private final CSLStyleLoader cslStyleLoader = spy(new CSLStyleLoader(openOfficePreferences));
-        private final JournalAbbreviationRepository journalAbbreviationRepository = mock(JournalAbbreviationRepository.class);
-        private final JStyleLoader realJStyleLoader = spy(new JStyleLoader(openOfficePreferences,
-                LayoutFormatterPreferences.getDefault(), journalAbbreviationRepository));
+        private final JournalAbbreviationRepository journalAbbreviationRepository =
+                mock(JournalAbbreviationRepository.class);
+        private final JStyleLoader realJStyleLoader = spy(new JStyleLoader(
+                openOfficePreferences, LayoutFormatterPreferences.getDefault(), journalAbbreviationRepository));
         private final BstStyleLoader bstStyleLoader = spy(new BstStyleLoader(openOfficePreferences));
         private final BibEntryTypesManager bibEntryTypesManager = mock(BibEntryTypesManager.class);
 
@@ -172,7 +171,9 @@ class StyleSelectDialogViewModelTest {
             when(dialogService.showFileOpenDialog(any(), same(owner))).thenReturn(Optional.empty());
             openOfficePreferences.setCurrentStyle(bstStyleLoader.getStyles().getLast());
             viewModel = createViewModel(cslStyleLoader);
-            viewModel.selectedCslLayoutProperty().set(viewModel.getAvailableCslLayouts().getLast());
+            viewModel
+                    .selectedCslLayoutProperty()
+                    .set(viewModel.getAvailableCslLayouts().getLast());
             viewModel.selectedJStyleProperty().set(viewModel.jStylesProperty().getLast());
             viewModel.setSelectedTab(new Tab("BST Styles"));
         }
@@ -184,14 +185,17 @@ class StyleSelectDialogViewModelTest {
         }
 
         @ParameterizedTest
-        @EnumSource(value = StandardFileType.class, names = {"CITATION_STYLE", "JSTYLE", "BST"})
+        @EnumSource(
+                value = StandardFileType.class,
+                names = {"CITATION_STYLE", "JSTYLE", "BST"})
         void cancelledImportPreservesStylesSelectionsAndPreferencesWithFamilyFileFilter(StandardFileType fileType) {
             ImportState before = state();
 
             importStyle(fileType);
 
             assertUnchanged(before);
-            ArgumentCaptor<FileDialogConfiguration> configurationCaptor = ArgumentCaptor.forClass(FileDialogConfiguration.class);
+            ArgumentCaptor<FileDialogConfiguration> configurationCaptor =
+                    ArgumentCaptor.forClass(FileDialogConfiguration.class);
             verify(dialogService).showFileOpenDialog(configurationCaptor.capture(), same(owner));
             FileDialogConfiguration configuration = configurationCaptor.getValue();
             assertEquals(Optional.of(directory), configuration.getInitialDirectory());
@@ -199,8 +203,10 @@ class StyleSelectDialogViewModelTest {
             ExtensionFilter filter = configuration.getExtensionFilters().getFirst();
             assertEquals(Localization.lang("%0 file", fileType.getName()), filter.getDescription());
             assertEquals(fileType.getExtensionsWithAsteriskAndDot(), filter.getExtensions());
-            assertEquals(filter.getDescription(), configuration.getDefaultExtension().getDescription());
-            assertEquals(filter.getExtensions(), configuration.getDefaultExtension().getExtensions());
+            assertEquals(
+                    filter.getDescription(), configuration.getDefaultExtension().getDescription());
+            assertEquals(
+                    filter.getExtensions(), configuration.getDefaultExtension().getExtensions());
             verifyNoMoreInteractions(dialogService);
         }
 
@@ -209,7 +215,8 @@ class StyleSelectDialogViewModelTest {
             Path path = writeCslStyle("imported.csl", "External import regression style", "Import regression");
             when(dialogService.showFileOpenDialog(any(), same(owner))).thenReturn(Optional.of(path));
             JStyle jStyleSelection = viewModel.selectedJStyleProperty().get().getJStyle();
-            BstStyle bstStyleSelection = viewModel.selectedBstStyleProperty().get().getBstStyle();
+            BstStyle bstStyleSelection =
+                    viewModel.selectedBstStyleProperty().get().getBstStyle();
 
             viewModel.addCslStyleFile(owner);
 
@@ -220,8 +227,11 @@ class StyleSelectDialogViewModelTest {
             assertEquals(imported, viewModel.getAvailableCslLayouts().getLast().citationStyle());
             assertEquals(List.of(path.toString()), openOfficePreferences.getExternalCslStyles());
             assertEquals(imported, openOfficePreferences.getCurrentStyle());
-            assertEquals(jStyleSelection, viewModel.selectedJStyleProperty().get().getJStyle());
-            assertEquals(bstStyleSelection, viewModel.selectedBstStyleProperty().get().getBstStyle());
+            assertEquals(
+                    jStyleSelection, viewModel.selectedJStyleProperty().get().getJStyle());
+            assertEquals(
+                    bstStyleSelection,
+                    viewModel.selectedBstStyleProperty().get().getBstStyle());
             viewModel.setSelectedTab(new Tab("CSL Styles"));
             assertEquals(imported, viewModel.getSelectedStyle());
             viewModel.storeStylePreferences();
@@ -239,7 +249,8 @@ class StyleSelectDialogViewModelTest {
             Path path = writeJStyle();
             when(dialogService.showFileOpenDialog(any(), same(owner))).thenReturn(Optional.of(path));
             OOStyle currentStyle = openOfficePreferences.getCurrentStyle();
-            CitationStyle cslSelection = viewModel.selectedCslLayoutProperty().get().citationStyle();
+            CitationStyle cslSelection =
+                    viewModel.selectedCslLayoutProperty().get().citationStyle();
             BstStyle bstSelection = viewModel.selectedBstStyleProperty().get().getBstStyle();
 
             viewModel.addJStyleFile(owner);
@@ -250,8 +261,10 @@ class StyleSelectDialogViewModelTest {
             assertEquals(imported, realJStyleLoader.getStyles().getLast());
             assertEquals(List.of(path.toString()), openOfficePreferences.getExternalJStyles());
             assertEquals(currentStyle, openOfficePreferences.getCurrentStyle());
-            assertEquals(cslSelection, viewModel.selectedCslLayoutProperty().get().citationStyle());
-            assertEquals(bstSelection, viewModel.selectedBstStyleProperty().get().getBstStyle());
+            assertEquals(
+                    cslSelection, viewModel.selectedCslLayoutProperty().get().citationStyle());
+            assertEquals(
+                    bstSelection, viewModel.selectedBstStyleProperty().get().getBstStyle());
             viewModel.setSelectedTab(new Tab("JStyles"));
             assertEquals(imported, viewModel.getSelectedStyle());
             viewModel.storeStylePreferences();
@@ -263,7 +276,8 @@ class StyleSelectDialogViewModelTest {
         void externalBstSelectsAbsolutePathAndStoresCurrentStyleImmediately() throws IOException {
             Path path = Files.writeString(directory.resolve("imported.BST"), "READ");
             when(dialogService.showFileOpenDialog(any(), same(owner))).thenReturn(Optional.of(path));
-            CitationStyle cslSelection = viewModel.selectedCslLayoutProperty().get().citationStyle();
+            CitationStyle cslSelection =
+                    viewModel.selectedCslLayoutProperty().get().citationStyle();
             JStyle jStyleSelection = viewModel.selectedJStyleProperty().get().getJStyle();
 
             viewModel.addBstStyleFile(owner);
@@ -274,8 +288,10 @@ class StyleSelectDialogViewModelTest {
             assertEquals(imported, bstStyleLoader.getStyles().getLast());
             assertEquals(List.of(path.toString()), openOfficePreferences.getExternalBstStyles());
             assertEquals(imported, openOfficePreferences.getCurrentStyle());
-            assertEquals(cslSelection, viewModel.selectedCslLayoutProperty().get().citationStyle());
-            assertEquals(jStyleSelection, viewModel.selectedJStyleProperty().get().getJStyle());
+            assertEquals(
+                    cslSelection, viewModel.selectedCslLayoutProperty().get().citationStyle());
+            assertEquals(
+                    jStyleSelection, viewModel.selectedJStyleProperty().get().getJStyle());
             assertEquals(imported, viewModel.getSelectedStyle());
             viewModel.storeStylePreferences();
             assertEquals(imported, openOfficePreferences.getCurrentStyle());
@@ -283,8 +299,11 @@ class StyleSelectDialogViewModelTest {
         }
 
         @ParameterizedTest
-        @EnumSource(value = StandardFileType.class, names = {"CITATION_STYLE", "JSTYLE", "BST"})
-        void acceptingStaleDialogDoesNotDiscardAStyleRegisteredByAnotherDialog(StandardFileType fileType) throws IOException {
+        @EnumSource(
+                value = StandardFileType.class,
+                names = {"CITATION_STYLE", "JSTYLE", "BST"})
+        void acceptingStaleDialogDoesNotDiscardAStyleRegisteredByAnotherDialog(StandardFileType fileType)
+                throws IOException {
             StyleSelectDialogViewModel staleDialog = viewModel;
             viewModel = createViewModel(cslStyleLoader);
             OOStyle imported = addExternalStyle(fileType);
@@ -297,16 +316,16 @@ class StyleSelectDialogViewModelTest {
         }
 
         @ParameterizedTest
-        @EnumSource(value = StandardFileType.class, names = {"CITATION_STYLE", "JSTYLE", "BST"})
-        void acceptingStaleDialogDoesNotRegisterAStyleRemovedFromItsLoader(StandardFileType fileType) throws IOException {
+        @EnumSource(
+                value = StandardFileType.class,
+                names = {"CITATION_STYLE", "JSTYLE", "BST"})
+        void acceptingStaleDialogDoesNotRegisterAStyleRemovedFromItsLoader(StandardFileType fileType)
+                throws IOException {
             OOStyle imported = addExternalStyle(fileType);
             boolean removed = switch (imported) {
-                case CitationStyle cslStyle ->
-                        cslStyleLoader.removeStyle(cslStyle);
-                case JStyle jStyle ->
-                        realJStyleLoader.removeStyle(jStyle);
-                case BstStyle bstStyle ->
-                        bstStyleLoader.removeStyle(bstStyle);
+                case CitationStyle cslStyle -> cslStyleLoader.removeStyle(cslStyle);
+                case JStyle jStyle -> realJStyleLoader.removeStyle(jStyle);
+                case BstStyle bstStyle -> bstStyleLoader.removeStyle(bstStyle);
             };
             assertTrue(removed);
             List<? extends OOStyle> remainingStyles = styles(fileType);
@@ -319,9 +338,12 @@ class StyleSelectDialogViewModelTest {
         }
 
         @ParameterizedTest
-        @EnumSource(value = StandardFileType.class, names = {"CITATION_STYLE", "JSTYLE", "BST"})
+        @EnumSource(
+                value = StandardFileType.class,
+                names = {"CITATION_STYLE", "JSTYLE", "BST"})
         void invalidStyleDoesNotMutateOrFallBackToAnotherStyle(StandardFileType fileType) throws IOException {
-            Path path = Files.writeString(directory.resolve("invalid." + fileType.getExtensions().getFirst()), "}");
+            Path path = Files.writeString(
+                    directory.resolve("invalid." + fileType.getExtensions().getFirst()), "}");
             when(dialogService.showFileOpenDialog(any(), same(owner))).thenReturn(Optional.of(path));
             ImportState before = state();
 
@@ -332,13 +354,10 @@ class StyleSelectDialogViewModelTest {
         }
 
         @ParameterizedTest
-        @CsvSource({
-                "CITATION_STYLE, ieee.csl",
-                "JSTYLE, default_authoryear.jstyle",
-                "BST, IEEEtran.bst"
-        })
+        @CsvSource({"CITATION_STYLE, ieee.csl", "JSTYLE, default_authoryear.jstyle", "BST, IEEEtran.bst"})
         void missingExternalFileDoesNotFallBackToBundledStyle(StandardFileType fileType, String filename) {
-            when(dialogService.showFileOpenDialog(any(), same(owner))).thenReturn(Optional.of(directory.resolve(filename)));
+            when(dialogService.showFileOpenDialog(any(), same(owner)))
+                    .thenReturn(Optional.of(directory.resolve(filename)));
             ImportState before = state();
 
             importStyle(fileType);
@@ -349,33 +368,42 @@ class StyleSelectDialogViewModelTest {
 
         @ParameterizedTest
         @CsvSource({
-                "External import regression style, Different short title",
-                "Different external title, Import regression"
+            "External import regression style, Different short title",
+            "Different external title, Import regression"
         })
         void duplicateCslTitleOrShortTitleDoesNotChangeSelection(String title, String shortTitle) throws IOException {
-            CitationStylePreviewLayout previousSelection = viewModel.selectedCslLayoutProperty().get();
-            when(dialogService.showFileOpenDialog(any(), same(owner))).thenReturn(Optional.of(
-                    writeCslStyle("original.csl", "External import regression style", "Import regression")));
+            CitationStylePreviewLayout previousSelection =
+                    viewModel.selectedCslLayoutProperty().get();
+            when(dialogService.showFileOpenDialog(any(), same(owner)))
+                    .thenReturn(Optional.of(
+                            writeCslStyle("original.csl", "External import regression style", "Import regression")));
             viewModel.addCslStyleFile(owner);
             viewModel.selectedCslLayoutProperty().set(previousSelection);
-            when(dialogService.showFileOpenDialog(any(), same(owner))).thenReturn(Optional.of(writeCslStyle("duplicate.csl", title, shortTitle)));
+            when(dialogService.showFileOpenDialog(any(), same(owner)))
+                    .thenReturn(Optional.of(writeCslStyle("duplicate.csl", title, shortTitle)));
             ImportState before = state();
 
             viewModel.addCslStyleFile(owner);
 
             assertUnchanged(before);
-            verify(dialogService).showInformationDialogAndWait(Localization.lang("Style already available"),
-                    Localization.lang("The selected CSL style is already available in the list."));
+            verify(dialogService)
+                    .showInformationDialogAndWait(
+                            Localization.lang("Style already available"),
+                            Localization.lang("The selected CSL style is already available in the list."));
         }
 
         @Test
         void duplicateJStylePathDoesNotChangeSelection() throws IOException {
-            JStyleSelectViewModel previousSelection = viewModel.selectedJStyleProperty().get();
+            JStyleSelectViewModel previousSelection =
+                    viewModel.selectedJStyleProperty().get();
             when(dialogService.showFileOpenDialog(any(), same(owner))).thenReturn(Optional.of(writeJStyle()));
             viewModel.addJStyleFile(owner);
-            viewModel.selectedJStyleProperty().set(viewModel.jStylesProperty().stream()
-                                                            .filter(style -> style.getJStyle().equals(previousSelection.getJStyle()))
-                                                            .findFirst().orElseThrow());
+            viewModel
+                    .selectedJStyleProperty()
+                    .set(viewModel.jStylesProperty().stream()
+                            .filter(style -> style.getJStyle().equals(previousSelection.getJStyle()))
+                            .findFirst()
+                            .orElseThrow());
             ImportState before = state();
 
             viewModel.addJStyleFile(owner);
@@ -386,20 +414,27 @@ class StyleSelectDialogViewModelTest {
 
         @Test
         void duplicateBstFilenameDoesNotChangeSelection() throws IOException {
-            when(dialogService.showFileOpenDialog(any(), same(owner))).thenReturn(Optional.of(
-                    Files.writeString(directory.resolve("IEEEtran.bst"), "READ")));
+            when(dialogService.showFileOpenDialog(any(), same(owner)))
+                    .thenReturn(Optional.of(Files.writeString(directory.resolve("IEEEtran.bst"), "READ")));
             ImportState before = state();
 
             viewModel.addBstStyleFile(owner);
 
             assertUnchanged(before);
-            verify(dialogService).showErrorDialogAndWait(Localization.lang("Style already available"),
-                    Localization.lang("A style with the same filename already exists. If it is a different style, please rename and import."));
+            verify(dialogService)
+                    .showErrorDialogAndWait(
+                            Localization.lang("Style already available"),
+                            Localization.lang(
+                                    "A style with the same filename already exists. If it is a different style, please"
+                                            + " rename and import."));
         }
 
         @ParameterizedTest
-        @EnumSource(value = StandardFileType.class, names = {"CITATION_STYLE", "JSTYLE", "BST"})
-        void cancelledRemovalPreservesRegistryRowsSelectionsPreferencesAndFile(StandardFileType fileType) throws IOException {
+        @EnumSource(
+                value = StandardFileType.class,
+                names = {"CITATION_STYLE", "JSTYLE", "BST"})
+        void cancelledRemovalPreservesRegistryRowsSelectionsPreferencesAndFile(StandardFileType fileType)
+                throws IOException {
             OOStyle style = addExternalStyle(fileType);
             openOfficePreferences.setCurrentStyle(style);
             ImportState before = state();
@@ -415,7 +450,9 @@ class StyleSelectDialogViewModelTest {
         }
 
         @ParameterizedTest
-        @EnumSource(value = StandardFileType.class, names = {"CITATION_STYLE", "JSTYLE", "BST"})
+        @EnumSource(
+                value = StandardFileType.class,
+                names = {"CITATION_STYLE", "JSTYLE", "BST"})
         void bundledStyleCannotBeRemovedProgrammatically(StandardFileType fileType) {
             OOStyle style = styles(fileType).getFirst();
             selectStyle(style);
@@ -430,18 +467,20 @@ class StyleSelectDialogViewModelTest {
         }
 
         @ParameterizedTest
-        @EnumSource(value = StandardFileType.class, names = {"CITATION_STYLE", "JSTYLE", "BST"})
-        void refusedRemovalPreservesRegistryRowsSelectionsPreferencesAndFile(StandardFileType fileType) throws IOException {
+        @EnumSource(
+                value = StandardFileType.class,
+                names = {"CITATION_STYLE", "JSTYLE", "BST"})
+        void refusedRemovalPreservesRegistryRowsSelectionsPreferencesAndFile(StandardFileType fileType)
+                throws IOException {
             OOStyle style = addExternalStyle(fileType);
             openOfficePreferences.setCurrentStyle(style);
-            when(dialogService.showConfirmationDialogAndWait(anyString(), anyString(), anyString(), anyString())).thenReturn(true);
+            when(dialogService.showConfirmationDialogAndWait(anyString(), anyString(), anyString(), anyString()))
+                    .thenReturn(true);
             switch (style) {
                 case CitationStyle cslStyle ->
-                        doReturn(false).when(cslStyleLoader).removeStyle(cslStyle);
-                case JStyle jStyle ->
-                        doReturn(false).when(realJStyleLoader).removeStyle(jStyle);
-                case BstStyle bstStyle ->
-                        doReturn(false).when(bstStyleLoader).removeStyle(bstStyle);
+                    doReturn(false).when(cslStyleLoader).removeStyle(cslStyle);
+                case JStyle jStyle -> doReturn(false).when(realJStyleLoader).removeStyle(jStyle);
+                case BstStyle bstStyle -> doReturn(false).when(bstStyleLoader).removeStyle(bstStyle);
             }
             ImportState before = state();
             String source = Files.readString(Path.of(style.getPath()));
@@ -450,38 +489,45 @@ class StyleSelectDialogViewModelTest {
 
             assertUnchanged(before);
             verifyConfirmation(style);
-            verify(dialogService).showErrorDialogAndWait(Localization.lang("Cannot delete style"),
-                    Localization.lang("Could not delete style. It might be an internal style that cannot be removed."));
+            verify(dialogService)
+                    .showErrorDialogAndWait(
+                            Localization.lang("Cannot delete style"),
+                            Localization.lang(
+                                    "Could not delete style. It might be an internal style that cannot be removed."));
             assertEquals(source, Files.readString(Path.of(style.getPath())));
         }
 
         @ParameterizedTest
         @CsvSource({
-                "CITATION_STYLE, true, true",
-                "CITATION_STYLE, true, false",
-                "CITATION_STYLE, false, true",
-                "CITATION_STYLE, false, false",
-                "JSTYLE, true, true",
-                "JSTYLE, true, false",
-                "JSTYLE, false, true",
-                "JSTYLE, false, false",
-                "BST, true, true",
-                "BST, true, false",
-                "BST, false, true",
-                "BST, false, false"
+            "CITATION_STYLE, true, true",
+            "CITATION_STYLE, true, false",
+            "CITATION_STYLE, false, true",
+            "CITATION_STYLE, false, false",
+            "JSTYLE, true, true",
+            "JSTYLE, true, false",
+            "JSTYLE, false, true",
+            "JSTYLE, false, false",
+            "BST, true, true",
+            "BST, true, false",
+            "BST, false, true",
+            "BST, false, false"
         })
-        void successfulRemovalRepairsOnlyAffectedSelectionAndCurrentPreference(StandardFileType fileType,
-                                                                               boolean selected, boolean applied) throws IOException {
+        void successfulRemovalRepairsOnlyAffectedSelectionAndCurrentPreference(
+                StandardFileType fileType, boolean selected, boolean applied) throws IOException {
             OOStyle previousSelection = selectedStyle(fileType).orElseThrow();
             OOStyle style = addExternalStyle(fileType);
             if (!selected) {
                 selectStyle(previousSelection);
             }
             OOStyle unrelatedStyle = fileType == StandardFileType.CITATION_STYLE
-                                     ? bstStyleLoader.getStyles().getLast() : CSLStyleLoader.getDefaultStyle();
+                    ? bstStyleLoader.getStyles().getLast()
+                    : CSLStyleLoader.getDefaultStyle();
             openOfficePreferences.setCurrentStyle(applied ? style : unrelatedStyle);
-            when(dialogService.showConfirmationDialogAndWait(anyString(), anyString(), anyString(), anyString())).thenReturn(true);
-            List<? extends OOStyle> remaining = styles(fileType).stream().filter(existing -> !existing.equals(style)).toList();
+            when(dialogService.showConfirmationDialogAndWait(anyString(), anyString(), anyString(), anyString()))
+                    .thenReturn(true);
+            List<? extends OOStyle> remaining = styles(fileType).stream()
+                    .filter(existing -> !existing.equals(style))
+                    .toList();
             OOStyle fallback = remaining.getFirst();
             ImportState before = state();
             String source = Files.readString(Path.of(style.getPath()));
@@ -492,10 +538,26 @@ class StyleSelectDialogViewModelTest {
             assertEquals(Optional.of(selected ? fallback : previousSelection), selectedStyle(fileType));
             assertEquals(applied ? fallback : unrelatedStyle, openOfficePreferences.getCurrentStyle());
             ImportState after = state();
-            assertEquals(before.cslStyles().stream().filter(existing -> !existing.equals(style)).toList(), after.cslStyles());
-            assertEquals(before.jStyles().stream().filter(existing -> !existing.equals(style)).toList(), after.jStyles());
-            assertEquals(before.bstStyles().stream().filter(existing -> !existing.equals(style)).toList(), after.bstStyles());
-            assertEquals(before.selections().stream().map(existing -> existing.equals(style) ? fallback : existing).toList(), after.selections());
+            assertEquals(
+                    before.cslStyles().stream()
+                            .filter(existing -> !existing.equals(style))
+                            .toList(),
+                    after.cslStyles());
+            assertEquals(
+                    before.jStyles().stream()
+                            .filter(existing -> !existing.equals(style))
+                            .toList(),
+                    after.jStyles());
+            assertEquals(
+                    before.bstStyles().stream()
+                            .filter(existing -> !existing.equals(style))
+                            .toList(),
+                    after.bstStyles());
+            assertEquals(
+                    before.selections().stream()
+                            .map(existing -> existing.equals(style) ? fallback : existing)
+                            .toList(),
+                    after.selections());
             assertEquals(List.of(), openOfficePreferences.getExternalCslStyles());
             assertEquals(List.of(), openOfficePreferences.getExternalJStyles());
             assertEquals(List.of(), openOfficePreferences.getExternalBstStyles());
@@ -503,13 +565,29 @@ class StyleSelectDialogViewModelTest {
             verifyConfirmation(style);
             assertEquals(source, Files.readString(Path.of(style.getPath())));
 
-            StyleSelectDialogViewModel reopened = createViewModel(new CSLStyleLoader(openOfficePreferences),
-                    new JStyleLoader(openOfficePreferences, LayoutFormatterPreferences.getDefault(), journalAbbreviationRepository),
+            StyleSelectDialogViewModel reopened = createViewModel(
+                    new CSLStyleLoader(openOfficePreferences),
+                    new JStyleLoader(
+                            openOfficePreferences,
+                            LayoutFormatterPreferences.getDefault(),
+                            journalAbbreviationRepository),
                     new BstStyleLoader(openOfficePreferences));
 
-            assertEquals(after.cslStyles(), reopened.getAvailableCslLayouts().stream().map(CitationStylePreviewLayout::citationStyle).toList());
-            assertEquals(after.jStyles(), reopened.jStylesProperty().stream().map(JStyleSelectViewModel::getJStyle).toList());
-            assertEquals(after.bstStyles(), reopened.bstStylesProperty().stream().map(BstStyleSelectViewModel::getBstStyle).toList());
+            assertEquals(
+                    after.cslStyles(),
+                    reopened.getAvailableCslLayouts().stream()
+                            .map(CitationStylePreviewLayout::citationStyle)
+                            .toList());
+            assertEquals(
+                    after.jStyles(),
+                    reopened.jStylesProperty().stream()
+                            .map(JStyleSelectViewModel::getJStyle)
+                            .toList());
+            assertEquals(
+                    after.bstStyles(),
+                    reopened.bstStylesProperty().stream()
+                            .map(BstStyleSelectViewModel::getBstStyle)
+                            .toList());
             assertEquals(applied ? fallback : unrelatedStyle, openOfficePreferences.getCurrentStyle());
         }
 
@@ -519,9 +597,11 @@ class StyleSelectDialogViewModelTest {
             Path path = Path.of(style.getPath());
             String source = Files.readString(path).replace("External import regression style", "Updated applied style");
             Files.writeString(path, source);
-            JStyle appliedStyle = new JStyle(path, LayoutFormatterPreferences.getDefault(), journalAbbreviationRepository);
+            JStyle appliedStyle =
+                    new JStyle(path, LayoutFormatterPreferences.getDefault(), journalAbbreviationRepository);
             openOfficePreferences.setCurrentStyle(appliedStyle);
-            when(dialogService.showConfirmationDialogAndWait(anyString(), anyString(), anyString(), anyString())).thenReturn(true);
+            when(dialogService.showConfirmationDialogAndWait(anyString(), anyString(), anyString(), anyString()))
+                    .thenReturn(true);
 
             viewModel.deleteJStyle(style);
 
@@ -531,10 +611,14 @@ class StyleSelectDialogViewModelTest {
         }
 
         @ParameterizedTest
-        @EnumSource(value = StandardFileType.class, names = {"CITATION_STYLE", "JSTYLE", "BST"})
-        void removingAnAlreadyRemovedStyleDoesNotChangeStateOrPromptAgain(StandardFileType fileType) throws IOException {
+        @EnumSource(
+                value = StandardFileType.class,
+                names = {"CITATION_STYLE", "JSTYLE", "BST"})
+        void removingAnAlreadyRemovedStyleDoesNotChangeStateOrPromptAgain(StandardFileType fileType)
+                throws IOException {
             OOStyle style = addExternalStyle(fileType);
-            when(dialogService.showConfirmationDialogAndWait(anyString(), anyString(), anyString(), anyString())).thenReturn(true);
+            when(dialogService.showConfirmationDialogAndWait(anyString(), anyString(), anyString(), anyString()))
+                    .thenReturn(true);
             deleteStyle(style);
             ImportState before = state();
             String source = Files.readString(Path.of(style.getPath()));
@@ -550,30 +634,33 @@ class StyleSelectDialogViewModelTest {
 
         @ParameterizedTest
         @CsvSource({
-                "CITATION_STYLE, true",
-                "CITATION_STYLE, false",
-                "JSTYLE, true",
-                "JSTYLE, false",
-                "BST, true",
-                "BST, false"
+            "CITATION_STYLE, true",
+            "CITATION_STYLE, false",
+            "JSTYLE, true",
+            "JSTYLE, false",
+            "BST, true",
+            "BST, false"
         })
-        void removingLastRowClearsSelectionAndRepairsOnlyTheDeletedCurrentStyle(StandardFileType fileType, boolean applied) throws IOException {
+        void removingLastRowClearsSelectionAndRepairsOnlyTheDeletedCurrentStyle(
+                StandardFileType fileType, boolean applied) throws IOException {
             OOStyle style = addExternalStyle(fileType);
             CitationStyle fallback = CSLStyleLoader.getDefaultStyle();
             OOStyle unrelatedStyle = fileType == StandardFileType.CITATION_STYLE
-                                     ? bstStyleLoader.getStyles().getLast() : fallback;
+                    ? bstStyleLoader.getStyles().getLast()
+                    : fallback;
             openOfficePreferences.setCurrentStyle(applied ? style : unrelatedStyle);
-            when(dialogService.showConfirmationDialogAndWait(anyString(), anyString(), anyString(), anyString())).thenReturn(true);
+            when(dialogService.showConfirmationDialogAndWait(anyString(), anyString(), anyString(), anyString()))
+                    .thenReturn(true);
             String source = Files.readString(Path.of(style.getPath()));
 
             try (MockedStatic<CSLStyleLoader> catalog = mockStatic(CSLStyleLoader.class, CALLS_REAL_METHODS)) {
                 switch (style) {
                     case CitationStyle cslStyle ->
-                            catalog.when(CSLStyleLoader::getStyles).thenReturn(List.of(cslStyle));
+                        catalog.when(CSLStyleLoader::getStyles).thenReturn(List.of(cslStyle));
                     case JStyle jStyle ->
-                            doReturn(List.of(jStyle)).when(realJStyleLoader).getStyles();
+                        doReturn(List.of(jStyle)).when(realJStyleLoader).getStyles();
                     case BstStyle bstStyle ->
-                            doReturn(List.of(bstStyle)).when(bstStyleLoader).getStyles();
+                        doReturn(List.of(bstStyle)).when(bstStyleLoader).getStyles();
                 }
                 viewModel = createViewModel(cslStyleLoader);
 
@@ -581,12 +668,9 @@ class StyleSelectDialogViewModelTest {
 
                 assertEquals(Optional.empty(), selectedStyle(fileType));
                 switch (style) {
-                    case CitationStyle _ ->
-                            assertEquals(List.of(), viewModel.getAvailableCslLayouts());
-                    case JStyle _ ->
-                            assertEquals(List.of(), viewModel.jStylesProperty());
-                    case BstStyle _ ->
-                            assertEquals(List.of(), viewModel.bstStylesProperty());
+                    case CitationStyle _ -> assertEquals(List.of(), viewModel.getAvailableCslLayouts());
+                    case JStyle _ -> assertEquals(List.of(), viewModel.jStylesProperty());
+                    case BstStyle _ -> assertEquals(List.of(), viewModel.bstStylesProperty());
                 }
                 assertEquals(applied ? fallback : unrelatedStyle, openOfficePreferences.getCurrentStyle());
                 assertFalse(fallback.getSource().isBlank());
@@ -599,32 +683,46 @@ class StyleSelectDialogViewModelTest {
             CitationStyle style = (CitationStyle) addExternalStyle(StandardFileType.CITATION_STYLE);
             CitationStyle firstRemaining = CSLStyleLoader.getStyles().getFirst();
             viewModel.setAvailableCslLayoutsFilter(style.getTitle());
-            assertEquals(List.of(style), viewModel.getAvailableCslLayouts().stream().map(CitationStylePreviewLayout::citationStyle).toList());
-            when(dialogService.showConfirmationDialogAndWait(anyString(), anyString(), anyString(), anyString())).thenReturn(true);
+            assertEquals(
+                    List.of(style),
+                    viewModel.getAvailableCslLayouts().stream()
+                            .map(CitationStylePreviewLayout::citationStyle)
+                            .toList());
+            when(dialogService.showConfirmationDialogAndWait(anyString(), anyString(), anyString(), anyString()))
+                    .thenReturn(true);
 
             viewModel.deleteCslStyle(style);
 
             assertEquals(List.of(), viewModel.getAvailableCslLayouts());
-            assertEquals(firstRemaining, viewModel.selectedCslLayoutProperty().get().citationStyle());
+            assertEquals(
+                    firstRemaining, viewModel.selectedCslLayoutProperty().get().citationStyle());
             assertEquals(firstRemaining, openOfficePreferences.getCurrentStyle());
             viewModel.setAvailableCslLayoutsFilter("");
-            assertEquals(CSLStyleLoader.getStyles(), viewModel.getAvailableCslLayouts().stream().map(CitationStylePreviewLayout::citationStyle).toList());
+            assertEquals(
+                    CSLStyleLoader.getStyles(),
+                    viewModel.getAvailableCslLayouts().stream()
+                            .map(CitationStylePreviewLayout::citationStyle)
+                            .toList());
         }
 
         @Test
         void hiddenCslStyleCanBeRemovedWithoutChangingAnotherSelection() throws IOException {
             CitationStyle style = (CitationStyle) addExternalStyle(StandardFileType.CITATION_STYLE);
-            List<CitationStyle> remaining = CSLStyleLoader.getStyles().stream().filter(existing -> !existing.equals(style)).toList();
+            List<CitationStyle> remaining = CSLStyleLoader.getStyles().stream()
+                    .filter(existing -> !existing.equals(style))
+                    .toList();
             CitationStyle visibleStyle = CSLStyleLoader.getStyles().getFirst();
             selectStyle(visibleStyle);
             viewModel.setAvailableCslLayoutsFilter(visibleStyle.getTitle());
             List<CitationStylePreviewLayout> visibleLayouts = List.copyOf(viewModel.getAvailableCslLayouts());
-            when(dialogService.showConfirmationDialogAndWait(anyString(), anyString(), anyString(), anyString())).thenReturn(true);
+            when(dialogService.showConfirmationDialogAndWait(anyString(), anyString(), anyString(), anyString()))
+                    .thenReturn(true);
 
             viewModel.deleteCslStyle(style);
 
             assertEquals(visibleLayouts, viewModel.getAvailableCslLayouts());
-            assertEquals(visibleStyle, viewModel.selectedCslLayoutProperty().get().citationStyle());
+            assertEquals(
+                    visibleStyle, viewModel.selectedCslLayoutProperty().get().citationStyle());
             assertEquals(visibleStyle, openOfficePreferences.getCurrentStyle());
             assertEquals(remaining, CSLStyleLoader.getStyles());
         }
@@ -632,13 +730,10 @@ class StyleSelectDialogViewModelTest {
         private OOStyle addExternalStyle(StandardFileType fileType) throws IOException {
             Path path = switch (fileType) {
                 case CITATION_STYLE ->
-                        writeCslStyle("imported.csl", "External import regression style", "Import regression");
-                case JSTYLE ->
-                        writeJStyle();
-                case BST ->
-                        Files.writeString(directory.resolve("imported.bst"), "READ");
-                default ->
-                        throw new AssertionError("Not a style file type: " + fileType);
+                    writeCslStyle("imported.csl", "External import regression style", "Import regression");
+                case JSTYLE -> writeJStyle();
+                case BST -> Files.writeString(directory.resolve("imported.bst"), "READ");
+                default -> throw new AssertionError("Not a style file type: " + fileType);
             };
             when(dialogService.showFileOpenDialog(any(), same(owner))).thenReturn(Optional.of(path));
             importStyle(fileType);
@@ -647,85 +742,85 @@ class StyleSelectDialogViewModelTest {
 
         private void deleteStyle(OOStyle style) {
             switch (style) {
-                case CitationStyle cslStyle ->
-                        viewModel.deleteCslStyle(cslStyle);
-                case JStyle jStyle ->
-                        viewModel.deleteJStyle(jStyle);
-                case BstStyle bstStyle ->
-                        viewModel.deleteBstStyle(bstStyle);
+                case CitationStyle cslStyle -> viewModel.deleteCslStyle(cslStyle);
+                case JStyle jStyle -> viewModel.deleteJStyle(jStyle);
+                case BstStyle bstStyle -> viewModel.deleteBstStyle(bstStyle);
             }
         }
 
         private void selectStyle(OOStyle style) {
             switch (style) {
                 case CitationStyle cslStyle ->
-                        viewModel.selectedCslLayoutProperty().set(viewModel.getAvailableCslLayouts().stream()
-                                                                           .filter(layout -> layout.citationStyle().equals(cslStyle))
-                                                                           .findFirst().orElseThrow());
+                    viewModel
+                            .selectedCslLayoutProperty()
+                            .set(viewModel.getAvailableCslLayouts().stream()
+                                    .filter(layout -> layout.citationStyle().equals(cslStyle))
+                                    .findFirst()
+                                    .orElseThrow());
                 case JStyle jStyle ->
-                        viewModel.selectedJStyleProperty().set(viewModel.jStylesProperty().stream()
-                                                                        .filter(row -> row.getJStyle().equals(jStyle))
-                                                                        .findFirst().orElseThrow());
+                    viewModel
+                            .selectedJStyleProperty()
+                            .set(viewModel.jStylesProperty().stream()
+                                    .filter(row -> row.getJStyle().equals(jStyle))
+                                    .findFirst()
+                                    .orElseThrow());
                 case BstStyle bstStyle ->
-                        viewModel.selectedBstStyleProperty().set(viewModel.bstStylesProperty().stream()
-                                                                          .filter(row -> row.getBstStyle().equals(bstStyle))
-                                                                          .findFirst().orElseThrow());
+                    viewModel
+                            .selectedBstStyleProperty()
+                            .set(viewModel.bstStylesProperty().stream()
+                                    .filter(row -> row.getBstStyle().equals(bstStyle))
+                                    .findFirst()
+                                    .orElseThrow());
             }
         }
 
         private Optional<OOStyle> selectedStyle(StandardFileType fileType) {
             return switch (fileType) {
                 case CITATION_STYLE ->
-                        Optional.ofNullable(viewModel.selectedCslLayoutProperty().get()).map(CitationStylePreviewLayout::citationStyle);
+                    Optional.ofNullable(viewModel.selectedCslLayoutProperty().get())
+                            .map(CitationStylePreviewLayout::citationStyle);
                 case JSTYLE ->
-                        Optional.ofNullable(viewModel.selectedJStyleProperty().get()).map(JStyleSelectViewModel::getJStyle);
+                    Optional.ofNullable(viewModel.selectedJStyleProperty().get())
+                            .map(JStyleSelectViewModel::getJStyle);
                 case BST ->
-                        Optional.ofNullable(viewModel.selectedBstStyleProperty().get()).map(BstStyleSelectViewModel::getBstStyle);
-                default ->
-                        throw new AssertionError("Not a style file type: " + fileType);
+                    Optional.ofNullable(viewModel.selectedBstStyleProperty().get())
+                            .map(BstStyleSelectViewModel::getBstStyle);
+                default -> throw new AssertionError("Not a style file type: " + fileType);
             };
         }
 
         private List<String> externalPaths(StandardFileType fileType) {
             return switch (fileType) {
-                case CITATION_STYLE ->
-                        List.copyOf(openOfficePreferences.getExternalCslStyles());
-                case JSTYLE ->
-                        List.copyOf(openOfficePreferences.getExternalJStyles());
-                case BST ->
-                        List.copyOf(openOfficePreferences.getExternalBstStyles());
-                default ->
-                        throw new AssertionError("Not a style file type: " + fileType);
+                case CITATION_STYLE -> List.copyOf(openOfficePreferences.getExternalCslStyles());
+                case JSTYLE -> List.copyOf(openOfficePreferences.getExternalJStyles());
+                case BST -> List.copyOf(openOfficePreferences.getExternalBstStyles());
+                default -> throw new AssertionError("Not a style file type: " + fileType);
             };
         }
 
         private List<? extends OOStyle> styles(StandardFileType fileType) {
             return switch (fileType) {
-                case CITATION_STYLE ->
-                        CSLStyleLoader.getStyles();
-                case JSTYLE ->
-                        realJStyleLoader.getStyles();
-                case BST ->
-                        bstStyleLoader.getStyles();
-                default ->
-                        throw new AssertionError("Not a style file type: " + fileType);
+                case CITATION_STYLE -> CSLStyleLoader.getStyles();
+                case JSTYLE -> realJStyleLoader.getStyles();
+                case BST -> bstStyleLoader.getStyles();
+                default -> throw new AssertionError("Not a style file type: " + fileType);
             };
         }
 
         private void verifyConfirmation(OOStyle style) {
-            verify(dialogService).showConfirmationDialogAndWait(Localization.lang("Delete style"),
-                    Localization.lang("Are you sure you want to delete the style '%0'?", style.getName()),
-                    Localization.lang("Delete"), Localization.lang("Cancel"));
+            verify(dialogService)
+                    .showConfirmationDialogAndWait(
+                            Localization.lang("Delete style"),
+                            Localization.lang("Are you sure you want to delete the style '%0'?", style.getName()),
+                            Localization.lang("Delete"),
+                            Localization.lang("Cancel"));
         }
 
         private void verifyRemovalNotAttempted(OOStyle style) {
             switch (style) {
-                case CitationStyle cslStyle ->
-                        verify(cslStyleLoader, never()).removeStyle(cslStyle);
-                case JStyle jStyle ->
-                        verify(realJStyleLoader, never()).removeStyle(jStyle);
-                case BstStyle bstStyle ->
-                        verify(bstStyleLoader, never()).removeStyle(bstStyle);
+                case CitationStyle cslStyle -> verify(cslStyleLoader, never()).removeStyle(cslStyle);
+                case JStyle jStyle -> verify(realJStyleLoader, never()).removeStyle(jStyle);
+                case BstStyle bstStyle -> verify(bstStyleLoader, never()).removeStyle(bstStyle);
             }
         }
 
@@ -733,70 +828,101 @@ class StyleSelectDialogViewModelTest {
             return createViewModel(loader, realJStyleLoader, bstStyleLoader);
         }
 
-        private StyleSelectDialogViewModel createViewModel(CSLStyleLoader loader, JStyleLoader jStyles, BstStyleLoader bstStyles) {
+        private StyleSelectDialogViewModel createViewModel(
+                CSLStyleLoader loader, JStyleLoader jStyles, BstStyleLoader bstStyles) {
             GuiPreferences preferences = mock(GuiPreferences.class);
-            when(preferences.getExternalApplicationsPreferences()).thenReturn(mock(ExternalApplicationsPreferences.class));
+            when(preferences.getExternalApplicationsPreferences())
+                    .thenReturn(mock(ExternalApplicationsPreferences.class));
             when(preferences.getFilePreferences()).thenReturn(filePreferences);
-            when(preferences.getOpenOfficePreferences(journalAbbreviationRepository)).thenReturn(openOfficePreferences);
-            return new StyleSelectDialogViewModel(dialogService, loader, jStyles, bstStyles,
-                    preferences, journalAbbreviationRepository, new CurrentThreadTaskExecutor(), bibEntryTypesManager, mock(NativeDesktop.class));
+            when(preferences.getOpenOfficePreferences(journalAbbreviationRepository))
+                    .thenReturn(openOfficePreferences);
+            return new StyleSelectDialogViewModel(
+                    dialogService,
+                    loader,
+                    jStyles,
+                    bstStyles,
+                    preferences,
+                    journalAbbreviationRepository,
+                    new CurrentThreadTaskExecutor(),
+                    bibEntryTypesManager,
+                    mock(NativeDesktop.class));
         }
 
         private Path writeCslStyle(String filename, String title, String shortTitle) throws IOException {
             return Files.writeString(directory.resolve(filename), """
-                    <style xmlns="http://purl.org/net/xbiblio/csl" version="1.0" class="in-text">
-                      <info>
-                        <title>%s</title>
-                        <title-short>%s</title-short>
-                        <id>https://example.org/styles/import-regression</id>
-                      </info>
-                      <citation><layout><text variable="title"/></layout></citation>
-                    </style>
-                    """.formatted(title, shortTitle));
+                <style xmlns="http://purl.org/net/xbiblio/csl" version="1.0" class="in-text">
+                  <info>
+                    <title>%s</title>
+                    <title-short>%s</title-short>
+                    <id>https://example.org/styles/import-regression</id>
+                  </info>
+                  <citation><layout><text variable="title"/></layout></citation>
+                </style>
+                """.formatted(title, shortTitle));
         }
 
         private Path writeJStyle() throws IOException {
             return Files.writeString(directory.resolve("imported.jstyle"), """
-                    NAME
-                    External import regression style
-                    LAYOUT
-                    default=\\title
-                    """);
+                NAME
+                External import regression style
+                LAYOUT
+                default=\\title
+                """);
         }
 
         private void importStyle(StandardFileType fileType) {
             switch (fileType) {
-                case CITATION_STYLE ->
-                        viewModel.addCslStyleFile(owner);
-                case JSTYLE ->
-                        viewModel.addJStyleFile(owner);
-                case BST ->
-                        viewModel.addBstStyleFile(owner);
-                default ->
-                        throw new AssertionError("Not a style file type: " + fileType);
+                case CITATION_STYLE -> viewModel.addCslStyleFile(owner);
+                case JSTYLE -> viewModel.addJStyleFile(owner);
+                case BST -> viewModel.addBstStyleFile(owner);
+                default -> throw new AssertionError("Not a style file type: " + fileType);
             }
         }
 
         private ImportState state() {
-            return new ImportState(CSLStyleLoader.getStyles(), realJStyleLoader.getStyles(), bstStyleLoader.getStyles(),
-                    List.of(viewModel.selectedCslLayoutProperty().get().citationStyle(),
-                            viewModel.selectedJStyleProperty().get().getJStyle(), viewModel.selectedBstStyleProperty().get().getBstStyle()),
-                    openOfficePreferences.getCurrentStyle(), List.copyOf(openOfficePreferences.getExternalCslStyles()),
-                    List.copyOf(openOfficePreferences.getExternalJStyles()), List.copyOf(openOfficePreferences.getExternalBstStyles()));
+            return new ImportState(
+                    CSLStyleLoader.getStyles(),
+                    realJStyleLoader.getStyles(),
+                    bstStyleLoader.getStyles(),
+                    List.of(
+                            viewModel.selectedCslLayoutProperty().get().citationStyle(),
+                            viewModel.selectedJStyleProperty().get().getJStyle(),
+                            viewModel.selectedBstStyleProperty().get().getBstStyle()),
+                    openOfficePreferences.getCurrentStyle(),
+                    List.copyOf(openOfficePreferences.getExternalCslStyles()),
+                    List.copyOf(openOfficePreferences.getExternalJStyles()),
+                    List.copyOf(openOfficePreferences.getExternalBstStyles()));
         }
 
         private void assertUnchanged(ImportState expected) {
             assertEquals(expected, state());
-            assertEquals(expected.cslStyles(), viewModel.getAvailableCslLayouts().stream().map(CitationStylePreviewLayout::citationStyle).toList());
-            assertEquals(expected.jStyles(), viewModel.jStylesProperty().stream().map(JStyleSelectViewModel::getJStyle).toList());
-            assertEquals(expected.bstStyles(), viewModel.bstStylesProperty().stream().map(BstStyleSelectViewModel::getBstStyle).toList());
+            assertEquals(
+                    expected.cslStyles(),
+                    viewModel.getAvailableCslLayouts().stream()
+                            .map(CitationStylePreviewLayout::citationStyle)
+                            .toList());
+            assertEquals(
+                    expected.jStyles(),
+                    viewModel.jStylesProperty().stream()
+                            .map(JStyleSelectViewModel::getJStyle)
+                            .toList());
+            assertEquals(
+                    expected.bstStyles(),
+                    viewModel.bstStylesProperty().stream()
+                            .map(BstStyleSelectViewModel::getBstStyle)
+                            .toList());
         }
 
         @NullMarked
-        private record ImportState(List<CitationStyle> cslStyles, List<JStyle> jStyles, List<BstStyle> bstStyles,
-                                   List<OOStyle> selections, OOStyle currentStyle, List<String> externalCslStyles,
-                                   List<String> externalJStyles, List<String> externalBstStyles) {
-        }
+        private record ImportState(
+                List<CitationStyle> cslStyles,
+                List<JStyle> jStyles,
+                List<BstStyle> bstStyles,
+                List<OOStyle> selections,
+                OOStyle currentStyle,
+                List<String> externalCslStyles,
+                List<String> externalJStyles,
+                List<String> externalBstStyles) {}
     }
 
     private StyleSelectDialogViewModel viewModel(JStyle currentStyle) {
@@ -804,10 +930,18 @@ class StyleSelectDialogViewModelTest {
         JournalAbbreviationRepository journalAbbreviationRepository = mock(JournalAbbreviationRepository.class);
         when(preferences.getExternalApplicationsPreferences()).thenReturn(mock(ExternalApplicationsPreferences.class));
         when(preferences.getFilePreferences()).thenReturn(filePreferences);
-        when(preferences.getOpenOfficePreferences(journalAbbreviationRepository)).thenReturn(openOfficePreferences);
+        when(preferences.getOpenOfficePreferences(journalAbbreviationRepository))
+                .thenReturn(openOfficePreferences);
         openOfficePreferences.setCurrentStyle(currentStyle);
-        return new StyleSelectDialogViewModel(dialogService, mock(CSLStyleLoader.class), jStyleLoader,
-                mock(BstStyleLoader.class), preferences, journalAbbreviationRepository,
-                mock(TaskExecutor.class), mock(BibEntryTypesManager.class), mock(NativeDesktop.class));
+        return new StyleSelectDialogViewModel(
+                dialogService,
+                mock(CSLStyleLoader.class),
+                jStyleLoader,
+                mock(BstStyleLoader.class),
+                preferences,
+                journalAbbreviationRepository,
+                mock(TaskExecutor.class),
+                mock(BibEntryTypesManager.class),
+                mock(NativeDesktop.class));
     }
 }

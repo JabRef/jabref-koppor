@@ -3,7 +3,7 @@ package org.jabref.logic.openoffice.jstyle;
 import java.util.List;
 import java.util.Optional;
 import java.util.StringJoiner;
-
+import org.apache.commons.text.StringEscapeUtils;
 import org.jabref.model.openoffice.ootext.OOText;
 import org.jabref.model.openoffice.style.Citation;
 import org.jabref.model.openoffice.style.CitationGroup;
@@ -11,15 +11,12 @@ import org.jabref.model.openoffice.style.CitationGroups;
 import org.jabref.model.openoffice.style.CitationMarkerNumericEntry;
 import org.jabref.model.openoffice.style.CitationType;
 import org.jabref.model.openoffice.util.OOListUtil;
-
-import org.apache.commons.text.StringEscapeUtils;
 import org.jspecify.annotations.NullMarked;
 
 @NullMarked
 class JStyleNumericMarkers {
 
-    private JStyleNumericMarkers() {
-    }
+    private JStyleNumericMarkers() {}
 
     /// Produce citation markers for the case of numbered citations
     /// with bibliography sorted by first appearance in the text.
@@ -33,7 +30,8 @@ class JStyleNumericMarkers {
         if (style.isSortByPosition()) {
             citationGroups.createNumberedBibliographySortedInOrderOfAppearance();
         } else {
-            citationGroups.createNumberedBibliographySortedByComparator(JStyleCitationProcessor.AUTHOR_YEAR_TITLE_COMPARATOR);
+            citationGroups.createNumberedBibliographySortedByComparator(
+                    JStyleCitationProcessor.AUTHOR_YEAR_TITLE_COMPARATOR);
         }
 
         JStyleCitationProcessor.setIsFirstAppearanceOfSourceInCitations(citationGroups);
@@ -43,7 +41,8 @@ class JStyleNumericMarkers {
             if (group.citationType == CitationType.AUTHORYEAR_INTEXT) {
                 citMarker = formatInTextCitation(group.getCitationsInLocalOrder(), style);
             } else {
-                List<CitationMarkerNumericEntry> citations = OOListUtil.map(group.getCitationsInLocalOrder(), citation -> citation);
+                List<CitationMarkerNumericEntry> citations =
+                        OOListUtil.map(group.getCitationsInLocalOrder(), citation -> citation);
                 citMarker = style.formatNumericCitation(citations);
             }
             group.setCitationMarker(Optional.of(citMarker));
@@ -52,8 +51,10 @@ class JStyleNumericMarkers {
 
     // [impl->req~openoffice.narrative-citations~1]
     private static OOText formatInTextCitation(List<Citation> citations, JStyle style) {
-        StringJoiner text = new StringJoiner(style.getCitationSeparator(),
-                style.getCitationGroupMarkupBefore(), style.getCitationGroupMarkupAfter());
+        StringJoiner text = new StringJoiner(
+                style.getCitationSeparator(),
+                style.getCitationGroupMarkupBefore(),
+                style.getCitationGroupMarkupAfter());
         for (Citation citation : citations) {
             if (citation.isUnresolved()) {
                 text.add(StringEscapeUtils.escapeHtml4("Unresolved(" + citation.citationKey + ")"));

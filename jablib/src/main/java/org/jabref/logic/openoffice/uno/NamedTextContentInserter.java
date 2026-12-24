@@ -12,21 +12,21 @@ public class NamedTextContentInserter {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(NamedTextContentInserter.class);
 
-    private NamedTextContentInserter() {
-    }
+    private NamedTextContentInserter() {}
 
     /// Insert a new instance of a service at the provided cursor position.
     ///
-    /// Passed to this.asXMultiServiceFactory().createInstance(service) The result is expected to support the XNamed and XTextContent interfaces.
+    /// Passed to this.asXMultiServiceFactory().createInstance(service) The result is expected to support the XNamed and
+    /// XTextContent interfaces.
     ///
-    /// @param service For example "com.sun.star.text.ReferenceMark", "com.sun.star.text.Bookmark" or "com.sun.star.text.TextSection".
+    /// @param service For example "com.sun.star.text.ReferenceMark", "com.sun.star.text.Bookmark" or
+    /// "com.sun.star.text.TextSection".
     /// @return The XNamed interface, in case we need to check the actual name.
     public static XNamed insertNamedTextContent(String service, NamedTextContentPlacement placement)
-            throws
-            WriterOperationException {
+            throws WriterOperationException {
 
         XMultiServiceFactory msf = UnoInterfaces.query(XMultiServiceFactory.class, placement.doc())
-                                                .orElseThrow(() -> new WriterOperationException("Document does not supply a service factory"));
+                .orElseThrow(() -> new WriterOperationException("Document does not supply a service factory"));
 
         Object xObject;
         try {
@@ -37,12 +37,12 @@ public class NamedTextContentInserter {
         }
 
         XNamed xNamed = UnoInterfaces.query(XNamed.class, xObject)
-                                     .orElseThrow(() -> new WriterOperationException("Service is not an XNamed: " + service));
+                .orElseThrow(() -> new WriterOperationException("Service is not an XNamed: " + service));
         xNamed.setName(placement.name());
 
         // get XTextContent interface
         XTextContent xTextContent = UnoInterfaces.query(XTextContent.class, xObject)
-                                                 .orElseThrow(() -> new WriterOperationException("Service is not an XTextContent: " + service));
+                .orElseThrow(() -> new WriterOperationException("Service is not an XTextContent: " + service));
         placement.range().getText().insertTextContent(placement.range(), xTextContent, placement.absorb());
         return xNamed;
     }

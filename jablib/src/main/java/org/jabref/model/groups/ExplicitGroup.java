@@ -4,9 +4,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
-
 import org.jabref.model.entry.field.StandardField;
-
 import org.jspecify.annotations.Nullable;
 
 /// This group contains entries, which were manually assigned to it.

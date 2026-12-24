@@ -4,7 +4,6 @@ import org.jabref.gui.DialogService;
 import org.jabref.gui.actions.SimpleCommand;
 import org.jabref.gui.desktop.os.NativeDesktop;
 import org.jabref.gui.preferences.GuiPreferences;
-
 import org.jspecify.annotations.NullMarked;
 
 @NullMarked
@@ -23,7 +22,6 @@ public class CiteDriveImportAction extends SimpleCommand {
     @Override
     public void execute() {
         nativeDesktop.openBrowserShowPopup(
-                preferences.getCiteDrivePreferences().getExportPage().toASCIIString(),
-                dialogService);
+                preferences.getCiteDrivePreferences().getExportPage().toASCIIString(), dialogService);
     }
 }

@@ -3,7 +3,6 @@ package org.jabref.model.openoffice.style;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
-
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.openoffice.ootext.OOText;
 import org.jabref.model.openoffice.util.OOListUtil;
@@ -50,10 +49,11 @@ public class CitationGroup {
      */
     private Optional<OOText> citationMarker;
 
-    public CitationGroup(CitationGroupId groupId,
-                         CitationType citationType,
-                         List<Citation> citationsInStorageOrder,
-                         Optional<String> referenceMarkNameForLinking) {
+    public CitationGroup(
+            CitationGroupId groupId,
+            CitationType citationType,
+            List<Citation> citationsInStorageOrder,
+            Optional<String> referenceMarkNameForLinking) {
 
         this.groupId = groupId;
         this.citationType = citationType;
@@ -74,8 +74,7 @@ public class CitationGroup {
 
     /// Sort citations for presentation within a CitationGroup.
     void imposeLocalOrder(Comparator<BibEntry> entryComparator) {
-        this.localOrder = OOListUtil.order(citationsInStorageOrder,
-                new CompareCitation(entryComparator, true));
+        this.localOrder = OOListUtil.order(citationsInStorageOrder, new CompareCitation(entryComparator, true));
     }
 
     public List<Integer> getLocalOrder() {

@@ -5,7 +5,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-
 import javafx.collections.ListChangeListener;
 import javafx.event.EventHandler;
 import javafx.scene.Node;
@@ -18,7 +17,6 @@ import javafx.scene.control.skin.TextInputControlSkin.Direction;
 import javafx.scene.control.skin.TextInputControlSkin.TextUnit;
 import javafx.scene.input.KeyEvent;
 import javafx.stage.Window;
-
 import org.jabref.logic.util.strings.StringManipulator;
 import org.jabref.model.util.ResultingStringState;
 
@@ -26,7 +24,8 @@ public class TextInputKeyBindings {
 
     private static final Pattern GRAPHEME = Pattern.compile("\\X");
 
-    public static ListChangeListener<Window> registerSecondaryWindows(Window mainWindow, KeyBindingRepository keyBindingRepository) {
+    public static ListChangeListener<Window> registerSecondaryWindows(
+            Window mainWindow, KeyBindingRepository keyBindingRepository) {
         EventHandler<KeyEvent> handler = event -> {
             if (event.getTarget() instanceof Node node && node.getScene() != null) {
                 call(node.getScene(), event, keyBindingRepository);
@@ -54,20 +53,19 @@ public class TextInputKeyBindings {
     public static void call(Scene scene, KeyEvent event, KeyBindingRepository keyBindingRepository) {
         if (scene.focusOwnerProperty().get() instanceof TextInputControl focusedTextField) {
             keyBindingRepository.mapToKeyBinding(event).ifPresent(binding -> {
-                if (!focusedTextField.isEditable() && switch (binding) {
-                    case EDITOR_DELETE,
-                         EDITOR_INSERT_LINE_AFTER,
-                         EDITOR_TRANSPOSE_CHARACTERS,
-                         EDITOR_CAPITALIZE,
-                         EDITOR_LOWERCASE,
-                         EDITOR_UPPERCASE,
-                         EDITOR_KILL_LINE,
-                         EDITOR_KILL_WORD,
-                         EDITOR_KILL_WORD_BACKWARD ->
-                            true;
-                    default ->
-                            false;
-                }) {
+                if (!focusedTextField.isEditable()
+                        && switch (binding) {
+                            case EDITOR_DELETE,
+                                    EDITOR_INSERT_LINE_AFTER,
+                                    EDITOR_TRANSPOSE_CHARACTERS,
+                                    EDITOR_CAPITALIZE,
+                                    EDITOR_LOWERCASE,
+                                    EDITOR_UPPERCASE,
+                                    EDITOR_KILL_LINE,
+                                    EDITOR_KILL_WORD,
+                                    EDITOR_KILL_WORD_BACKWARD -> true;
+                            default -> false;
+                        }) {
                     return;
                 }
                 switch (binding) {
@@ -137,7 +135,8 @@ public class TextInputKeyBindings {
                     }
                     case EDITOR_CAPITALIZE -> {
                         int pos = focusedTextField.getCaretPosition();
-                        String text = focusedTextField.getText(0, focusedTextField.getText().length());
+                        String text = focusedTextField.getText(
+                                0, focusedTextField.getText().length());
                         ResultingStringState res = StringManipulator.capitalize(pos, text);
                         focusedTextField.setText(res.text);
                         focusedTextField.positionCaret(res.caretPosition);
@@ -145,7 +144,8 @@ public class TextInputKeyBindings {
                     }
                     case EDITOR_LOWERCASE -> {
                         int pos = focusedTextField.getCaretPosition();
-                        String text = focusedTextField.getText(0, focusedTextField.getText().length());
+                        String text = focusedTextField.getText(
+                                0, focusedTextField.getText().length());
                         ResultingStringState res = StringManipulator.lowercase(pos, text);
                         focusedTextField.setText(res.text);
                         focusedTextField.positionCaret(res.caretPosition);
@@ -153,7 +153,8 @@ public class TextInputKeyBindings {
                     }
                     case EDITOR_UPPERCASE -> {
                         int pos = focusedTextField.getCaretPosition();
-                        String text = focusedTextField.getText(0, focusedTextField.getText().length());
+                        String text = focusedTextField.getText(
+                                0, focusedTextField.getText().length());
                         ResultingStringState res = StringManipulator.uppercase(pos, text);
                         focusedTextField.setText(res.text);
                         focusedTextField.positionCaret(res.caretPosition);
@@ -173,7 +174,8 @@ public class TextInputKeyBindings {
                     }
                     case EDITOR_KILL_WORD -> {
                         int pos = focusedTextField.getCaretPosition();
-                        String text = focusedTextField.getText(0, focusedTextField.getText().length());
+                        String text = focusedTextField.getText(
+                                0, focusedTextField.getText().length());
                         ResultingStringState res = StringManipulator.killWord(pos, text);
                         focusedTextField.setText(res.text);
                         focusedTextField.positionCaret(res.caretPosition);
@@ -181,7 +183,8 @@ public class TextInputKeyBindings {
                     }
                     case EDITOR_KILL_WORD_BACKWARD -> {
                         int pos = focusedTextField.getCaretPosition();
-                        String text = focusedTextField.getText(0, focusedTextField.getText().length());
+                        String text = focusedTextField.getText(
+                                0, focusedTextField.getText().length());
                         ResultingStringState res = StringManipulator.backwardKillWord(pos, text);
                         focusedTextField.setText(res.text);
                         focusedTextField.positionCaret(res.caretPosition);
@@ -193,7 +196,8 @@ public class TextInputKeyBindings {
         }
     }
 
-    /// macOS Ctrl+L: scrolls a multi-line [TextArea] so that the caret line is vertically centered, without moving the caret.
+    /// macOS Ctrl+L: scrolls a multi-line [TextArea] so that the caret line is vertically centered, without moving the
+    /// caret.
     /// At the beginning and the end of the text, the scrolling stops at the text boundary.
     ///
     /// @return true if the text input is a text area whose scroll position was adjusted
@@ -208,8 +212,12 @@ public class TextInputKeyBindings {
         if (viewport == null) {
             return false;
         }
-        double scrollTopMax = Math.max(0, scrollPane.getContent().getLayoutBounds().getHeight() - scrollPane.getViewportBounds().getHeight());
-        double viewportCenter = textArea.sceneToLocal(viewport.localToScene(viewport.getBoundsInLocal())).getCenterY();
+        double scrollTopMax = Math.max(
+                0,
+                scrollPane.getContent().getLayoutBounds().getHeight()
+                        - scrollPane.getViewportBounds().getHeight());
+        double viewportCenter = textArea.sceneToLocal(viewport.localToScene(viewport.getBoundsInLocal()))
+                .getCenterY();
         // Caret bounds are relative to the text area, so they already reflect the current scroll position
         double scrollTop = textArea.getScrollTop() + skin.getCaretBounds().getCenterY() - viewportCenter;
         textArea.setScrollTop(Math.clamp(scrollTop, 0, scrollTopMax));
@@ -300,6 +308,7 @@ public class TextInputKeyBindings {
         }
 
         int nextLineEnd = text.indexOf('\n', lineEnd + 1);
-        control.positionCaret(Math.min(lineEnd + 1 + caret - lineStart, nextLineEnd == -1 ? text.length() : nextLineEnd));
+        control.positionCaret(
+                Math.min(lineEnd + 1 + caret - lineStart, nextLineEnd == -1 ? text.length() : nextLineEnd));
     }
 }

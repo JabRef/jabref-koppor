@@ -1,5 +1,26 @@
 package org.jabref.gui.openoffice;
 
+import static org.jabref.logic.l10n.Localization.lang;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.CALLS_REAL_METHODS;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockConstruction;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -8,7 +29,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
-
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.collections.FXCollections;
 import javafx.scene.control.Button;
@@ -16,7 +36,6 @@ import javafx.scene.control.ButtonType;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.RadioButton;
 import javafx.scene.layout.VBox;
-
 import org.jabref.gui.DialogService;
 import org.jabref.gui.LibraryTab;
 import org.jabref.gui.LibraryTabContainer;
@@ -39,7 +58,6 @@ import org.jabref.model.database.BibDatabaseContext;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.openoffice.style.CitationType;
 import org.jabref.model.openoffice.util.OOResult;
-
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -52,27 +70,6 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.MockedConstruction;
-
-import static org.jabref.logic.l10n.Localization.lang;
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyBoolean;
-import static org.mockito.ArgumentMatchers.anyList;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.CALLS_REAL_METHODS;
-import static org.mockito.Mockito.clearInvocations;
-import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockConstruction;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.when;
 
 @NullMarked
 class OpenOfficePanelTest {
@@ -89,23 +86,50 @@ class OpenOfficePanelTest {
                         new StyleCapabilities(EnumSet.allOf(CitationType.class), true, true, true),
                         new OpenOfficeActionAvailability(true, true, true, true, true, true, true, true)),
                 Arguments.of(
-                        new StyleCapabilities(Set.of(CitationType.AUTHORYEAR_PAR, CitationType.INVISIBLE_CIT), true, true, true),
+                        new StyleCapabilities(
+                                Set.of(CitationType.AUTHORYEAR_PAR, CitationType.INVISIBLE_CIT), true, true, true),
                         new OpenOfficeActionAvailability(true, true, true, false, true, true, true, true)),
                 Arguments.of(
-                        new StyleCapabilities(Set.of(CitationType.AUTHORYEAR_PAR, CitationType.AUTHORYEAR_INTEXT, CitationType.INVISIBLE_CIT,
-                                CitationType.AUTHOR_ONLY, CitationType.YEAR_ONLY), true, false, false),
+                        new StyleCapabilities(
+                                Set.of(
+                                        CitationType.AUTHORYEAR_PAR,
+                                        CitationType.AUTHORYEAR_INTEXT,
+                                        CitationType.INVISIBLE_CIT,
+                                        CitationType.AUTHOR_ONLY,
+                                        CitationType.YEAR_ONLY),
+                                true,
+                                false,
+                                false),
                         new OpenOfficeActionAvailability(true, true, true, true, true, true, false, false)),
                 Arguments.of(
-                        new StyleCapabilities(Set.of(CitationType.AUTHORYEAR_PAR, CitationType.AUTHORYEAR_INTEXT, CitationType.INVISIBLE_CIT), true, false, false),
+                        new StyleCapabilities(
+                                Set.of(
+                                        CitationType.AUTHORYEAR_PAR,
+                                        CitationType.AUTHORYEAR_INTEXT,
+                                        CitationType.INVISIBLE_CIT),
+                                true,
+                                false,
+                                false),
                         new OpenOfficeActionAvailability(true, true, true, false, true, true, false, false)),
                 Arguments.of(
-                        new StyleCapabilities(Set.of(CitationType.AUTHORYEAR_PAR, CitationType.AUTHORYEAR_INTEXT), true, false, false),
+                        new StyleCapabilities(
+                                Set.of(CitationType.AUTHORYEAR_PAR, CitationType.AUTHORYEAR_INTEXT),
+                                true,
+                                false,
+                                false),
                         new OpenOfficeActionAvailability(true, true, false, false, true, true, false, false)),
                 Arguments.of(
                         new StyleCapabilities(Set.of(CitationType.AUTHORYEAR_PAR), true, false, false),
                         new OpenOfficeActionAvailability(true, true, false, false, true, true, false, false)),
                 Arguments.of(
-                        new StyleCapabilities(Set.of(CitationType.AUTHORYEAR_PAR, CitationType.AUTHORYEAR_INTEXT, CitationType.INVISIBLE_CIT), false, false, false),
+                        new StyleCapabilities(
+                                Set.of(
+                                        CitationType.AUTHORYEAR_PAR,
+                                        CitationType.AUTHORYEAR_INTEXT,
+                                        CitationType.INVISIBLE_CIT),
+                                false,
+                                false,
+                                false),
                         new OpenOfficeActionAvailability(true, true, true, false, true, false, false, false)),
                 Arguments.of(
                         new StyleCapabilities(Set.of(), false, false, false),
@@ -113,11 +137,15 @@ class OpenOfficePanelTest {
     }
 
     @ParameterizedTest
-    @EnumSource(value = CitationType.class, names = {"AUTHOR_ONLY", "YEAR_ONLY"})
+    @EnumSource(
+            value = CitationType.class,
+            names = {"AUTHOR_ONLY", "YEAR_ONLY"})
     void eitherPartialCitationEnablesCiteSpecialWithoutPageInfo(CitationType citationType) {
-        StyleCapabilities capabilities = new StyleCapabilities(Set.of(CitationType.AUTHORYEAR_PAR, citationType), true, false, false);
+        StyleCapabilities capabilities =
+                new StyleCapabilities(Set.of(CitationType.AUTHORYEAR_PAR, citationType), true, false, false);
 
-        assertEquals(new OpenOfficeActionAvailability(true, true, false, true, true, true, false, false),
+        assertEquals(
+                new OpenOfficeActionAvailability(true, true, false, true, true, true, false, false),
                 OpenOfficeActionAvailability.forCapabilities(true, true, capabilities));
     }
 
@@ -125,7 +153,8 @@ class OpenOfficePanelTest {
     void disconnectedDocumentDisablesEveryDocumentAction() {
         StyleCapabilities capabilities = new StyleCapabilities(EnumSet.allOf(CitationType.class), true, true, true);
 
-        assertEquals(new OpenOfficeActionAvailability(false, false, false, false, false, false, false, false),
+        assertEquals(
+                new OpenOfficeActionAvailability(false, false, false, false, false, false, false, false),
                 OpenOfficeActionAvailability.forCapabilities(false, true, capabilities));
     }
 
@@ -133,7 +162,8 @@ class OpenOfficePanelTest {
     void missingLibraryDisablesCitingButPreservesSupportedGroupEditing() {
         StyleCapabilities capabilities = new StyleCapabilities(EnumSet.allOf(CitationType.class), true, true, true);
 
-        assertEquals(new OpenOfficeActionAvailability(false, false, false, false, false, false, true, true),
+        assertEquals(
+                new OpenOfficeActionAvailability(false, false, false, false, false, false, true, true),
                 OpenOfficeActionAvailability.forCapabilities(true, false, capabilities));
     }
 
@@ -163,7 +193,8 @@ class OpenOfficePanelTest {
             when(selectedStyle.getName()).thenReturn("Selected style");
             when(stateManager.getActiveDatabase()).thenReturn(Optional.of(new BibDatabaseContext(database)));
             when(stateManager.getSelectedEntries()).thenReturn(FXCollections.observableArrayList(entry));
-            when(citationController.capabilities(any())).thenReturn(new StyleCapabilities(EnumSet.allOf(CitationType.class), true, true, true));
+            when(citationController.capabilities(any()))
+                    .thenReturn(new StyleCapabilities(EnumSet.allOf(CitationType.class), true, true, true));
 
             for (Field field : OpenOfficePanel.class.getDeclaredFields()) {
                 if (field.getType() == Button.class) {
@@ -220,7 +251,8 @@ class OpenOfficePanelTest {
         }
 
         @Test
-        void importActionForwardsCitationsToTheCapturedLibraryWithoutFilteringByKey() throws ReflectiveOperationException {
+        void importActionForwardsCitationsToTheCapturedLibraryWithoutFilteringByKey()
+                throws ReflectiveOperationException {
             setField("currentStyle", mock(CitationStyle.class));
             when(preferences.getZoteroCompatibilityMode()).thenReturn(true);
             when(tabContainer.getCurrentLibraryTab()).thenReturn(targetTab);
@@ -252,7 +284,8 @@ class OpenOfficePanelTest {
 
         @ParameterizedTest
         @ValueSource(classes = {JStyle.class, BstStyle.class})
-        void importActionIsDisabledForNonCslStylesWithoutClearingTheSavedMode(Class<? extends OOStyle> styleClass) throws ReflectiveOperationException {
+        void importActionIsDisabledForNonCslStylesWithoutClearingTheSavedMode(Class<? extends OOStyle> styleClass)
+                throws ReflectiveOperationException {
             setField("currentStyle", mock(styleClass));
             when(preferences.getZoteroCompatibilityMode()).thenReturn(true);
             Button importCitations = button("importCitations");
@@ -281,7 +314,7 @@ class OpenOfficePanelTest {
         }
 
         @Test
-            // [utest->req~openoffice.preferences-shortcut~1]
+        // [utest->req~openoffice.preferences-shortcut~1]
         void settingsMenuOpensLibreOfficePreferencesWithoutAWriterConnection() throws ReflectiveOperationException {
             when(citationController.isDocumentConnectionMissing()).thenReturn(true);
             Button settings = button("settingsB");
@@ -291,10 +324,13 @@ class OpenOfficePanelTest {
             JavaFxExtension.invokeAndWait(() -> {
                 assertDoesNotThrow(() -> updateAvailability.invoke(panel));
                 assertFalse(settings.isDisabled());
-                try (MockedConstruction<PreferencesDialogView> views = mockConstruction(PreferencesDialogView.class, (_, context) ->
-                        assertEquals(List.of(OpenOfficeTab.class), context.arguments()))) {
+                try (MockedConstruction<PreferencesDialogView> views = mockConstruction(
+                        PreferencesDialogView.class,
+                        (_, context) -> assertEquals(List.of(OpenOfficeTab.class), context.arguments()))) {
                     MenuItem moreSettings = settings.getContextMenu().getItems().stream()
-                                                    .filter(item -> lang("More options...").equals(item.getText())).findFirst().orElseThrow();
+                            .filter(item -> lang("More options...").equals(item.getText()))
+                            .findFirst()
+                            .orElseThrow();
                     assertFalse(moreSettings.isDisable());
 
                     moreSettings.fire();
@@ -307,11 +343,12 @@ class OpenOfficePanelTest {
         }
 
         @Test
-        void stylePreparationRefreshesTheSelectedJstyleWithoutReplacingIt() throws ReflectiveOperationException, IOException {
+        void stylePreparationRefreshesTheSelectedJstyleWithoutReplacingIt()
+                throws ReflectiveOperationException, IOException {
             when(preferences.getCurrentStyle()).thenReturn(selectedStyle);
 
-            JavaFxExtension.invokeAndWait(() -> assertEquals(Boolean.TRUE,
-                    assertDoesNotThrow(() -> invoke("getOrUpdateTheStyle", "Prepare style"))));
+            JavaFxExtension.invokeAndWait(() -> assertEquals(
+                    Boolean.TRUE, assertDoesNotThrow(() -> invoke("getOrUpdateTheStyle", "Prepare style"))));
 
             assertSame(selectedStyle, field("currentStyle"));
             verify(selectedStyle).ensureUpToDate();
@@ -322,12 +359,13 @@ class OpenOfficePanelTest {
 
         @ParameterizedTest
         @ValueSource(classes = {CitationStyle.class, BstStyle.class})
-        void stylePreparationKeepsCslAndBstStylesWithoutJstyleReloading(Class<? extends OOStyle> styleClass) throws ReflectiveOperationException, IOException {
+        void stylePreparationKeepsCslAndBstStylesWithoutJstyleReloading(Class<? extends OOStyle> styleClass)
+                throws ReflectiveOperationException, IOException {
             OOStyle selected = mock(styleClass);
             when(preferences.getCurrentStyle()).thenReturn(selected);
 
-            JavaFxExtension.invokeAndWait(() -> assertEquals(Boolean.TRUE,
-                    assertDoesNotThrow(() -> invoke("getOrUpdateTheStyle", "Prepare style"))));
+            JavaFxExtension.invokeAndWait(() -> assertEquals(
+                    Boolean.TRUE, assertDoesNotThrow(() -> invoke("getOrUpdateTheStyle", "Prepare style"))));
 
             assertSame(selected, field("currentStyle"));
             verify(previousStyle, never()).ensureUpToDate();
@@ -338,11 +376,12 @@ class OpenOfficePanelTest {
 
         @ParameterizedTest
         @ValueSource(strings = {"missing", "reload-failed"})
-        void stylePreparationReturnsFalseAndKeepsTheCurrentStyleOnFailure(String failure) throws ReflectiveOperationException, IOException {
+        void stylePreparationReturnsFalseAndKeepsTheCurrentStyleOnFailure(String failure)
+                throws ReflectiveOperationException, IOException {
             prepareScenario(failure);
 
-            JavaFxExtension.invokeAndWait(() -> assertEquals(Boolean.FALSE,
-                    assertDoesNotThrow(() -> invoke("getOrUpdateTheStyle", "Prepare style"))));
+            JavaFxExtension.invokeAndWait(() -> assertEquals(
+                    Boolean.FALSE, assertDoesNotThrow(() -> invoke("getOrUpdateTheStyle", "Prepare style"))));
 
             assertEquals(previousStyle, field("currentStyle"));
             verify(dialogs).showErrorDialogAndWait(anyString(), anyString());
@@ -350,7 +389,8 @@ class OpenOfficePanelTest {
 
         @ParameterizedTest
         @ValueSource(booleans = {false, true})
-        void styleSelectionNotifiesOnlyAfterSuccessfulPreparation(boolean succeeds) throws ReflectiveOperationException, IOException {
+        void styleSelectionNotifiesOnlyAfterSuccessfulPreparation(boolean succeeds)
+                throws ReflectiveOperationException, IOException {
             prepareScenario(succeeds ? "ready" : "reload-failed");
             when(dialogs.<OOStyle>showCustomDialogAndWait(any())).thenReturn(Optional.of(selectedStyle));
             Button selectStyle = button("setStyleFile");
@@ -368,15 +408,18 @@ class OpenOfficePanelTest {
                 assertEquals(selectedStyle, field("currentStyle"));
             } else {
                 verify(dialogs, never()).notify(anyString());
-                verify(dialogs).showErrorDialogAndWait(lang("Problem modifying citation"),
-                        lang("Unable to reload style file '%0'. %1", "selected.jstyle", "unavailable"));
+                verify(dialogs)
+                        .showErrorDialogAndWait(
+                                lang("Problem modifying citation"),
+                                lang("Unable to reload style file '%0'. %1", "selected.jstyle", "unavailable"));
                 assertEquals(previousStyle, field("currentStyle"));
             }
         }
 
         @ParameterizedTest
         @ValueSource(strings = {"ready", "missing", "reload-failed"})
-        void refreshRunsOnlyAfterSuccessfulStylePreparation(String scenario) throws ReflectiveOperationException, IOException {
+        void refreshRunsOnlyAfterSuccessfulStylePreparation(String scenario)
+                throws ReflectiveOperationException, IOException {
             prepareScenario(scenario);
             Button refresh = button("updateBibliography");
 
@@ -394,14 +437,17 @@ class OpenOfficePanelTest {
 
         @ParameterizedTest
         @ValueSource(strings = {"ready", "missing", "reload-failed"})
-        void citationRunsOnlyAfterSuccessfulStylePreparation(String scenario) throws ReflectiveOperationException, IOException {
+        void citationRunsOnlyAfterSuccessfulStylePreparation(String scenario)
+                throws ReflectiveOperationException, IOException {
             prepareScenario(scenario);
             Button cite = button("cite");
 
             JavaFxExtension.invokeAndWait(cite::fire);
 
             if ("ready".equals(scenario)) {
-                verify(citationController).insertCitation(List.of(entry), List.of(database), selectedStyle, CitationType.AUTHORYEAR_PAR, "");
+                verify(citationController)
+                        .insertCitation(
+                                List.of(entry), List.of(database), selectedStyle, CitationType.AUTHORYEAR_PAR, "");
                 assertEquals(selectedStyle, field("currentStyle"));
             } else {
                 verify(citationController, never()).insertCitation(anyList(), anyList(), any(), any(), anyString());
@@ -411,25 +457,39 @@ class OpenOfficePanelTest {
         }
 
         @ParameterizedTest
-        @EnumSource(value = CitationType.class, names = {"AUTHOR_ONLY", "YEAR_ONLY"})
-        void citeSpecialUsesCurrentCapabilitiesAndInsertsSelectedPartialType(CitationType citationType) throws ReflectiveOperationException, IOException {
+        @EnumSource(
+                value = CitationType.class,
+                names = {"AUTHOR_ONLY", "YEAR_ONLY"})
+        void citeSpecialUsesCurrentCapabilitiesAndInsertsSelectedPartialType(CitationType citationType)
+                throws ReflectiveOperationException, IOException {
             prepareScenario("ready");
             StyleCapabilities capabilities = new StyleCapabilities(
-                    Set.of(CitationType.AUTHORYEAR_PAR, CitationType.AUTHORYEAR_INTEXT, CitationType.INVISIBLE_CIT,
-                            CitationType.AUTHOR_ONLY, CitationType.YEAR_ONLY), true, false, false);
+                    Set.of(
+                            CitationType.AUTHORYEAR_PAR,
+                            CitationType.AUTHORYEAR_INTEXT,
+                            CitationType.INVISIBLE_CIT,
+                            CitationType.AUTHOR_ONLY,
+                            CitationType.YEAR_ONLY),
+                    true,
+                    false,
+                    false);
             when(citationController.capabilities(selectedStyle)).thenReturn(capabilities);
             when(preferences.getCiteSpecialCitationType()).thenReturn(CitationType.AUTHORYEAR_NOPAR);
-            when(dialogs.showCustomDialogAndWait(any(CiteSpecialDialogView.class))).thenAnswer(invocation -> {
-                CiteSpecialDialogView dialog = invocation.getArgument(0);
-                RadioButton inPar = JavaFxExtension.lookup(dialog.getDialogPane(), "#inPar", RadioButton.class);
-                RadioButton noPar = JavaFxExtension.lookup(dialog.getDialogPane(), "#noPar", RadioButton.class);
-                assertTrue(inPar.isSelected());
-                assertTrue(noPar.isDisabled());
-                RadioButton option = JavaFxExtension.lookup(dialog.getDialogPane(), ".radio-button", RadioButton.class,
-                        button -> button.getUserData() == citationType);
-                option.fire();
-                return Optional.of(dialog.getResultConverter().call(ButtonType.OK));
-            });
+            when(dialogs.showCustomDialogAndWait(any(CiteSpecialDialogView.class)))
+                    .thenAnswer(invocation -> {
+                        CiteSpecialDialogView dialog = invocation.getArgument(0);
+                        RadioButton inPar = JavaFxExtension.lookup(dialog.getDialogPane(), "#inPar", RadioButton.class);
+                        RadioButton noPar = JavaFxExtension.lookup(dialog.getDialogPane(), "#noPar", RadioButton.class);
+                        assertTrue(inPar.isSelected());
+                        assertTrue(noPar.isDisabled());
+                        RadioButton option = JavaFxExtension.lookup(
+                                dialog.getDialogPane(),
+                                ".radio-button",
+                                RadioButton.class,
+                                button -> button.getUserData() == citationType);
+                        option.fire();
+                        return Optional.of(dialog.getResultConverter().call(ButtonType.OK));
+                    });
             Button selectDocument = button("selectDocument");
             Button citeSpecial = button("citeSpecial");
 
@@ -439,15 +499,17 @@ class OpenOfficePanelTest {
                 citeSpecial.fire();
             });
 
-            verify(citationController).insertCitation(List.of(entry), List.of(database), selectedStyle, citationType, "");
+            verify(citationController)
+                    .insertCitation(List.of(entry), List.of(database), selectedStyle, citationType, "");
             verify(preferences).setCiteSpecialCitationType(citationType);
         }
 
         @Test
         void citeSpecialAndEmptyButtonsRemainDisabledForNativeCapabilities() throws ReflectiveOperationException {
             when(preferences.getCurrentStyle()).thenReturn(selectedStyle);
-            when(citationController.capabilities(selectedStyle)).thenReturn(new StyleCapabilities(
-                    Set.of(CitationType.AUTHORYEAR_PAR, CitationType.AUTHORYEAR_INTEXT), true, false, false));
+            when(citationController.capabilities(selectedStyle))
+                    .thenReturn(new StyleCapabilities(
+                            Set.of(CitationType.AUTHORYEAR_PAR, CitationType.AUTHORYEAR_INTEXT), true, false, false));
             Button selectDocument = button("selectDocument");
             Button citeSpecial = button("citeSpecial");
             Button citeEmpty = button("citeEmpty");
@@ -466,7 +528,8 @@ class OpenOfficePanelTest {
 
         @ParameterizedTest
         @ValueSource(classes = {JStyle.class, BstStyle.class})
-        void inferenceButtonIsDisabledForNonCslStyles(Class<? extends OOStyle> styleClass) throws ReflectiveOperationException {
+        void inferenceButtonIsDisabledForNonCslStyles(Class<? extends OOStyle> styleClass)
+                throws ReflectiveOperationException {
             setField("currentStyle", mock(styleClass));
             Button infer = button("inferCslStyle");
 
@@ -508,7 +571,8 @@ class OpenOfficePanelTest {
                 infer.fire();
             });
 
-            assertEquals(lang("Infer CSL style from document"), infer.getTooltip().getText());
+            assertEquals(
+                    lang("Infer CSL style from document"), infer.getTooltip().getText());
             assertEquals(inferred, field("currentStyle"));
             verify(citationController).inferCslStyleFromDocument(resolver);
             verify(dialogs).notify(lang("Inferred CSL style: '%0'", "External CSL style"));
@@ -533,7 +597,8 @@ class OpenOfficePanelTest {
 
         @ParameterizedTest
         @ValueSource(classes = {CitationStyle.class, JStyle.class, BstStyle.class})
-        void documentSelectionKeepsTheLastSelectedStyleWithoutReadingDocumentStyle(Class<? extends OOStyle> styleClass) throws ReflectiveOperationException {
+        void documentSelectionKeepsTheLastSelectedStyleWithoutReadingDocumentStyle(Class<? extends OOStyle> styleClass)
+                throws ReflectiveOperationException {
             OOStyle selected = mock(styleClass);
             when(preferences.getCurrentStyle()).thenReturn(selected);
             Button selectDocument = button("selectDocument");
@@ -553,8 +618,16 @@ class OpenOfficePanelTest {
         void documentSelectionWithoutAStyleRemainsSafeAndAllowsSelectingOne() throws ReflectiveOperationException {
             Button selectDocument = button("selectDocument");
             Button selectStyle = button("setStyleFile");
-            List<Button> styleActions = List.of(button("cite"), button("citeInText"), button("citeEmpty"), button("citeSpecial"),
-                    button("updateBibliography"), button("merge"), button("unmerge"), button("manageCitations"), button("modifyBibliographyProperties"));
+            List<Button> styleActions = List.of(
+                    button("cite"),
+                    button("citeInText"),
+                    button("citeEmpty"),
+                    button("citeSpecial"),
+                    button("updateBibliography"),
+                    button("merge"),
+                    button("unmerge"),
+                    button("manageCitations"),
+                    button("modifyBibliographyProperties"));
             clearInvocations(citationController);
 
             JavaFxExtension.invokeAndWait(() -> {

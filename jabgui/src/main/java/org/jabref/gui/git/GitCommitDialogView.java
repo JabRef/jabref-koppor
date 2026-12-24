@@ -1,11 +1,13 @@
 package org.jabref.gui.git;
 
+import com.airhacks.afterburner.views.ViewLoader;
+import de.saxsys.mvvmfx.utils.validation.visualization.ControlsFxVisualizer;
+import jakarta.inject.Inject;
 import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.TextArea;
-
 import org.jabref.gui.DialogService;
 import org.jabref.gui.StateManager;
 import org.jabref.gui.preferences.GuiPreferences;
@@ -18,33 +20,47 @@ import org.jabref.logic.util.TaskExecutor;
 import org.jabref.model.entry.BibEntryTypesManager;
 import org.jabref.model.util.FileUpdateMonitor;
 
-import com.airhacks.afterburner.views.ViewLoader;
-import de.saxsys.mvvmfx.utils.validation.visualization.ControlsFxVisualizer;
-import jakarta.inject.Inject;
-
 public class GitCommitDialogView extends BaseDialog<Void> {
 
-    @FXML private TextArea commitMessage;
-    @FXML private ButtonType commitButton;
-    @FXML private ButtonType commitAndPushButton;
-    @FXML private ButtonType showDiffButtonType;
+    @FXML
+    private TextArea commitMessage;
+
+    @FXML
+    private ButtonType commitButton;
+
+    @FXML
+    private ButtonType commitAndPushButton;
+
+    @FXML
+    private ButtonType showDiffButtonType;
 
     private GitCommitDialogViewModel viewModel;
 
-    @Inject private StateManager stateManager;
-    @Inject private DialogService dialogService;
-    @Inject private TaskExecutor taskExecutor;
-    @Inject private GitHandlerRegistry gitHandlerRegistry;
-    @Inject private GuiPreferences preferences;
-    @Inject private BibEntryTypesManager entryTypesManager;
-    @Inject private FileUpdateMonitor fileUpdateMonitor;
+    @Inject
+    private StateManager stateManager;
+
+    @Inject
+    private DialogService dialogService;
+
+    @Inject
+    private TaskExecutor taskExecutor;
+
+    @Inject
+    private GitHandlerRegistry gitHandlerRegistry;
+
+    @Inject
+    private GuiPreferences preferences;
+
+    @Inject
+    private BibEntryTypesManager entryTypesManager;
+
+    @Inject
+    private FileUpdateMonitor fileUpdateMonitor;
 
     private final ControlsFxVisualizer visualizer = new ControlsFxVisualizer();
 
     public GitCommitDialogView() {
-        ViewLoader.view(this)
-                  .load()
-                  .setAsDialogPane(this);
+        ViewLoader.view(this).load().setAsDialogPane(this);
         ControlHelper.setAction(showDiffButtonType, getDialogPane(), _ -> showDiff());
     }
 
@@ -85,21 +101,25 @@ public class GitCommitDialogView extends BaseDialog<Void> {
     // [impl->req~git.commit.preview-current-library~1]
     @FXML
     private void showDiff() {
-        var task = viewModel.diffTask()
-                            .onSuccess(this::openDiffDialog)
-                            .onFailure(ex -> dialogService.showErrorDialogAndWait(
-                                    Localization.lang("Git diff failed"),
-                                    ex.getMessage(),
-                                    ex
-                            ));
-        ControlHelper.executeWithProgress((Button) getDialogPane().lookupButton(showDiffButtonType), Localization.lang("Calculating differences..."), task, taskExecutor);
+        var task = viewModel
+                .diffTask()
+                .onSuccess(this::openDiffDialog)
+                .onFailure(ex -> dialogService.showErrorDialogAndWait(
+                        Localization.lang("Git diff failed"), ex.getMessage(), ex));
+        ControlHelper.executeWithProgress(
+                (Button) getDialogPane().lookupButton(showDiffButtonType),
+                Localization.lang("Calculating differences..."),
+                task,
+                taskExecutor);
     }
 
     private void openDiffDialog(GitCommitDialogViewModel.DiffPreview preview) {
         if (!isShowing()) {
             return;
         }
-        dialogService.showCustomDialogAndWait(
-                new GitDiffDialogView(preview.changes(), preview.databases().headDatabase(), preview.databases().workingTreeDatabase()));
+        dialogService.showCustomDialogAndWait(new GitDiffDialogView(
+                preview.changes(),
+                preview.databases().headDatabase(),
+                preview.databases().workingTreeDatabase()));
     }
 }

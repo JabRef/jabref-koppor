@@ -9,18 +9,16 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.SequencedCollection;
-
-import org.jabref.logic.bibtex.comparator.BibEntryCompare;
-import org.jabref.model.entry.BibEntry;
-import org.jabref.model.entry.LinkedFile;
-import org.jabref.model.schema.DublinCoreSchemaCustom;
-
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDDocumentCatalog;
 import org.apache.pdfbox.pdmodel.PDDocumentInformation;
 import org.apache.pdfbox.pdmodel.common.PDMetadata;
 import org.apache.xmpbox.XMPMetadata;
+import org.jabref.logic.bibtex.comparator.BibEntryCompare;
+import org.jabref.model.entry.BibEntry;
+import org.jabref.model.entry.LinkedFile;
+import org.jabref.model.schema.DublinCoreSchemaCustom;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -39,7 +37,9 @@ public class XmpUtilReader {
 
     public XmpUtilReader() {
         // See: https://pdfbox.apache.org/2.0/getting-started.html
-        System.setProperty("sun.java2d.cmm", "sun.java2d.cmm.kcms.KcmsServiceProvider"); // To get higher rendering speed on java 8 oder 9 for images
+        System.setProperty(
+                "sun.java2d.cmm",
+                "sun.java2d.cmm.kcms.KcmsServiceProvider"); // To get higher rendering speed on java 8 oder 9 for images
     }
 
     /// Will read the XMPMetadata from the given pdf file, closing the file afterwards.
@@ -73,7 +73,8 @@ public class XmpUtilReader {
         final SequencedCollection<BibEntry> result = new LinkedHashSet<>();
 
         PDDocumentInformation documentInformation = document.getDocumentInformation();
-        Optional<BibEntry> documentInformationEntry = new DocumentInformationExtractor(documentInformation).extractBibtexEntry();
+        Optional<BibEntry> documentInformationEntry =
+                new DocumentInformationExtractor(documentInformation).extractBibtexEntry();
 
         // Only support Dublin Core since JabRef 4.2
         for (String xmpDescription : getXmpDescriptions(document)) {
@@ -82,13 +83,17 @@ public class XmpUtilReader {
                     .flatMap(dcSchema -> {
                         // xmpbox drops the rdf:resource attributes, thus they are read from the raw XML
                         List<String> relationResources = RELATION_RESOURCE_READER.readRelationResources(xmpDescription);
-                        return new DublinCoreExtractor(dcSchema, xmpPreferences, new BibEntry(), relationResources).extractBibtexEntry();
+                        return new DublinCoreExtractor(dcSchema, xmpPreferences, new BibEntry(), relationResources)
+                                .extractBibtexEntry();
                     })
                     .ifPresent(dublinCoreEntry -> {
-                        // The document information is written from the first entry only, so it belongs to the first Dublin Core entry.
-                        // Restore before adding: modifying an entry already in the LinkedHashSet would change its hash code
+                        // The document information is written from the first entry only, so it belongs to the first
+                        // Dublin Core entry.
+                        // Restore before adding: modifying an entry already in the LinkedHashSet would change its hash
+                        // code
                         if (result.isEmpty()) {
-                            documentInformationEntry.ifPresent(entry -> restoreLatexFromDocumentInformation(dublinCoreEntry, entry));
+                            documentInformationEntry.ifPresent(
+                                    entry -> restoreLatexFromDocumentInformation(dublinCoreEntry, entry));
                         }
                         result.add(dublinCoreEntry);
                     });
@@ -102,18 +107,16 @@ public class XmpUtilReader {
             BibEntry first = result.getFirst();
             switch (BibEntryCompare.compareEntries(first, entry)) {
                 case SUBSET -> {
-                    // The document information has no explicit type unless it stores `bibtex/entrytype`; keep the Dublin Core type then
+                    // The document information has no explicit type unless it stores `bibtex/entrytype`; keep the
+                    // Dublin Core type then
                     if (entry.getType().equals(BibEntry.DEFAULT_TYPE)) {
                         entry.setType(first.getType());
                     }
                     result.removeFirst();
                     result.addFirst(entry);
                 }
-                case DIFFERENT ->
-                        result.addFirst(entry);
-                case DISJUNCT_OR_EQUAL_FIELDS,
-                     DISJUNCT ->
-                        first.mergeWith(entry);
+                case DIFFERENT -> result.addFirst(entry);
+                case DISJUNCT_OR_EQUAL_FIELDS, DISJUNCT -> first.mergeWith(entry);
                 // in all other cases (EQUAL, SUPERSET), the documentInformation is ignored
             }
         });
@@ -123,13 +126,17 @@ public class XmpUtilReader {
         return result.stream().toList();
     }
 
-    /// Dublin Core stores LaTeX fields as plain text, whereas the document information keeps the original LaTeX under `bibtex/` keys.
+    /// Dublin Core stores LaTeX fields as plain text, whereas the document information keeps the original LaTeX under
+    /// `bibtex/` keys.
     /// Restoring the original value lets both sources be recognized as the same entry and keeps the LaTeX on re-import.
-    private static void restoreLatexFromDocumentInformation(BibEntry dublinCoreEntry, BibEntry documentInformationEntry) {
-        documentInformationEntry.getFieldMap().forEach((field, originalValue) ->
-                dublinCoreEntry.getField(field)
-                               .filter(plainText -> plainText.equals(XmpUtilShared.toPlainText(originalValue)))
-                               .ifPresent(_ -> dublinCoreEntry.setField(field, originalValue)));
+    private static void restoreLatexFromDocumentInformation(
+            BibEntry dublinCoreEntry, BibEntry documentInformationEntry) {
+        documentInformationEntry
+                .getFieldMap()
+                .forEach((field, originalValue) -> dublinCoreEntry
+                        .getField(field)
+                        .filter(plainText -> plainText.equals(XmpUtilShared.toPlainText(originalValue)))
+                        .ifPresent(_ -> dublinCoreEntry.setField(field, originalValue)));
     }
 
     ///
@@ -143,12 +150,13 @@ public class XmpUtilReader {
     /// @return empty List if no metadata has been found, or cannot properly find start or end tag in metadata
     private List<XMPMetadata> getXmpMetadata(PDDocument document) {
         return getXmpDescriptions(document).stream()
-                                           .map(this::parseXmpDescription)
-                                           .flatMap(Optional::stream)
-                                           .toList();
+                .map(this::parseXmpDescription)
+                .flatMap(Optional::stream)
+                .toList();
     }
 
-    /// Splits the XMP metadata of the document into one XMP packet per `rdf:Description`, see [#getXmpMetadata(PDDocument)].
+    /// Splits the XMP metadata of the document into one XMP packet per `rdf:Description`, see
+    /// [#getXmpMetadata(PDDocument)].
     ///
     /// @return empty List if no metadata has been found, or cannot properly find start or end tag in metadata
     private List<String> getXmpDescriptions(PDDocument document) {
@@ -175,7 +183,9 @@ public class XmpUtilReader {
         int startDescriptionSection = xmp.indexOf(START_TAG);
         int endDescriptionSection = xmp.lastIndexOf(END_TAG) + END_TAG.length();
 
-        if ((startDescriptionSection < 0) || (startDescriptionSection > endDescriptionSection) || (endDescriptionSection == (END_TAG.length() - 1))) {
+        if ((startDescriptionSection < 0)
+                || (startDescriptionSection > endDescriptionSection)
+                || (endDescriptionSection == (END_TAG.length() - 1))) {
             LOGGER.debug("Cannot find start or end tag in metadata. Returning empty list.");
             return descriptions;
         }
@@ -183,7 +193,8 @@ public class XmpUtilReader {
         // XML header for the xmpDomParser
         String start = xmp.substring(0, startDescriptionSection);
         // descriptionArray - mid part of the textual metadata
-        String[] descriptionsArray = xmp.substring(startDescriptionSection, endDescriptionSection).split(END_TAG);
+        String[] descriptionsArray =
+                xmp.substring(startDescriptionSection, endDescriptionSection).split(END_TAG);
         // XML footer for the xmpDomParser
         String end = xmp.substring(endDescriptionSection);
 
@@ -198,7 +209,8 @@ public class XmpUtilReader {
         LOGGER.debug("Parsing RDF Description {}", xmpMetaString);
 
         try {
-            return Optional.of(XMP_UTIL_SHARED.parseXmpMetadata(new ByteArrayInputStream(xmpMetaString.getBytes(StandardCharsets.UTF_8))));
+            return Optional.of(XMP_UTIL_SHARED.parseXmpMetadata(
+                    new ByteArrayInputStream(xmpMetaString.getBytes(StandardCharsets.UTF_8))));
         } catch (IOException ex) {
             LOGGER.debug("Problem parsing XMP schema. Continuing with other schemas.", ex);
             return Optional.empty();

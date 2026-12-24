@@ -1,28 +1,5 @@
 package org.jabref.logic.citationstyle;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.concurrent.atomic.AtomicInteger;
-
-import javafx.collections.FXCollections;
-
-import org.jabref.logic.openoffice.OpenOfficePreferences;
-
-import org.jspecify.annotations.NullMarked;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Nested;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.parallel.Execution;
-import org.junit.jupiter.api.parallel.ExecutionMode;
-import org.junit.jupiter.api.parallel.Isolated;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
-import org.junit.jupiter.params.provider.ValueSource;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -37,13 +14,34 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
+import javafx.collections.FXCollections;
+import org.jabref.logic.openoffice.OpenOfficePreferences;
+import org.jspecify.annotations.NullMarked;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.Execution;
+import org.junit.jupiter.api.parallel.ExecutionMode;
+import org.junit.jupiter.api.parallel.Isolated;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
+
 @Execution(ExecutionMode.SAME_THREAD)
 @Isolated("CSLStyleLoader maintains a shared static style registry")
 public class CSLStyleLoaderTest {
 
     @BeforeAll
     static void setup() {
-        // Lifecycle of CSLStyleLoader is different; one needs to load the internal styles using a static method instead of creating an instance.
+        // Lifecycle of CSLStyleLoader is different; one needs to load the internal styles using a static method instead
+        // of creating an instance.
         CSLStyleLoader.loadInternalStyles();
     }
 
@@ -60,7 +58,7 @@ public class CSLStyleLoaderTest {
     }
 
     @Test
-        // [utest->req~ux.citation-styles.lazy-source-loading~1]
+    // [utest->req~ux.citation-styles.lazy-source-loading~1]
     void loadsCitationStyleSourceOnDemand() {
         AtomicInteger sourceLoadCount = new AtomicInteger();
         CitationStyle style = new CitationStyle(
@@ -135,8 +133,8 @@ public class CSLStyleLoaderTest {
         @BeforeEach
         void setup() {
             originalExternalStyles = CSLStyleLoader.getStyles().stream()
-                                                   .filter(style -> !style.isInternalStyle())
-                                                   .toList();
+                    .filter(style -> !style.isInternalStyle())
+                    .toList();
             when(openOfficePreferences.getExternalCslStyles()).thenReturn(FXCollections.observableArrayList());
             loader = new CSLStyleLoader(openOfficePreferences);
             verify(openOfficePreferences, never()).setExternalCslStyles(anyList());
@@ -153,15 +151,17 @@ public class CSLStyleLoaderTest {
 
         @Test
         void addExternalStyleAppendsAndPersistsEachAcceptedStyleOnce() {
-            CitationStyle firstStyle = createExternalStyle("first-external.csl", "First external CSL style", "First external CSL");
-            CitationStyle secondStyle = createExternalStyle("second-external.csl", "Second external CSL style", "Second external CSL");
+            CitationStyle firstStyle =
+                    createExternalStyle("first-external.csl", "First external CSL style", "First external CSL");
+            CitationStyle secondStyle =
+                    createExternalStyle("second-external.csl", "Second external CSL style", "Second external CSL");
 
             assertTrue(loader.addExternalStyle(firstStyle));
             assertTrue(loader.addExternalStyle(secondStyle));
 
             List<CitationStyle> externalStyles = CSLStyleLoader.getStyles().stream()
-                                                               .filter(style -> !style.isInternalStyle())
-                                                               .toList();
+                    .filter(style -> !style.isInternalStyle())
+                    .toList();
             assertEquals(List.of(firstStyle, secondStyle), externalStyles);
             verify(openOfficePreferences).setExternalCslStyles(List.of(firstStyle.getPath()));
             verify(openOfficePreferences).setExternalCslStyles(List.of(firstStyle.getPath(), secondStyle.getPath()));
@@ -173,9 +173,9 @@ public class CSLStyleLoaderTest {
         @ValueSource(booleans = {false, true})
         void addExternalStyleRejectsBundledTitleOrShortTitle(boolean matchingShortTitle) {
             CitationStyle bundledStyle = CSLStyleLoader.getInternalStyles().stream()
-                                                       .filter(style -> !style.getShortTitle().isBlank())
-                                                       .findFirst()
-                                                       .orElseThrow();
+                    .filter(style -> !style.getShortTitle().isBlank())
+                    .findFirst()
+                    .orElseThrow();
             CitationStyle duplicate = createExternalStyle(
                     "bundled-duplicate.csl",
                     matchingShortTitle ? "External CSL style with bundled short title" : bundledStyle.getTitle(),
@@ -186,11 +186,12 @@ public class CSLStyleLoaderTest {
 
         @ParameterizedTest
         @CsvSource({
-                "External CSL style, Different external CSL abbreviation",
-                "Different external CSL style, External CSL abbreviation"
+            "External CSL style, Different external CSL abbreviation",
+            "Different external CSL style, External CSL abbreviation"
         })
         void addExternalStyleRejectsExternalTitleOrShortTitle(String title, String shortTitle) {
-            CitationStyle existingStyle = createExternalStyle("existing-external.csl", "External CSL style", "External CSL abbreviation");
+            CitationStyle existingStyle =
+                    createExternalStyle("existing-external.csl", "External CSL style", "External CSL abbreviation");
             assertTrue(loader.addExternalStyle(existingStyle));
             clearInvocations(openOfficePreferences);
             CitationStyle duplicate = createExternalStyle("duplicate-external.csl", title, shortTitle);
@@ -202,7 +203,8 @@ public class CSLStyleLoaderTest {
         @ValueSource(strings = {"", " \t"})
         void addExternalStyleAcceptsDistinctTitlesWithBlankShortTitles(String shortTitle) {
             CitationStyle firstStyle = createExternalStyle("first-blank.csl", "First external CSL style", shortTitle);
-            CitationStyle secondStyle = createExternalStyle("second-blank.csl", "Second external CSL style", shortTitle);
+            CitationStyle secondStyle =
+                    createExternalStyle("second-blank.csl", "Second external CSL style", shortTitle);
 
             assertTrue(loader.addExternalStyle(firstStyle));
             assertTrue(loader.addExternalStyle(secondStyle));
@@ -232,7 +234,8 @@ public class CSLStyleLoaderTest {
 
         @Test
         void removeStyleDoesNotPersistAbsentExternalStyle() {
-            CitationStyle absentStyle = createExternalStyle("absent-external.csl", "Absent external CSL style", "Absent external CSL");
+            CitationStyle absentStyle =
+                    createExternalStyle("absent-external.csl", "Absent external CSL style", "Absent external CSL");
             List<CitationStyle> originalStyles = CSLStyleLoader.getStyles();
 
             assertFalse(loader.removeStyle(absentStyle));
@@ -253,8 +256,10 @@ public class CSLStyleLoaderTest {
 
         @Test
         void removeStylePersistsSuccessfulRemovalOnce() {
-            CitationStyle removedStyle = createExternalStyle("removed-external.csl", "Removed external CSL style", "Removed external CSL");
-            CitationStyle remainingStyle = createExternalStyle("remaining-external.csl", "Remaining external CSL style", "Remaining external CSL");
+            CitationStyle removedStyle =
+                    createExternalStyle("removed-external.csl", "Removed external CSL style", "Removed external CSL");
+            CitationStyle remainingStyle = createExternalStyle(
+                    "remaining-external.csl", "Remaining external CSL style", "Remaining external CSL");
             assertTrue(loader.addExternalStyle(removedStyle));
             assertTrue(loader.addExternalStyle(remainingStyle));
             clearInvocations(openOfficePreferences);
@@ -262,8 +267,8 @@ public class CSLStyleLoaderTest {
             assertTrue(loader.removeStyle(removedStyle));
 
             List<CitationStyle> externalStyles = CSLStyleLoader.getStyles().stream()
-                                                               .filter(style -> !style.isInternalStyle())
-                                                               .toList();
+                    .filter(style -> !style.isInternalStyle())
+                    .toList();
             assertEquals(List.of(remainingStyle), externalStyles);
             verify(openOfficePreferences).setExternalCslStyles(List.of(remainingStyle.getPath()));
             verifyNoMoreInteractions(openOfficePreferences);
@@ -272,7 +277,8 @@ public class CSLStyleLoaderTest {
         @Test
         void getStylesReturnsUnmodifiableSnapshot() {
             List<CitationStyle> styles = CSLStyleLoader.getStyles();
-            CitationStyle externalStyle = createExternalStyle("unmodifiable-external.csl", "External CSL style", "External CSL abbreviation");
+            CitationStyle externalStyle =
+                    createExternalStyle("unmodifiable-external.csl", "External CSL style", "External CSL abbreviation");
 
             assertThrows(UnsupportedOperationException.class, () -> styles.add(externalStyle));
         }
@@ -281,7 +287,8 @@ public class CSLStyleLoaderTest {
         void getStylesReturnsDetachedSnapshotsWithBundledStylesBeforeExternalStyles() {
             List<CitationStyle> beforeAddition = CSLStyleLoader.getStyles();
             List<CitationStyle> bundledStyles = CSLStyleLoader.getInternalStyles();
-            CitationStyle externalStyle = createExternalStyle("snapshot-external.csl", "External CSL style", "External CSL abbreviation");
+            CitationStyle externalStyle =
+                    createExternalStyle("snapshot-external.csl", "External CSL style", "External CSL abbreviation");
             assertTrue(loader.addExternalStyle(externalStyle));
             List<CitationStyle> afterAddition = CSLStyleLoader.getStyles();
             List<CitationStyle> expectedStyles = new ArrayList<>(bundledStyles);

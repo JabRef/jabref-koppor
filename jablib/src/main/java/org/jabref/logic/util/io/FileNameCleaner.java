@@ -15,8 +15,7 @@ public class FileNameCleaner {
     /// Matches separators at the start of the path (e.g. leading '/' or '\\').
     private static final Pattern LEADING_SEPARATORS = Pattern.compile("^[/\\\\]+");
 
-    private FileNameCleaner() {
-    }
+    private FileNameCleaner() {}
 
     /// Replaces illegal characters in given fileName by '_'
     ///

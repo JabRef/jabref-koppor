@@ -1,5 +1,6 @@
 package org.jabref.languageserver.util.definition;
 
+import com.google.gson.JsonArray;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -7,14 +8,6 @@ import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
-
-import org.jabref.languageserver.util.LspParserHandler;
-import org.jabref.languageserver.util.LspRangeUtil;
-import org.jabref.logic.importer.ParserResult;
-import org.jabref.model.entry.BibEntry;
-import org.jabref.model.entry.field.StandardField;
-
-import com.google.gson.JsonArray;
 import org.eclipse.lsp4j.DocumentLink;
 import org.eclipse.lsp4j.Hover;
 import org.eclipse.lsp4j.Location;
@@ -22,6 +15,11 @@ import org.eclipse.lsp4j.MarkupContent;
 import org.eclipse.lsp4j.MarkupKind;
 import org.eclipse.lsp4j.Position;
 import org.eclipse.lsp4j.Range;
+import org.jabref.languageserver.util.LspParserHandler;
+import org.jabref.languageserver.util.LspRangeUtil;
+import org.jabref.logic.importer.ParserResult;
+import org.jabref.model.entry.BibEntry;
+import org.jabref.model.entry.field.StandardField;
 
 public abstract class DefinitionProvider {
 
@@ -42,9 +40,10 @@ public abstract class DefinitionProvider {
             Map<String, List<BibEntry>> entriesMap = parserHandler.searchForEntryByCitationKey(citationKey.get());
             if (!entriesMap.isEmpty()) {
                 return entriesMap.entrySet().stream()
-                                 .flatMap(listEntry -> listEntry.getValue().stream()
-                                                                .map(entry -> createLocation(getRangeFromEntry(listEntry.getKey(), entry), listEntry.getKey())))
-                                 .toList();
+                        .flatMap(listEntry -> listEntry.getValue().stream()
+                                .map(entry -> createLocation(
+                                        getRangeFromEntry(listEntry.getKey(), entry), listEntry.getKey())))
+                        .toList();
             }
         }
         return List.of();
@@ -54,9 +53,9 @@ public abstract class DefinitionProvider {
     public Optional<Hover> provideHover(String content, Position position) {
         return getCitationKeyAtPosition(content, position).flatMap(citationKey -> {
             String entries = parserHandler.searchForEntryByCitationKey(citationKey).values().stream()
-                                          .flatMap(List::stream)
-                                          .map(entry -> formatForHover(citationKey, entry))
-                                          .collect(Collectors.joining("\n\n---\n\n"));
+                    .flatMap(List::stream)
+                    .map(entry -> formatForHover(citationKey, entry))
+                    .collect(Collectors.joining("\n\n---\n\n"));
             if (entries.isEmpty()) {
                 return Optional.empty();
             }
@@ -65,10 +64,16 @@ public abstract class DefinitionProvider {
     }
 
     private static String formatForHover(String citationKey, BibEntry entry) {
-        StringBuilder result = new StringBuilder("**").append(escapeMarkdown(citationKey)).append("**");
-        entry.getFieldOrAliasLatexFree(StandardField.AUTHOR).ifPresent(author -> result.append("\n\n").append(escapeMarkdown(author)));
-        entry.getFieldOrAliasLatexFree(StandardField.TITLE).ifPresent(title -> result.append("\n\n*").append(escapeMarkdown(title)).append('*'));
-        entry.getFieldOrAliasLatexFree(StandardField.YEAR).ifPresent(year -> result.append(" (").append(escapeMarkdown(year)).append(')'));
+        StringBuilder result =
+                new StringBuilder("**").append(escapeMarkdown(citationKey)).append("**");
+        entry.getFieldOrAliasLatexFree(StandardField.AUTHOR)
+                .ifPresent(author -> result.append("\n\n").append(escapeMarkdown(author)));
+        entry.getFieldOrAliasLatexFree(StandardField.TITLE)
+                .ifPresent(title ->
+                        result.append("\n\n*").append(escapeMarkdown(title)).append('*'));
+        entry.getFieldOrAliasLatexFree(StandardField.YEAR)
+                .ifPresent(
+                        year -> result.append(" (").append(escapeMarkdown(year)).append(')'));
         return result.toString();
     }
 
@@ -108,7 +113,9 @@ public abstract class DefinitionProvider {
     }
 
     Range getRangeFromEntry(String fileUri, BibEntry entry) {
-        ParserResult parserResult = parserHandler.getParserResultForUri(fileUri).get(); // always present if we have an entry from provideDefinition
+        ParserResult parserResult = parserHandler
+                .getParserResultForUri(fileUri)
+                .get(); // always present if we have an entry from provideDefinition
         return LspRangeUtil.convertToLspRange(parserResult.getArticleRanges().get(entry));
     }
 
@@ -169,6 +176,5 @@ public abstract class DefinitionProvider {
         return result;
     }
 
-    private record KeyBounds(String key, int start, int end) {
-    }
+    private record KeyBounds(String key, int start, int end) {}
 }

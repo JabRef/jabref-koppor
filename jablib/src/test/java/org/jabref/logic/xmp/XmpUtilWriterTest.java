@@ -1,5 +1,14 @@
 package org.jabref.logic.xmp;
 
+import static org.jabref.logic.xmp.DublinCoreExtractor.DC_COVERAGE;
+import static org.jabref.logic.xmp.DublinCoreExtractor.DC_RIGHTS;
+import static org.jabref.logic.xmp.DublinCoreExtractor.DC_SOURCE;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
 import java.io.IOException;
 import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
@@ -8,9 +17,11 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
-
 import javax.xml.transform.TransformerException;
-
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.xmpbox.schema.DublinCoreSchema;
 import org.jabref.model.database.BibDatabase;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.Date;
@@ -20,11 +31,6 @@ import org.jabref.model.entry.field.FieldFactory;
 import org.jabref.model.entry.field.StandardField;
 import org.jabref.model.entry.field.UnknownField;
 import org.jabref.model.entry.types.StandardEntryType;
-
-import org.apache.pdfbox.Loader;
-import org.apache.pdfbox.pdmodel.PDDocument;
-import org.apache.pdfbox.pdmodel.PDPage;
-import org.apache.xmpbox.schema.DublinCoreSchema;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -35,16 +41,8 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import static org.jabref.logic.xmp.DublinCoreExtractor.DC_COVERAGE;
-import static org.jabref.logic.xmp.DublinCoreExtractor.DC_RIGHTS;
-import static org.jabref.logic.xmp.DublinCoreExtractor.DC_SOURCE;
-import static org.junit.jupiter.api.Assertions.assertArrayEquals;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
-
-/// This tests the writing to a PDF. If the creation of the RDF content should be checked, please head to [org.jabref.logic.exporter.XmpExporterTest]
+/// This tests the writing to a PDF. If the creation of the RDF content should be checked, please head to
+/// [org.jabref.logic.exporter.XmpExporterTest]
 @Execution(ExecutionMode.SAME_THREAD)
 class XmpUtilWriterTest {
 
@@ -75,7 +73,10 @@ class XmpUtilWriterTest {
 
     private final BibEntry toral2006 = new BibEntry(StandardEntryType.InProceedings)
             .withField(StandardField.AUTHOR, "Antonio Toral and Rafael Munoz")
-            .withField(StandardField.TITLE, "A proposal to automatically build and maintain gazetteers for Named Entity Recognition by using Wikipedia")
+            .withField(
+                    StandardField.TITLE,
+                    "A proposal to automatically build and maintain gazetteers for Named Entity Recognition by using"
+                            + " Wikipedia")
             .withField(StandardField.BOOKTITLE, "Proceedings of EACL")
             .withField(StandardField.PAGES, "56--61")
             .withField(StandardField.EPRINTTYPE, "asdf")
@@ -166,23 +167,20 @@ class XmpUtilWriterTest {
     @Test
     void proctingBracesAreRemovedAtTitle(@TempDir Path tempDir) throws IOException, TransformerException {
         Path pdfFile = this.createDefaultFile("JabRef_writeBraces.pdf", tempDir);
-        BibEntry original = new BibEntry()
-                .withField(StandardField.TITLE, "Some {P}rotected {T}erm");
+        BibEntry original = new BibEntry().withField(StandardField.TITLE, "Some {P}rotected {T}erm");
         new XmpUtilWriter(xmpPreferences).writeXmp(pdfFile.toAbsolutePath(), List.of(original), null);
         List<BibEntry> entryList = new XmpUtilReader().readXmp(pdfFile.toAbsolutePath(), xmpPreferences);
 
         entryList.forEach(entry -> entry.clearField(StandardField.FILE));
 
-        BibEntry expected = new BibEntry()
-                .withField(StandardField.TITLE, "Some Protected Term");
+        BibEntry expected = new BibEntry().withField(StandardField.TITLE, "Some Protected Term");
         assertEquals(List.of(expected), entryList);
     }
 
     @Test
     void proctingBracesAreKeptAtPages(@TempDir Path tempDir) throws IOException, TransformerException {
         Path pdfFile = this.createDefaultFile("JabRef_writeBraces.pdf", tempDir);
-        BibEntry original = new BibEntry()
-                .withField(StandardField.PAGES, "{55}-{99}");
+        BibEntry original = new BibEntry().withField(StandardField.PAGES, "{55}-{99}");
         new XmpUtilWriter(xmpPreferences).writeXmp(pdfFile.toAbsolutePath(), List.of(original), null);
         List<BibEntry> entryList = new XmpUtilReader().readXmp(pdfFile.toAbsolutePath(), xmpPreferences);
 
@@ -194,8 +192,7 @@ class XmpUtilWriterTest {
     @Test
     void doubleDashAtPageNumberIsKept(@TempDir Path tempDir) throws IOException, TransformerException {
         Path pdfFile = this.createDefaultFile("JabRef_writeBraces.pdf", tempDir);
-        BibEntry original = new BibEntry()
-                .withField(StandardField.PAGES, "2--33");
+        BibEntry original = new BibEntry().withField(StandardField.PAGES, "2--33");
         new XmpUtilWriter(xmpPreferences).writeXmp(pdfFile.toAbsolutePath(), List.of(original), null);
         List<BibEntry> entryList = new XmpUtilReader().readXmp(pdfFile.toAbsolutePath(), xmpPreferences);
 
@@ -216,7 +213,7 @@ class XmpUtilWriterTest {
     }
 
     @Test
-        // [utest->req~logic.xmp.atomic-pdf-write~1]
+    // [utest->req~logic.xmp.atomic-pdf-write~1]
     void writeAndRemoveLeaveLoadablePdfAndNoTempFiles(@TempDir Path tempDir) throws IOException, TransformerException {
         Path pdfFile = this.createDefaultFile("JabRef_atomic.pdf", tempDir);
 
@@ -236,13 +233,19 @@ class XmpUtilWriterTest {
     }
 
     @Test
-        // [utest->req~logic.xmp.atomic-pdf-write~1]
-    void failedWriteLeavesOriginalUntouchedAndNoTempFiles(@TempDir Path tempDir) throws IOException, URISyntaxException {
+    // [utest->req~logic.xmp.atomic-pdf-write~1]
+    void failedWriteLeavesOriginalUntouchedAndNoTempFiles(@TempDir Path tempDir)
+            throws IOException, URISyntaxException {
         Path pdfFile = tempDir.resolve("encrypted.pdf");
-        Files.copy(Path.of(XmpUtilWriterTest.class.getResource("/pdfs/encrypted.pdf").toURI()), pdfFile);
+        Files.copy(
+                Path.of(XmpUtilWriterTest.class
+                        .getResource("/pdfs/encrypted.pdf")
+                        .toURI()),
+                pdfFile);
         byte[] originalBytes = Files.readAllBytes(pdfFile);
 
-        assertThrows(IOException.class,
+        assertThrows(
+                IOException.class,
                 () -> new XmpUtilWriter(xmpPreferences).writeXmp(pdfFile.toAbsolutePath(), List.of(olly2018), null));
 
         assertArrayEquals(originalBytes, Files.readAllBytes(pdfFile));
@@ -252,23 +255,37 @@ class XmpUtilWriterTest {
     }
 
     private static Stream<Arguments> latexTextFields() {
-        return Stream.of("title", "author", "editor", "abstract", "keywords", "publisher", "coverage", "rights", "source")
-                     .flatMap(field -> Stream.of(
-                             Arguments.of(FieldFactory.parseField(field), "M\\\"uller", "Müller"),
-                             Arguments.of(FieldFactory.parseField(field), "Research \\& Development", "Research & Development")));
+        return Stream.of(
+                        "title",
+                        "author",
+                        "editor",
+                        "abstract",
+                        "keywords",
+                        "publisher",
+                        "coverage",
+                        "rights",
+                        "source")
+                .flatMap(field -> Stream.of(
+                        Arguments.of(FieldFactory.parseField(field), "M\\\"uller", "Müller"),
+                        Arguments.of(
+                                FieldFactory.parseField(field), "Research \\& Development", "Research & Development")));
     }
 
     @ParameterizedTest
     @MethodSource("latexTextFields")
-    void exportsLatexAsPlainTextInDublinCore(Field field, String original, String plainText) throws IOException, TransformerException {
+    void exportsLatexAsPlainTextInDublinCore(Field field, String original, String plainText)
+            throws IOException, TransformerException {
         Path pdf = createDefaultFile("latex.pdf", tempDir);
         BibEntry entry = new BibEntry().withField(field, original);
         new XmpUtilWriter(xmpPreferences).writeXmp(pdf, entry, new BibDatabase());
 
         try (PDDocument document = Loader.loadPDF(pdf.toFile());
-             var stream = document.getDocumentCatalog().getMetadata().createInputStream()) {
-            DublinCoreSchema schema = new XmpUtilShared().parseXmpMetadata(stream).getDublinCoreSchema();
-            BibEntry exported = new DublinCoreExtractor(schema, xmpPreferences, new BibEntry()).extractBibtexEntry().orElseThrow();
+                var stream = document.getDocumentCatalog().getMetadata().createInputStream()) {
+            DublinCoreSchema schema =
+                    new XmpUtilShared().parseXmpMetadata(stream).getDublinCoreSchema();
+            BibEntry exported = new DublinCoreExtractor(schema, xmpPreferences, new BibEntry())
+                    .extractBibtexEntry()
+                    .orElseThrow();
 
             assertEquals(plainText, exported.getField(field).orElseThrow());
             assertEquals(original, entry.getField(field).orElseThrow());
@@ -276,16 +293,24 @@ class XmpUtilWriterTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"1\\textsuperscript{st}, 1st", "2\\textsuperscript{nd}, 2nd", "3\\textsuperscript{rd}, 3rd", "10\\textsuperscript{th}, 10th", "{10}\\textsuperscript{th}, 10th"})
+    @CsvSource({
+        "1\\textsuperscript{st}, 1st",
+        "2\\textsuperscript{nd}, 2nd",
+        "3\\textsuperscript{rd}, 3rd",
+        "10\\textsuperscript{th}, 10th",
+        "{10}\\textsuperscript{th}, 10th"
+    })
     void exportsOrdinalSuffixesAsPlainText(String original, String plainText) throws IOException, TransformerException {
         exportsLatexAsPlainTextInDublinCore(StandardField.TITLE, original, plainText);
     }
 
     @ParameterizedTest
     @CsvSource({"10\\textsuperscript{th}, 10th", "{10}\\textsuperscript{th}, 10th"})
-    void exportsOrdinalSuffixesAsPlainTextInDocumentInformation(String original, String plainText) throws IOException, TransformerException {
+    void exportsOrdinalSuffixesAsPlainTextInDocumentInformation(String original, String plainText)
+            throws IOException, TransformerException {
         Path pdf = createDefaultFile("ordinal.pdf", tempDir);
-        new XmpUtilWriter(xmpPreferences).writeXmp(pdf, new BibEntry().withField(StandardField.TITLE, original), new BibDatabase());
+        new XmpUtilWriter(xmpPreferences)
+                .writeXmp(pdf, new BibEntry().withField(StandardField.TITLE, original), new BibDatabase());
 
         try (PDDocument document = Loader.loadPDF(pdf.toFile())) {
             assertEquals(plainText, document.getDocumentInformation().getTitle());
@@ -294,8 +319,10 @@ class XmpUtilWriterTest {
 
     @Test
     void exportsIssueExampleAsPlainTextInStandardTitle() throws IOException, TransformerException {
-        exportsLatexAsPlainTextInDublinCore(StandardField.TITLE,
-                "Proceedings of the 10\\textsuperscript{th} Central European Workshop on Services and their Composition ({ZEUS} 2018)",
+        exportsLatexAsPlainTextInDublinCore(
+                StandardField.TITLE,
+                "Proceedings of the 10\\textsuperscript{th} Central European Workshop on Services and their"
+                        + " Composition ({ZEUS} 2018)",
                 "Proceedings of the 10th Central European Workshop on Services and their Composition (ZEUS 2018)");
     }
 
@@ -310,15 +337,20 @@ class XmpUtilWriterTest {
         new XmpUtilWriter(xmpPreferences).writeXmp(pdf, entry, new BibDatabase());
 
         try (PDDocument document = Loader.loadPDF(pdf.toFile())) {
-            assertEquals(List.of("The 10th CEUR Workshop", "Müller", "Research & Development", "CEUR, Müller"),
-                    List.of(document.getDocumentInformation().getTitle(), document.getDocumentInformation().getAuthor(),
-                            document.getDocumentInformation().getSubject(), document.getDocumentInformation().getKeywords()));
+            assertEquals(
+                    List.of("The 10th CEUR Workshop", "Müller", "Research & Development", "CEUR, Müller"),
+                    List.of(
+                            document.getDocumentInformation().getTitle(),
+                                    document.getDocumentInformation().getAuthor(),
+                            document.getDocumentInformation().getSubject(),
+                                    document.getDocumentInformation().getKeywords()));
         }
     }
 
     @Test
     void issueExampleKeepsLatexInBibtexFields() throws IOException, TransformerException {
-        String booktitle = "Proceedings of the 10\\textsuperscript{th} Central European Workshop on Services and their Composition ({ZEUS} 2018)";
+        String booktitle = "Proceedings of the 10\\textsuperscript{th} Central European Workshop on Services and their"
+                + " Composition ({ZEUS} 2018)";
         String series = "{CEUR} Workshop Proceedings";
         BibEntry entry = new BibEntry(StandardEntryType.InProceedings)
                 .withField(StandardField.BOOKTITLE, booktitle)
@@ -327,8 +359,9 @@ class XmpUtilWriterTest {
         new XmpUtilWriter(xmpPreferences).writeXmp(pdf, entry, new BibDatabase());
 
         try (PDDocument document = Loader.loadPDF(pdf.toFile());
-             var stream = document.getDocumentCatalog().getMetadata().createInputStream()) {
-            DublinCoreSchema schema = new XmpUtilShared().parseXmpMetadata(stream).getDublinCoreSchema();
+                var stream = document.getDocumentCatalog().getMetadata().createInputStream()) {
+            DublinCoreSchema schema =
+                    new XmpUtilShared().parseXmpMetadata(stream).getDublinCoreSchema();
             assertEquals(List.of("bibtex/booktitle/" + booktitle, "bibtex/series/" + series), schema.getRelations());
             assertEquals(booktitle, document.getDocumentInformation().getCustomMetadataValue("bibtex/booktitle"));
             assertEquals(series, document.getDocumentInformation().getCustomMetadataValue("bibtex/series"));
@@ -337,7 +370,8 @@ class XmpUtilWriterTest {
 
     @ParameterizedTest
     @MethodSource("latexTextFields")
-    void reimportOfLatexFieldReturnsSingleEntry(Field field, String original, String plainText) throws IOException, TransformerException {
+    void reimportOfLatexFieldReturnsSingleEntry(Field field, String original, String plainText)
+            throws IOException, TransformerException {
         Path pdf = createDefaultFile("reimport.pdf", tempDir);
         new XmpUtilWriter(xmpPreferences).writeXmp(pdf, new BibEntry().withField(field, original), new BibDatabase());
 
@@ -353,7 +387,9 @@ class XmpUtilWriterTest {
 
         List<BibEntry> reimported = new XmpUtilReader().readXmp(pdf, xmpPreferences);
 
-        assertEquals(List.of(Optional.of(original)), reimported.stream().map(entry -> entry.getField(field)).toList());
+        assertEquals(
+                List.of(Optional.of(original)),
+                reimported.stream().map(entry -> entry.getField(field)).toList());
     }
 
     @Test
@@ -365,8 +401,11 @@ class XmpUtilWriterTest {
 
         List<BibEntry> reimported = new XmpUtilReader().readXmp(pdf, xmpPreferences);
 
-        assertEquals(List.of(Optional.of("M{\\\"u}ller"), Optional.of("Müller")),
-                reimported.stream().map(entry -> entry.getField(StandardField.EDITOR)).toList());
+        assertEquals(
+                List.of(Optional.of("M{\\\"u}ller"), Optional.of("Müller")),
+                reimported.stream()
+                        .map(entry -> entry.getField(StandardField.EDITOR))
+                        .toList());
     }
 
     private static Stream<Field> latexFieldsStoredAsBibtexInDocumentInformation() {
@@ -383,11 +422,16 @@ class XmpUtilWriterTest {
     void reimportRestoresOriginalLatexInDoi() throws IOException, TransformerException {
         String original = "10.1000/abc\\_def";
         Path pdf = createDefaultFile("doi.pdf", tempDir);
-        new XmpUtilWriter(xmpPreferences).writeXmp(pdf, new BibEntry().withField(StandardField.DOI, original), new BibDatabase());
+        new XmpUtilWriter(xmpPreferences)
+                .writeXmp(pdf, new BibEntry().withField(StandardField.DOI, original), new BibDatabase());
 
         List<BibEntry> reimported = new XmpUtilReader().readXmp(pdf, xmpPreferences);
 
-        assertEquals(List.of(Optional.of(original)), reimported.stream().map(entry -> entry.getField(StandardField.DOI)).toList());
+        assertEquals(
+                List.of(Optional.of(original)),
+                reimported.stream()
+                        .map(entry -> entry.getField(StandardField.DOI))
+                        .toList());
     }
 
     // [utest->req~export.xmp-url-as-rdf-resource~1]
@@ -404,7 +448,8 @@ class XmpUtilWriterTest {
         try (PDDocument document = Loader.loadPDF(pdfFile.toFile())) {
             xmp = new String(document.getDocumentCatalog().getMetadata().toByteArray(), StandardCharsets.UTF_8);
         }
-        assertEquals(List.of("https://adr.github.io/madr/"), new XmpRelationResourceReader().readRelationResources(xmp));
+        assertEquals(
+                List.of("https://adr.github.io/madr/"), new XmpRelationResourceReader().readRelationResources(xmp));
 
         List<BibEntry> entriesRead = new XmpUtilReader().readXmp(pdfFile, xmpPreferences);
         entriesRead.forEach(entryRead -> entryRead.clearField(StandardField.FILE));

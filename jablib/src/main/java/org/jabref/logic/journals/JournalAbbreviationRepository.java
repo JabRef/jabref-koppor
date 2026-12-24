@@ -14,14 +14,12 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-
+import org.h2.mvstore.MVMap;
+import org.h2.mvstore.MVStore;
 import org.jabref.logic.journals.ltwa.LtwaRepository;
 import org.jabref.logic.util.BackgroundTask;
 import org.jabref.logic.util.TaskExecutor;
 import org.jabref.logic.util.strings.StringSimilarity;
-
-import org.h2.mvstore.MVMap;
-import org.h2.mvstore.MVStore;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.NullMarked;
 import org.slf4j.Logger;
@@ -67,16 +65,15 @@ public class JournalAbbreviationRepository {
     public JournalAbbreviationRepository(Path journalList, LtwaRepository ltwaRepository) {
         this(ltwaRepository);
         MVMap<String, Abbreviation> mvFullToAbbreviationObject;
-        try (MVStore store = new MVStore.Builder().readOnly().fileName(journalList.toAbsolutePath().toString()).open()) {
+        try (MVStore store = new MVStore.Builder()
+                .readOnly()
+                .fileName(journalList.toAbsolutePath().toString())
+                .open()) {
             mvFullToAbbreviationObject = store.openMap("FullToAbbreviation");
             mvFullToAbbreviationObject.forEach((name, abbreviation) -> {
                 String abbreviationString = abbreviation.getAbbreviation();
                 String shortestUniqueAbbreviation = abbreviation.getShortestUniqueAbbreviation();
-                Abbreviation newAbbreviation = new Abbreviation(
-                        name,
-                        abbreviationString,
-                        shortestUniqueAbbreviation
-                );
+                Abbreviation newAbbreviation = new Abbreviation(name, abbreviationString, shortestUniqueAbbreviation);
                 data.fullToAbbreviationObject.put(name, newAbbreviation);
                 data.abbreviationToAbbreviationObject.put(abbreviationString, newAbbreviation);
                 data.dotlessToAbbreviationObject.put(newAbbreviation.getDotlessAbbreviation(), newAbbreviation);
@@ -88,11 +85,7 @@ public class JournalAbbreviationRepository {
     /// Initializes the repository with demonstration data. Used if no abbreviation file is found.
     public JournalAbbreviationRepository() {
         this(new LtwaRepository());
-        Abbreviation newAbbreviation = new Abbreviation(
-                "Demonstration",
-                "Demo",
-                "Dem"
-        );
+        Abbreviation newAbbreviation = new Abbreviation("Demonstration", "Demo", "Dem");
         data.fullToAbbreviationObject.put("Demonstration", newAbbreviation);
         data.abbreviationToAbbreviationObject.put("Demo", newAbbreviation);
         data.dotlessToAbbreviationObject.put("Demo", newAbbreviation);
@@ -105,12 +98,13 @@ public class JournalAbbreviationRepository {
         long generation = loadGeneration.incrementAndGet();
         pendingReload.ifPresent(BackgroundTask::cancel);
         AbbreviationPreferences snapshot = new AbbreviationPreferences(
-                List.copyOf(preferences.getExternalJournalLists()), preferences.shouldUseFJournalField(), preferences.shouldEnableMscKeywordDescriptions());
+                List.copyOf(preferences.getExternalJournalLists()),
+                preferences.shouldUseFJournalField(),
+                preferences.shouldEnableMscKeywordDescriptions());
         snapshot.setUseBuiltInJournalList(preferences.shouldUseBuiltInJournalList());
         snapshot.setDisabledExternalJournalLists(List.copyOf(preferences.getDisabledExternalJournalLists()));
         // [impl->req~journals.coordinate-csv-access~1]
-        var task = BackgroundTask
-                .wrap(() -> {
+        var task = BackgroundTask.wrap(() -> {
                     // A canceled library read may need to finish before another full repository can be loaded.
                     synchronized (journalFileLock) {
                         if (generation != loadGeneration.get()) {
@@ -133,51 +127,59 @@ public class JournalAbbreviationRepository {
         task.executeWith(executor);
     }
 
-    public void saveJournalLists(Map<Path, List<Abbreviation>> files, AbbreviationPreferences preferences,
-                                 TaskExecutor executor, Runnable onSuccess, Consumer<Set<Path>> onWriteFailure) {
+    public void saveJournalLists(
+            Map<Path, List<Abbreviation>> files,
+            AbbreviationPreferences preferences,
+            TaskExecutor executor,
+            Runnable onSuccess,
+            Consumer<Set<Path>> onWriteFailure) {
         long generation;
         Map<Path, List<Abbreviation>> pendingSnapshot;
         synchronized (pendingJournalWrites) {
             generation = saveGeneration.incrementAndGet();
-            Set<Path> selectedPaths = preferences.getExternalJournalLists().stream().map(Path::of).collect(java.util.stream.Collectors.toSet());
+            Set<Path> selectedPaths = preferences.getExternalJournalLists().stream()
+                    .map(Path::of)
+                    .collect(java.util.stream.Collectors.toSet());
             pendingJournalWrites.keySet().retainAll(selectedPaths);
             pendingJournalWrites.putAll(files);
             pendingSnapshot = Map.copyOf(pendingJournalWrites);
         }
         BackgroundTask.wrap(() -> {
-                          synchronized (journalFileLock) {
-                              if (generation == saveGeneration.get()) {
-                                  Map<Path, List<Abbreviation>> failed = new HashMap<>();
-                                  for (Map.Entry<Path, List<Abbreviation>> file : pendingSnapshot.entrySet()) {
-                                      try {
-                                          AbbreviationWriter.writeOrCreate(file.getKey(), file.getValue());
-                                      } catch (IOException e) {
-                                          LOGGER.error("Failed to write journal list {}", file.getKey(), e);
-                                          failed.put(file.getKey(), file.getValue());
-                                      }
-                                  }
-                                  return failed;
-                              }
-                          }
-                          return Map.<Path, List<Abbreviation>>of();
-                      }).onSuccess(failed -> {
-                          if (generation == saveGeneration.get()) {
-                              synchronized (pendingJournalWrites) {
-                                  if (generation == saveGeneration.get()) {
-                                      pendingJournalWrites.clear();
-                                      pendingJournalWrites.putAll(failed);
-                                  }
-                              }
-                              if (failed.isEmpty()) {
-                                  onSuccess.run();
-                              } else {
-                                  // [impl->req~journals.report-write-failures~1]
-                                  onWriteFailure.accept(Set.copyOf(failed.keySet()));
-                              }
-                              reload(preferences, executor);
-                          }
-                      }).onFailure(exception -> LOGGER.error("Failed to store journal preferences", exception))
-                      .executeWith(executor);
+                    synchronized (journalFileLock) {
+                        if (generation == saveGeneration.get()) {
+                            Map<Path, List<Abbreviation>> failed = new HashMap<>();
+                            for (Map.Entry<Path, List<Abbreviation>> file : pendingSnapshot.entrySet()) {
+                                try {
+                                    AbbreviationWriter.writeOrCreate(file.getKey(), file.getValue());
+                                } catch (IOException e) {
+                                    LOGGER.error("Failed to write journal list {}", file.getKey(), e);
+                                    failed.put(file.getKey(), file.getValue());
+                                }
+                            }
+                            return failed;
+                        }
+                    }
+                    return Map.<Path, List<Abbreviation>>of();
+                })
+                .onSuccess(failed -> {
+                    if (generation == saveGeneration.get()) {
+                        synchronized (pendingJournalWrites) {
+                            if (generation == saveGeneration.get()) {
+                                pendingJournalWrites.clear();
+                                pendingJournalWrites.putAll(failed);
+                            }
+                        }
+                        if (failed.isEmpty()) {
+                            onSuccess.run();
+                        } else {
+                            // [impl->req~journals.report-write-failures~1]
+                            onWriteFailure.accept(Set.copyOf(failed.keySet()));
+                        }
+                        reload(preferences, executor);
+                    }
+                })
+                .onFailure(exception -> LOGGER.error("Failed to store journal preferences", exception))
+                .executeWith(executor);
     }
 
     public Optional<List<Abbreviation>> getPendingJournalList(Path path) {
@@ -186,8 +188,7 @@ public class JournalAbbreviationRepository {
         }
     }
 
-    protected void handleLoadFailure(long generation, AbbreviationPreferences preferences) {
-    }
+    protected void handleLoadFailure(long generation, AbbreviationPreferences preferences) {}
 
     protected synchronized void finishReload(long generation, JournalAbbreviationRepository repository) {
         if (generation == loadGeneration.get()) {
@@ -260,16 +261,16 @@ public class JournalAbbreviationRepository {
         String journal = input.trim().replaceAll(Matcher.quoteReplacement("\\&"), "&");
 
         Optional<Abbreviation> customAbbreviation = data.customAbbreviations.stream()
-                                                                            .filter(abbreviation -> isMatched(journal, abbreviation))
-                                                                            .findFirst();
+                .filter(abbreviation -> isMatched(journal, abbreviation))
+                .findFirst();
         if (customAbbreviation.isPresent()) {
             return customAbbreviation;
         }
 
         Optional<Abbreviation> abbreviation = Optional.ofNullable(data.fullToAbbreviationObject.get(journal))
-                                                      .or(() -> Optional.ofNullable(data.abbreviationToAbbreviationObject.get(journal)))
-                                                      .or(() -> Optional.ofNullable(data.dotlessToAbbreviationObject.get(journal)))
-                                                      .or(() -> Optional.ofNullable(data.shortestUniqueToAbbreviationObject.get(journal)));
+                .or(() -> Optional.ofNullable(data.abbreviationToAbbreviationObject.get(journal)))
+                .or(() -> Optional.ofNullable(data.dotlessToAbbreviationObject.get(journal)))
+                .or(() -> Optional.ofNullable(data.shortestUniqueToAbbreviationObject.get(journal)));
 
         if (abbreviation.isEmpty()) {
             abbreviation = findAbbreviationFuzzyMatched(data, journal);
@@ -289,7 +290,8 @@ public class JournalAbbreviationRepository {
 
     /// Fuzzy searches abbreviations
     ///
-    /// To prevent wrong matches, such as Nutrients converted to Nutrition we do fuzzy matching if the title is three words or more (or contains non-ASCII characters)
+    /// To prevent wrong matches, such as Nutrients converted to Nutrition we do fuzzy matching if the title is three
+    /// words or more (or contains non-ASCII characters)
     private Optional<Abbreviation> findBestFuzzyMatched(Collection<Abbreviation> abbreviations, String input) {
         // Only one or two words - do not do fuzzy matching
         if (input.trim().split("\\s+").length <= 1) {
@@ -304,17 +306,20 @@ public class JournalAbbreviationRepository {
         final double SIMILARITY_THRESHOLD = 1.0;
 
         List<Abbreviation> candidates = abbreviations.stream()
-                                                     .filter(abbreviation -> similarity.isSimilar(input, abbreviation.getName()))
-                                                     .sorted(Comparator.comparingDouble(abbreviation -> similarity.editDistanceIgnoreCase(input, abbreviation.getName())))
-                                                     .toList();
+                .filter(abbreviation -> similarity.isSimilar(input, abbreviation.getName()))
+                .sorted(Comparator.comparingDouble(
+                        abbreviation -> similarity.editDistanceIgnoreCase(input, abbreviation.getName())))
+                .toList();
 
         if (candidates.isEmpty()) {
             return Optional.empty();
         }
 
         if (candidates.size() > 1) {
-            double bestDistance = similarity.editDistanceIgnoreCase(input, candidates.getFirst().getName());
-            double secondDistance = similarity.editDistanceIgnoreCase(input, candidates.get(1).getName());
+            double bestDistance = similarity.editDistanceIgnoreCase(
+                    input, candidates.getFirst().getName());
+            double secondDistance =
+                    similarity.editDistanceIgnoreCase(input, candidates.get(1).getName());
 
             // If there is a very close match of two abbreviations, do not use any of them, because they are too close.
             if (Math.abs(bestDistance - secondDistance) < SIMILARITY_THRESHOLD) {
@@ -328,7 +333,8 @@ public class JournalAbbreviationRepository {
     public synchronized void addCustomAbbreviation(@NonNull Abbreviation abbreviation) {
         // We do NOT want to keep duplicates
         // The set automatically "removes" duplicates
-        // What is a duplicate? An abbreviation is NOT the same if any field is NOT equal (e.g., if the shortest unique differs, the abbreviation is NOT the same)
+        // What is a duplicate? An abbreviation is NOT the same if any field is NOT equal (e.g., if the shortest unique
+        // differs, the abbreviation is NOT the same)
         addedCustomAbbreviations.add(abbreviation);
         data.customAbbreviations.add(abbreviation);
     }

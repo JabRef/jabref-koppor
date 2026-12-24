@@ -1,18 +1,15 @@
 package org.jabref.gui.maintable;
 
+import com.tobiasdiez.easybind.EasyBind;
+import com.tobiasdiez.easybind.Subscription;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
-
 import javafx.application.Platform;
 import javafx.beans.value.ChangeListener;
 import javafx.beans.value.ObservableValue;
 import javafx.scene.control.TableView;
 import javafx.scene.control.skin.VirtualFlow;
-
 import org.jabref.model.entry.BibEntry;
-
-import com.tobiasdiez.easybind.EasyBind;
-import com.tobiasdiez.easybind.Subscription;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
@@ -77,11 +74,13 @@ class EditedEntryVisibility {
     }
 
     private void revealEditedEntry() {
-        Optional.ofNullable(editedEntry.getAndSet(null)).ifPresent(entry ->
-                Optional.ofNullable(table.getSelectionModel().getSelectedItem())
+        Optional.ofNullable(editedEntry.getAndSet(null))
+                .ifPresent(entry -> Optional.ofNullable(
+                                table.getSelectionModel().getSelectedItem())
                         .filter(selected -> selected.getEntry() == entry)
                         .ifPresent(_ -> Optional.ofNullable((VirtualFlow<?>) table.lookup(".virtual-flow"))
-                                                .ifPresent(flow -> flow.scrollTo(table.getSelectionModel().getSelectedIndex()))));
+                                .ifPresent(flow ->
+                                        flow.scrollTo(table.getSelectionModel().getSelectedIndex()))));
     }
 
     void dispose() {

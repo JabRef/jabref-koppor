@@ -7,11 +7,9 @@ import javafx.scene.control.MenuItem;
 import javafx.scene.control.OverrunStyle;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.VBox;
-
 import org.jabref.gui.frame.FileHistoryMenu;
 import org.jabref.gui.theme.StyleClasses;
 import org.jabref.logic.l10n.Localization;
-
 import org.jspecify.annotations.NullMarked;
 
 @NullMarked

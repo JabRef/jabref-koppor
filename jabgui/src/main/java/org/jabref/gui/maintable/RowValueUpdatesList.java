@@ -11,12 +11,10 @@ import java.util.Set;
 import java.util.function.Consumer;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
-
 import javafx.application.Platform;
 import javafx.collections.ListChangeListener;
 import javafx.collections.ObservableList;
 import javafx.collections.transformation.TransformationList;
-
 import org.jspecify.annotations.NullMarked;
 
 /// Passes structural changes on immediately and batches row updates after cached values have been invalidated.
@@ -26,8 +24,10 @@ import org.jspecify.annotations.NullMarked;
 /// Combining source updates and value invalidations avoids sorting twice for the same edit.
 ///
 /// The rows by entry ID and the row positions let a batch find its affected rows without scanning the source list.
-/// The library does not enforce unique entry IDs, so an ID can belong to several rows, while a position belongs to one row.
-/// A structural change only marks the positions as outdated from the first affected one. The next lookup determines them
+/// The library does not enforce unique entry IDs, so an ID can belong to several rows, while a position belongs to one
+/// row.
+/// A structural change only marks the positions as outdated from the first affected one. The next lookup determines
+/// them
 /// again, so that consecutive insertions or removals share this work.
 /// A field edit leaves row positions intact.
 @NullMarked
@@ -35,7 +35,8 @@ class RowValueUpdatesList extends TransformationList<BibEntryTableViewModel, Bib
 
     private final Map<String, List<BibEntryTableViewModel>> rowsById = new HashMap<>();
     private final Map<BibEntryTableViewModel, Integer> rowIndices = new IdentityHashMap<>();
-    /// Rows from this position on have no reliable entry in [#rowIndices]. Equals the list size if all positions are up to date.
+    /// Rows from this position on have no reliable entry in [#rowIndices]. Equals the list size if all positions are up
+    /// to date.
     private int firstOutdatedIndex;
     private final SequencedSet<BibEntryTableViewModel> changedRows = new LinkedHashSet<>();
     private final Consumer<BibEntryTableViewModel> rowValuesListener = this::onRowValuesChanged;
@@ -57,7 +58,9 @@ class RowValueUpdatesList extends TransformationList<BibEntryTableViewModel, Bib
                 }
             } else if (change.wasPermutated()) {
                 firstIndexChanged = Math.min(firstIndexChanged, change.getFrom());
-                int[] permutation = IntStream.range(change.getFrom(), change.getTo()).map(change::getPermutation).toArray();
+                int[] permutation = IntStream.range(change.getFrom(), change.getTo())
+                        .map(change::getPermutation)
+                        .toArray();
                 nextPermutation(change.getFrom(), change.getTo(), permutation);
             } else {
                 firstIndexChanged = Math.min(firstIndexChanged, change.getFrom());
@@ -72,7 +75,9 @@ class RowValueUpdatesList extends TransformationList<BibEntryTableViewModel, Bib
 
     private void addRow(BibEntryTableViewModel row) {
         row.addValuesListener(rowValuesListener);
-        rowsById.merge(row.getEntry().getId(), List.of(row),
+        rowsById.merge(
+                row.getEntry().getId(),
+                List.of(row),
                 (rows, added) -> Stream.concat(rows.stream(), added.stream()).toList());
     }
 
@@ -80,7 +85,8 @@ class RowValueUpdatesList extends TransformationList<BibEntryTableViewModel, Bib
         removedRow.removeValuesListener(rowValuesListener);
         rowIndices.remove(removedRow);
         rowsById.computeIfPresent(removedRow.getEntry().getId(), (_, rows) -> {
-            List<BibEntryTableViewModel> remainingRows = rows.stream().filter(row -> row != removedRow).toList();
+            List<BibEntryTableViewModel> remainingRows =
+                    rows.stream().filter(row -> row != removedRow).toList();
             return remainingRows.isEmpty() ? null : remainingRows;
         });
     }
@@ -97,9 +103,9 @@ class RowValueUpdatesList extends TransformationList<BibEntryTableViewModel, Bib
     /// Callers can iterate the snapshot even if a listener inserts or removes rows during notification.
     List<BibEntryTableViewModel> getRowsByIdInSourceOrder(Set<String> entryIds) {
         return entryIds.stream()
-                       .flatMap(entryId -> rowsById.getOrDefault(entryId, List.of()).stream())
-                       .sorted(Comparator.comparingInt(this::indexOfCurrentRow))
-                       .toList();
+                .flatMap(entryId -> rowsById.getOrDefault(entryId, List.of()).stream())
+                .sorted(Comparator.comparingInt(this::indexOfCurrentRow))
+                .toList();
     }
 
     /// Returns the current source index of this row instance, or `-1` if it was removed or replaced.
@@ -129,10 +135,10 @@ class RowValueUpdatesList extends TransformationList<BibEntryTableViewModel, Bib
         }
         beginChange();
         rows.stream()
-            .mapToInt(this::indexOfCurrentRow)
-            .filter(index -> index >= 0)
-            .sorted()
-            .forEachOrdered(this::nextUpdate);
+                .mapToInt(this::indexOfCurrentRow)
+                .filter(index -> index >= 0)
+                .sorted()
+                .forEachOrdered(this::nextUpdate);
         endChange();
     }
 

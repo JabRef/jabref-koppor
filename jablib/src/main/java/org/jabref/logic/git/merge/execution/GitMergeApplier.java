@@ -8,7 +8,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-
 import org.jabref.logic.git.model.MergePlan;
 import org.jabref.model.database.BibDatabaseContext;
 import org.jabref.model.entry.BibEntry;
@@ -19,17 +18,19 @@ public class GitMergeApplier {
         for (BibEntry entry : plan.newEntries()) {
             bibDatabaseContext.getDatabase().insertEntry(new BibEntry(entry));
         }
-        plan.fieldPatches().forEach((key, patch) ->
-                bibDatabaseContext.getDatabase().getEntryByCitationKey(key).ifPresent(entry -> {
-                    patch.forEach((field, newValue) -> {
-                        if (newValue == null) {
-                            entry.clearField(field);
-                        } else {
-                            entry.setField(field, newValue);
-                        }
-                    });
-                })
-        );
+        plan.fieldPatches()
+                .forEach((key, patch) -> bibDatabaseContext
+                        .getDatabase()
+                        .getEntryByCitationKey(key)
+                        .ifPresent(entry -> {
+                            patch.forEach((field, newValue) -> {
+                                if (newValue == null) {
+                                    entry.clearField(field);
+                                } else {
+                                    entry.setField(field, newValue);
+                                }
+                            });
+                        }));
         removeEntriesByCitationKey(bibDatabaseContext, plan.deletedEntryKeys());
     }
 
@@ -38,14 +39,20 @@ public class GitMergeApplier {
             return;
         }
         if (citationKeys.size() == 1) {
-            context.getDatabase().getEntryByCitationKey(citationKeys.getFirst()).ifPresent(context.getDatabase()::removeEntry);
+            context.getDatabase()
+                    .getEntryByCitationKey(citationKeys.getFirst())
+                    .ifPresent(context.getDatabase()::removeEntry);
             return;
         }
         Set<String> requestedKeys = new HashSet<>(citationKeys);
         Map<String, ArrayDeque<BibEntry>> entriesByKey = new HashMap<>();
-        context.getDatabase().getEntries().forEach(entry -> entry.getCitationKey()
-                                                                 .filter(requestedKeys::contains)
-                                                                 .ifPresent(key -> entriesByKey.computeIfAbsent(key, _ -> new ArrayDeque<>()).add(entry)));
+        context.getDatabase()
+                .getEntries()
+                .forEach(entry -> entry.getCitationKey()
+                        .filter(requestedKeys::contains)
+                        .ifPresent(key -> entriesByKey
+                                .computeIfAbsent(key, _ -> new ArrayDeque<>())
+                                .add(entry)));
         List<BibEntry> entriesToDelete = new ArrayList<>();
         for (String key : citationKeys) {
             Optional.ofNullable(entriesByKey.get(key))
@@ -62,15 +69,22 @@ public class GitMergeApplier {
     public static void applyResolved(BibDatabaseContext bibDatabaseContext, List<BibEntry> resolved) {
         for (BibEntry merged : resolved) {
             merged.getCitationKey().ifPresent(key -> {
-                bibDatabaseContext.getDatabase().getEntryByCitationKey(key).ifPresentOrElse(existing -> {
-                    existing.setType(merged.getType());
-                    existing.getFields().forEach(field -> {
-                        if (merged.getField(field).isEmpty()) {
-                            existing.clearField(field);
-                        }
-                    });
-                    merged.getFields().forEach(field -> merged.getField(field).ifPresent(value -> existing.setField(field, value)));
-                }, () -> bibDatabaseContext.getDatabase().insertEntry(new BibEntry(merged)));
+                bibDatabaseContext
+                        .getDatabase()
+                        .getEntryByCitationKey(key)
+                        .ifPresentOrElse(
+                                existing -> {
+                                    existing.setType(merged.getType());
+                                    existing.getFields().forEach(field -> {
+                                        if (merged.getField(field).isEmpty()) {
+                                            existing.clearField(field);
+                                        }
+                                    });
+                                    merged.getFields()
+                                            .forEach(field -> merged.getField(field)
+                                                    .ifPresent(value -> existing.setField(field, value)));
+                                },
+                                () -> bibDatabaseContext.getDatabase().insertEntry(new BibEntry(merged)));
             });
         }
     }

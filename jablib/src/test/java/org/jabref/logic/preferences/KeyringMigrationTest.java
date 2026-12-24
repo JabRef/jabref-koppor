@@ -1,28 +1,5 @@
 package org.jabref.logic.preferences;
 
-import java.util.Optional;
-
-import org.jabref.logic.InternalPreferences;
-import org.jabref.logic.JabRefException;
-import org.jabref.logic.git.preferences.GitPreferences;
-import org.jabref.logic.net.ProxyPreferences;
-import org.jabref.logic.preferences.CliPreferences.CredentialPersistence;
-import org.jabref.logic.preferences.CliPreferences.CredentialSaveException;
-import org.jabref.model.metadata.UserHostInfo;
-
-import com.github.javakeyring.Keyring;
-import com.github.javakeyring.KeyringStorageType;
-import com.github.javakeyring.PasswordAccessException;
-import org.jspecify.annotations.NullMarked;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.parallel.Execution;
-import org.junit.jupiter.api.parallel.ExecutionMode;
-import org.junit.jupiter.api.parallel.ResourceLock;
-import org.mockito.MockedStatic;
-import org.mockito.Mockito;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -36,6 +13,27 @@ import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+
+import com.github.javakeyring.Keyring;
+import com.github.javakeyring.KeyringStorageType;
+import com.github.javakeyring.PasswordAccessException;
+import java.util.Optional;
+import org.jabref.logic.InternalPreferences;
+import org.jabref.logic.JabRefException;
+import org.jabref.logic.git.preferences.GitPreferences;
+import org.jabref.logic.net.ProxyPreferences;
+import org.jabref.logic.preferences.CliPreferences.CredentialPersistence;
+import org.jabref.logic.preferences.CliPreferences.CredentialSaveException;
+import org.jabref.model.metadata.UserHostInfo;
+import org.jspecify.annotations.NullMarked;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.Execution;
+import org.junit.jupiter.api.parallel.ExecutionMode;
+import org.junit.jupiter.api.parallel.ResourceLock;
+import org.mockito.MockedStatic;
+import org.mockito.Mockito;
 
 /// Tests the migration of keyring secrets from the legacy encrypted location to the new plain-text location,
 /// using the proxy password as the example secret.
@@ -82,7 +80,9 @@ class KeyringMigrationTest {
             factory.when(Keyring::create).thenReturn(keyring);
             JabRefCliPreferences preferences = createPreferences(LEGACY_KEY);
             ProxyPreferences proxy = preferences.getProxyPreferences();
-            CliPreferences.CredentialSave save = preferences.prepareProxyPasswordSave("replacement", CredentialPersistence.SAVE).orElseThrow();
+            CliPreferences.CredentialSave save = preferences
+                    .prepareProxyPasswordSave("replacement", CredentialPersistence.SAVE)
+                    .orElseThrow();
             verify(keyring, never()).setPassword(anyString(), anyString(), anyString());
 
             CliPreferences.CredentialCommit commit = save.writeKeyring();
@@ -98,7 +98,8 @@ class KeyringMigrationTest {
     void deniedGitHubWriteAppliesSessionTokenAndRetriesUnchangedEdit() throws JabRefException, PasswordAccessException {
         doThrow(new PasswordAccessException("Access denied"))
                 .doNothing()
-                .when(keyring).setPassword("org.jabref.github", "github", "replacement");
+                .when(keyring)
+                .setPassword("org.jabref.github", "github", "replacement");
         when(keyring.getPassword("org.jabref.github", "github")).thenReturn("previous");
         try (MockedStatic<Keyring> factory = Mockito.mockStatic(Keyring.class)) {
             factory.when(Keyring::create).thenReturn(keyring);
@@ -109,7 +110,9 @@ class KeyringMigrationTest {
             preferences.putBoolean(rememberPatKey, true);
             try {
                 GitPreferences git = preferences.getGitPreferences();
-                CliPreferences.CredentialSave save = preferences.prepareGitHubTokenSave("replacement", CredentialPersistence.SAVE).orElseThrow();
+                CliPreferences.CredentialSave save = preferences
+                        .prepareGitHubTokenSave("replacement", CredentialPersistence.SAVE)
+                        .orElseThrow();
 
                 CredentialSaveException failure = assertThrows(CredentialSaveException.class, save::writeKeyring);
                 assertEquals("previous", git.getPat());
@@ -119,10 +122,16 @@ class KeyringMigrationTest {
                 assertTrue(git.getPersistPat());
                 verify(keyring).setPassword("org.jabref.github", "github", "replacement");
 
-                preferences.prepareGitHubTokenSave("replacement", CredentialPersistence.SAVE).orElseThrow().writeKeyring().apply();
+                preferences
+                        .prepareGitHubTokenSave("replacement", CredentialPersistence.SAVE)
+                        .orElseThrow()
+                        .writeKeyring()
+                        .apply();
 
                 verify(keyring, times(2)).setPassword("org.jabref.github", "github", "replacement");
-                assertEquals(Optional.empty(), preferences.prepareGitHubTokenSave("replacement", CredentialPersistence.SAVE));
+                assertEquals(
+                        Optional.empty(),
+                        preferences.prepareGitHubTokenSave("replacement", CredentialPersistence.SAVE));
             } finally {
                 if (hadRememberPat) {
                     preferences.putBoolean(rememberPatKey, previousRememberPat);
@@ -134,18 +143,22 @@ class KeyringMigrationTest {
     }
 
     @Test
-    void deniedProxyClearAppliesSessionPasswordAndKeepsPersistenceUntilRetry() throws JabRefException, PasswordAccessException {
+    void deniedProxyClearAppliesSessionPasswordAndKeepsPersistenceUntilRetry()
+            throws JabRefException, PasswordAccessException {
         when(keyring.getKeyringStorageType()).thenReturn(KeyringStorageType.OSX_KEYCHAIN);
         when(keyring.getPassword(NEW_SERVICE, ACCOUNT)).thenReturn(PLAIN_TEXT);
         when(keyring.getPassword(LEGACY_SERVICE, ACCOUNT)).thenReturn(LEGACY_CIPHERTEXT);
         doThrow(new PasswordAccessException("Access denied"))
                 .doNothing()
-                .when(keyring).deletePassword(LEGACY_SERVICE, ACCOUNT);
+                .when(keyring)
+                .deletePassword(LEGACY_SERVICE, ACCOUNT);
         try (MockedStatic<Keyring> factory = Mockito.mockStatic(Keyring.class)) {
             factory.when(Keyring::create).thenReturn(keyring);
             JabRefCliPreferences preferences = createPreferences(LEGACY_KEY);
             ProxyPreferences proxy = preferences.getProxyPreferences();
-            CliPreferences.CredentialSave save = preferences.prepareProxyPasswordSave("session", CredentialPersistence.SESSION_ONLY).orElseThrow();
+            CliPreferences.CredentialSave save = preferences
+                    .prepareProxyPasswordSave("session", CredentialPersistence.SESSION_ONLY)
+                    .orElseThrow();
 
             CredentialSaveException failure = assertThrows(CredentialSaveException.class, save::writeKeyring);
             assertEquals(PLAIN_TEXT, proxy.getPassword());
@@ -156,7 +169,11 @@ class KeyringMigrationTest {
             assertTrue(preferences.getBoolean(PROXY_PERSIST_PASSWORD, false));
             verify(keyring, never()).setPassword(NEW_SERVICE, ACCOUNT, "session");
 
-            preferences.prepareProxyPasswordSave("session", CredentialPersistence.SESSION_ONLY).orElseThrow().writeKeyring().apply();
+            preferences
+                    .prepareProxyPasswordSave("session", CredentialPersistence.SESSION_ONLY)
+                    .orElseThrow()
+                    .writeKeyring()
+                    .apply();
 
             assertEquals("session", proxy.getPassword());
             assertFalse(proxy.shouldPersistPassword());
@@ -173,7 +190,9 @@ class KeyringMigrationTest {
         try (MockedStatic<Keyring> keyringFactory = Mockito.mockStatic(Keyring.class)) {
             keyringFactory.when(Keyring::create).thenReturn(keyring);
 
-            assertEquals(PLAIN_TEXT, createPreferences(LEGACY_KEY).getProxyPreferences().getPassword());
+            assertEquals(
+                    PLAIN_TEXT,
+                    createPreferences(LEGACY_KEY).getProxyPreferences().getPassword());
             verify(keyring, never()).getPassword(LEGACY_SERVICE, ACCOUNT);
             verify(keyring, never()).setPassword(anyString(), anyString(), anyString());
         }
@@ -188,7 +207,9 @@ class KeyringMigrationTest {
         try (MockedStatic<Keyring> keyringFactory = Mockito.mockStatic(Keyring.class)) {
             keyringFactory.when(Keyring::create).thenReturn(keyring);
 
-            assertEquals(PLAIN_TEXT, createPreferences(LEGACY_KEY).getProxyPreferences().getPassword());
+            assertEquals(
+                    PLAIN_TEXT,
+                    createPreferences(LEGACY_KEY).getProxyPreferences().getPassword());
             verify(keyring).setPassword(NEW_SERVICE, ACCOUNT, PLAIN_TEXT);
             verify(keyring).deletePassword(LEGACY_SERVICE, ACCOUNT);
         }

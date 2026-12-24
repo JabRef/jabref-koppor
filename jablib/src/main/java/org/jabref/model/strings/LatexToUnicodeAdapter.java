@@ -1,11 +1,9 @@
 package org.jabref.model.strings;
 
-import java.util.regex.Pattern;
-
-import org.jabref.latexconv.LatexConv;
-
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
+import java.util.regex.Pattern;
+import org.jabref.latexconv.LatexConv;
 
 /// Caching adapter for the [latex-conv](https://github.com/JabRef/latex-conv) library: field
 /// values are converted repeatedly (every cell render), while the set of distinct values is
@@ -16,9 +14,8 @@ public class LatexToUnicodeAdapter {
     private static final String SIMPLE_WORD = "(?:[A-Za-z0-9]++|\\{[A-Za-z0-9]++\\})++";
     private static final Pattern SIMPLE_TEXT = Pattern.compile(SIMPLE_WORD + "(?: " + SIMPLE_WORD + ")*+");
 
-    private static final Cache<String, String> FORMAT_CACHE = Caffeine.newBuilder()
-                                                                      .maximumSize(CACHE_SIZE)
-                                                                      .build();
+    private static final Cache<String, String> FORMAT_CACHE =
+            Caffeine.newBuilder().maximumSize(CACHE_SIZE).build();
 
     /// Attempts to resolve all LaTeX in the given string.
     ///

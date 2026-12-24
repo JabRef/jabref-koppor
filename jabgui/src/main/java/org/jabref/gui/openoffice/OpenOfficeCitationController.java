@@ -1,11 +1,17 @@
 package org.jabref.gui.openoffice;
 
+import com.sun.star.comp.helper.BootstrapException;
+import com.sun.star.container.NoSuchElementException;
+import com.sun.star.lang.WrappedTargetException;
+import com.sun.star.text.XTextCursor;
+import com.sun.star.text.XTextDocument;
+import com.sun.star.uno.UnoRuntime;
+import com.sun.star.uno.XComponentContext;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-
 import org.jabref.gui.DialogService;
 import org.jabref.logic.JabRefException;
 import org.jabref.logic.citationstyle.CitationStyle;
@@ -24,14 +30,6 @@ import org.jabref.model.openoffice.CitationEntry;
 import org.jabref.model.openoffice.style.CitationType;
 import org.jabref.model.openoffice.util.OOResult;
 import org.jabref.model.openoffice.util.OOVoidResult;
-
-import com.sun.star.comp.helper.BootstrapException;
-import com.sun.star.container.NoSuchElementException;
-import com.sun.star.lang.WrappedTargetException;
-import com.sun.star.text.XTextCursor;
-import com.sun.star.text.XTextDocument;
-import com.sun.star.uno.UnoRuntime;
-import com.sun.star.uno.XComponentContext;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -53,12 +51,24 @@ public class OpenOfficeCitationController {
     private Optional<CitationEngine> engine = Optional.empty();
     private Optional<XTextDocument> engineDocument = Optional.empty();
 
-    public OpenOfficeCitationController(Path loPath, DialogService dialogService, OpenOfficePreferences openOfficePreferences, BibEntryTypesManager bibEntryTypesManager)
+    public OpenOfficeCitationController(
+            Path loPath,
+            DialogService dialogService,
+            OpenOfficePreferences openOfficePreferences,
+            BibEntryTypesManager bibEntryTypesManager)
             throws BootstrapException, WriterOperationException, IOException, InterruptedException {
-        this(new OpenOfficeDocumentConnection(loPath, dialogService), dialogService, openOfficePreferences, bibEntryTypesManager);
+        this(
+                new OpenOfficeDocumentConnection(loPath, dialogService),
+                dialogService,
+                openOfficePreferences,
+                bibEntryTypesManager);
     }
 
-    OpenOfficeCitationController(OpenOfficeDocumentConnection connection, DialogService dialogService, OpenOfficePreferences openOfficePreferences, BibEntryTypesManager bibEntryTypesManager) {
+    OpenOfficeCitationController(
+            OpenOfficeDocumentConnection connection,
+            DialogService dialogService,
+            OpenOfficePreferences openOfficePreferences,
+            BibEntryTypesManager bibEntryTypesManager) {
         this.connection = connection;
         this.dialogService = dialogService;
         this.componentContext = connection.getComponentContext();
@@ -79,10 +89,13 @@ public class OpenOfficeCitationController {
         if (isConnectedToDocument()) {
             OOResult<XTextDocument, OOError> selected = getXTextDocument();
             if (!showErrorIfPresent(selected.asVoidResult())) {
-                if (engineDocument.filter(previous -> UnoRuntime.areSame(previous, selected.get())).isEmpty()) {
+                if (engineDocument
+                        .filter(previous -> UnoRuntime.areSame(previous, selected.get()))
+                        .isEmpty()) {
                     dispose();
                 }
-                dialogService.notify(Localization.lang("Connected to document: %0", getCurrentDocumentTitle().orElse("")));
+                dialogService.notify(Localization.lang(
+                        "Connected to document: %0", getCurrentDocumentTitle().orElse("")));
             }
         }
     }
@@ -117,16 +130,22 @@ public class OpenOfficeCitationController {
             return OOResult.error(document.getError());
         }
         XTextDocument selected = document.get();
-        if (engineDocument.filter(previous -> UnoRuntime.areSame(previous, selected)).isEmpty()) {
+        if (engineDocument
+                .filter(previous -> UnoRuntime.areSame(previous, selected))
+                .isEmpty()) {
             dispose();
-            engine = Optional.of(new CitationEngine(selected, componentContext, openOfficePreferences, bibEntryTypesManager));
+            engine = Optional.of(
+                    new CitationEngine(selected, componentContext, openOfficePreferences, bibEntryTypesManager));
             engineDocument = Optional.of(selected);
         }
         return OOResult.ok(engine.orElseThrow());
     }
 
     public StyleCapabilities capabilities(OOStyle style) {
-        return getEngine().map(current -> current.capabilities(style)).getOptional().orElse(NO_CAPABILITIES);
+        return getEngine()
+                .map(current -> current.capabilities(style))
+                .getOptional()
+                .orElse(NO_CAPABILITIES);
     }
 
     OOResult<Optional<CitationStyle>, OOError> inferCslStyleFromDocument(CslStyleResolver resolver) {
@@ -166,7 +185,8 @@ public class OpenOfficeCitationController {
         } catch (com.sun.star.uno.RuntimeException exception) {
             LOGGER.debug("Could not obtain the Writer insertion cursor", exception);
         }
-        return OOResult.error(new OOError(title,
+        return OOResult.error(new OOError(
+                title,
                 Localization.lang("Please move the cursor to the location for the new citation.") + "\n"
                         + Localization.lang("I cannot insert to the cursor's current location.")));
     }
@@ -177,7 +197,8 @@ public class OpenOfficeCitationController {
         if (showErrorIfPresent(title, current.asVoidResult())) {
             return Optional.empty();
         }
-        OOResult<List<CitationEntry>, JabRefException> result = current.get().getCitationEntries(openOfficePreferences.getCurrentStyle());
+        OOResult<List<CitationEntry>, JabRefException> result =
+                current.get().getCitationEntries(openOfficePreferences.getCurrentStyle());
         if (showErrorIfPresent(title, result.asVoidResult().mapError(OOError::from))) {
             return Optional.empty();
         }
@@ -188,12 +209,20 @@ public class OpenOfficeCitationController {
         String title = Localization.lang("Problem modifying citation");
         OOResult<CitationEngine, OOError> current = getEngine();
         if (!showErrorIfPresent(title, current.asVoidResult())) {
-            showErrorIfPresent(title, current.get().applyCitationEntries(entries, openOfficePreferences.getCurrentStyle()).mapError(OOError::from));
+            showErrorIfPresent(
+                    title,
+                    current.get()
+                            .applyCitationEntries(entries, openOfficePreferences.getCurrentStyle())
+                            .mapError(OOError::from));
         }
     }
 
-    public void insertCitation(List<BibEntry> entries, List<BibDatabase> selectedDatabases,
-                               OOStyle style, CitationType type, @Nullable String pageInfo) {
+    public void insertCitation(
+            List<BibEntry> entries,
+            List<BibDatabase> selectedDatabases,
+            OOStyle style,
+            CitationType type,
+            @Nullable String pageInfo) {
         String title = Localization.lang("Could not insert citation");
         if (entries.isEmpty()) {
             showDialog(OOError.noEntriesSelectedForCitation().setTitle(title));
@@ -213,18 +242,29 @@ public class OpenOfficeCitationController {
             return;
         }
         if (conversion.get()) {
-            dialogService.showWarningDialogAndWait(Localization.lang("Reference mark format"),
+            dialogService.showWarningDialogAndWait(
+                    Localization.lang("Reference mark format"),
                     Localization.lang("Converting references to selected format"));
         }
-        OOResult<List<String>, JabRefException> result = current.get().insert(entries, selectedDatabases, style, type,
-                Optional.ofNullable(pageInfo).orElse(""), cursor.get(), openOfficePreferences.getSyncWhenCiting());
+        OOResult<List<String>, JabRefException> result = current.get()
+                .insert(
+                        entries,
+                        selectedDatabases,
+                        style,
+                        type,
+                        Optional.ofNullable(pageInfo).orElse(""),
+                        cursor.get(),
+                        openOfficePreferences.getSyncWhenCiting());
         if (showErrorIfPresent(title, result.asVoidResult().mapError(OOError::from))) {
             return;
         }
         // [impl->req~openoffice.insertion-unresolved-warning~1]
         if (!result.get().isEmpty()) {
-            dialogService.showWarningDialogAndWait(Localization.lang("Unresolved citations"),
-                    Localization.lang("The citation was inserted, but some existing citations could not be found in the selected libraries: %0. Open the corresponding libraries and refresh the document.",
+            dialogService.showWarningDialogAndWait(
+                    Localization.lang("Unresolved citations"),
+                    Localization.lang(
+                            "The citation was inserted, but some existing citations could not be found in the selected"
+                                    + " libraries: %0. Open the corresponding libraries and refresh the document.",
                             String.join(", ", result.get())));
         }
     }
@@ -272,14 +312,18 @@ public class OpenOfficeCitationController {
         if (showErrorIfPresent(title, current.asVoidResult())) {
             return Optional.empty();
         }
-        OOResult<CitedEntryExporter.ExportResult, JabRefException> exported = current.get().exportCited(databases);
+        OOResult<CitedEntryExporter.ExportResult, JabRefException> exported =
+                current.get().exportCited(databases);
         if (showErrorIfPresent(title, exported.asVoidResult().mapError(OOError::from))) {
             return Optional.empty();
         }
         CitedEntryExporter.ExportResult result = exported.get();
         if (!result.database().hasEntries()) {
-            dialogService.showErrorDialogAndWait(title,
-                    Localization.lang("Your OpenOffice/LibreOffice document references no citation keys which could also be found in your current library."));
+            dialogService.showErrorDialogAndWait(
+                    title,
+                    Localization.lang(
+                            "Your OpenOffice/LibreOffice document references no citation keys which could also be"
+                                    + " found in your current library."));
             return Optional.empty();
         }
         if (!result.unresolvedKeys().isEmpty()) {
@@ -305,8 +349,11 @@ public class OpenOfficeCitationController {
     }
 
     private void showUnresolvedKeys(String title, List<String> keys) {
-        dialogService.showErrorDialogAndWait(title,
-                Localization.lang("Your OpenOffice/LibreOffice document references at least %0 citation keys which could not be found in your current library. Some of these are %1.",
+        dialogService.showErrorDialogAndWait(
+                title,
+                Localization.lang(
+                        "Your OpenOffice/LibreOffice document references at least %0 citation keys which could not be"
+                                + " found in your current library. Some of these are %1.",
                         String.valueOf(keys.size()), String.join(", ", keys)));
     }
 }

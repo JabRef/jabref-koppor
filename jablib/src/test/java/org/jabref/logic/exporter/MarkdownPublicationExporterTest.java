@@ -1,10 +1,13 @@
 package org.jabref.logic.exporter;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
-
 import org.jabref.logic.FilePreferences;
 import org.jabref.logic.journals.JournalAbbreviationLoader;
 import org.jabref.logic.layout.LayoutFormatterPreferences;
@@ -19,7 +22,6 @@ import org.jabref.model.groups.AllEntriesGroup;
 import org.jabref.model.groups.ExplicitGroup;
 import org.jabref.model.groups.GroupHierarchyType;
 import org.jabref.model.groups.GroupTreeNode;
-
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -27,65 +29,50 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-
 @NullMarked
 class MarkdownPublicationExporterTest {
 
     // [utest->feat~export.markdown-publications~1]
     // [utest->req~export.markdown-publications.date-order~1]
     @Test
-    void exportsFiveMostRecentPublicationsFirst(@TempDir Path tempDir)
-            throws Exception {
+    void exportsFiveMostRecentPublicationsFirst(@TempDir Path tempDir) throws Exception {
         List<BibEntry> entries = List.of(
                 publication(2022),
                 publication(2020),
                 publication(2025),
                 publication(2021),
                 publication(2024),
-                publication(2023)
-        );
+                publication(2023));
 
         Path output = tempDir.resolve("publications.md");
 
-        createExporter().export(
-                new BibDatabaseContext(),
-                output,
-                entries
-        );
+        createExporter().export(new BibDatabaseContext(), output, entries);
 
         assertEquals("""
-                ## Recent publications
+            ## Recent publications
 
-                * Paper 2025. 2025
-                * Paper 2024. 2024
-                * Paper 2023. 2023
-                * Paper 2022. 2022
-                * Paper 2021. 2021
+            * Paper 2025. 2025
+            * Paper 2024. 2024
+            * Paper 2023. 2023
+            * Paper 2022. 2022
+            * Paper 2021. 2021
 
-                """, recentSection(output));
+            """, recentSection(output));
     }
 
     @Test
-    void exportsAllAvailablePublicationsWhenFewerThanFive(
-            @TempDir Path tempDir) throws Exception {
+    void exportsAllAvailablePublicationsWhenFewerThanFive(@TempDir Path tempDir) throws Exception {
         Path output = tempDir.resolve("publications.md");
 
-        createExporter().export(
-                new BibDatabaseContext(),
-                output,
-                List.of(publication(2023), publication(2025))
-        );
+        createExporter().export(new BibDatabaseContext(), output, List.of(publication(2023), publication(2025)));
 
         assertEquals("""
-                ## Recent publications
+            ## Recent publications
 
-                * Paper 2025. 2025
-                * Paper 2023. 2023
+            * Paper 2025. 2025
+            * Paper 2023. 2023
 
-                """, recentSection(output));
+            """, recentSection(output));
     }
 
     // [utest->req~export.markdown-publications.type-headings~1]
@@ -105,77 +92,73 @@ class MarkdownPublicationExporterTest {
                 .withField(StandardField.TITLE, "Conference 2022")
                 .withField(StandardField.YEAR, "2022");
 
-        createExporter().export(
-                new BibDatabaseContext(),
-                output,
-                List.of(olderConferencePaper, publication(2024), book, newerConferencePaper));
+        createExporter()
+                .export(
+                        new BibDatabaseContext(),
+                        output,
+                        List.of(olderConferencePaper, publication(2024), book, newerConferencePaper));
 
         assertEquals("""
-                ## Recent publications
+            ## Recent publications
 
-                * Conference 2025. 2025
-                * Paper 2024. 2024
-                * Book 2023. 2023
-                * Conference 2022. 2022
+            * Conference 2025. 2025
+            * Paper 2024. 2024
+            * Book 2023. 2023
+            * Conference 2022. 2022
 
-                ## All publications
+            ## All publications
 
-                ### Article
+            ### Article
 
-                * Paper 2024. 2024
+            * Paper 2024. 2024
 
-                ### Book
+            ### Book
 
-                * Book 2023. 2023
+            * Book 2023. 2023
 
-                ### InProceedings
+            ### InProceedings
 
-                * Conference 2025. 2025
-                * Conference 2022. 2022
-                """, Files.readString(output).replace("\r\n", "\n"));
+            * Conference 2025. 2025
+            * Conference 2022. 2022
+            """, Files.readString(output).replace("\r\n", "\n"));
     }
 
     @Test
-    void retainsOlderPublicationsInFullList(@TempDir Path tempDir)
-            throws Exception {
+    void retainsOlderPublicationsInFullList(@TempDir Path tempDir) throws Exception {
         Path output = tempDir.resolve("publications.md");
 
-        createExporter().export(
-                new BibDatabaseContext(),
-                output,
-                List.of(
-                        publication(2022),
-                        publication(2020),
-                        publication(2025),
-                        publication(2021),
-                        publication(2024),
-                        publication(2023)
-                )
-        );
+        createExporter()
+                .export(
+                        new BibDatabaseContext(),
+                        output,
+                        List.of(
+                                publication(2022),
+                                publication(2020),
+                                publication(2025),
+                                publication(2021),
+                                publication(2024),
+                                publication(2023)));
 
         String markdown = Files.readString(output).replace("\r\n", "\n");
 
-        String fullList = markdown.substring(
-                markdown.indexOf("## All publications\n")
-        );
+        String fullList = markdown.substring(markdown.indexOf("## All publications\n"));
 
         assertEquals("""
-                ## All publications
+            ## All publications
 
-                ### Article
+            ### Article
 
-                * Paper 2025. 2025
-                * Paper 2024. 2024
-                * Paper 2023. 2023
-                * Paper 2022. 2022
-                * Paper 2021. 2021
-                * Paper 2020. 2020
-                """, fullList);
+            * Paper 2025. 2025
+            * Paper 2024. 2024
+            * Paper 2023. 2023
+            * Paper 2022. 2022
+            * Paper 2021. 2021
+            * Paper 2020. 2020
+            """, fullList);
     }
 
     @Test
-    void sortsSameYearByMonthAndDay(@TempDir Path tempDir)
-            throws Exception {
+    void sortsSameYearByMonthAndDay(@TempDir Path tempDir) throws Exception {
         BibEntry january = publication(2025)
                 .withCitationKey("january")
                 .withField(StandardField.TITLE, "January paper")
@@ -196,25 +179,20 @@ class MarkdownPublicationExporterTest {
 
         Path output = tempDir.resolve("publications.md");
 
-        createExporter().export(
-                new BibDatabaseContext(),
-                output,
-                List.of(january, earlyJune, lateJune)
-        );
+        createExporter().export(new BibDatabaseContext(), output, List.of(january, earlyJune, lateJune));
 
         assertEquals("""
-                ## Recent publications
+            ## Recent publications
 
-                * Late June paper. 2025
-                * Early June paper. 2025
-                * January paper. 2025
+            * Late June paper. 2025
+            * Early June paper. 2025
+            * January paper. 2025
 
-                """, recentSection(output));
+            """, recentSection(output));
     }
 
     @Test
-    void sortsUsingBiblatexDateField(@TempDir Path tempDir)
-            throws Exception {
+    void sortsUsingBiblatexDateField(@TempDir Path tempDir) throws Exception {
         BibEntry older = publication(2025)
                 .withCitationKey("older")
                 .withField(StandardField.TITLE, "Older paper")
@@ -227,32 +205,25 @@ class MarkdownPublicationExporterTest {
 
         Path output = tempDir.resolve("publications.md");
 
-        createExporter().export(
-                new BibDatabaseContext(),
-                output,
-                List.of(older, newer)
-        );
+        createExporter().export(new BibDatabaseContext(), output, List.of(older, newer));
 
         assertEquals("""
-                ## Recent publications
+            ## Recent publications
 
-                * Newer paper. 2025
-                * Older paper. 2025
+            * Newer paper. 2025
+            * Older paper. 2025
 
-                """, recentSection(output));
+            """, recentSection(output));
     }
 
     @ParameterizedTest
     @CsvSource({
-            "10.1000/182, '', https://doi.org/10.1000/182",
-            "'', https://example.org/paper, https://example.org/paper",
-            "10.1000/182, https://example.org/paper, https://doi.org/10.1000/182"
+        "10.1000/182, '', https://doi.org/10.1000/182",
+        "'', https://example.org/paper, https://example.org/paper",
+        "10.1000/182, https://example.org/paper, https://doi.org/10.1000/182"
     })
-    void linksTitleUsingDoiBeforeUrl(
-            String doi,
-            String url,
-            String expectedLink,
-            @TempDir Path tempDir) throws Exception {
+    void linksTitleUsingDoiBeforeUrl(String doi, String url, String expectedLink, @TempDir Path tempDir)
+            throws Exception {
         BibEntry entry = publication(2025);
 
         if (!doi.isBlank()) {
@@ -265,206 +236,135 @@ class MarkdownPublicationExporterTest {
 
         Path output = tempDir.resolve("publications.md");
 
-        createExporter().export(
-                new BibDatabaseContext(),
-                output,
-                List.of(entry)
-        );
+        createExporter().export(new BibDatabaseContext(), output, List.of(entry));
 
         assertEquals("""
-                ## Recent publications
+            ## Recent publications
 
-                * [Paper 2025](<%s>). 2025
+            * [Paper 2025](<%s>). 2025
 
-                """.formatted(expectedLink), recentSection(output));
+            """.formatted(expectedLink), recentSection(output));
     }
 
     @Test
-    void addsLinkToPdfAttachment(@TempDir Path tempDir)
-            throws Exception {
+    void addsLinkToPdfAttachment(@TempDir Path tempDir) throws Exception {
         BibEntry entry = publication(2025)
-                .withFiles(List.of(
-                        new LinkedFile(
-                                "Full text",
-                                "https://example.org/paper.pdf",
-                                "PDF"
-                        )
-                ));
+                .withFiles(List.of(new LinkedFile("Full text", "https://example.org/paper.pdf", "PDF")));
 
         Path output = tempDir.resolve("publications.md");
 
-        createExporter().export(
-                new BibDatabaseContext(),
-                output,
-                List.of(entry)
-        );
+        createExporter().export(new BibDatabaseContext(), output, List.of(entry));
 
         assertEquals("""
-                ## Recent publications
+            ## Recent publications
 
-                * Paper 2025. 2025 [PDF](<https://example.org/paper.pdf>)
+            * Paper 2025. 2025 [PDF](<https://example.org/paper.pdf>)
 
-                """, recentSection(output));
+            """, recentSection(output));
     }
 
     @ParameterizedTest
-    @CsvSource({
-            "paper.pdf",
-            "paper with spaces.pdf"
-    })
-    void linksToExistingAbsoluteLocalPdf(
-            String fileName,
-            @TempDir Path tempDir) throws Exception {
+    @CsvSource({"paper.pdf", "paper with spaces.pdf"})
+    void linksToExistingAbsoluteLocalPdf(String fileName, @TempDir Path tempDir) throws Exception {
         Path pdf = Files.createFile(tempDir.resolve(fileName));
 
         BibEntry entry = publication(2025)
                 .withFiles(List.of(
-                        new LinkedFile(
-                                "Local full text",
-                                pdf.toAbsolutePath().toString(),
-                                "PDF"
-                        )
-                ));
+                        new LinkedFile("Local full text", pdf.toAbsolutePath().toString(), "PDF")));
 
         Path output = tempDir.resolve("publications.md");
 
-        createExporter().export(
-                new BibDatabaseContext(),
-                output,
-                List.of(entry)
-        );
+        createExporter().export(new BibDatabaseContext(), output, List.of(entry));
 
         assertEquals("""
-                ## Recent publications
+            ## Recent publications
 
-                * Paper 2025. 2025 [PDF](<%s>)
+            * Paper 2025. 2025 [PDF](<%s>)
 
-                """.formatted(fileName.replace(" ", "%20")), recentSection(output));
+            """.formatted(fileName.replace(" ", "%20")), recentSection(output));
     }
 
     @Test
-    void resolvesRelativePdfUsingProvidedFileDirectory(
-            @TempDir Path tempDir) throws Exception {
-        Path attachmentDirectory =
-                Files.createDirectory(tempDir.resolve("attachments"));
-        Path pdf = Files.createFile(
-                attachmentDirectory.resolve("relative paper.pdf")
-        );
+    void resolvesRelativePdfUsingProvidedFileDirectory(@TempDir Path tempDir) throws Exception {
+        Path attachmentDirectory = Files.createDirectory(tempDir.resolve("attachments"));
+        Path pdf = Files.createFile(attachmentDirectory.resolve("relative paper.pdf"));
 
+        BibEntry entry =
+                publication(2025).withFiles(List.of(new LinkedFile("Relative full text", "relative paper.pdf", "PDF")));
+
+        Path output = tempDir.resolve("publications.md");
+
+        createExporter()
+                .export(
+                        new BibDatabaseContext(),
+                        output,
+                        List.of(entry),
+                        List.of(attachmentDirectory),
+                        JournalAbbreviationLoader.loadBuiltInRepository());
+
+        assertEquals("""
+            ## Recent publications
+
+            * Paper 2025. 2025 [PDF](<%s>)
+
+            """.formatted("attachments/relative%20paper.pdf"), recentSection(output));
+    }
+
+    @Test
+    void omitsLinkWhenLocalPdfDoesNotExist(@TempDir Path tempDir) throws Exception {
         BibEntry entry = publication(2025)
-                .withFiles(List.of(
-                        new LinkedFile(
-                                "Relative full text",
-                                "relative paper.pdf",
-                                "PDF"
-                        )
-                ));
+                .withFiles(List.of(new LinkedFile(
+                        "Missing full text", tempDir.resolve("missing.pdf").toString(), "PDF")));
 
         Path output = tempDir.resolve("publications.md");
 
-        createExporter().export(
-                new BibDatabaseContext(),
-                output,
-                List.of(entry),
-                List.of(attachmentDirectory),
-                JournalAbbreviationLoader.loadBuiltInRepository()
-        );
+        createExporter().export(new BibDatabaseContext(), output, List.of(entry));
 
         assertEquals("""
-                ## Recent publications
+            ## Recent publications
 
-                * Paper 2025. 2025 [PDF](<%s>)
+            * Paper 2025. 2025
 
-                """.formatted("attachments/relative%20paper.pdf"), recentSection(output));
+            """, recentSection(output));
     }
 
     @Test
-    void omitsLinkWhenLocalPdfDoesNotExist(
-            @TempDir Path tempDir) throws Exception {
+    void ignoresNonPdfAttachments(@TempDir Path tempDir) throws Exception {
         BibEntry entry = publication(2025)
-                .withFiles(List.of(
-                        new LinkedFile(
-                                "Missing full text",
-                                tempDir.resolve("missing.pdf").toString(),
-                                "PDF"
-                        )
-                ));
+                .withFiles(List.of(new LinkedFile("Supplement", "https://example.org/supplement.txt", "TXT")));
 
         Path output = tempDir.resolve("publications.md");
 
-        createExporter().export(
-                new BibDatabaseContext(),
-                output,
-                List.of(entry)
-        );
+        createExporter().export(new BibDatabaseContext(), output, List.of(entry));
 
         assertEquals("""
-                ## Recent publications
+            ## Recent publications
 
-                * Paper 2025. 2025
+            * Paper 2025. 2025
 
-                """, recentSection(output));
+            """, recentSection(output));
     }
 
     @Test
-    void ignoresNonPdfAttachments(@TempDir Path tempDir)
-            throws Exception {
-        BibEntry entry = publication(2025)
-                .withFiles(List.of(
-                        new LinkedFile(
-                                "Supplement",
-                                "https://example.org/supplement.txt",
-                                "TXT"
-                        )
-                ));
-
-        Path output = tempDir.resolve("publications.md");
-
-        createExporter().export(
-                new BibDatabaseContext(),
-                output,
-                List.of(entry)
-        );
-
-        assertEquals("""
-                ## Recent publications
-
-                * Paper 2025. 2025
-
-                """, recentSection(output));
-    }
-
-    @Test
-    void skipsMissingPdfAndUsesNextAvailablePdf(
-            @TempDir Path tempDir) throws Exception {
+    void skipsMissingPdfAndUsesNextAvailablePdf(@TempDir Path tempDir) throws Exception {
         BibEntry entry = publication(2025)
                 .withFiles(List.of(
                         new LinkedFile(
                                 "Missing local file",
                                 tempDir.resolve("missing.pdf").toString(),
-                                "PDF"
-                        ),
-                        new LinkedFile(
-                                "Available online file",
-                                "https://example.org/available.pdf",
-                                "PDF"
-                        )
-                ));
+                                "PDF"),
+                        new LinkedFile("Available online file", "https://example.org/available.pdf", "PDF")));
 
         Path output = tempDir.resolve("publications.md");
 
-        createExporter().export(
-                new BibDatabaseContext(),
-                output,
-                List.of(entry)
-        );
+        createExporter().export(new BibDatabaseContext(), output, List.of(entry));
 
         assertEquals("""
-                ## Recent publications
+            ## Recent publications
 
-                * Paper 2025. 2025 [PDF](<https://example.org/available.pdf>)
+            * Paper 2025. 2025 [PDF](<https://example.org/available.pdf>)
 
-                """, recentSection(output));
+            """, recentSection(output));
     }
 
     @Test
@@ -476,65 +376,53 @@ class MarkdownPublicationExporterTest {
 
         Path output = tempDir.resolve("invalid-date.md");
 
-        createExporter().export(
-                new BibDatabaseContext(),
-                output,
-                List.of(invalid, publication(2025))
-        );
+        createExporter().export(new BibDatabaseContext(), output, List.of(invalid, publication(2025)));
 
         assertEquals("""
-                ## Recent publications
+            ## Recent publications
 
-                * Paper 2025. 2025
-                * Invalid date paper. 2026
+            * Paper 2025. 2025
+            * Invalid date paper. 2026
 
-                """, recentSection(output));
+            """, recentSection(output));
     }
 
     @Test
     void addsHttpsSchemeToWwwPdfLink(@TempDir Path tempDir) throws Exception {
-        BibEntry entry = publication(2025).withFiles(List.of(
-                new LinkedFile("Full text", "www.example.org/paper.pdf", "PDF")
-        ));
+        BibEntry entry =
+                publication(2025).withFiles(List.of(new LinkedFile("Full text", "www.example.org/paper.pdf", "PDF")));
         Path output = tempDir.resolve("www-pdf.md");
 
         createExporter().export(new BibDatabaseContext(), output, List.of(entry));
 
         assertEquals("""
-                ## Recent publications
+            ## Recent publications
 
-                * Paper 2025. 2025 [PDF](<https://www.example.org/paper.pdf>)
+            * Paper 2025. 2025 [PDF](<https://www.example.org/paper.pdf>)
 
-                """, recentSection(output));
+            """, recentSection(output));
     }
 
     @ParameterizedTest
     @CsvSource({
-            "https://example.org/a>b, https://example.org/a%3Eb",
-            "https://example.org/a<b, https://example.org/a%3Cb",
-            "https://example.org/a b, https://example.org/a%20b"
+        "https://example.org/a>b, https://example.org/a%3Eb",
+        "https://example.org/a<b, https://example.org/a%3Cb",
+        "https://example.org/a b, https://example.org/a%20b"
     })
-    void encodesMarkdownTitleLinkDestination(
-            String url,
-            String expectedUrl,
-            @TempDir Path tempDir) throws Exception {
-        BibEntry entry = publication("Example paper")
-                .withField(StandardField.URL, url);
+    void encodesMarkdownTitleLinkDestination(String url, String expectedUrl, @TempDir Path tempDir) throws Exception {
+        BibEntry entry = publication("Example paper").withField(StandardField.URL, url);
 
         assertEquals("""
-                        ## Recent publications
+            ## Recent publications
 
-                        * [Example paper](<%s>). 2025
+            * [Example paper](<%s>). 2025
 
-                        """.formatted(expectedUrl),
-                exportRecentSection(tempDir, entry));
+            """.formatted(expectedUrl), exportRecentSection(tempDir, entry));
     }
 
     @ParameterizedTest
     @ValueSource(booleans = {true, false})
-    void resolvesPdfFromConfiguredDirectory(
-            boolean libraryDirectory,
-            @TempDir Path tempDir) throws Exception {
+    void resolvesPdfFromConfiguredDirectory(boolean libraryDirectory, @TempDir Path tempDir) throws Exception {
         Path attachmentDirectory = Files.createDirectory(tempDir.resolve("attachments"));
         Files.createFile(attachmentDirectory.resolve("paper.pdf"));
 
@@ -548,31 +436,25 @@ class MarkdownPublicationExporterTest {
             filePreferences.setMainFileDirectory(attachmentDirectory);
         }
 
-        BibEntry entry = publication(2025).withFiles(List.of(
-                new LinkedFile("Full text", "paper.pdf", "PDF")
-        ));
+        BibEntry entry = publication(2025).withFiles(List.of(new LinkedFile("Full text", "paper.pdf", "PDF")));
         Path output = tempDir.resolve("publications.md");
 
-        new MarkdownPublicationExporter(
-                LayoutFormatterPreferences.getDefault(),
-                filePreferences
-        ).export(context, output, List.of(entry));
+        new MarkdownPublicationExporter(LayoutFormatterPreferences.getDefault(), filePreferences)
+                .export(context, output, List.of(entry));
 
         assertEquals("""
-                ## Recent publications
+            ## Recent publications
 
-                * Paper 2025. 2025 [PDF](<attachments/paper.pdf>)
+            * Paper 2025. 2025 [PDF](<attachments/paper.pdf>)
 
-                """, recentSection(output));
+            """, recentSection(output));
     }
 
     @Test
     void preservesIncludingGroupMembership(@TempDir Path tempDir) throws Exception {
         GroupTreeNode root = new GroupTreeNode(new AllEntriesGroup("All entries"));
         GroupTreeNode exportGroup = root.addSubgroup(group("Export"));
-        GroupTreeNode parent = exportGroup.addSubgroup(
-                new ExplicitGroup("Parent", GroupHierarchyType.INCLUDING, ';')
-        );
+        GroupTreeNode parent = exportGroup.addSubgroup(new ExplicitGroup("Parent", GroupHierarchyType.INCLUDING, ';'));
         GroupTreeNode child = parent.addSubgroup(group("Child"));
 
         BibEntry parentEntry = publication("Parent paper", 2024);
@@ -583,22 +465,20 @@ class MarkdownPublicationExporterTest {
         String markdown = export(tempDir, root, List.of(parentEntry, childEntry));
 
         assertEquals("""
-                ### Parent
+            ### Parent
 
-                * Child paper. 2025
-                * Parent paper. 2024
+            * Child paper. 2025
+            * Parent paper. 2024
 
-                #### Child
+            #### Child
 
-                * Child paper. 2025
-                """, markdown.substring(markdown.indexOf("### Parent\n")));
+            * Child paper. 2025
+            """, markdown.substring(markdown.indexOf("### Parent\n")));
     }
 
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
-    void writesEmptyFileForEmptyExport(
-            boolean existingFile,
-            @TempDir Path tempDir) throws Exception {
+    void writesEmptyFileForEmptyExport(boolean existingFile, @TempDir Path tempDir) throws Exception {
         Path output = tempDir.resolve("empty-publications.md");
         if (existingFile) {
             Files.writeString(output, "Old publication list");
@@ -627,17 +507,13 @@ class MarkdownPublicationExporterTest {
         String markdown = Files.readString(output).replace("\r\n", "\n");
 
         return markdown.substring(
-                markdown.indexOf("## Recent publications\n"),
-                markdown.indexOf("## All publications\n")
-        );
+                markdown.indexOf("## Recent publications\n"), markdown.indexOf("## All publications\n"));
     }
 
     // [utest->req~export.markdown-publications.groups~1]
     @Test
-    void usesDescriptionAndIncludesOnlyMatchingEntriesInDateOrder(
-            @TempDir Path tempDir) throws Exception {
-        GroupTreeNode root =
-                new GroupTreeNode(new AllEntriesGroup("All entries"));
+    void usesDescriptionAndIncludesOnlyMatchingEntriesInDateOrder(@TempDir Path tempDir) throws Exception {
+        GroupTreeNode root = new GroupTreeNode(new AllEntriesGroup("All entries"));
         GroupTreeNode exportGroup = root.addSubgroup(group("Export"));
 
         ExplicitGroup articles = group("Articles");
@@ -650,29 +526,21 @@ class MarkdownPublicationExporterTest {
 
         articleNode.addEntriesToGroup(List.of(older, newer));
 
-        String markdown = export(
-                tempDir,
-                root,
-                List.of(older, unrelated, newer)
-        );
+        String markdown = export(tempDir, root, List.of(older, unrelated, newer));
 
-        String section = markdown.substring(
-                markdown.indexOf("### Journal publications\n")
-        );
+        String section = markdown.substring(markdown.indexOf("### Journal publications\n"));
 
         assertEquals("""
-                ### Journal publications
+            ### Journal publications
 
-                * Newer paper. 2025
-                * Older paper. 2023
-                """, section);
+            * Newer paper. 2025
+            * Older paper. 2023
+            """, section);
     }
 
     @Test
-    void fallsBackToGroupNameWhenDescriptionIsBlank(
-            @TempDir Path tempDir) throws Exception {
-        GroupTreeNode root =
-                new GroupTreeNode(new AllEntriesGroup("All entries"));
+    void fallsBackToGroupNameWhenDescriptionIsBlank(@TempDir Path tempDir) throws Exception {
+        GroupTreeNode root = new GroupTreeNode(new AllEntriesGroup("All entries"));
         GroupTreeNode exportGroup = root.addSubgroup(group("Export"));
 
         ExplicitGroup books = group("Books");
@@ -685,17 +553,15 @@ class MarkdownPublicationExporterTest {
         String markdown = export(tempDir, root, List.of(entry));
 
         assertEquals("""
-                ### Books
+            ### Books
 
-                * Example book. 2025
-                """, markdown.substring(markdown.indexOf("### Books\n")));
+            * Example book. 2025
+            """, markdown.substring(markdown.indexOf("### Books\n")));
     }
 
     @Test
-    void exportsNestedSubgroupsWithNestedHeadings(
-            @TempDir Path tempDir) throws Exception {
-        GroupTreeNode root =
-                new GroupTreeNode(new AllEntriesGroup("All entries"));
+    void exportsNestedSubgroupsWithNestedHeadings(@TempDir Path tempDir) throws Exception {
+        GroupTreeNode root = new GroupTreeNode(new AllEntriesGroup("All entries"));
         GroupTreeNode exportGroup = root.addSubgroup(group("Export"));
 
         GroupTreeNode articles = exportGroup.addSubgroup(group("Articles"));
@@ -707,32 +573,25 @@ class MarkdownPublicationExporterTest {
         articles.addEntriesToGroup(List.of(parentEntry));
         selected.addEntriesToGroup(List.of(childEntry));
 
-        String markdown = export(
-                tempDir,
-                root,
-                List.of(parentEntry, childEntry)
-        );
+        String markdown = export(tempDir, root, List.of(parentEntry, childEntry));
 
         assertEquals("""
-                ### Articles
+            ### Articles
 
-                * General paper. 2024
+            * General paper. 2024
 
-                #### Selected
+            #### Selected
 
-                * Selected paper. 2025
-                """, markdown.substring(markdown.indexOf("### Articles\n")));
+            * Selected paper. 2025
+            """, markdown.substring(markdown.indexOf("### Articles\n")));
     }
 
     @Test
-    void ignoresGroupsOutsideExport(
-            @TempDir Path tempDir) throws Exception {
-        GroupTreeNode root =
-                new GroupTreeNode(new AllEntriesGroup("All entries"));
+    void ignoresGroupsOutsideExport(@TempDir Path tempDir) throws Exception {
+        GroupTreeNode root = new GroupTreeNode(new AllEntriesGroup("All entries"));
         root.addSubgroup(group("Export"));
 
-        GroupTreeNode privateGroup =
-                root.addSubgroup(group("Private notes"));
+        GroupTreeNode privateGroup = root.addSubgroup(group("Private notes"));
         BibEntry entry = publication("Example paper", 2025);
         privateGroup.addEntriesToGroup(List.of(entry));
 
@@ -740,18 +599,14 @@ class MarkdownPublicationExporterTest {
 
         assertFalse(markdown.contains("### Private notes"));
         assertEquals("""
-                ### Article
+            ### Article
 
-                * Example paper. 2025
-                """, markdown.substring(markdown.lastIndexOf("### ")));
+            * Example paper. 2025
+            """, markdown.substring(markdown.lastIndexOf("### ")));
     }
 
     private ExplicitGroup group(String name) {
-        return new ExplicitGroup(
-                name,
-                GroupHierarchyType.INDEPENDENT,
-                ';'
-        );
+        return new ExplicitGroup(name, GroupHierarchyType.INDEPENDENT, ';');
     }
 
     private BibEntry publication(String title, int year) {
@@ -761,10 +616,7 @@ class MarkdownPublicationExporterTest {
                 .withField(StandardField.YEAR, Integer.toString(year));
     }
 
-    private String export(
-            Path tempDir,
-            GroupTreeNode root,
-            List<BibEntry> entries) throws Exception {
+    private String export(Path tempDir, GroupTreeNode root, List<BibEntry> entries) throws Exception {
         BibDatabaseContext context = new BibDatabaseContext();
         context.getMetaData().setGroups(root);
 
@@ -772,114 +624,101 @@ class MarkdownPublicationExporterTest {
 
         Path output = tempDir.resolve("grouped-publications.md");
 
-        new MarkdownPublicationExporter(preferences).export(
-                context,
-                output,
-                entries
-        );
+        new MarkdownPublicationExporter(preferences).export(context, output, entries);
 
         return Files.readString(output).replace("\r\n", "\n");
     }
 
     @Test
-    void displaysYearFromBiblatexDateWithoutYearField(
-            @TempDir Path tempDir) throws Exception {
+    void displaysYearFromBiblatexDateWithoutYearField(@TempDir Path tempDir) throws Exception {
         BibEntry entry = new BibEntry(StandardEntryType.Article)
                 .withCitationKey("dateOnly")
                 .withField(StandardField.TITLE, "Date-only paper")
                 .withField(StandardField.DATE, "2025-09-15");
 
         assertEquals("""
-                ## Recent publications
+            ## Recent publications
 
-                * Date-only paper. 2025
+            * Date-only paper. 2025
 
-                """, exportRecentSection(tempDir, entry));
+            """, exportRecentSection(tempDir, entry));
     }
 
     @Test
-    void escapesMarkdownCharactersInLinkedTitle(
-            @TempDir Path tempDir) throws Exception {
-        BibEntry entry = publication("Paper *star* _under_ [open")
-                .withField(StandardField.URL, "https://example.org/paper");
+    void escapesMarkdownCharactersInLinkedTitle(@TempDir Path tempDir) throws Exception {
+        BibEntry entry =
+                publication("Paper *star* _under_ [open").withField(StandardField.URL, "https://example.org/paper");
 
         assertEquals("""
-                ## Recent publications
+            ## Recent publications
 
-                * [Paper \\*star\\* \\_under\\_ \\[open](<https://example.org/paper>). 2025
+            * [Paper \\*star\\* \\_under\\_ \\[open](<https://example.org/paper>). 2025
 
-                """, exportRecentSection(tempDir, entry));
+            """, exportRecentSection(tempDir, entry));
     }
 
     @Test
-    void avoidsDuplicatePeriodAfterLinkedTitle(
-            @TempDir Path tempDir) throws Exception {
-        BibEntry entry = publication("Example paper.")
-                .withField(StandardField.URL, "https://example.org/paper");
+    void avoidsDuplicatePeriodAfterLinkedTitle(@TempDir Path tempDir) throws Exception {
+        BibEntry entry = publication("Example paper.").withField(StandardField.URL, "https://example.org/paper");
 
         assertEquals("""
-                ## Recent publications
+            ## Recent publications
 
-                * [Example paper](<https://example.org/paper>). 2025
+            * [Example paper](<https://example.org/paper>). 2025
 
-                """, exportRecentSection(tempDir, entry));
+            """, exportRecentSection(tempDir, entry));
     }
 
     @Test
-    void convertsLatexAccentsToUnicode(
-            @TempDir Path tempDir) throws Exception {
+    void convertsLatexAccentsToUnicode(@TempDir Path tempDir) throws Exception {
         BibEntry entry = publication("M{\\\"o}nch");
 
         assertEquals("""
-                ## Recent publications
+            ## Recent publications
 
-                * Mönch. 2025
+            * Mönch. 2025
 
-                """, exportRecentSection(tempDir, entry));
+            """, exportRecentSection(tempDir, entry));
     }
 
     @Test
-    void includesAuthorAndJournal(
-            @TempDir Path tempDir) throws Exception {
+    void includesAuthorAndJournal(@TempDir Path tempDir) throws Exception {
         BibEntry entry = publication("Example paper")
                 .withField(StandardField.AUTHOR, "Alice Smith")
                 .withField(StandardField.JOURNAL, "Example Journal");
 
         assertEquals("""
-                ## Recent publications
+            ## Recent publications
 
-                * Alice Smith. Example paper. Example Journal. 2025
+            * Alice Smith. Example paper. Example Journal. 2025
 
-                """, exportRecentSection(tempDir, entry));
+            """, exportRecentSection(tempDir, entry));
     }
 
     @Test
-    void usesConferenceVenueWhenJournalIsAbsent(
-            @TempDir Path tempDir) throws Exception {
-        BibEntry entry = publication("Conference paper")
-                .withField(StandardField.BOOKTITLE, "Example Conference");
+    void usesConferenceVenueWhenJournalIsAbsent(@TempDir Path tempDir) throws Exception {
+        BibEntry entry = publication("Conference paper").withField(StandardField.BOOKTITLE, "Example Conference");
 
         assertEquals("""
-                ## Recent publications
+            ## Recent publications
 
-                * Conference paper. Example Conference. 2025
+            * Conference paper. Example Conference. 2025
 
-                """, exportRecentSection(tempDir, entry));
+            """, exportRecentSection(tempDir, entry));
     }
 
     @Test
-    void prefersJournalWhenBothVenueFieldsExist(
-            @TempDir Path tempDir) throws Exception {
+    void prefersJournalWhenBothVenueFieldsExist(@TempDir Path tempDir) throws Exception {
         BibEntry entry = publication("Example paper")
                 .withField(StandardField.JOURNAL, "Example Journal")
                 .withField(StandardField.BOOKTITLE, "Other Venue");
 
         assertEquals("""
-                ## Recent publications
+            ## Recent publications
 
-                * Example paper. Example Journal. 2025
+            * Example paper. Example Journal. 2025
 
-                """, exportRecentSection(tempDir, entry));
+            """, exportRecentSection(tempDir, entry));
     }
 
     private BibEntry publication(String title) {
@@ -889,50 +728,32 @@ class MarkdownPublicationExporterTest {
                 .withField(StandardField.YEAR, "2025");
     }
 
-    private String exportRecentSection(
-            Path tempDir,
-            BibEntry entry) throws Exception {
+    private String exportRecentSection(Path tempDir, BibEntry entry) throws Exception {
         Path output = tempDir.resolve("edge-cases.md");
 
-        new MarkdownPublicationExporter(
-                LayoutFormatterPreferences.getDefault()
-        ).export(
-                new BibDatabaseContext(),
-                output,
-                List.of(entry)
-        );
+        new MarkdownPublicationExporter(LayoutFormatterPreferences.getDefault())
+                .export(new BibDatabaseContext(), output, List.of(entry));
 
-        String markdown = Files.readString(output)
-                               .replace("\r\n", "\n");
+        String markdown = Files.readString(output).replace("\r\n", "\n");
 
         return markdown.substring(
-                markdown.indexOf("## Recent publications\n"),
-                markdown.indexOf("## All publications\n")
-        );
+                markdown.indexOf("## Recent publications\n"), markdown.indexOf("## All publications\n"));
     }
 
     @Test
-    void omitsEmptySubgroupSections(@TempDir Path tempDir)
-            throws Exception {
-        GroupTreeNode root =
-                new GroupTreeNode(new AllEntriesGroup("All entries"));
+    void omitsEmptySubgroupSections(@TempDir Path tempDir) throws Exception {
+        GroupTreeNode root = new GroupTreeNode(new AllEntriesGroup("All entries"));
         GroupTreeNode exportGroup = root.addSubgroup(group("Export"));
         exportGroup.addSubgroup(group("Empty section"));
 
-        String markdown = export(
-                tempDir,
-                root,
-                List.of(publication("Example paper", 2025))
-        );
+        String markdown = export(tempDir, root, List.of(publication("Example paper", 2025)));
 
         assertFalse(markdown.contains("### Empty section"));
     }
 
     @Test
-    void retainsParentHeadingForNonemptyNestedSubgroup(
-            @TempDir Path tempDir) throws Exception {
-        GroupTreeNode root =
-                new GroupTreeNode(new AllEntriesGroup("All entries"));
+    void retainsParentHeadingForNonemptyNestedSubgroup(@TempDir Path tempDir) throws Exception {
+        GroupTreeNode root = new GroupTreeNode(new AllEntriesGroup("All entries"));
         GroupTreeNode exportGroup = root.addSubgroup(group("Export"));
         GroupTreeNode parent = exportGroup.addSubgroup(group("Parent"));
         GroupTreeNode child = parent.addSubgroup(group("Child"));
@@ -943,204 +764,147 @@ class MarkdownPublicationExporterTest {
         String markdown = export(tempDir, root, List.of(entry));
 
         assertEquals("""
-                ### Parent
+            ### Parent
 
-                #### Child
+            #### Child
 
-                * Nested paper. 2025
-                """, markdown.substring(markdown.indexOf("### Parent\n")));
+            * Nested paper. 2025
+            """, markdown.substring(markdown.indexOf("### Parent\n")));
     }
 
     @ParameterizedTest
-    @CsvSource({
-            "paper.pdf",
-            "paper.PDF"
-    })
-    void detectsPdfExtensionWhenFileTypeIsMissing(
-            String fileName,
-            @TempDir Path tempDir) throws Exception {
+    @CsvSource({"paper.pdf", "paper.PDF"})
+    void detectsPdfExtensionWhenFileTypeIsMissing(String fileName, @TempDir Path tempDir) throws Exception {
         Path pdf = Files.createFile(tempDir.resolve(fileName));
 
-        BibEntry entry = publication(2025).withFiles(List.of(
-                new LinkedFile(
-                        "Full text",
-                        pdf.toAbsolutePath().toString(),
-                        ""
-                )
-        ));
+        BibEntry entry = publication(2025)
+                .withFiles(
+                        List.of(new LinkedFile("Full text", pdf.toAbsolutePath().toString(), "")));
 
         Path output = tempDir.resolve("publications.md");
-        createExporter().export(
-                new BibDatabaseContext(),
-                output,
-                List.of(entry)
-        );
+        createExporter().export(new BibDatabaseContext(), output, List.of(entry));
 
         assertEquals("""
-                ## Recent publications
+            ## Recent publications
 
-                * Paper 2025. 2025 [PDF](<%s>)
+            * Paper 2025. 2025 [PDF](<%s>)
 
-                """.formatted(fileName), recentSection(output));
+            """.formatted(fileName), recentSection(output));
     }
 
     // [utest->req~export.markdown-publications.links~1]
     @Test
-    void relativePdfLinkSurvivesMovingExportAndAttachmentsTogether(
-            @TempDir Path tempDir) throws Exception {
+    void relativePdfLinkSurvivesMovingExportAndAttachmentsTogether(@TempDir Path tempDir) throws Exception {
         Path bundle = Files.createDirectory(tempDir.resolve("original"));
         Path pdfDirectory = Files.createDirectory(bundle.resolve("pdfs"));
-        Path reportDirectory =
-                Files.createDirectory(bundle.resolve("reports"));
+        Path reportDirectory = Files.createDirectory(bundle.resolve("reports"));
         Path pdf = Files.createFile(pdfDirectory.resolve("paper.pdf"));
 
-        BibEntry entry = publication(2025).withFiles(List.of(
-                new LinkedFile(
-                        "Full text",
-                        pdf.toAbsolutePath().toString(),
-                        "PDF"
-                )
-        ));
+        BibEntry entry = publication(2025)
+                .withFiles(
+                        List.of(new LinkedFile("Full text", pdf.toAbsolutePath().toString(), "PDF")));
 
         Path output = reportDirectory.resolve("publications.md");
-        createExporter().export(
-                new BibDatabaseContext(),
-                output,
-                List.of(entry)
-        );
+        createExporter().export(new BibDatabaseContext(), output, List.of(entry));
 
         assertEquals("""
-                ## Recent publications
+            ## Recent publications
 
-                * Paper 2025. 2025 [PDF](<../pdfs/paper.pdf>)
+            * Paper 2025. 2025 [PDF](<../pdfs/paper.pdf>)
 
-                """, recentSection(output));
+            """, recentSection(output));
 
         Path moved = Files.move(bundle, tempDir.resolve("relocated"));
         Path movedOutput = moved.resolve("reports/publications.md");
 
-        assertTrue(Files.exists(
-                moved.resolve("pdfs/paper.pdf")
-        ));
+        assertTrue(Files.exists(moved.resolve("pdfs/paper.pdf")));
         assertEquals("""
-                ## Recent publications
+            ## Recent publications
 
-                * Paper 2025. 2025 [PDF](<../pdfs/paper.pdf>)
+            * Paper 2025. 2025 [PDF](<../pdfs/paper.pdf>)
 
-                """, recentSection(movedOutput));
+            """, recentSection(movedOutput));
     }
 
     @Test
-    void avoidsDuplicatePeriodAfterAuthorInitial(
-            @TempDir Path tempDir) throws Exception {
-        BibEntry entry = publication("Example paper")
-                .withField(StandardField.AUTHOR, "Smith, Alice J.");
+    void avoidsDuplicatePeriodAfterAuthorInitial(@TempDir Path tempDir) throws Exception {
+        BibEntry entry = publication("Example paper").withField(StandardField.AUTHOR, "Smith, Alice J.");
 
         assertEquals("""
-                ## Recent publications
+            ## Recent publications
 
-                * Smith, Alice J. Example paper. 2025
+            * Smith, Alice J. Example paper. 2025
 
-                """, exportRecentSection(tempDir, entry));
+            """, exportRecentSection(tempDir, entry));
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {
-            "Research question?",
-            "Important finding!"
-    })
-    void avoidsExtraPeriodAfterLinkedTitlePunctuation(
-            String title,
-            @TempDir Path tempDir) throws Exception {
-        BibEntry entry = publication(title)
-                .withField(StandardField.URL, "https://example.org/paper");
+    @ValueSource(strings = {"Research question?", "Important finding!"})
+    void avoidsExtraPeriodAfterLinkedTitlePunctuation(String title, @TempDir Path tempDir) throws Exception {
+        BibEntry entry = publication(title).withField(StandardField.URL, "https://example.org/paper");
 
         assertEquals("""
-                        ## Recent publications
+            ## Recent publications
 
-                        * [%s](<https://example.org/paper>) 2025
+            * [%s](<https://example.org/paper>) 2025
 
-                        """.formatted(title),
-                exportRecentSection(tempDir, entry));
+            """.formatted(title), exportRecentSection(tempDir, entry));
     }
 
     @ParameterizedTest
-    @CsvSource({
-            "'Research question?'",
-            "'Important finding!'"
-    })
-    void avoidsExtraPeriodAfterUnlinkedTitlePunctuation(
-            String title,
-            @TempDir Path tempDir) throws Exception {
+    @CsvSource({"'Research question?'", "'Important finding!'"})
+    void avoidsExtraPeriodAfterUnlinkedTitlePunctuation(String title, @TempDir Path tempDir) throws Exception {
         assertEquals("""
-                        ## Recent publications
+            ## Recent publications
 
-                        * %s 2025
+            * %s 2025
 
-                        """.formatted(title),
-                exportRecentSection(tempDir, publication(title)));
+            """.formatted(title), exportRecentSection(tempDir, publication(title)));
     }
 
     @Test
-    void escapesAdditionalMarkdownTitleCharacters(
-            @TempDir Path tempDir) throws Exception {
-        BibEntry entry = publication("A <tag> `code` | # heading")
-                .withField(StandardField.URL, "https://example.org/paper");
+    void escapesAdditionalMarkdownTitleCharacters(@TempDir Path tempDir) throws Exception {
+        BibEntry entry =
+                publication("A <tag> `code` | # heading").withField(StandardField.URL, "https://example.org/paper");
 
         assertEquals("""
-                ## Recent publications
+            ## Recent publications
 
-                * [A \\<tag> \\`code\\` \\| \\# heading](<https://example.org/paper>). 2025
+            * [A \\<tag> \\`code\\` \\| \\# heading](<https://example.org/paper>). 2025
 
-                """, exportRecentSection(tempDir, entry));
+            """, exportRecentSection(tempDir, entry));
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {
-            "Research question? ",
-            "Research question?  ",
-            "Important finding! ",
-            "Important finding!  "
-    })
-    void handlesTrailingSpacesAfterTitlePunctuation(
-            String title,
-            @TempDir Path tempDir) throws Exception {
-        BibEntry entry = publication(title)
-                .withField(StandardField.URL, "https://example.org/paper");
+    @ValueSource(
+            strings = {"Research question? ", "Research question?  ", "Important finding! ", "Important finding!  "})
+    void handlesTrailingSpacesAfterTitlePunctuation(String title, @TempDir Path tempDir) throws Exception {
+        BibEntry entry = publication(title).withField(StandardField.URL, "https://example.org/paper");
 
         assertEquals("""
-                        ## Recent publications
+            ## Recent publications
 
-                        * [%s](<https://example.org/paper>) 2025
+            * [%s](<https://example.org/paper>) 2025
 
-                        """.formatted(title.stripTrailing()),
-                exportRecentSection(tempDir, entry));
+            """.formatted(title.stripTrailing()), exportRecentSection(tempDir, entry));
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {
-            "Research question? ",
-            "Research question?  ",
-            "Important finding! ",
-            "Important finding!  "
-    })
-    void handlesTrailingSpacesAfterUnlinkedTitlePunctuation(
-            String title,
-            @TempDir Path tempDir) throws Exception {
+    @ValueSource(
+            strings = {"Research question? ", "Research question?  ", "Important finding! ", "Important finding!  "})
+    void handlesTrailingSpacesAfterUnlinkedTitlePunctuation(String title, @TempDir Path tempDir) throws Exception {
         assertEquals("""
-                        ## Recent publications
+            ## Recent publications
 
-                        * %s 2025
+            * %s 2025
 
-                        """.formatted(title.stripTrailing()),
-                exportRecentSection(tempDir, publication(title)));
+            """.formatted(title.stripTrailing()), exportRecentSection(tempDir, publication(title)));
     }
 
     @ParameterizedTest
     @ValueSource(booleans = {true, false})
-    void resolvesConfiguredPdfWhenGenericExportSuppliesNoDirectories(
-            boolean libraryDirectory,
-            @TempDir Path tempDir) throws Exception {
+    void resolvesConfiguredPdfWhenGenericExportSuppliesNoDirectories(boolean libraryDirectory, @TempDir Path tempDir)
+            throws Exception {
         Path attachmentDirectory = Files.createDirectory(tempDir.resolve("attachments"));
         Files.createFile(attachmentDirectory.resolve("paper.pdf"));
         FilePreferences preferences = FilePreferences.getDefault();
@@ -1155,15 +919,14 @@ class MarkdownPublicationExporterTest {
         BibEntry entry = publication(2025).withFiles(List.of(new LinkedFile("", "paper.pdf", "PDF")));
 
         new MarkdownPublicationExporter(LayoutFormatterPreferences.getDefault(), preferences)
-                .export(context, output, List.of(entry), List.of(),
-                        JournalAbbreviationLoader.loadBuiltInRepository());
+                .export(context, output, List.of(entry), List.of(), JournalAbbreviationLoader.loadBuiltInRepository());
 
         assertEquals("""
-                ## Recent publications
+            ## Recent publications
 
-                * Paper 2025. 2025 [PDF](<attachments/paper.pdf>)
+            * Paper 2025. 2025 [PDF](<attachments/paper.pdf>)
 
-                """, recentSection(output));
+            """, recentSection(output));
     }
 
     @Test
@@ -1177,24 +940,35 @@ class MarkdownPublicationExporterTest {
         Path output = tempDir.resolve("precedence.md");
         BibEntry entry = publication(2025).withFiles(List.of(new LinkedFile("", "paper.pdf", "PDF")));
 
-        createExporter().export(context, output, List.of(entry), List.of(supplied),
-                JournalAbbreviationLoader.loadBuiltInRepository());
+        createExporter()
+                .export(
+                        context,
+                        output,
+                        List.of(entry),
+                        List.of(supplied),
+                        JournalAbbreviationLoader.loadBuiltInRepository());
 
         assertEquals("""
-                ## Recent publications
+            ## Recent publications
 
-                * Paper 2025. 2025 [PDF](<supplied/paper.pdf>)
+            * Paper 2025. 2025 [PDF](<supplied/paper.pdf>)
 
-                """, recentSection(output));
+            """, recentSection(output));
     }
 
     @ParameterizedTest
     @CsvSource({
-            "13, ''", "0, ''", "invalid, ''", "feb, 32", "feb, 0",
-            "feb, invalid", "feb, 999999999999999999999", "'', 5"
+        "13, ''",
+        "0, ''",
+        "invalid, ''",
+        "feb, 32",
+        "feb, 0",
+        "feb, invalid",
+        "feb, 999999999999999999999",
+        "'', 5"
     })
-    void suppliedInvalidDatePartsSortAfterUsableDates(
-            String month, String day, @TempDir Path tempDir) throws Exception {
+    void suppliedInvalidDatePartsSortAfterUsableDates(String month, String day, @TempDir Path tempDir)
+            throws Exception {
         BibEntry invalid = publication(2026);
         if (!month.isEmpty()) {
             invalid.withField(StandardField.MONTH, month);
@@ -1207,50 +981,49 @@ class MarkdownPublicationExporterTest {
         createExporter().export(new BibDatabaseContext(), output, List.of(invalid, publication(2025)));
 
         assertEquals("""
-                ## Recent publications
+            ## Recent publications
 
-                * Paper 2025. 2025
-                * Paper 2026. 2026
+            * Paper 2025. 2025
+            * Paper 2026. 2026
 
-                """, recentSection(output));
+            """, recentSection(output));
     }
 
     @Test
     void explicitDateTakesPrecedenceOverInvalidSeparateMonth(@TempDir Path tempDir) throws Exception {
-        BibEntry entry = publication(2026)
-                .withField(StandardField.DATE, "2024-06-15")
-                .withField(StandardField.MONTH, "13");
+        BibEntry entry =
+                publication(2026).withField(StandardField.DATE, "2024-06-15").withField(StandardField.MONTH, "13");
         Path output = tempDir.resolve("date-precedence.md");
 
         createExporter().export(new BibDatabaseContext(), output, List.of(entry, publication(2025)));
 
         assertEquals("""
-                ## Recent publications
+            ## Recent publications
 
-                * Paper 2025. 2025
-                * Paper 2026. 2026
+            * Paper 2025. 2025
+            * Paper 2026. 2026
 
-                """, recentSection(output));
+            """, recentSection(output));
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {
-            " https://example.org/paper.pdf ",
-            "\thttps://example.org/paper.pdf\n",
-            " www.example.org/paper.pdf "
-    })
+    @ValueSource(
+            strings = {
+                " https://example.org/paper.pdf ",
+                "\thttps://example.org/paper.pdf\n",
+                " www.example.org/paper.pdf "
+            })
     void trimsPaddedOnlinePdfLinks(String link, @TempDir Path tempDir) throws Exception {
         BibEntry entry = publication(2025).withFiles(List.of(new LinkedFile("", link, "PDF")));
-        String expected = link.strip().startsWith("www.")
-                          ? "https://www.example.org/paper.pdf"
-                          : "https://example.org/paper.pdf";
+        String expected =
+                link.strip().startsWith("www.") ? "https://www.example.org/paper.pdf" : "https://example.org/paper.pdf";
 
         assertEquals("""
-                ## Recent publications
+            ## Recent publications
 
-                * Paper 2025. 2025 [PDF](<%s>)
+            * Paper 2025. 2025 [PDF](<%s>)
 
-                """.formatted(expected), exportRecentSection(tempDir, entry));
+            """.formatted(expected), exportRecentSection(tempDir, entry));
     }
 
     @ParameterizedTest
@@ -1259,11 +1032,11 @@ class MarkdownPublicationExporterTest {
         BibEntry entry = publication(2025).withField(StandardField.URL, link);
 
         assertEquals("""
-                ## Recent publications
+            ## Recent publications
 
-                * [Paper 2025](<https://www.example.org/paper>). 2025
+            * [Paper 2025](<https://www.example.org/paper>). 2025
 
-                """, exportRecentSection(tempDir, entry));
+            """, exportRecentSection(tempDir, entry));
     }
 
     @ParameterizedTest
@@ -1283,10 +1056,10 @@ class MarkdownPublicationExporterTest {
         String markdown = export(tempDir, root, List.of(entry));
 
         assertEquals("""
-                ### \\<img src=x onerror=alert\\(1\\)\\>
+            ### \\<img src=x onerror=alert\\(1\\)\\>
 
-                * Paper 2025. 2025
-                """, markdown.substring(markdown.lastIndexOf("### ")));
+            * Paper 2025. 2025
+            """, markdown.substring(markdown.lastIndexOf("### ")));
     }
 
     @Test
@@ -1300,26 +1073,32 @@ class MarkdownPublicationExporterTest {
         String markdown = export(tempDir, root, List.of(entry));
 
         assertEquals("""
-                ### \\[click\\]\\(javascript:alert\\(1\\)\\) &amp;lt;tag&amp;gt;
+            ### \\[click\\]\\(javascript:alert\\(1\\)\\) &amp;lt;tag&amp;gt;
 
-                * Paper 2025. 2025
-                """, markdown.substring(markdown.lastIndexOf("### ")));
+            * Paper 2025. 2025
+            """, markdown.substring(markdown.lastIndexOf("### ")));
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {
-            "javascript:alert(1)", "JaVaScRiPt:alert(1)", "data:text/html,<script>alert(1)</script>",
-            "vbscript:msgbox(1)", "file:///tmp/private.pdf", "https:paper", "paper.html"
-    })
+    @ValueSource(
+            strings = {
+                "javascript:alert(1)",
+                "JaVaScRiPt:alert(1)",
+                "data:text/html,<script>alert(1)</script>",
+                "vbscript:msgbox(1)",
+                "file:///tmp/private.pdf",
+                "https:paper",
+                "paper.html"
+            })
     void omitsUnsafeOrRelativeTitleUrls(String link, @TempDir Path tempDir) throws Exception {
         BibEntry entry = publication(2025).withField(StandardField.URL, link);
 
         assertEquals("""
-                ## Recent publications
+            ## Recent publications
 
-                * Paper 2025. 2025
+            * Paper 2025. 2025
 
-                """, exportRecentSection(tempDir, entry));
+            """, exportRecentSection(tempDir, entry));
     }
 
     @ParameterizedTest
@@ -1330,11 +1109,11 @@ class MarkdownPublicationExporterTest {
                 .withField(StandardField.URL, "https://example.org/paper");
 
         assertEquals("""
-                ## Recent publications
+            ## Recent publications
 
-                * [Paper 2025](<https://example.org/paper>). 2025
+            * [Paper 2025](<https://example.org/paper>). 2025
 
-                """, exportRecentSection(tempDir, entry));
+            """, exportRecentSection(tempDir, entry));
     }
 
     @Test
@@ -1342,11 +1121,11 @@ class MarkdownPublicationExporterTest {
         BibEntry entry = publication(2025).withField(StandardField.DOI, "javascript:alert(1)");
 
         assertEquals("""
-                ## Recent publications
+            ## Recent publications
 
-                * Paper 2025. 2025
+            * Paper 2025. 2025
 
-                """, exportRecentSection(tempDir, entry));
+            """, exportRecentSection(tempDir, entry));
     }
 
     @Test
@@ -1363,11 +1142,11 @@ class MarkdownPublicationExporterTest {
         createExporter().export(context, output, List.of(entry));
 
         assertEquals("""
-                ## Recent publications
+            ## Recent publications
 
-                * Paper 2025. 2025
+            * Paper 2025. 2025
 
-                """, recentSection(output));
+            """, recentSection(output));
         assertEquals(original, entry.getFieldMap());
         assertEquals(originalParent, parent.getFieldMap());
     }
@@ -1375,20 +1154,26 @@ class MarkdownPublicationExporterTest {
     @Test
     void standardOutputOmitsLocalPdfButKeepsOnlinePdf(@TempDir Path tempDir) throws Exception {
         Path pdf = Files.createFile(tempDir.resolve("local.pdf"));
-        BibEntry entry = publication(2025).withFiles(List.of(
-                new LinkedFile("Local", pdf.toString(), "PDF"),
-                new LinkedFile("Online", "https://example.org/paper.pdf", "PDF")));
+        BibEntry entry = publication(2025)
+                .withFiles(List.of(
+                        new LinkedFile("Local", pdf.toString(), "PDF"),
+                        new LinkedFile("Online", "https://example.org/paper.pdf", "PDF")));
         Path output = tempDir.resolve("stdout.md");
 
-        createExporter().exportToStandardOutput(new BibDatabaseContext(), output, List.of(entry), List.of(),
-                JournalAbbreviationLoader.loadBuiltInRepository());
+        createExporter()
+                .exportToStandardOutput(
+                        new BibDatabaseContext(),
+                        output,
+                        List.of(entry),
+                        List.of(),
+                        JournalAbbreviationLoader.loadBuiltInRepository());
 
         assertEquals("""
-                ## Recent publications
+            ## Recent publications
 
-                * Paper 2025. 2025 [PDF](<https://example.org/paper.pdf>)
+            * Paper 2025. 2025 [PDF](<https://example.org/paper.pdf>)
 
-                """, recentSection(output));
+            """, recentSection(output));
     }
 
     @Test
@@ -1397,46 +1182,45 @@ class MarkdownPublicationExporterTest {
         BibEntry entry = publication(2025).withFiles(List.of(new LinkedFile("", pdf.toString(), "PDF")));
         Path output = tempDir.resolve("stdout.md");
 
-        createExporter().exportToStandardOutput(new BibDatabaseContext(), output, List.of(entry), List.of(),
-                JournalAbbreviationLoader.loadBuiltInRepository());
+        createExporter()
+                .exportToStandardOutput(
+                        new BibDatabaseContext(),
+                        output,
+                        List.of(entry),
+                        List.of(),
+                        JournalAbbreviationLoader.loadBuiltInRepository());
 
         assertEquals("""
-                ## Recent publications
+            ## Recent publications
 
-                * Paper 2025. 2025
+            * Paper 2025. 2025
 
-                """, recentSection(output));
+            """, recentSection(output));
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {
-            "2025\n\n<img src=x onerror=alert(1)>",
-            "2025 <img src=x onerror=alert(1)>"
-    })
-    void escapesHtmlAndNormalizesWhitespaceInYear(
-            String year, @TempDir Path tempDir) throws Exception {
-        BibEntry entry = publication(2025)
-                .withField(StandardField.YEAR, year);
+    @ValueSource(strings = {"2025\n\n<img src=x onerror=alert(1)>", "2025 <img src=x onerror=alert(1)>"})
+    void escapesHtmlAndNormalizesWhitespaceInYear(String year, @TempDir Path tempDir) throws Exception {
+        BibEntry entry = publication(2025).withField(StandardField.YEAR, year);
 
         assertEquals("""
-                ## Recent publications
+            ## Recent publications
 
-                * Paper 2025. 2025 \\<img src=x onerror=alert(1)>
+            * Paper 2025. 2025 \\<img src=x onerror=alert(1)>
 
-                """, exportRecentSection(tempDir, entry));
+            """, exportRecentSection(tempDir, entry));
     }
 
     @Test
     void escapesMarkdownInjectionInYear(@TempDir Path tempDir) throws Exception {
-        BibEntry entry = publication(2025)
-                .withField(StandardField.YEAR,
-                        "2025\n\n# Injected [click](javascript:alert(1))");
+        BibEntry entry =
+                publication(2025).withField(StandardField.YEAR, "2025\n\n# Injected [click](javascript:alert(1))");
 
         assertEquals("""
-                ## Recent publications
+            ## Recent publications
 
-                * Paper 2025. 2025 \\# Injected \\[click\\](javascript:alert(1))
+            * Paper 2025. 2025 \\# Injected \\[click\\](javascript:alert(1))
 
-                """, exportRecentSection(tempDir, entry));
+            """, exportRecentSection(tempDir, entry));
     }
 }

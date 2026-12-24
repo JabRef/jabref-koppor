@@ -1,5 +1,23 @@
 package org.jabref.gui.externalfiles;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.nullable;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import com.sun.net.httpserver.HttpServer;
 import java.net.InetSocketAddress;
 import java.net.MalformedURLException;
 import java.nio.charset.StandardCharsets;
@@ -16,10 +34,8 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.function.Function;
-
 import javafx.application.Platform;
 import javafx.collections.FXCollections;
-
 import org.jabref.gui.DialogService;
 import org.jabref.gui.JabRefGuiStateManager;
 import org.jabref.gui.desktop.os.NativeDesktop;
@@ -45,8 +61,6 @@ import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.LinkedFile;
 import org.jabref.model.entry.field.StandardField;
 import org.jabref.model.entry.identifier.DOI;
-
-import com.sun.net.httpserver.HttpServer;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -56,23 +70,6 @@ import org.junit.jupiter.api.io.TempDir;
 import org.mockito.ArgumentCaptor;
 import org.mockito.ArgumentMatchers;
 import org.mockito.MockedStatic;
-
-import static org.junit.jupiter.api.Assertions.assertArrayEquals;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotSame;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.argThat;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.ArgumentMatchers.nullable;
-import static org.mockito.Mockito.doAnswer;
-import static org.mockito.Mockito.doReturn;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
-import static org.mockito.Mockito.spy;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 @SuppressWarnings({"rawtypes", "unchecked"})
 @ExtendWith(JavaFxExtension.class)
@@ -105,7 +102,8 @@ class DownloadFullTextActionTest {
         databaseContext.getDatabase().insertEntry(entry);
         stateManager.setSelectedEntries(List.of(entry));
 
-        fetcherResult = new FetcherResult(TrustLevel.PUBLISHER, URLUtil.create("https://example.org/test.pdf"), Map.of());
+        fetcherResult =
+                new FetcherResult(TrustLevel.PUBLISHER, URLUtil.create("https://example.org/test.pdf"), Map.of());
     }
 
     @AfterEach
@@ -189,21 +187,30 @@ class DownloadFullTextActionTest {
     // [utest->req~fetchers.fulltext-attachment-identity~1]
     @Test
     void doesNotSelectMissingSupplementBeforeArticle() throws Exception {
-        entry.withFiles(List.of(new LinkedFile("Supplement", Path.of("supplement.pdf"), "PDF"),
+        entry.withFiles(List.of(
+                new LinkedFile("Supplement", Path.of("supplement.pdf"), "PDF"),
                 new LinkedFile("", Path.of("article.pdf"), "PDF")));
         RecordingDownloadFullTextAction action = new RecordingDownloadFullTextAction(_ -> Optional.of(fetcherResult));
 
         completeTask(captureTask(action));
 
         assertEquals(Optional.empty(), action.brokenPdfLink);
-        assertEquals(List.of(new LinkedFile("Supplement", Path.of("supplement.pdf"), "PDF"),
-                new LinkedFile("", Path.of("article.pdf"), "PDF")), entry.getFiles());
+        assertEquals(
+                List.of(
+                        new LinkedFile("Supplement", Path.of("supplement.pdf"), "PDF"),
+                        new LinkedFile("", Path.of("article.pdf"), "PDF")),
+                entry.getFiles());
     }
 
     @Test
     void selectsArticleBySourceUrlWhilePreservingSupplement(@TempDir Path tempDir) throws Exception {
-        entry.withFiles(List.of(new LinkedFile("Supplement", Path.of("supplement.pdf"), "PDF"),
-                new LinkedFile("Article", Path.of("article.pdf"), "PDF", fetcherResult.source().toString())));
+        entry.withFiles(List.of(
+                new LinkedFile("Supplement", Path.of("supplement.pdf"), "PDF"),
+                new LinkedFile(
+                        "Article",
+                        Path.of("article.pdf"),
+                        "PDF",
+                        fetcherResult.source().toString())));
         BibDatabaseContext library = spy(databaseContext);
         stateManager.getOpenDatabases().remove(databaseContext);
         stateManager.getOpenDatabases().add(library);
@@ -238,14 +245,18 @@ class DownloadFullTextActionTest {
     @Test
     void preservesAmbiguousMissingAttachmentsWhenLookupFails() throws Exception {
         entry.clearField(StandardField.DOI);
-        entry.withFiles(List.of(new LinkedFile("Supplement", Path.of("supplement.pdf"), "PDF"),
+        entry.withFiles(List.of(
+                new LinkedFile("Supplement", Path.of("supplement.pdf"), "PDF"),
                 new LinkedFile("", Path.of("article.pdf"), "PDF")));
         RecordingDownloadFullTextAction action = new RecordingDownloadFullTextAction(_ -> Optional.empty());
 
         completeTask(captureTask(action));
 
-        assertEquals(List.of(new LinkedFile("Supplement", Path.of("supplement.pdf"), "PDF"),
-                new LinkedFile("", Path.of("article.pdf"), "PDF")), entry.getFiles());
+        assertEquals(
+                List.of(
+                        new LinkedFile("Supplement", Path.of("supplement.pdf"), "PDF"),
+                        new LinkedFile("", Path.of("article.pdf"), "PDF")),
+                entry.getFiles());
     }
 
     @Test
@@ -302,8 +313,7 @@ class DownloadFullTextActionTest {
 
     @Test
     void notifiesWhenNoFullTextDocumentIsFound() throws Exception {
-        RecordingDownloadFullTextAction action =
-                new RecordingDownloadFullTextAction(_ -> Optional.empty());
+        RecordingDownloadFullTextAction action = new RecordingDownloadFullTextAction(_ -> Optional.empty());
 
         BackgroundTask<?> task = captureTask(action);
         completeTask(task);
@@ -316,8 +326,7 @@ class DownloadFullTextActionTest {
     @Test
     void downloadsAndAttachesFullTextForEntryWithDoi(@TempDir Path tempDir) throws Exception {
         // Arrange: create a small PDF response for our local HTTP server.
-        byte[] pdfContent = "%PDF-1.4\nScenario B test PDF\n%%EOF"
-                .getBytes(StandardCharsets.US_ASCII);
+        byte[] pdfContent = "%PDF-1.4\nScenario B test PDF\n%%EOF".getBytes(StandardCharsets.US_ASCII);
 
         httpServer = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
 
@@ -340,15 +349,9 @@ class DownloadFullTextActionTest {
 
         httpServer.start();
 
-        String pdfUrl = "http://localhost:"
-                + httpServer.getAddress().getPort()
-                + "/test.pdf";
+        String pdfUrl = "http://localhost:" + httpServer.getAddress().getPort() + "/test.pdf";
 
-        FetcherResult localFetcherResult = new FetcherResult(
-                TrustLevel.PUBLISHER,
-                URLUtil.create(pdfUrl),
-                Map.of()
-        );
+        FetcherResult localFetcherResult = new FetcherResult(TrustLevel.PUBLISHER, URLUtil.create(pdfUrl), Map.of());
 
         // Arrange: configure the file preferences and temporary download directory.
         FilePreferences filePreferences = mock(FilePreferences.class);
@@ -357,11 +360,11 @@ class DownloadFullTextActionTest {
         when(filePreferences.getFileDirectoryPattern()).thenReturn("");
         when(filePreferences.shouldKeepDownloadUrl()).thenReturn(true);
         when(externalApplicationsPreferences.getExternalFileTypes())
-                .thenReturn(FXCollections.observableSet(new TreeSet<>(ExternalFileTypes.getDefaultExternalFileTypes())));
+                .thenReturn(
+                        FXCollections.observableSet(new TreeSet<>(ExternalFileTypes.getDefaultExternalFileTypes())));
 
         when(preferences.getFilePreferences()).thenReturn(filePreferences);
-        when(preferences.getExternalApplicationsPreferences())
-                .thenReturn(externalApplicationsPreferences);
+        when(preferences.getExternalApplicationsPreferences()).thenReturn(externalApplicationsPreferences);
 
         // Make the state manager use the spy instead of the original database context.
         BibDatabaseContext originalLibraryContext = databaseContext;
@@ -372,24 +375,23 @@ class DownloadFullTextActionTest {
         stateManager.setActiveDatabase(databaseContext);
 
         // Configure the temporary download directory.
-        doReturn(List.of(tempDir))
-                .when(databaseContext)
-                .getFileDirectories(filePreferences);
+        doReturn(List.of(tempDir)).when(databaseContext).getFileDirectories(filePreferences);
 
-        doReturn(Optional.of(tempDir))
-                .when(databaseContext)
-                .getFirstExistingFileDir(filePreferences);
+        doReturn(Optional.of(tempDir)).when(databaseContext).getFirstExistingFileDir(filePreferences);
 
         // Arrange: capture every background task submitted by the real workflow.
         List<BackgroundTask<?>> submittedTasks = new ArrayList<>();
 
         doAnswer(invocation -> {
-            BackgroundTask<?> submittedTask = invocation.getArgument(0);
-            submittedTasks.add(submittedTask);
-            return CompletableFuture.completedFuture(null);
-        }).when(taskExecutor).execute(any(BackgroundTask.class));
+                    BackgroundTask<?> submittedTask = invocation.getArgument(0);
+                    submittedTasks.add(submittedTask);
+                    return CompletableFuture.completedFuture(null);
+                })
+                .when(taskExecutor)
+                .execute(any(BackgroundTask.class));
 
-        DownloadFullTextAction action = new DownloadFullTextAction(dialogService, stateManager, preferences, taskExecutor, mock(NativeDesktop.class));
+        DownloadFullTextAction action = new DownloadFullTextAction(
+                dialogService, stateManager, preferences, taskExecutor, mock(NativeDesktop.class));
 
         // Act: execute the full-text lookup.
         action.execute();
@@ -423,17 +425,13 @@ class DownloadFullTextActionTest {
         assertArrayEquals(pdfContent, Files.readAllBytes(downloadedPath));
 
         // Assert: the original DOI has not been changed.
-        assertEquals(
-                Optional.of("10.1000/original"),
-                entry.getField(StandardField.DOI)
-        );
+        assertEquals(Optional.of("10.1000/original"), entry.getField(StandardField.DOI));
     }
 
     @Test
     void downloadsAndAttachesFullTextWhenExistingFileIsMissing(@TempDir Path tempDir) throws Exception {
         // Arrange: create a small PDF response for our local HTTP server.
-        byte[] pdfContent = "%PDF-1.4\nScenario F test PDF\n%%EOF"
-                .getBytes(StandardCharsets.US_ASCII);
+        byte[] pdfContent = "%PDF-1.4\nScenario F test PDF\n%%EOF".getBytes(StandardCharsets.US_ASCII);
 
         httpServer = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
 
@@ -454,15 +452,9 @@ class DownloadFullTextActionTest {
 
         httpServer.start();
 
-        String pdfUrl = "http://localhost:"
-                + httpServer.getAddress().getPort()
-                + "/test.pdf";
+        String pdfUrl = "http://localhost:" + httpServer.getAddress().getPort() + "/test.pdf";
 
-        FetcherResult localFetcherResult = new FetcherResult(
-                TrustLevel.PUBLISHER,
-                URLUtil.create(pdfUrl),
-                Map.of()
-        );
+        FetcherResult localFetcherResult = new FetcherResult(TrustLevel.PUBLISHER, URLUtil.create(pdfUrl), Map.of());
 
         // Arrange: configure the file preferences and temporary download directory.
         FilePreferences filePreferences = mock(FilePreferences.class);
@@ -471,11 +463,11 @@ class DownloadFullTextActionTest {
         when(filePreferences.getFileDirectoryPattern()).thenReturn("");
         when(filePreferences.shouldKeepDownloadUrl()).thenReturn(true);
         when(externalApplicationsPreferences.getExternalFileTypes())
-                .thenReturn(FXCollections.observableSet(new TreeSet<>(ExternalFileTypes.getDefaultExternalFileTypes())));
+                .thenReturn(
+                        FXCollections.observableSet(new TreeSet<>(ExternalFileTypes.getDefaultExternalFileTypes())));
 
         when(preferences.getFilePreferences()).thenReturn(filePreferences);
-        when(preferences.getExternalApplicationsPreferences())
-                .thenReturn(externalApplicationsPreferences);
+        when(preferences.getExternalApplicationsPreferences()).thenReturn(externalApplicationsPreferences);
 
         // Make the state manager use the spy instead of the original database context.
         BibDatabaseContext originalLibraryContext = databaseContext;
@@ -486,32 +478,27 @@ class DownloadFullTextActionTest {
         stateManager.setActiveDatabase(databaseContext);
 
         // Configure the temporary download directory.
-        doReturn(List.of(tempDir))
-                .when(databaseContext)
-                .getFileDirectories(filePreferences);
+        doReturn(List.of(tempDir)).when(databaseContext).getFileDirectories(filePreferences);
 
-        doReturn(Optional.of(tempDir))
-                .when(databaseContext)
-                .getFirstExistingFileDir(filePreferences);
+        doReturn(Optional.of(tempDir)).when(databaseContext).getFirstExistingFileDir(filePreferences);
 
         // Arrange: create an existing file link pointing to a missing PDF.
-        LinkedFile missingFile = new LinkedFile(
-                "",
-                Path.of("missing.pdf"),
-                "PDF"
-        );
+        LinkedFile missingFile = new LinkedFile("", Path.of("missing.pdf"), "PDF");
         entry.setFiles(List.of(missingFile));
 
         // Arrange: capture every background task submitted by the real workflow.
         List<BackgroundTask<?>> submittedTasks = new ArrayList<>();
 
         doAnswer(invocation -> {
-            BackgroundTask<?> submittedTask = invocation.getArgument(0);
-            submittedTasks.add(submittedTask);
-            return CompletableFuture.completedFuture(null);
-        }).when(taskExecutor).execute(any(BackgroundTask.class));
+                    BackgroundTask<?> submittedTask = invocation.getArgument(0);
+                    submittedTasks.add(submittedTask);
+                    return CompletableFuture.completedFuture(null);
+                })
+                .when(taskExecutor)
+                .execute(any(BackgroundTask.class));
 
-        DownloadFullTextAction action = new DownloadFullTextAction(dialogService, stateManager, preferences, taskExecutor, mock(NativeDesktop.class));
+        DownloadFullTextAction action = new DownloadFullTextAction(
+                dialogService, stateManager, preferences, taskExecutor, mock(NativeDesktop.class));
 
         // Act: execute the full-text lookup.
         action.execute();
@@ -545,20 +532,16 @@ class DownloadFullTextActionTest {
         assertArrayEquals(pdfContent, Files.readAllBytes(downloadedPath));
 
         // Assert: the original DOI has not been changed.
-        assertEquals(
-                Optional.of("10.1000/original"),
-                entry.getField(StandardField.DOI)
-        );
+        assertEquals(Optional.of("10.1000/original"), entry.getField(StandardField.DOI));
     }
 
     // [utest->req~fetchers.fulltext-doi-persistence~1]
     @Test
-    void downloadsAndAttachesFullTextWhenExistingFileIsMissingAndDoiIsDiscoveredFromTitle(
-            @TempDir Path tempDir) throws Exception {
+    void downloadsAndAttachesFullTextWhenExistingFileIsMissingAndDoiIsDiscoveredFromTitle(@TempDir Path tempDir)
+            throws Exception {
 
         // Arrange: create a small PDF response for our local HTTP server.
-        byte[] pdfContent = "%PDF-1.4\nScenario G test PDF\n%%EOF"
-                .getBytes(StandardCharsets.US_ASCII);
+        byte[] pdfContent = "%PDF-1.4\nScenario G test PDF\n%%EOF".getBytes(StandardCharsets.US_ASCII);
 
         httpServer = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
 
@@ -579,9 +562,7 @@ class DownloadFullTextActionTest {
 
         httpServer.start();
 
-        String pdfUrl = "http://localhost:"
-                + httpServer.getAddress().getPort()
-                + "/test.pdf";
+        String pdfUrl = "http://localhost:" + httpServer.getAddress().getPort() + "/test.pdf";
 
         // Arrange: configure file preferences and temporary download directory.
         FilePreferences filePreferences = mock(FilePreferences.class);
@@ -590,11 +571,11 @@ class DownloadFullTextActionTest {
         when(filePreferences.getFileDirectoryPattern()).thenReturn("");
         when(filePreferences.shouldKeepDownloadUrl()).thenReturn(true);
         when(externalApplicationsPreferences.getExternalFileTypes())
-                .thenReturn(FXCollections.observableSet(new TreeSet<>(ExternalFileTypes.getDefaultExternalFileTypes())));
+                .thenReturn(
+                        FXCollections.observableSet(new TreeSet<>(ExternalFileTypes.getDefaultExternalFileTypes())));
 
         when(preferences.getFilePreferences()).thenReturn(filePreferences);
-        when(preferences.getExternalApplicationsPreferences())
-                .thenReturn(externalApplicationsPreferences);
+        when(preferences.getExternalApplicationsPreferences()).thenReturn(externalApplicationsPreferences);
 
         // Make the state manager use the spy instead of the original database context.
         BibDatabaseContext originalLibraryContext = databaseContext;
@@ -605,25 +586,14 @@ class DownloadFullTextActionTest {
         stateManager.setActiveDatabase(databaseContext);
 
         // Configure the temporary download directory.
-        doReturn(List.of(tempDir))
-                .when(databaseContext)
-                .getFileDirectories(filePreferences);
+        doReturn(List.of(tempDir)).when(databaseContext).getFileDirectories(filePreferences);
 
-        doReturn(Optional.of(tempDir))
-                .when(databaseContext)
-                .getFirstExistingFileDir(filePreferences);
+        doReturn(Optional.of(tempDir)).when(databaseContext).getFirstExistingFileDir(filePreferences);
 
         // Arrange: create an entry with a title but no DOI.
-        entry.setField(
-                StandardField.TITLE,
-                "A Test Article About Computer Science"
-        );
+        entry.setField(StandardField.TITLE, "A Test Article About Computer Science");
 
-        LinkedFile missingFile = new LinkedFile(
-                "",
-                Path.of("missing.pdf"),
-                "PDF"
-        );
+        LinkedFile missingFile = new LinkedFile("", Path.of("missing.pdf"), "PDF");
 
         entry.setFiles(List.of(missingFile));
 
@@ -636,50 +606,43 @@ class DownloadFullTextActionTest {
 
         IdFetcher<DOI> doiFetcher = mock(IdFetcher.class);
 
-        when(doiFetcher.findIdentifier(any(BibEntry.class)))
-                .thenReturn(Optional.of(discoveredDoi));
+        when(doiFetcher.findIdentifier(any(BibEntry.class))).thenReturn(Optional.of(discoveredDoi));
 
         // Arrange: mock full-text retrieval.
         FulltextFetcher fulltextFetcher = mock(FulltextFetcher.class);
 
-        when(fulltextFetcher.getTrustLevel())
-                .thenReturn(TrustLevel.PUBLISHER);
+        when(fulltextFetcher.getTrustLevel()).thenReturn(TrustLevel.PUBLISHER);
 
-        when(fulltextFetcher.getDownloadHeaders())
-                .thenReturn(Map.of());
+        when(fulltextFetcher.getDownloadHeaders()).thenReturn(Map.of());
 
-        when(fulltextFetcher.findFullText(any(BibEntry.class)))
-                .thenReturn(Optional.of(URLUtil.create(pdfUrl)));
+        when(fulltextFetcher.findFullText(any(BibEntry.class))).thenReturn(Optional.of(URLUtil.create(pdfUrl)));
 
         // Arrange: capture background tasks submitted by the real workflow.
         List<BackgroundTask<?>> submittedTasks = new ArrayList<>();
 
         doAnswer(invocation -> {
-            BackgroundTask<?> submittedTask = invocation.getArgument(0);
-            submittedTasks.add(submittedTask);
-            return CompletableFuture.completedFuture(null);
-        }).when(taskExecutor).execute(any(BackgroundTask.class));
+                    BackgroundTask<?> submittedTask = invocation.getArgument(0);
+                    submittedTasks.add(submittedTask);
+                    return CompletableFuture.completedFuture(null);
+                })
+                .when(taskExecutor)
+                .execute(any(BackgroundTask.class));
 
         // Arrange: use the real DownloadFullTextAction constructor.
         DownloadFullTextAction action = new DownloadFullTextAction(
-                dialogService,
-                stateManager,
-                preferences,
-                taskExecutor,
-                mock(NativeDesktop.class)
-        );
+                dialogService, stateManager, preferences, taskExecutor, mock(NativeDesktop.class));
 
         // Act: run DOI discovery and full-text lookup.
         try (MockedStatic<WebFetchers> webFetchers = mockStatic(WebFetchers.class)) {
-            webFetchers.when(() -> WebFetchers.getIdFetcherForIdentifier(
-                               eq(DOI.class),
-                               nullable(ImporterPreferences.class)))
-                       .thenReturn(doiFetcher);
+            webFetchers
+                    .when(() ->
+                            WebFetchers.getIdFetcherForIdentifier(eq(DOI.class), nullable(ImporterPreferences.class)))
+                    .thenReturn(doiFetcher);
 
-            webFetchers.when(() -> WebFetchers.getFullTextFetchers(
-                               nullable(ImportFormatPreferences.class),
-                               nullable(ImporterPreferences.class)))
-                       .thenReturn(Set.of(fulltextFetcher));
+            webFetchers
+                    .when(() -> WebFetchers.getFullTextFetchers(
+                            nullable(ImportFormatPreferences.class), nullable(ImporterPreferences.class)))
+                    .thenReturn(Set.of(fulltextFetcher));
 
             action.execute();
 
@@ -694,10 +657,9 @@ class DownloadFullTextActionTest {
             // Verify that DOI discovery and full-text retrieval occurred.
             verify(doiFetcher).findIdentifier(any(BibEntry.class));
 
-            verify(fulltextFetcher).findFullText(argThat(discoveredEntry ->
-                    discoveredEntry.getField(StandardField.DOI)
-                                   .equals(Optional.of("10.1000/discovered"))
-            ));
+            verify(fulltextFetcher)
+                    .findFullText(argThat(discoveredEntry ->
+                            discoveredEntry.getField(StandardField.DOI).equals(Optional.of("10.1000/discovered"))));
         }
 
         // The successful lookup should have triggered a second task for downloading.
@@ -713,9 +675,9 @@ class DownloadFullTextActionTest {
         assertFalse(entry.getFiles().contains(missingFile));
 
         LinkedFile downloadedFile = entry.getFiles().stream()
-                                         .filter(file -> !file.equals(missingFile))
-                                         .findFirst()
-                                         .orElseThrow();
+                .filter(file -> !file.equals(missingFile))
+                .findFirst()
+                .orElseThrow();
 
         // Assert: the downloaded file exists and contains the expected content.
         Path downloadedPath = tempDir.resolve(downloadedFile.getLink());
@@ -737,16 +699,9 @@ class DownloadFullTextActionTest {
         doReturn(List.of()).when(databaseContext).getFileDirectories(any());
         when(preferences.getFilePreferences()).thenReturn(mock(FilePreferences.class));
         // Arrange: configure the entry with a title but no DOI.
-        entry.setField(
-                StandardField.TITLE,
-                "A Test Article About Computer Science"
-        );
+        entry.setField(StandardField.TITLE, "A Test Article About Computer Science");
 
-        LinkedFile missingFile = new LinkedFile(
-                "",
-                Path.of("missing.pdf"),
-                "PDF"
-        );
+        LinkedFile missingFile = new LinkedFile("", Path.of("missing.pdf"), "PDF");
 
         entry.setFiles(List.of(missingFile));
         entry.clearField(StandardField.DOI);
@@ -756,46 +711,40 @@ class DownloadFullTextActionTest {
         // Arrange: mock DOI discovery to return no DOI.
         IdFetcher<DOI> doiFetcher = mock(IdFetcher.class);
 
-        when(doiFetcher.findIdentifier(any(BibEntry.class)))
-                .thenReturn(Optional.empty());
+        when(doiFetcher.findIdentifier(any(BibEntry.class))).thenReturn(Optional.empty());
 
         // Arrange: mock full-text retrieval to return no PDF.
         FulltextFetcher fulltextFetcher = mock(FulltextFetcher.class);
 
-        when(fulltextFetcher.getTrustLevel())
-                .thenReturn(TrustLevel.PUBLISHER);
+        when(fulltextFetcher.getTrustLevel()).thenReturn(TrustLevel.PUBLISHER);
 
-        when(fulltextFetcher.findFullText(any(BibEntry.class)))
-                .thenReturn(Optional.empty());
+        when(fulltextFetcher.findFullText(any(BibEntry.class))).thenReturn(Optional.empty());
 
         // Arrange: capture background tasks submitted by the workflow.
         List<BackgroundTask<?>> submittedTasks = new ArrayList<>();
 
         doAnswer(invocation -> {
-            BackgroundTask<?> submittedTask = invocation.getArgument(0);
-            submittedTasks.add(submittedTask);
-            return CompletableFuture.completedFuture(null);
-        }).when(taskExecutor).execute(any(BackgroundTask.class));
+                    BackgroundTask<?> submittedTask = invocation.getArgument(0);
+                    submittedTasks.add(submittedTask);
+                    return CompletableFuture.completedFuture(null);
+                })
+                .when(taskExecutor)
+                .execute(any(BackgroundTask.class));
 
         DownloadFullTextAction action = new DownloadFullTextAction(
-                dialogService,
-                stateManager,
-                preferences,
-                taskExecutor,
-                mock(NativeDesktop.class)
-        );
+                dialogService, stateManager, preferences, taskExecutor, mock(NativeDesktop.class));
 
         // Act: run DOI discovery and full-text lookup.
         try (MockedStatic<WebFetchers> webFetchers = mockStatic(WebFetchers.class)) {
-            webFetchers.when(() -> WebFetchers.getIdFetcherForIdentifier(
-                               eq(DOI.class),
-                               nullable(ImporterPreferences.class)))
-                       .thenReturn(doiFetcher);
+            webFetchers
+                    .when(() ->
+                            WebFetchers.getIdFetcherForIdentifier(eq(DOI.class), nullable(ImporterPreferences.class)))
+                    .thenReturn(doiFetcher);
 
-            webFetchers.when(() -> WebFetchers.getFullTextFetchers(
-                               nullable(ImportFormatPreferences.class),
-                               nullable(ImporterPreferences.class)))
-                       .thenReturn(Set.of(fulltextFetcher));
+            webFetchers
+                    .when(() -> WebFetchers.getFullTextFetchers(
+                            nullable(ImportFormatPreferences.class), nullable(ImporterPreferences.class)))
+                    .thenReturn(Set.of(fulltextFetcher));
 
             action.execute();
 
@@ -819,8 +768,11 @@ class DownloadFullTextActionTest {
         assertTrue(entry.getField(StandardField.DOI).isEmpty());
 
         // Assert: the user was notified that no full-text document was found.
-        verify(dialogService).notify(Localization.lang("Removed missing file link %0 from entry %1.", "missing.pdf", Localization.lang("undefined")));
-        verify(dialogService).notify(Localization.lang("No full text document found for entry %0.", Localization.lang("undefined")));
+        verify(dialogService)
+                .notify(Localization.lang(
+                        "Removed missing file link %0 from entry %1.", "missing.pdf", Localization.lang("undefined")));
+        verify(dialogService)
+                .notify(Localization.lang("No full text document found for entry %0.", Localization.lang("undefined")));
         stateManager.getUndoManager(databaseContext).undo();
         assertEquals(List.of(missingFile), entry.getFiles());
     }
@@ -841,7 +793,8 @@ class DownloadFullTextActionTest {
     void entryShowsFulltextLookupInProgressWhileItsLookupRuns() throws Exception {
         List<Boolean> inProgressDuringLookup = new ArrayList<>();
         RecordingDownloadFullTextAction action = new RecordingDownloadFullTextAction(_ -> {
-            inProgressDuringLookup.add(UiTaskExecutor.runInJavaFXThread(() -> EntryLookupsInProgress.FULLTEXT.inProgress(entry).get()));
+            inProgressDuringLookup.add(UiTaskExecutor.runInJavaFXThread(
+                    () -> EntryLookupsInProgress.FULLTEXT.inProgress(entry).get()));
             return Optional.empty();
         });
 
@@ -856,15 +809,20 @@ class DownloadFullTextActionTest {
         when(fetcher.getDownloadHeaders()).thenReturn(Map.of());
         when(fetcher.findFullText(any())).thenAnswer(invocation -> {
             BibEntry lookupEntry = invocation.getArgument(0);
-            return lookupEntry.getField(StandardField.DOI)
-                              .filter("10.1000/original"::equals)
-                              .map(_ -> result.source());
+            return lookupEntry
+                    .getField(StandardField.DOI)
+                    .filter("10.1000/original"::equals)
+                    .map(_ -> result.source());
         });
         try (MockedStatic<WebFetchers> webFetchers = mockStatic(WebFetchers.class)) {
-            webFetchers.when(() -> WebFetchers.getFullTextFetchers(nullable(ImportFormatPreferences.class), nullable(ImporterPreferences.class)))
-                       .thenReturn(Set.of(fetcher));
+            webFetchers
+                    .when(() -> WebFetchers.getFullTextFetchers(
+                            nullable(ImportFormatPreferences.class), nullable(ImporterPreferences.class)))
+                    .thenReturn(Set.of(fetcher));
             Object downloads = task.call();
-            verify(fetcher).findFullText(argThat(snapshot -> snapshot.getField(StandardField.DOI).equals(Optional.of("10.1000/original"))));
+            verify(fetcher)
+                    .findFullText(argThat(
+                            snapshot -> snapshot.getField(StandardField.DOI).equals(Optional.of("10.1000/original"))));
             return downloads;
         }
     }
@@ -906,7 +864,11 @@ class DownloadFullTextActionTest {
         }
 
         @Override
-        void addLinkedFileFromURL(BibDatabaseContext databaseContext, FetcherResult result, BibEntry entry, Optional<String> brokenPdfLink) {
+        void addLinkedFileFromURL(
+                BibDatabaseContext databaseContext,
+                FetcherResult result,
+                BibEntry entry,
+                Optional<String> brokenPdfLink) {
             downloadedEntries.add(entry);
             downloadedResults.add(result);
             this.brokenPdfLink = brokenPdfLink;

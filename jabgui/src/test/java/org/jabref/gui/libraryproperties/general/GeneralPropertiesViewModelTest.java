@@ -1,11 +1,18 @@
 package org.jabref.gui.libraryproperties.general;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.same;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
-
 import javafx.stage.Window;
-
 import org.jabref.gui.DialogService;
 import org.jabref.gui.util.DirectoryDialogConfiguration;
 import org.jabref.logic.FilePreferences;
@@ -21,19 +28,9 @@ import org.jabref.model.groups.GroupHierarchyType;
 import org.jabref.model.groups.GroupTreeNode;
 import org.jabref.model.groups.WordKeywordGroup;
 import org.jabref.model.metadata.MetaData;
-
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.Answers;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.same;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 class GeneralPropertiesViewModelTest {
 
@@ -43,14 +40,17 @@ class GeneralPropertiesViewModelTest {
         Window owner = mock(Window.class);
         CliPreferences preferences = mock(CliPreferences.class, Answers.RETURNS_DEEP_STUBS);
         when(preferences.getFilePreferences().getWorkingDirectory()).thenReturn(directory);
-        when(dialogService.showDirectorySelectionDialog(any(DirectoryDialogConfiguration.class), same(owner))).thenReturn(Optional.empty());
-        GeneralPropertiesViewModel viewModel = new GeneralPropertiesViewModel(new BibDatabaseContext(new BibDatabase()), dialogService, preferences, mock(UndoManager.class));
+        when(dialogService.showDirectorySelectionDialog(any(DirectoryDialogConfiguration.class), same(owner)))
+                .thenReturn(Optional.empty());
+        GeneralPropertiesViewModel viewModel = new GeneralPropertiesViewModel(
+                new BibDatabaseContext(new BibDatabase()), dialogService, preferences, mock(UndoManager.class));
 
         viewModel.browseLibrarySpecificDir(owner);
         viewModel.browseUserDir(owner);
         viewModel.browseLatexDir(owner);
 
-        verify(dialogService, times(3)).showDirectorySelectionDialog(any(DirectoryDialogConfiguration.class), same(owner));
+        verify(dialogService, times(3))
+                .showDirectorySelectionDialog(any(DirectoryDialogConfiguration.class), same(owner));
     }
 
     @Test
@@ -59,7 +59,8 @@ class GeneralPropertiesViewModelTest {
         CliPreferences preferences = mock(CliPreferences.class, Answers.RETURNS_DEEP_STUBS);
         when(preferences.getBibEntryPreferences().getKeywordSeparator()).thenReturn(',');
         when(preferences.getFilePreferences().getUserAndHost()).thenReturn("user");
-        GeneralPropertiesViewModel viewModel = new GeneralPropertiesViewModel(databaseContext, mock(DialogService.class), preferences, mock(UndoManager.class));
+        GeneralPropertiesViewModel viewModel = new GeneralPropertiesViewModel(
+                databaseContext, mock(DialogService.class), preferences, mock(UndoManager.class));
 
         viewModel.setValues(databaseContext.getMetaData());
         viewModel.storeSettings(databaseContext.getMetaData());
@@ -75,13 +76,15 @@ class GeneralPropertiesViewModelTest {
         BibEntry entry = new BibEntry().withField(StandardField.KEYWORDS, "topic, subtopic");
         BibDatabaseContext databaseContext = new BibDatabaseContext(new BibDatabase(List.of(entry)));
         GroupTreeNode root = GroupTreeNode.fromGroup(new AllEntriesGroup("All entries"));
-        root.addSubgroup(new WordKeywordGroup("topic", GroupHierarchyType.INDEPENDENT, StandardField.KEYWORDS, "topic", true, ',', true));
+        root.addSubgroup(new WordKeywordGroup(
+                "topic", GroupHierarchyType.INDEPENDENT, StandardField.KEYWORDS, "topic", true, ',', true));
         databaseContext.getMetaData().setGroups(root);
         CliPreferences preferences = mock(CliPreferences.class, Answers.RETURNS_DEEP_STUBS);
         when(preferences.getBibEntryPreferences().getKeywordSeparator()).thenReturn(',');
         when(preferences.getFilePreferences().getUserAndHost()).thenReturn("user");
         JabRefUndoManager undoManager = new JabRefUndoManager();
-        GeneralPropertiesViewModel viewModel = new GeneralPropertiesViewModel(databaseContext, mock(DialogService.class), preferences, undoManager);
+        GeneralPropertiesViewModel viewModel =
+                new GeneralPropertiesViewModel(databaseContext, mock(DialogService.class), preferences, undoManager);
 
         viewModel.setValues(databaseContext.getMetaData());
         viewModel.keywordSeparatorProperty().set(";");
@@ -89,7 +92,9 @@ class GeneralPropertiesViewModelTest {
 
         assertEquals(Optional.of(';'), databaseContext.getMetaData().getKeywordSeparator());
         assertEquals(Optional.of("topic; subtopic"), entry.getField(StandardField.KEYWORDS));
-        assertEquals(new WordKeywordGroup("topic", GroupHierarchyType.INDEPENDENT, StandardField.KEYWORDS, "topic", true, ';', true),
+        assertEquals(
+                new WordKeywordGroup(
+                        "topic", GroupHierarchyType.INDEPENDENT, StandardField.KEYWORDS, "topic", true, ';', true),
                 root.getChildren().getFirst().getGroup());
 
         undoManager.undo();
@@ -103,64 +108,86 @@ class GeneralPropertiesViewModelTest {
     /// [utest->req~jabgui.libraryproperties.file-directory.effective-prompt~1]
     @Test
     void emptyDirectoryFieldsShowBibFileDirectoryAsPrompt(@TempDir Path tempDir) {
-        BibDatabaseContext databaseContext = new BibDatabaseContext(new BibDatabase(), new MetaData(), tempDir.resolve("demo-tool-hint.bib"));
+        BibDatabaseContext databaseContext =
+                new BibDatabaseContext(new BibDatabase(), new MetaData(), tempDir.resolve("demo-tool-hint.bib"));
         FilePreferences filePreferences = createFilePreferences(tempDir.resolve("working"));
         when(filePreferences.shouldStoreFilesRelativeToBibFile()).thenReturn(true);
         GeneralPropertiesViewModel viewModel = createViewModel(databaseContext, filePreferences);
 
         viewModel.setValues(databaseContext.getMetaData());
 
-        assertEquals(tempDir.toString(), viewModel.librarySpecificDirectoryPromptProperty().get());
-        assertEquals(tempDir.toString(), viewModel.userSpecificFileDirectoryPromptProperty().get());
-        assertEquals(tempDir.toString(), viewModel.laTexFileDirectoryPromptProperty().get());
+        assertEquals(
+                tempDir.toString(),
+                viewModel.librarySpecificDirectoryPromptProperty().get());
+        assertEquals(
+                tempDir.toString(),
+                viewModel.userSpecificFileDirectoryPromptProperty().get());
+        assertEquals(
+                tempDir.toString(), viewModel.laTexFileDirectoryPromptProperty().get());
     }
 
     @Test
-    void emptyFileDirectoryFieldsShowMainFileDirectoryAsPromptWhenFilesAreNotStoredRelativeToBibFile(@TempDir Path tempDir) {
+    void emptyFileDirectoryFieldsShowMainFileDirectoryAsPromptWhenFilesAreNotStoredRelativeToBibFile(
+            @TempDir Path tempDir) {
         Path mainFileDirectory = tempDir.resolve("papers");
-        BibDatabaseContext databaseContext = new BibDatabaseContext(new BibDatabase(), new MetaData(), tempDir.resolve("library").resolve("demo-tool-hint.bib"));
+        BibDatabaseContext databaseContext = new BibDatabaseContext(
+                new BibDatabase(), new MetaData(), tempDir.resolve("library").resolve("demo-tool-hint.bib"));
         FilePreferences filePreferences = createFilePreferences(tempDir.resolve("working"));
         when(filePreferences.getMainFileDirectory()).thenReturn(Optional.of(mainFileDirectory));
         GeneralPropertiesViewModel viewModel = createViewModel(databaseContext, filePreferences);
 
         viewModel.setValues(databaseContext.getMetaData());
 
-        assertEquals(mainFileDirectory.toString(), viewModel.librarySpecificDirectoryPromptProperty().get());
-        assertEquals(mainFileDirectory.toString(), viewModel.userSpecificFileDirectoryPromptProperty().get());
+        assertEquals(
+                mainFileDirectory.toString(),
+                viewModel.librarySpecificDirectoryPromptProperty().get());
+        assertEquals(
+                mainFileDirectory.toString(),
+                viewModel.userSpecificFileDirectoryPromptProperty().get());
     }
 
     /// [utest->req~jabgui.libraryproperties.file-directory.effective-prompt~1]
     @Test
     void userSpecificPromptFollowsEnteredLibrarySpecificDirectory(@TempDir Path tempDir) {
-        BibDatabaseContext databaseContext = new BibDatabaseContext(new BibDatabase(), new MetaData(), tempDir.resolve("demo-tool-hint.bib"));
+        BibDatabaseContext databaseContext =
+                new BibDatabaseContext(new BibDatabase(), new MetaData(), tempDir.resolve("demo-tool-hint.bib"));
         FilePreferences filePreferences = createFilePreferences(tempDir.resolve("working"));
         when(filePreferences.shouldStoreFilesRelativeToBibFile()).thenReturn(true);
         GeneralPropertiesViewModel viewModel = createViewModel(databaseContext, filePreferences);
         viewModel.setValues(databaseContext.getMetaData());
 
         viewModel.librarySpecificDirectoryProperty().set("pdfs");
-        assertEquals(tempDir.resolve("pdfs").toString(), viewModel.userSpecificFileDirectoryPromptProperty().get());
+        assertEquals(
+                tempDir.resolve("pdfs").toString(),
+                viewModel.userSpecificFileDirectoryPromptProperty().get());
 
         Path absoluteDirectory = tempDir.resolve("elsewhere").resolve("papers");
         viewModel.librarySpecificDirectoryProperty().set(absoluteDirectory.toString());
-        assertEquals(absoluteDirectory.toString(), viewModel.userSpecificFileDirectoryPromptProperty().get());
+        assertEquals(
+                absoluteDirectory.toString(),
+                viewModel.userSpecificFileDirectoryPromptProperty().get());
 
         viewModel.librarySpecificDirectoryProperty().set("");
-        assertEquals(tempDir.toString(), viewModel.userSpecificFileDirectoryPromptProperty().get());
+        assertEquals(
+                tempDir.toString(),
+                viewModel.userSpecificFileDirectoryPromptProperty().get());
     }
 
     @Test
     void userSpecificPromptShowsStoredLibrarySpecificDirectory(@TempDir Path tempDir) {
         MetaData metaData = new MetaData();
         metaData.setLibrarySpecificFileDirectory("pdfs");
-        BibDatabaseContext databaseContext = new BibDatabaseContext(new BibDatabase(), metaData, tempDir.resolve("demo-tool-hint.bib"));
+        BibDatabaseContext databaseContext =
+                new BibDatabaseContext(new BibDatabase(), metaData, tempDir.resolve("demo-tool-hint.bib"));
         FilePreferences filePreferences = createFilePreferences(tempDir.resolve("working"));
         when(filePreferences.shouldStoreFilesRelativeToBibFile()).thenReturn(true);
         GeneralPropertiesViewModel viewModel = createViewModel(databaseContext, filePreferences);
 
         viewModel.setValues(metaData);
 
-        assertEquals(tempDir.resolve("pdfs").toString(), viewModel.userSpecificFileDirectoryPromptProperty().get());
+        assertEquals(
+                tempDir.resolve("pdfs").toString(),
+                viewModel.userSpecificFileDirectoryPromptProperty().get());
     }
 
     @Test
@@ -174,7 +201,9 @@ class GeneralPropertiesViewModelTest {
 
         assertEquals("", viewModel.librarySpecificDirectoryPromptProperty().get());
         assertEquals("", viewModel.userSpecificFileDirectoryPromptProperty().get());
-        assertEquals(workingDirectory.toString(), viewModel.laTexFileDirectoryPromptProperty().get());
+        assertEquals(
+                workingDirectory.toString(),
+                viewModel.laTexFileDirectoryPromptProperty().get());
     }
 
     @Test
@@ -187,7 +216,9 @@ class GeneralPropertiesViewModelTest {
 
         viewModel.librarySpecificDirectoryProperty().set("pdfs");
 
-        assertEquals(Path.of("pdfs").toAbsolutePath().toString(), viewModel.userSpecificFileDirectoryPromptProperty().get());
+        assertEquals(
+                Path.of("pdfs").toAbsolutePath().toString(),
+                viewModel.userSpecificFileDirectoryPromptProperty().get());
     }
 
     @Test
@@ -196,22 +227,30 @@ class GeneralPropertiesViewModelTest {
         MetaData metaData = new MetaData();
         metaData.setLibrarySpecificFileDirectory(invalidDirectory);
         metaData.setUserFileDirectory("user", invalidDirectory);
-        BibDatabaseContext databaseContext = new BibDatabaseContext(new BibDatabase(), metaData, tempDir.resolve("demo-tool-hint.bib"));
+        BibDatabaseContext databaseContext =
+                new BibDatabaseContext(new BibDatabase(), metaData, tempDir.resolve("demo-tool-hint.bib"));
         FilePreferences filePreferences = createFilePreferences(tempDir.resolve("working"));
         when(filePreferences.shouldStoreFilesRelativeToBibFile()).thenReturn(true);
         GeneralPropertiesViewModel viewModel = createViewModel(databaseContext, filePreferences);
 
         viewModel.setValues(metaData);
 
-        assertEquals(invalidDirectory, viewModel.librarySpecificDirectoryProperty().get());
-        assertEquals(invalidDirectory, viewModel.userSpecificFileDirectoryProperty().get());
-        assertEquals(tempDir.toString(), viewModel.librarySpecificDirectoryPromptProperty().get());
-        assertEquals(tempDir.toString(), viewModel.userSpecificFileDirectoryPromptProperty().get());
+        assertEquals(
+                invalidDirectory, viewModel.librarySpecificDirectoryProperty().get());
+        assertEquals(
+                invalidDirectory, viewModel.userSpecificFileDirectoryProperty().get());
+        assertEquals(
+                tempDir.toString(),
+                viewModel.librarySpecificDirectoryPromptProperty().get());
+        assertEquals(
+                tempDir.toString(),
+                viewModel.userSpecificFileDirectoryPromptProperty().get());
     }
 
     @Test
     void storingSettingsDoesNotWritePromptsToLibrary(@TempDir Path tempDir) {
-        BibDatabaseContext databaseContext = new BibDatabaseContext(new BibDatabase(), new MetaData(), tempDir.resolve("demo-tool-hint.bib"));
+        BibDatabaseContext databaseContext =
+                new BibDatabaseContext(new BibDatabase(), new MetaData(), tempDir.resolve("demo-tool-hint.bib"));
         FilePreferences filePreferences = createFilePreferences(tempDir.resolve("working"));
         when(filePreferences.shouldStoreFilesRelativeToBibFile()).thenReturn(true);
         GeneralPropertiesViewModel viewModel = createViewModel(databaseContext, filePreferences);
@@ -226,16 +265,23 @@ class GeneralPropertiesViewModelTest {
 
     @Test
     void promptsShowNormalizedDirectories(@TempDir Path tempDir) {
-        BibDatabaseContext databaseContext = new BibDatabaseContext(new BibDatabase(), new MetaData(), tempDir.resolve("demo-tool-hint.bib"));
+        BibDatabaseContext databaseContext =
+                new BibDatabaseContext(new BibDatabase(), new MetaData(), tempDir.resolve("demo-tool-hint.bib"));
         FilePreferences filePreferences = createFilePreferences(tempDir.resolve("working"));
         when(filePreferences.getMainFileDirectory()).thenReturn(Optional.of(Path.of(".")));
         GeneralPropertiesViewModel viewModel = createViewModel(databaseContext, filePreferences);
         viewModel.setValues(databaseContext.getMetaData());
 
-        assertEquals(Path.of("").toAbsolutePath().toString(), viewModel.librarySpecificDirectoryPromptProperty().get());
+        assertEquals(
+                Path.of("").toAbsolutePath().toString(),
+                viewModel.librarySpecificDirectoryPromptProperty().get());
 
-        viewModel.librarySpecificDirectoryProperty().set(tempDir.resolve("a").resolve("..").resolve("b").toString());
-        assertEquals(tempDir.resolve("b").toString(), viewModel.userSpecificFileDirectoryPromptProperty().get());
+        viewModel
+                .librarySpecificDirectoryProperty()
+                .set(tempDir.resolve("a").resolve("..").resolve("b").toString());
+        assertEquals(
+                tempDir.resolve("b").toString(),
+                viewModel.userSpecificFileDirectoryPromptProperty().get());
     }
 
     private static FilePreferences createFilePreferences(Path workingDirectory) {
@@ -245,9 +291,11 @@ class GeneralPropertiesViewModelTest {
         return filePreferences;
     }
 
-    private static GeneralPropertiesViewModel createViewModel(BibDatabaseContext databaseContext, FilePreferences filePreferences) {
+    private static GeneralPropertiesViewModel createViewModel(
+            BibDatabaseContext databaseContext, FilePreferences filePreferences) {
         CliPreferences preferences = mock(CliPreferences.class, Answers.RETURNS_DEEP_STUBS);
         when(preferences.getFilePreferences()).thenReturn(filePreferences);
-        return new GeneralPropertiesViewModel(databaseContext, mock(DialogService.class), preferences, mock(UndoManager.class));
+        return new GeneralPropertiesViewModel(
+                databaseContext, mock(DialogService.class), preferences, mock(UndoManager.class));
     }
 }

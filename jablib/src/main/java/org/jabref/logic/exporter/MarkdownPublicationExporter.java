@@ -17,7 +17,6 @@ import java.util.StringJoiner;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
-
 import org.jabref.logic.FilePreferences;
 import org.jabref.logic.journals.JournalAbbreviationLoader;
 import org.jabref.logic.journals.JournalAbbreviationRepository;
@@ -35,7 +34,6 @@ import org.jabref.model.entry.Month;
 import org.jabref.model.entry.field.StandardField;
 import org.jabref.model.entry.identifier.DOI;
 import org.jabref.model.groups.GroupTreeNode;
-
 import org.jspecify.annotations.NullMarked;
 
 // [impl->feat~export.markdown-publications~1]
@@ -53,37 +51,21 @@ public class MarkdownPublicationExporter extends Exporter {
     private final FilePreferences filePreferences;
     private final LayoutFormatterPreferences layoutPreferences;
 
-    public MarkdownPublicationExporter(
-            LayoutFormatterPreferences layoutPreferences) {
+    public MarkdownPublicationExporter(LayoutFormatterPreferences layoutPreferences) {
         this(layoutPreferences, FilePreferences.getDefault());
     }
 
-    public MarkdownPublicationExporter(
-            LayoutFormatterPreferences layoutPreferences,
-            FilePreferences filePreferences) {
-        super(
-                "markdown-publications",
-                Localization.lang("Markdown publications"),
-                StandardFileType.MARKDOWN
-        );
+    public MarkdownPublicationExporter(LayoutFormatterPreferences layoutPreferences, FilePreferences filePreferences) {
+        super("markdown-publications", Localization.lang("Markdown publications"), StandardFileType.MARKDOWN);
         this.filePreferences = filePreferences;
         this.layoutPreferences = layoutPreferences;
     }
 
     @Override
-    public void export(
-            BibDatabaseContext databaseContext,
-            Path file,
-            List<BibEntry> entries) throws IOException {
+    public void export(BibDatabaseContext databaseContext, Path file, List<BibEntry> entries) throws IOException {
         List<Path> directories = databaseContext.getFileDirectories(filePreferences);
 
-        export(
-                databaseContext,
-                file,
-                entries,
-                directories,
-                JournalAbbreviationLoader.loadBuiltInRepository()
-        );
+        export(databaseContext, file, entries, directories, JournalAbbreviationLoader.loadBuiltInRepository());
     }
 
     @Override
@@ -103,7 +85,8 @@ public class MarkdownPublicationExporter extends Exporter {
             Path temporaryFile,
             List<BibEntry> entries,
             List<Path> fileDirectories,
-            JournalAbbreviationRepository abbreviationRepository) throws IOException {
+            JournalAbbreviationRepository abbreviationRepository)
+            throws IOException {
         export(databaseContext, temporaryFile, entries, fileDirectories, abbreviationRepository, Optional.empty());
     }
 
@@ -113,30 +96,27 @@ public class MarkdownPublicationExporter extends Exporter {
             List<BibEntry> entries,
             List<Path> suppliedFileDirectories,
             JournalAbbreviationRepository abbreviationRepository,
-            Optional<Path> linkDestination) throws IOException {
+            Optional<Path> linkDestination)
+            throws IOException {
         List<Path> fileDirectories = Stream.concat(
-                                                   suppliedFileDirectories.stream(),
-                                                   databaseContext.getFileDirectories(filePreferences).stream())
-                                           .distinct()
-                                           .toList();
+                        suppliedFileDirectories.stream(), databaseContext.getFileDirectories(filePreferences).stream())
+                .distinct()
+                .toList();
 
         if (entries.isEmpty()) {
-            try (AtomicFileWriter writer =
-                         new AtomicFileWriter(file, StandardCharsets.UTF_8)) {
+            try (AtomicFileWriter writer = new AtomicFileWriter(file, StandardCharsets.UTF_8)) {
                 writer.write("");
             }
             return;
         }
 
         List<BibEntry> sorted = entries.stream()
-                                       .sorted(Comparator
-                                               .comparingLong(this::publicationDateKey)
-                                               .reversed()
-                                               .thenComparing(entry ->
-                                                       entry.getCitationKey().orElse(""))
-                                               .thenComparing(entry ->
-                                                       entry.getField(StandardField.TITLE).orElse("")))
-                                       .toList();
+                .sorted(Comparator.comparingLong(this::publicationDateKey)
+                        .reversed()
+                        .thenComparing(entry -> entry.getCitationKey().orElse(""))
+                        .thenComparing(
+                                entry -> entry.getField(StandardField.TITLE).orElse("")))
+                .toList();
 
         PublicationLayouts layouts = new PublicationLayouts(
                 loadLayout("publication.layout", fileDirectories, abbreviationRepository),
@@ -145,65 +125,48 @@ public class MarkdownPublicationExporter extends Exporter {
         StringJoiner sections = new StringJoiner("\n\n", "", "\n");
         sections.add("## " + Localization.lang("Recent publications") + "\n\n"
                 + renderPublications(
-                sorted.stream().limit(5).toList(),
-                layouts.publication(),
-                databaseContext,
-                fileDirectories,
-                linkDestination
-        ));
+                        sorted.stream().limit(5).toList(),
+                        layouts.publication(),
+                        databaseContext,
+                        fileDirectories,
+                        linkDestination));
         sections.add("## " + Localization.lang("All publications") + "\n\n"
-                + renderPublicationsByType(
-                sorted,
-                3,
-                layouts,
-                databaseContext,
-                fileDirectories,
-                linkDestination
-        ));
+                + renderPublicationsByType(sorted, 3, layouts, databaseContext, fileDirectories, linkDestination));
 
-        databaseContext.getMetaData().getGroups()
-                       .flatMap(root -> root.findGroupByName("Export"))
-                       .ifPresent(exportGroup -> {
-                           for (GroupTreeNode subgroup : exportGroup.getChildren()) {
-                               appendGroupSection(
-                                       sections,
-                                       subgroup,
-                                       3,
-                                       sorted,
-                                       layouts.publication(),
-                                       databaseContext,
-                                       fileDirectories,
-                                       linkDestination
-                               );
-                           }
-                       });
+        databaseContext
+                .getMetaData()
+                .getGroups()
+                .flatMap(root -> root.findGroupByName("Export"))
+                .ifPresent(exportGroup -> {
+                    for (GroupTreeNode subgroup : exportGroup.getChildren()) {
+                        appendGroupSection(
+                                sections,
+                                subgroup,
+                                3,
+                                sorted,
+                                layouts.publication(),
+                                databaseContext,
+                                fileDirectories,
+                                linkDestination);
+                    }
+                });
 
-        try (AtomicFileWriter writer =
-                     new AtomicFileWriter(file, StandardCharsets.UTF_8)) {
+        try (AtomicFileWriter writer = new AtomicFileWriter(file, StandardCharsets.UTF_8)) {
             writer.write(sections.toString());
         }
     }
 
     private Layout loadLayout(
-            String fileName,
-            List<Path> fileDirectories,
-            JournalAbbreviationRepository abbreviationRepository) throws IOException {
+            String fileName, List<Path> fileDirectories, JournalAbbreviationRepository abbreviationRepository)
+            throws IOException {
         var resource = Optional.ofNullable(
-                                       MarkdownPublicationExporter.class.getResourceAsStream(LAYOUT_DIRECTORY + fileName))
-                               .orElseThrow(() ->
-                                       new IOException(Localization.lang("Cannot find Markdown publication layout.")));
+                        MarkdownPublicationExporter.class.getResourceAsStream(LAYOUT_DIRECTORY + fileName))
+                .orElseThrow(() -> new IOException(Localization.lang("Cannot find Markdown publication layout.")));
 
-        try (Reader reader =
-                     new InputStreamReader(resource, StandardCharsets.UTF_8)) {
-            LayoutHelper helper = new LayoutHelper(
-                    reader,
-                    fileDirectories,
-                    layoutPreferences,
-                    abbreviationRepository
-            );
+        try (Reader reader = new InputStreamReader(resource, StandardCharsets.UTF_8)) {
+            LayoutHelper helper = new LayoutHelper(reader, fileDirectories, layoutPreferences, abbreviationRepository);
             return Optional.ofNullable(helper.getLayoutFromText())
-                           .orElseThrow(() ->
-                                   new IOException(Localization.lang("Cannot load Markdown publication layout.")));
+                    .orElseThrow(() -> new IOException(Localization.lang("Cannot load Markdown publication layout.")));
         }
     }
 
@@ -214,21 +177,16 @@ public class MarkdownPublicationExporter extends Exporter {
             List<Path> fileDirectories,
             Optional<Path> outputFile) {
         return entries.stream()
-                      .map(entry -> renderPublication(
-                              entry,
-                              layout,
-                              databaseContext,
-                              fileDirectories,
-                              outputFile
-                      ))
-                      .collect(Collectors.joining())
-                      .stripTrailing();
+                .map(entry -> renderPublication(entry, layout, databaseContext, fileDirectories, outputFile))
+                .collect(Collectors.joining())
+                .stripTrailing();
     }
 
     /// Renders the entries with a heading for each entry type.
     ///
     /// The type heading layout uses the grouped output of the layout engine (`\begingroup`), which prints its text
-    /// only when the entry type differs from the one of the previous entry. Hence, the entries are sorted by type first.
+    /// only when the entry type differs from the one of the previous entry. Hence, the entries are sorted by type
+    /// first.
     // [impl->req~export.markdown-publications.type-headings~1]
     private String renderPublicationsByType(
             List<BibEntry> sorted,
@@ -244,7 +202,9 @@ public class MarkdownPublicationExporter extends Exporter {
         StringJoiner blocks = new StringJoiner("\n");
         StringBuilder publications = new StringBuilder();
         for (BibEntry entry : sorted.stream().sorted(BY_TYPE).toList()) {
-            String typeHeading = layouts.typeHeading().doLayout(entry, databaseContext.getDatabase()).strip();
+            String typeHeading = layouts.typeHeading()
+                    .doLayout(entry, databaseContext.getDatabase())
+                    .strip();
             if (!typeHeading.isEmpty()) {
                 if (!publications.isEmpty()) {
                     blocks.add(publications.toString());
@@ -252,7 +212,8 @@ public class MarkdownPublicationExporter extends Exporter {
                 }
                 blocks.add(headingPrefix + typeHeading + "\n");
             }
-            publications.append(renderPublication(entry, layouts.publication(), databaseContext, fileDirectories, outputFile));
+            publications.append(
+                    renderPublication(entry, layouts.publication(), databaseContext, fileDirectories, outputFile));
         }
         blocks.add(publications.toString());
         return blocks.toString().stripTrailing();
@@ -272,24 +233,19 @@ public class MarkdownPublicationExporter extends Exporter {
             return;
         }
 
-        String heading = group.getGroup().getDescription()
-                              .filter(description -> !description.isBlank())
-                              .orElse(group.getGroup().getName())
-                              .replace('\r', ' ')
-                              .replace('\n', ' ');
-        heading = HEADING_MARKUP.matcher(heading.replace("&", "&amp;"))
-                                .replaceAll("\\\\$0");
+        String heading = group.getGroup()
+                .getDescription()
+                .filter(description -> !description.isBlank())
+                .orElse(group.getGroup().getName())
+                .replace('\r', ' ')
+                .replace('\n', ' ');
+        heading = HEADING_MARKUP.matcher(heading.replace("&", "&amp;")).replaceAll("\\\\$0");
 
         StringJoiner section = new StringJoiner("\n\n");
         section.add("#".repeat(Math.min(headingLevel, 6)) + " " + heading);
 
-        String publications = renderPublications(
-                group.findMatches(sorted),
-                layout,
-                databaseContext,
-                fileDirectories,
-                outputFile
-        );
+        String publications =
+                renderPublications(group.findMatches(sorted), layout, databaseContext, fileDirectories, outputFile);
         if (!publications.isEmpty()) {
             section.add(publications);
         }
@@ -297,27 +253,16 @@ public class MarkdownPublicationExporter extends Exporter {
 
         for (GroupTreeNode child : group.getChildren()) {
             appendGroupSection(
-                    sections,
-                    child,
-                    headingLevel + 1,
-                    sorted,
-                    layout,
-                    databaseContext,
-                    fileDirectories,
-                    outputFile
-            );
+                    sections, child, headingLevel + 1, sorted, layout, databaseContext, fileDirectories, outputFile);
         }
     }
 
-    private boolean hasMatchingPublications(
-            GroupTreeNode group,
-            List<BibEntry> entries) {
+    private boolean hasMatchingPublications(GroupTreeNode group, List<BibEntry> entries) {
         if (!group.findMatches(entries).isEmpty()) {
             return true;
         }
 
-        return group.getChildren().stream()
-                    .anyMatch(child -> hasMatchingPublications(child, entries));
+        return group.getChildren().stream().anyMatch(child -> hasMatchingPublications(child, entries));
     }
 
     // [impl->req~export.markdown-publications.links~1]
@@ -329,40 +274,40 @@ public class MarkdownPublicationExporter extends Exporter {
             Optional<Path> outputFile) {
         // Fields are already resolved; do not expand library string macros again after validating the links.
         return layout.doLayout(
-                publicationForLayout(entry, databaseContext, fileDirectories, outputFile),
-                new BibDatabase());
+                publicationForLayout(entry, databaseContext, fileDirectories, outputFile), new BibDatabase());
     }
 
     /// Prepares the values the layout renders: resolved fields, a validated title link (`url`),
     /// and a PDF link (`pdf`) that is portable relative to the output file.
     private BibEntry publicationForLayout(
-            BibEntry entry,
-            BibDatabaseContext databaseContext,
-            List<Path> fileDirectories,
-            Optional<Path> outputFile) {
+            BibEntry entry, BibDatabaseContext databaseContext, List<Path> fileDirectories, Optional<Path> outputFile) {
         BibEntry publication = new BibEntry(entry.getType());
-        for (StandardField field : List.of(StandardField.AUTHOR, StandardField.TITLE,
-                StandardField.JOURNAL, StandardField.BOOKTITLE, StandardField.YEAR)) {
+        for (StandardField field : List.of(
+                StandardField.AUTHOR,
+                StandardField.TITLE,
+                StandardField.JOURNAL,
+                StandardField.BOOKTITLE,
+                StandardField.YEAR)) {
             entry.getResolvedFieldOrAlias(field, databaseContext.getDatabase())
-                 .ifPresent(value -> publication.withField(field, value));
+                    .ifPresent(value -> publication.withField(field, value));
         }
 
         entry.getResolvedFieldOrAlias(StandardField.DOI, databaseContext.getDatabase())
-             .flatMap(DOI::parse)
-             .flatMap(DOI::getExternalURI)
-             .map(URI::toASCIIString)
-             .flatMap(this::normalizeOnlineLink)
-             .or(() -> entry.getResolvedFieldOrAlias(StandardField.URL, databaseContext.getDatabase())
-                            .flatMap(this::normalizeOnlineLink))
-             .ifPresent(link -> publication.withField(StandardField.URL, link));
+                .flatMap(DOI::parse)
+                .flatMap(DOI::getExternalURI)
+                .map(URI::toASCIIString)
+                .flatMap(this::normalizeOnlineLink)
+                .or(() -> entry.getResolvedFieldOrAlias(StandardField.URL, databaseContext.getDatabase())
+                        .flatMap(this::normalizeOnlineLink))
+                .ifPresent(link -> publication.withField(StandardField.URL, link));
 
         entry.getFiles().stream()
-             .filter(this::isPdfAttachment)
-             .filter(linkedFile -> !linkedFile.getLink().isBlank())
-             .map(linkedFile -> resolvePdfLink(linkedFile, fileDirectories, outputFile))
-             .flatMap(Optional::stream)
-             .findFirst()
-             .ifPresent(link -> publication.withField(StandardField.PDF, link));
+                .filter(this::isPdfAttachment)
+                .filter(linkedFile -> !linkedFile.getLink().isBlank())
+                .map(linkedFile -> resolvePdfLink(linkedFile, fileDirectories, outputFile))
+                .flatMap(Optional::stream)
+                .findFirst()
+                .ifPresent(link -> publication.withField(StandardField.PDF, link));
         return publication;
     }
 
@@ -376,18 +321,18 @@ public class MarkdownPublicationExporter extends Exporter {
         }
 
         String encoded = link.replace(" ", "%20")
-                             .replace("<", "%3C")
-                             .replace(">", "%3E")
-                             .replace("\"", "%22")
-                             .replace("\\", "%5C")
-                             .replace("`", "%60");
+                .replace("<", "%3C")
+                .replace(">", "%3E")
+                .replace("\"", "%22")
+                .replace("\\", "%5C")
+                .replace("`", "%60");
         try {
             URI uri = new URI(encoded);
             return Optional.ofNullable(uri.getScheme())
-                           .filter(scheme -> ONLINE_SCHEMES.contains(scheme.toLowerCase(Locale.ROOT)))
-                           .flatMap(_ -> Optional.ofNullable(uri.getRawAuthority()))
-                           .filter(authority -> !authority.isBlank())
-                           .map(_ -> uri.toASCIIString());
+                    .filter(scheme -> ONLINE_SCHEMES.contains(scheme.toLowerCase(Locale.ROOT)))
+                    .flatMap(_ -> Optional.ofNullable(uri.getRawAuthority()))
+                    .filter(authority -> !authority.isBlank())
+                    .map(_ -> uri.toASCIIString());
         } catch (URISyntaxException _) {
             return Optional.empty();
         }
@@ -399,55 +344,41 @@ public class MarkdownPublicationExporter extends Exporter {
         }
 
         return linkedFile.getFileType().isBlank()
-                && linkedFile.getFileName()
-                             .map(name -> name.regionMatches(
-                                     true,
-                                     name.length() - 4,
-                                     ".pdf",
-                                     0,
-                                     4))
-                             .orElse(false);
+                && linkedFile
+                        .getFileName()
+                        .map(name -> name.regionMatches(true, name.length() - 4, ".pdf", 0, 4))
+                        .orElse(false);
     }
 
     private Optional<String> resolvePdfLink(
-            LinkedFile linkedFile,
-            List<Path> fileDirectories,
-            Optional<Path> outputFile) {
+            LinkedFile linkedFile, List<Path> fileDirectories, Optional<Path> outputFile) {
         if (linkedFile.isOnlineLink()) {
             return normalizeOnlineLink(linkedFile.getLink());
         }
 
-        return outputFile.flatMap(destination -> linkedFile.findIn(fileDirectories)
-                                                           .flatMap(path -> relativePdfLink(destination, path)));
+        return outputFile.flatMap(
+                destination -> linkedFile.findIn(fileDirectories).flatMap(path -> relativePdfLink(destination, path)));
     }
 
-    private Optional<String> relativePdfLink(
-            Path outputFile,
-            Path pdfFile) {
+    private Optional<String> relativePdfLink(Path outputFile, Path pdfFile) {
         return Optional.ofNullable(outputFile.toAbsolutePath().normalize().getParent())
-                       .flatMap(directory -> relativePdfLinkFromDirectory(directory, pdfFile));
+                .flatMap(directory -> relativePdfLinkFromDirectory(directory, pdfFile));
     }
 
-    private Optional<String> relativePdfLinkFromDirectory(
-            Path outputDirectory,
-            Path pdfFile) {
+    private Optional<String> relativePdfLinkFromDirectory(Path outputDirectory, Path pdfFile) {
         Path absolutePdf = pdfFile.toAbsolutePath().normalize();
 
         try {
             Path relativePath = outputDirectory.relativize(absolutePdf);
-            String portablePath = relativePath.toString()
-                                              .replace(relativePath.getFileSystem().getSeparator(), "/");
+            String portablePath =
+                    relativePath.toString().replace(relativePath.getFileSystem().getSeparator(), "/");
 
             // Prevent a colon from being interpreted as a URI scheme.
-            if (!portablePath.startsWith(".")
-                    && portablePath.contains(":")) {
+            if (!portablePath.startsWith(".") && portablePath.contains(":")) {
                 portablePath = "./" + portablePath;
             }
 
-            return Optional.of(
-                    new URI(null, null, portablePath, null)
-                            .toASCIIString()
-            );
+            return Optional.of(new URI(null, null, portablePath, null).toASCIIString());
         } catch (IllegalArgumentException | URISyntaxException _) {
             // Different Windows drives cannot form a relative path.
             return Optional.empty();
@@ -458,19 +389,17 @@ public class MarkdownPublicationExporter extends Exporter {
     private long publicationDateKey(BibEntry entry) {
         try {
             return entry.getField(StandardField.DATE)
-                        .map(Date::parse)
-                        .orElseGet(() -> parseBibtexDate(entry))
-                        .filter(date -> date.getYear().isPresent())
-                        .map(date -> {
-                            long year = date.getYear().orElseThrow();
-                            int month = date.getMonth()
-                                            .map(Month::getNumber)
-                                            .orElse(0);
-                            int day = date.getDay().orElse(0);
+                    .map(Date::parse)
+                    .orElseGet(() -> parseBibtexDate(entry))
+                    .filter(date -> date.getYear().isPresent())
+                    .map(date -> {
+                        long year = date.getYear().orElseThrow();
+                        int month = date.getMonth().map(Month::getNumber).orElse(0);
+                        int day = date.getDay().orElse(0);
 
-                            return year * 10000L + month * 100L + day;
-                        })
-                        .orElse(Long.MIN_VALUE);
+                        return year * 10000L + month * 100L + day;
+                    })
+                    .orElse(Long.MIN_VALUE);
         } catch (DateTimeException _) {
             return Long.MIN_VALUE;
         }
@@ -485,11 +414,11 @@ public class MarkdownPublicationExporter extends Exporter {
                 || (day.isPresent() && month.isEmpty())) {
             return Optional.empty();
         }
-        // Date.parse otherwise silently discards unparseable month/day fields and days that do not exist (e.g. February 31).
+        // Date.parse otherwise silently discards unparseable month/day fields and days that do not exist (e.g. February
+        // 31).
         return Date.parse(entry.getField(StandardField.YEAR), month, day)
-                   .filter(date -> day.isEmpty() || date.getDay().isPresent());
+                .filter(date -> day.isEmpty() || date.getDay().isPresent());
     }
 
-    private record PublicationLayouts(Layout publication, Layout typeHeading) {
-    }
+    private record PublicationLayouts(Layout publication, Layout typeHeading) {}
 }
