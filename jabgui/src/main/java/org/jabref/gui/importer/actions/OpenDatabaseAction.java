@@ -17,6 +17,7 @@ import org.jabref.gui.StateManager;
 import org.jabref.gui.actions.SimpleCommand;
 import org.jabref.gui.autosaveandbackup.BackupManager;
 import org.jabref.gui.clipboard.ClipBoardManager;
+import org.jabref.gui.desktop.os.NativeDesktop;
 import org.jabref.gui.dialogs.BackupUIManager;
 import org.jabref.gui.preferences.GuiPreferences;
 import org.jabref.gui.shared.SharedDatabaseUIManager;
@@ -38,7 +39,6 @@ import org.jabref.logic.util.StandardFileType;
 import org.jabref.logic.util.TaskExecutor;
 import org.jabref.logic.util.io.FileHistory;
 import org.jabref.logic.util.io.FileUtil;
-import org.jabref.migrations.PerformLoadDatabaseMigrations;
 import org.jabref.model.entry.BibEntryTypesManager;
 import org.jabref.model.util.FileUpdateMonitor;
 
@@ -56,13 +56,12 @@ public class OpenDatabaseAction extends SimpleCommand {
     // upgrade actions etc. that may depend on the JabRef version that wrote the file:
     private static final List<GUIPostOpenAction> POST_OPEN_ACTIONS = List.of(
             // Check for new custom entry types loaded from the BIB file:
-            new CheckForNewEntryTypesAction(),
-            // Migrate search groups fielded terms to use the new operators (RegEx, case sensitive)
-            new SearchGroupsMigrationAction()
+            new CheckForNewEntryTypesAction()
     );
 
     private final LibraryTabContainer tabContainer;
     private final GuiPreferences preferences;
+    private final NativeDesktop nativeDesktop;
     private final AiService aiService;
     private final StateManager stateManager;
     private final FileUpdateMonitor fileUpdateMonitor;
@@ -81,9 +80,11 @@ public class OpenDatabaseAction extends SimpleCommand {
                               BibEntryTypesManager entryTypesManager,
                               ClipBoardManager clipBoardManager,
                               TaskExecutor taskExecutor,
-                              GitHandlerRegistry gitHandlerRegistry) {
+                              GitHandlerRegistry gitHandlerRegistry,
+                              NativeDesktop nativeDesktop) {
         this.tabContainer = tabContainer;
         this.preferences = preferences;
+        this.nativeDesktop = nativeDesktop;
         this.aiService = aiService;
         this.dialogService = dialogService;
         this.stateManager = stateManager;
@@ -163,6 +164,17 @@ public class OpenDatabaseAction extends SimpleCommand {
     ///
     /// @param filesToOpen the filesToOpen, may be null or not existing
     public void openFiles(List<Path> filesToOpen) {
+        // Directories are directory libraries (e.g. restored from the last session)
+        // [impl->req~directory-library.session-restore~1]
+        OpenDirectoryLibraryAction openDirectoryLibraryAction = new OpenDirectoryLibraryAction(tabContainer, dialogService, preferences,
+                aiService, stateManager, fileUpdateMonitor, entryTypesManager, gitHandlerRegistry, clipboardManager, taskExecutor);
+        filesToOpen.stream()
+                   .map(FileUtil::resolveIfShortcut)
+                   .filter(Files::isDirectory)
+                   .map(directory -> directory.toAbsolutePath().normalize())
+                   .distinct()
+                   .forEach(openDirectoryLibraryAction::openDirectory);
+
         // Resolve any shortcuts to their targets and filter to only .bib files.
         // The resulting list must remain modifiable for downstream processing (iterator.remove() calls below).
         Path baseDirectoryPath = JabRefBaseDirectoryLocator.getBaseDirectoryPath();
@@ -266,7 +278,7 @@ public class OpenDatabaseAction extends SimpleCommand {
         if (BackupManager.backupFileDiffers(fileToLoad, backupDir)) {
             // In case the backup differs, ask the user what to do.
             // In case the user opted for restoring a backup, the content of the backup is contained in parserResult.
-            parserResult = BackupUIManager.showRestoreBackupDialog(dialogService, tabContainer, fileToLoad, preferences, fileUpdateMonitor, stateManager)
+            parserResult = BackupUIManager.showRestoreBackupDialog(dialogService, tabContainer, fileToLoad, preferences, entryTypesManager, fileUpdateMonitor, stateManager, nativeDesktop)
                                           .orElse(null);
         }
 
@@ -277,13 +289,6 @@ public class OpenDatabaseAction extends SimpleCommand {
                         preferences.getImportFormatPreferences(),
                         fileUpdateMonitor);
             }
-
-            // [impl->req~import.bibtex.legacy-migrations~1]
-            PerformLoadDatabaseMigrations.performLoadDatabaseMigrations(
-                    parserResult,
-                    parserResult.getDatabaseContext().getKeywordSeparator(preferences.getImportFormatPreferences().bibEntryPreferences().getKeywordSeparator()),
-                    // [impl->req~import.bibtex.legacy-migrations.announcement~1]
-                    () -> dialogService.notify(Localization.lang("Migrating library '%0' to the current version", fileToLoad.toString())));
         } catch (IOException e) {
             parserResult = ParserResult.fromError(e);
             LOGGER.error("Error opening file '{}'", fileToLoad, e);
@@ -315,7 +320,8 @@ public class OpenDatabaseAction extends SimpleCommand {
                     fileUpdateMonitor,
                     clipboardManager,
                     taskExecutor,
-                    gitHandlerRegistry);
+                    gitHandlerRegistry,
+                    nativeDesktop);
         }
         return parserResult;
     }
@@ -330,7 +336,8 @@ public class OpenDatabaseAction extends SimpleCommand {
                                           FileUpdateMonitor fileUpdateMonitor,
                                           ClipBoardManager clipBoardManager,
                                           TaskExecutor taskExecutor,
-                                          GitHandlerRegistry gitHandlerRegistry)
+                                          GitHandlerRegistry gitHandlerRegistry,
+                                          NativeDesktop nativeDesktop)
             throws SQLException, DatabaseNotSupportedException, InvalidDBMSConnectionPropertiesException, NotASharedDatabaseException {
         try {
             new SharedDatabaseUIManager(
@@ -343,7 +350,8 @@ public class OpenDatabaseAction extends SimpleCommand {
                     fileUpdateMonitor,
                     clipBoardManager,
                     taskExecutor,
-                    gitHandlerRegistry)
+                    gitHandlerRegistry,
+                    nativeDesktop)
                     .openSharedDatabaseFromParserResult(parserResult);
         } catch (SQLException | DatabaseNotSupportedException | InvalidDBMSConnectionPropertiesException |
                  NotASharedDatabaseException e) {

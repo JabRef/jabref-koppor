@@ -32,7 +32,6 @@ import org.jabref.logic.util.io.BackupFileUtil;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.metadata.MetaData;
 
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -46,7 +45,6 @@ import org.slf4j.LoggerFactory;
 /// To get an instance for a .bib file, use [org.jabref.logic.importer.fileformat.BibtexParser].
 ///
 @AllowedToUseLogic("because it needs access to shared database features")
-@NullMarked
 public class BibDatabaseContext {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(BibDatabaseContext.class);
@@ -68,6 +66,11 @@ public class BibDatabaseContext {
 
     @Nullable
     private CoarseChangeFilter dbmsListener;
+
+    /// The root of a [DatabaseLocation#DIRECTORY] library; unrelated to [#path], which stays
+    /// empty for directory libraries.
+    @Nullable
+    private Path directoryLibraryRoot;
 
     private DatabaseLocation location;
 
@@ -106,7 +109,7 @@ public class BibDatabaseContext {
         metaData.setMode(bibDatabaseMode);
     }
 
-    public void setDatabasePath(@Nullable Path file) {
+    public void setDatabasePath(Path file) {
         this.path = file;
     }
 
@@ -295,6 +298,21 @@ public class BibDatabaseContext {
         this.location = DatabaseLocation.SHARED;
     }
 
+    public void convertToDirectoryLibrary(Path root) {
+        this.directoryLibraryRoot = root;
+        this.location = DatabaseLocation.DIRECTORY;
+    }
+
+    public Optional<Path> getDirectoryLibraryRoot() {
+        return Optional.ofNullable(directoryLibraryRoot);
+    }
+
+    /// The place this library lives at on disk: the `.bib` file, or the root of a directory
+    /// library. Empty for unsaved and shared libraries.
+    public Optional<Path> getPathOnDisk() {
+        return getDatabasePath().or(this::getDirectoryLibraryRoot);
+    }
+
     public void convertToLocalDatabase() {
         if (dbmsListener != null && (location == DatabaseLocation.SHARED)) {
             if (dbmsSynchronizer != null) {
@@ -303,6 +321,7 @@ public class BibDatabaseContext {
             dbmsListener.shutdown();
         }
 
+        this.directoryLibraryRoot = null;
         this.location = DatabaseLocation.LOCAL;
     }
 
