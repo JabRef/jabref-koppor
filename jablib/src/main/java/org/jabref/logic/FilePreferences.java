@@ -31,6 +31,7 @@ public class FilePreferences {
     private final StringProperty fileNamePattern = new SimpleStringProperty();
     private final StringProperty fileDirectoryPattern = new SimpleStringProperty();
     private final BooleanProperty downloadLinkedFiles = new SimpleBooleanProperty();
+    private final BooleanProperty importDialogDownloadLinkedFiles = new SimpleBooleanProperty();
     private final BooleanProperty fulltextIndexLinkedFiles = new SimpleBooleanProperty();
     private final BooleanProperty fulltextIndexLinkedFilesShouldCheckForModifications = new SimpleBooleanProperty();
     private final ObjectProperty<Path> workingDirectory = new SimpleObjectProperty<>();
@@ -57,18 +58,19 @@ public class FilePreferences {
                 DEFAULT_FILENAME_PATTERNS[1],        // fileNamePattern
                 "",                                  // fileDirectoryPattern
                 true,                                // downloadLinkedFiles
+                true,                                // importDialogDownloadLinkedFiles
                 true,                                // fulltextIndexLinkedFiles
                 false,                               // fulltextIndexLinkedFilesShouldCheckForModifications
                 Directories.getUserDirectory(),      // workingDirectory
                 true,                                // createBackup
                 Directories.getBackupDirectory(),    // backupDirectory
                 true,                                // confirmDeleteLinkedFile
-                false,                               // moveToTrash
+                true,                                // moveToTrash
                 true,                                // adjustFileLinksOnTransfer
                 true,                                // copyLinkedFilesOnTransfer
                 false,                               // moveLinkedFilesOnTransfer - defensive, not to cause the impression of files being lost
                 true,                                // shouldKeepDownloadUrl
-                Path.of("/"),                        // lastUsedDirectory
+                Directories.getDocumentsDirectory(), // lastUsedDirectory
                 true,                                // openFileExplorerInFileDirectory
                 false                                // openFileExplorerInLastUsedDirectory
         );
@@ -81,6 +83,7 @@ public class FilePreferences {
                            String fileNamePattern,
                            String fileDirectoryPattern,
                            boolean downloadLinkedFiles,
+                           boolean importDialogDownloadLinkedFiles,
                            boolean fulltextIndexLinkedFiles,
                            boolean fulltextIndexLinkedFilesShouldCheckForModifications,
                            Path workingDirectory,
@@ -102,6 +105,7 @@ public class FilePreferences {
         this.fileNamePattern.setValue(fileNamePattern);
         this.fileDirectoryPattern.setValue(fileDirectoryPattern);
         this.downloadLinkedFiles.setValue(downloadLinkedFiles);
+        this.importDialogDownloadLinkedFiles.setValue(importDialogDownloadLinkedFiles);
         this.fulltextIndexLinkedFiles.setValue(fulltextIndexLinkedFiles);
         this.fulltextIndexLinkedFilesShouldCheckForModifications.setValue(fulltextIndexLinkedFilesShouldCheckForModifications);
         this.workingDirectory.setValue(workingDirectory);
@@ -196,6 +200,18 @@ public class FilePreferences {
 
     public void setDownloadLinkedFiles(boolean shouldDownloadLinkedFiles) {
         this.downloadLinkedFiles.set(shouldDownloadLinkedFiles);
+    }
+
+    public boolean shouldImportDialogDownloadLinkedFiles() {
+        return importDialogDownloadLinkedFiles.get();
+    }
+
+    public BooleanProperty importDialogDownloadLinkedFilesProperty() {
+        return importDialogDownloadLinkedFiles;
+    }
+
+    public void setImportDialogDownloadLinkedFiles(boolean shouldDownloadLinkedFiles) {
+        this.importDialogDownloadLinkedFiles.set(shouldDownloadLinkedFiles);
     }
 
     public boolean shouldFulltextIndexLinkedFiles() {

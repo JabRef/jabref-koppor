@@ -1,9 +1,12 @@
 package org.jabref.logic.layout.format;
 
+import org.jabref.latexconv.LatexConv;
+
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -14,6 +17,24 @@ class LatexToUnicodeFormatterTest {
     @Test
     void plainFormat() {
         assertEquals("aaa", formatter.format("aaa"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "{NASA} report 42",
+            "The {NASA} report",
+            "e{B}{a}y report",
+            "{N{A}SA} report",
+            "{Unclosed group",
+            "A { B } report",
+            " A  B ",
+            "A\\{B\\} report",
+            "A---B",
+            "D{\\\"{u}}sseldorf",
+            "Go\u0308del"
+    })
+    void simpleTextOptimizationPreservesConverterOutput(String input) {
+        assertEquals(LatexConv.toUnicode(input), formatter.format(input));
     }
 
     @Test
@@ -27,7 +48,7 @@ class LatexToUnicodeFormatterTest {
             "ı, \\i",
             "ı, {\\i}"
     })
-    void smallIwithoutDot(String expected, String input) {
+    void smallIWithoutDot(String expected, String input) {
         assertEquals(expected, formatter.format(input));
     }
 
@@ -92,23 +113,23 @@ class LatexToUnicodeFormatterTest {
     }
 
     @Test
-    void iWithDiaresis() {
+    void iWithDiaeresis() {
         assertEquals("ï", formatter.format("\\\"{i}"));
     }
 
     @Test
-    void iWithDiaresisAndEscapedI() {
+    void iWithDiaeresisAndEscapedI() {
         // this might look strange in the test, but is actually a correct translation and renders identically to the above example in the UI
         assertEquals("ı̈", formatter.format("\\\"{\\i}"));
     }
 
     @Test
-    void iWithDiaresisAndUnnecessaryBraces() {
+    void iWithDiaeresisAndUnnecessaryBraces() {
         assertEquals("ï", formatter.format("{\\\"{i}}"));
     }
 
     @Test
-    void upperCaseIWithDiaresis() {
+    void upperCaseIWithDiaeresis() {
         assertEquals("Ï", formatter.format("\\\"{I}"));
     }
 

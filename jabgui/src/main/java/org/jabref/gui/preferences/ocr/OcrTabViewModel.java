@@ -16,6 +16,7 @@ import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.StringProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
+import javafx.stage.Window;
 
 import org.jabref.gui.DialogService;
 import org.jabref.gui.preferences.PreferenceTabViewModel;
@@ -47,7 +48,7 @@ public class OcrTabViewModel implements PreferenceTabViewModel {
     private static final List<String> DEFAULT_DOCLING_PATHS = List.of(
             "docling"
     );
-    private final ObjectProperty<EngineSelection> selectedEngine = new SimpleObjectProperty<>(EngineSelection.OCRMYPDF);
+    private final ObjectProperty<EngineSelection> selectedEngine = new SimpleObjectProperty<>(EngineSelection.TESSERACT);
     private final ListProperty<EngineSelection> engineOptions =
             new SimpleListProperty<>(FXCollections.observableArrayList(EngineSelection.values()));
     private final StringProperty ocrEnginePath = new SimpleStringProperty();
@@ -129,16 +130,17 @@ public class OcrTabViewModel implements PreferenceTabViewModel {
         return selectedOcrLanguages;
     }
 
-    public void browseEnginePath() {
+    public void browseEnginePath(Window owner) {
         Optional<Path> selectedPath = dialogService.showFileOpenDialog(
                 new FileDialogConfiguration.Builder()
                         .withInitialDirectory(filePreferences.getWorkingDirectory())
-                        .build());
+                        .build(),
+                owner);
         selectedPath.ifPresent(path -> ocrEnginePathProperty().set(path.toString()));
     }
 
     public Optional<String> autoDetectDefaultEnginePath(EngineSelection engineToDetect) {
-        if (engineToDetect == EngineSelection.OCRMYPDF) {
+        if (engineToDetect != EngineSelection.DOCLING) {
             return DEFAULT_OCRMYPDF_PATHS.stream()
                                          .filter(this::enginePathExists)
                                          .findFirst();
@@ -174,6 +176,7 @@ public class OcrTabViewModel implements PreferenceTabViewModel {
             }
             dialogService.notify(Localization.lang("Auto-detection of %0 path failed", engineSelectionName));
         });
+        autoDetectTask.failureShownByCaller(true);
         taskExecutor.execute(autoDetectTask);
     }
 

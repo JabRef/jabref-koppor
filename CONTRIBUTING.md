@@ -83,6 +83,7 @@ One can also add [callouts](https://just-the-docs.github.io/just-the-docs-tests/
 
 Comment on the issue you want to work at with `/assign-me`.
 GitHub will then automatically assign you.
+Issues labeled `status: needs-triage` cannot be self-assigned until a maintainer has triaged them.
 
 Before you do so, read the complete issue and its discussion.
 Some issues state a prerequisite - typically another pull request that has to be merged first.
@@ -258,11 +259,11 @@ Expected :[]
 Actual   :[Opens\ JabRef's\ Twitter\ page (src\main\java\org\jabref\gui\JabRefFrame.java LANG)]
 ```
 
-Add the above snippet to the English translation file located at `src/main/resources/l10n/JabRef_en.properties`.
+Add the above snippet to the English translation file located at `jablib/src/main/resources/l10n/JabRef_en.properties`.
 [Crowdin](https://crowdin.com/project/jabref) will automatically pick up the new string and add it to the other translations.
 
 You can also directly run the specific test in your IDE.
-The test "`LocalizationConsistencyTest`" is placed under `src/test/java/org.jabref.logic.l10n/LocalizationConsistencyTest.java`.
+The test "`LocalizationConsistencyTest`" is placed under `jablib/src/test/java/org/jabref/logic/l10n/LocalizationConsistencyTest.java`.
 Find more information in the [JabRef developer docs](https://devdocs.jabref.org/code-howtos/localization).
 
 #### **Format of keyboard shortcuts**

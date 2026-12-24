@@ -30,6 +30,6 @@ jobs:
 
       - name: Run Junie
         id: junie
-        uses: JetBrains/junie-github-action@2f33c71d9d74cbbe1662bddeb0d1f6f59ea05b29 # v1.7.9
+        uses: JetBrains/junie-github-action@8fc18fbcf528336af639feeb2caa88942160d97f # v1.10.3
         with:
           junie_api_key: ${{ secrets.JUNIE_API_KEY }}
