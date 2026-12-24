@@ -1,0 +1,78 @@
+package org.jabref.gui.welcome.components;
+
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import javafx.scene.layout.VBox;
+import javafx.stage.Stage;
+
+import org.jabref.gui.LibraryTabContainer;
+import org.jabref.gui.StateManager;
+import org.jabref.gui.icon.IconTheme;
+import org.jabref.gui.preferences.GuiPreferences;
+import org.jabref.gui.theme.StyleClasses;
+import org.jabref.gui.walkthrough.WalkthroughAction;
+import org.jabref.logic.l10n.Localization;
+
+public class Walkthroughs extends VBox {
+
+    private final Stage stage;
+    private final LibraryTabContainer tabContainer;
+    private final StateManager stateManager;
+    private final GuiPreferences preferences;
+
+    public Walkthroughs(Stage stage, LibraryTabContainer tabContainer, StateManager stateManager, GuiPreferences preferences) {
+        this.stage = stage;
+        this.tabContainer = tabContainer;
+        this.stateManager = stateManager;
+        this.preferences = preferences;
+
+        getStyleClass().addAll("align-top-left", "spacing-12");
+
+        Label header = new Label(Localization.lang("Walkthroughs"));
+        header.getStyleClass().addAll(StyleClasses.WELCOME_HEADER);
+        getChildren().addAll(header, createWalkthroughContent());
+    }
+
+    private VBox createWalkthroughContent() {
+        VBox content = new VBox();
+        content.getStyleClass().addAll("align-top-left", "spacing-4");
+
+        Button mainFileDirWalkthroughButton = createWalkthroughButton(
+                Localization.lang("Set main file directory"),
+                IconTheme.JabRefIcons.FOLDER,
+                WalkthroughAction.MAIN_FILE_DIRECTORY_WALKTHROUGH_NAME);
+        Button entryTableWalkthroughButton = createWalkthroughButton(
+                Localization.lang("Customize entry table"),
+                IconTheme.JabRefIcons.TOGGLE_GROUPS,
+                WalkthroughAction.CUSTOMIZE_ENTRY_TABLE_WALKTHROUGH_NAME);
+        Button linkPdfWalkthroughButton = createWalkthroughButton(
+                Localization.lang("Link PDF to entries"),
+                IconTheme.JabRefIcons.PDF_FILE,
+                WalkthroughAction.PDF_LINK_WALKTHROUGH_NAME);
+        Button groupButton = createWalkthroughButton(
+                Localization.lang("Add group"),
+                IconTheme.JabRefIcons.NEW_GROUP,
+                WalkthroughAction.GROUP_WALKTHROUGH_NAME);
+        Button searchButton = createWalkthroughButton(
+                Localization.lang("Search your library"),
+                IconTheme.JabRefIcons.SEARCH,
+                WalkthroughAction.SEARCH_WALKTHROUGH_NAME);
+
+        content.getChildren().addAll(
+                mainFileDirWalkthroughButton,
+                entryTableWalkthroughButton,
+                linkPdfWalkthroughButton,
+                groupButton,
+                searchButton);
+        return content;
+    }
+
+    private Button createWalkthroughButton(String text, IconTheme.JabRefIcons icon, String walkthroughId) {
+        Button button = new Button(text);
+        button.setGraphic(icon.getGraphicNode());
+        button.getStyleClass().addAll("quick-settings-button", "padding-12", "align-center-left");
+        button.setMaxWidth(Double.MAX_VALUE);
+        button.setOnAction(_ -> new WalkthroughAction(stage, tabContainer, stateManager, preferences, walkthroughId).execute());
+        return button;
+    }
+}
