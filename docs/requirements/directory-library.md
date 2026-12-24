@@ -21,7 +21,7 @@ frontmatter are skipped; the library's own sidecars and PDFs are never hidden by
 scratch PDF folder ignored by a catch-all `*` still opens). Unparseable Hayagriva files are
 reported as warnings without aborting the scan.
 Scanning must not write or modify any file in the directory.
-See [ADR 82](../decisions/0082-directory-as-library-with-hayagriva-sidecars.md) for more details.
+See [ADR 87](../decisions/0087-directory-as-library-with-hayagriva-sidecars.md) for more details.
 
 Needs: impl
 
@@ -66,6 +66,18 @@ grace window over the monitor's delete + create events and keep the affected ent
 written by JabRef itself are recognized by fingerprint and not re-imported. All resulting
 database mutations carry a non-local event source so the future write-back direction can ignore
 them.
+
+Needs: impl
+
+## The groups panel mirrors the directory structure
+`req~directory-library.groups~1`
+
+An open directory library installs an automatic group that mirrors the folder tree
+([#10930](https://github.com/JabRef/jabref/issues/10930)): each subdirectory containing
+entries appears as a subgroup, an entry is contained in the group of its source file's
+directory (and transitively in the parent directories' groups), and the tree follows
+inbound synchronization and write-back live. The directory groups are read-only: no
+entries or subgroups can be added to them, they cannot be dragged or edited.
 
 Needs: impl
 
