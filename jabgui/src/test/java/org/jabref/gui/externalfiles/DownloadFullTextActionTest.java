@@ -173,7 +173,7 @@ class DownloadFullTextActionTest {
         stateManager.setSelectedEntries(List.of(entry, secondEntry));
         List<BibEntry> attachedEntries = new ArrayList<>();
         List<Integer> attachedBeforeLookup = new ArrayList<>();
-        DownloadFullTextAction action = new DownloadFullTextAction(dialogService, stateManager, preferences, taskExecutor, _ -> {
+        DownloadFullTextAction action = new DownloadFullTextAction(dialogService, stateManager, preferences, taskExecutor, mock(NativeDesktop.class), _ -> {
             runPendingUiActions();
             attachedBeforeLookup.add(attachedEntries.size());
             return Optional.of(fetcherResult);
