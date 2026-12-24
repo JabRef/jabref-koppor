@@ -1,0 +1,191 @@
+package org.jabref.gui.mergeentries.threewaymerge.cell;
+
+import javafx.beans.property.BooleanProperty;
+import javafx.beans.property.ObjectProperty;
+import javafx.css.PseudoClass;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.Cursor;
+import javafx.scene.Node;
+import javafx.scene.control.Button;
+import javafx.scene.control.ContentDisplay;
+import javafx.scene.control.Toggle;
+import javafx.scene.control.ToggleGroup;
+import javafx.scene.input.MouseEvent;
+import javafx.scene.layout.Background;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.paint.Color;
+
+import org.jabref.gui.StateManager;
+import org.jabref.gui.actions.ActionFactory;
+import org.jabref.gui.desktop.os.NativeDesktop;
+import org.jabref.gui.icon.IconTheme;
+import org.jabref.gui.mergeentries.threewaymerge.diffhighlighter.DiffTextArea;
+import org.jabref.logic.l10n.Localization;
+import org.jabref.logic.util.URLUtil;
+import org.jabref.logic.util.strings.StringUtil;
+import org.jabref.model.entry.identifier.DOI;
+
+import com.tobiasdiez.easybind.EasyBind;
+import org.kordamp.ikonli.javafx.FontIcon;
+import org.kordamp.ikonli.materialdesign2.MaterialDesignC;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/// A readonly, selectable field cell that contains the value of some field
+public class FieldValueCell extends ThreeWayMergeCell implements Toggle {
+    public static final Logger LOGGER = LoggerFactory.getLogger(FieldValueCell.class);
+
+    public static final String DEFAULT_STYLE_CLASS = "merge-field-value";
+    public static final String SELECTION_BOX_STYLE_CLASS = "selection-box";
+
+    private static final PseudoClass SELECTED_PSEUDO_CLASS = PseudoClass.getPseudoClass("selected");
+
+    private final NativeDesktop nativeDesktop;
+    private final StateManager stateManager;
+
+    private final ActionFactory factory;
+
+    private final DiffTextArea label = new DiffTextArea();
+    private final HBox labelBox = new HBox(label);
+
+    private final HBox selectionBox = new HBox();
+    private final HBox actionsContainer = new HBox();
+    private final FieldValueCellViewModel viewModel;
+
+    public FieldValueCell(String text, int rowIndex, NativeDesktop nativeDesktop, StateManager stateManager) {
+        super(text, rowIndex);
+
+        this.nativeDesktop = nativeDesktop;
+        this.stateManager = stateManager;
+        this.factory = new ActionFactory();
+        this.viewModel = new FieldValueCellViewModel(text);
+
+        EasyBind.listen(viewModel.selectedProperty(), (_, _, isSelected) -> {
+            pseudoClassStateChanged(SELECTED_PSEUDO_CLASS, isSelected);
+            getToggleGroup().selectToggle(FieldValueCell.this);
+        });
+
+        viewModel.fieldValueProperty().bind(textProperty());
+
+        initialize();
+    }
+
+    private void initialize() {
+        getStyleClass().add(DEFAULT_STYLE_CLASS);
+        initializeLabel();
+        initializeSelectionBox();
+        initializeActions();
+        setOnMouseClicked(_ -> {
+            if (!isDisabled()) {
+                setSelected(true);
+            }
+        });
+
+        selectionBox.getChildren().addAll(labelBox, actionsContainer);
+        getChildren().setAll(selectionBox);
+    }
+
+    private void initializeLabel() {
+        label.setBackground(Background.fill(Color.TRANSPARENT));
+        EasyBind.subscribe(textProperty(), label::setText);
+        label.setUseContentHeight(true);
+        label.setWrapText(true);
+        label.setCursor(Cursor.HAND);
+
+        preventTextSelectionViaMouseEvents();
+
+        HBox.setHgrow(label, Priority.ALWAYS);
+    }
+
+    private void initializeActions() {
+        actionsContainer.getChildren().setAll(createOpenLinkButton(), createCopyButton());
+        actionsContainer.setAlignment(Pos.TOP_CENTER);
+        actionsContainer.setPrefWidth(28);
+    }
+
+    private void initializeSelectionBox() {
+        selectionBox.getStyleClass().add(SELECTION_BOX_STYLE_CLASS);
+        HBox.setHgrow(selectionBox, Priority.ALWAYS);
+
+        HBox.setHgrow(labelBox, Priority.ALWAYS);
+        labelBox.setPadding(new Insets(8));
+        labelBox.setCursor(Cursor.HAND);
+    }
+
+    private Button createCopyButton() {
+        FontIcon copyIcon = FontIcon.of(MaterialDesignC.CONTENT_COPY);
+        copyIcon.getStyleClass().add("action-icon");
+
+        Button copyButton = factory.createIconButton(() -> Localization.lang("Copy"), new CopyFieldValueCommand(getText(), stateManager));
+        copyButton.setGraphic(copyIcon);
+        copyButton.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
+        copyButton.setMaxHeight(Double.MAX_VALUE);
+        copyButton.visibleProperty().bind(textProperty().isEmpty().not());
+
+        return copyButton;
+    }
+
+    public Button createOpenLinkButton() {
+        Node openLinkIcon = IconTheme.JabRefIcons.OPEN_LINK.getGraphicNode();
+        openLinkIcon.getStyleClass().add("action-icon");
+
+        Button openLinkButton = factory.createIconButton(() -> Localization.lang("Open Link"), new OpenExternalLinkAction(getText(), nativeDesktop));
+        openLinkButton.setGraphic(openLinkIcon);
+        openLinkButton.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
+        openLinkButton.setMaxHeight(Double.MAX_VALUE);
+
+        openLinkButton.visibleProperty().bind(EasyBind.map(textProperty(), input -> StringUtil.isNotBlank(input) && (URLUtil.isURL(input) || DOI.isValid(input))));
+
+        return openLinkButton;
+    }
+
+    private void preventTextSelectionViaMouseEvents() {
+        label.addEventFilter(MouseEvent.ANY, e -> {
+            if ((e.getEventType() == MouseEvent.MOUSE_DRAGGED) ||
+                    (e.getEventType() == MouseEvent.DRAG_DETECTED) ||
+                    (e.getEventType() == MouseEvent.MOUSE_ENTERED)) {
+                e.consume();
+            } else if (e.getEventType() == MouseEvent.MOUSE_PRESSED) {
+                if (e.getClickCount() > 1) {
+                    e.consume();
+                }
+            }
+        });
+    }
+
+    @Override
+    public ToggleGroup getToggleGroup() {
+        return viewModel.getToggleGroup();
+    }
+
+    @Override
+    public void setToggleGroup(ToggleGroup toggleGroup) {
+        viewModel.setToggleGroup(toggleGroup);
+    }
+
+    @Override
+    public ObjectProperty<ToggleGroup> toggleGroupProperty() {
+        return viewModel.toggleGroupProperty();
+    }
+
+    @Override
+    public boolean isSelected() {
+        return viewModel.isSelected();
+    }
+
+    @Override
+    public void setSelected(boolean selected) {
+        viewModel.setSelected(selected);
+    }
+
+    @Override
+    public BooleanProperty selectedProperty() {
+        return viewModel.selectedProperty();
+    }
+
+    public DiffTextArea getDiffTextArea() {
+        return label;
+    }
+}
