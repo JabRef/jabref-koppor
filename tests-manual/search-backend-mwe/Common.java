@@ -60,7 +60,8 @@ class Common {
         }
     }
 
-    record Timing(double p50ms, double p95ms, long matches) {}
+    record Timing(double p50ms, double p95ms, long matches) {
+    }
 
     /// Run `body` `warmup` times (discarded) then `iters` times (timed); report p50/p95 in ms.
     /// `body` returns a match count so callers can assert the two strategies agree.

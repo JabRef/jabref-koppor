@@ -1,4 +1,4 @@
-///usr/bin/env jbang "$0" "$@" ; exit $?
+/// usr/bin/env jbang "$0" "$@" ; exit $?
 //DESCRIPTION Deterministic synthetic bibliographic dataset for the search-backend MWEs (ADR 0064 / #12708).
 //DESCRIPTION Emits an EAV TSV: one "entryId<TAB>field<TAB>value" row per (entry, field).
 //DESCRIPTION Usage: jbang GenData.java [count=100000] [outFile=data/bib-<count>.tsv]
