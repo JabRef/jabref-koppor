@@ -24,6 +24,7 @@ import org.jabref.gui.maintable.MainTable;
 import org.jabref.gui.preferences.GuiPreferences;
 import org.jabref.gui.preview.PreviewPreferences;
 import org.jabref.gui.testutils.JavaFxExtension;
+import org.jabref.injection.Injector;
 import org.jabref.logic.search.SearchPreferences;
 import org.jabref.logic.util.CurrentThreadTaskExecutor;
 import org.jabref.logic.util.TaskExecutor;
@@ -35,7 +36,6 @@ import org.jabref.model.entry.field.StandardField;
 import org.jabref.model.search.SearchDisplayMode;
 import org.jabref.model.search.SearchFlags;
 
-import com.airhacks.afterburner.injection.Injector;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;

@@ -13,8 +13,8 @@ import javafx.stage.Stage;
 import org.jabref.gui.clipboard.ClipBoardManager;
 import org.jabref.gui.testutils.JavaFxTest;
 import org.jabref.gui.util.component.MarkdownTextFlow;
+import org.jabref.injection.Injector;
 
-import com.airhacks.afterburner.injection.Injector;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.parallel.ResourceLock;
 import org.junit.jupiter.params.ParameterizedTest;

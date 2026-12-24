@@ -4,10 +4,10 @@ import javafx.fxml.FXML;
 import javafx.scene.control.CheckBox;
 
 import org.jabref.gui.libraryproperties.AbstractPropertiesTabView;
+import org.jabref.gui.util.ViewLoader;
 import org.jabref.logic.l10n.Localization;
 import org.jabref.model.database.BibDatabaseContext;
 
-import com.airhacks.afterburner.views.ViewLoader;
 import org.jspecify.annotations.NullMarked;
 
 @NullMarked

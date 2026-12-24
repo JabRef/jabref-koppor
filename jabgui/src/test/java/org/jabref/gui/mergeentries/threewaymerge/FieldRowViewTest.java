@@ -24,13 +24,13 @@ import org.jabref.gui.mergeentries.threewaymerge.fieldsmerger.FieldMergerFactory
 import org.jabref.gui.mergeentries.threewaymerge.toolbar.ThreeWayMergeToolbar.DiffView;
 import org.jabref.gui.preferences.GuiPreferences;
 import org.jabref.gui.testutils.JavaFxTest;
+import org.jabref.injection.Injector;
 import org.jabref.logic.journals.JournalAbbreviationRepository;
 import org.jabref.logic.util.OptionalObjectProperty;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.Keyword;
 import org.jabref.model.entry.field.StandardField;
 
-import com.airhacks.afterburner.injection.Injector;
 import jfx.incubator.scene.control.richtext.RichTextArea;
 import jfx.incubator.scene.control.richtext.TextPos;
 import jfx.incubator.scene.control.richtext.model.StyleAttributeMap;

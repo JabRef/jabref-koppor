@@ -19,6 +19,7 @@ import org.jabref.gui.importer.actions.CheckForNewEntryTypesAction;
 import org.jabref.gui.importer.actions.OpenDatabaseAction;
 import org.jabref.gui.keyboard.KeyBindingRepository;
 import org.jabref.gui.testutils.JavaFxTest;
+import org.jabref.injection.Injector;
 import org.jabref.logic.LibraryPreferences;
 import org.jabref.logic.importer.ImportFormatPreferences;
 import org.jabref.logic.importer.ParserResult;
@@ -34,7 +35,6 @@ import org.jabref.model.entry.BibEntryTypesManager;
 import org.jabref.model.entry.types.BiblatexNonStandardEntryType;
 import org.jabref.model.entry.types.UnknownEntryType;
 
-import com.airhacks.afterburner.injection.Injector;
 import org.controlsfx.control.CheckListView;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.AfterAll;

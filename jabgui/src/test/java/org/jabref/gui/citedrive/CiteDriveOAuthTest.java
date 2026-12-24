@@ -10,6 +10,7 @@ import org.jabref.gui.DialogService;
 import org.jabref.gui.desktop.os.NativeDesktop;
 import org.jabref.http.SrvStateManager;
 import org.jabref.http.server.manager.HttpServerManager;
+import org.jabref.injection.Injector;
 import org.jabref.logic.citedrive.CiteDriveOAuthService;
 import org.jabref.logic.citedrive.OAuthSessionRegistry;
 import org.jabref.logic.importer.util.MediaTypes;
@@ -17,7 +18,6 @@ import org.jabref.logic.net.CiteDrivePreferences;
 import org.jabref.logic.preferences.CliPreferences;
 import org.jabref.logic.remote.RemotePreferences;
 
-import com.airhacks.afterburner.injection.Injector;
 import com.nimbusds.oauth2.sdk.token.AccessToken;
 import kong.unirest.core.HttpResponse;
 import kong.unirest.core.Unirest;

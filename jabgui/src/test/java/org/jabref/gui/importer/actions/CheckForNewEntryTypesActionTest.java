@@ -8,6 +8,7 @@ import java.util.stream.Collectors;
 import org.jabref.gui.DialogService;
 import org.jabref.gui.importer.BibEntryTypePrefsAndFileViewModel;
 import org.jabref.gui.importer.ImportCustomEntryTypesDialogViewModel;
+import org.jabref.injection.Injector;
 import org.jabref.logic.LibraryPreferences;
 import org.jabref.logic.importer.ImportFormatPreferences;
 import org.jabref.logic.importer.ParserResult;
@@ -18,7 +19,6 @@ import org.jabref.model.database.BibDatabaseMode;
 import org.jabref.model.entry.BibEntryType;
 import org.jabref.model.entry.BibEntryTypesManager;
 
-import com.airhacks.afterburner.injection.Injector;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
