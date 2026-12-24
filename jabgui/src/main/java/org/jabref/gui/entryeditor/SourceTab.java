@@ -21,7 +21,7 @@ import org.jabref.gui.StateManager;
 import org.jabref.gui.actions.ActionFactory;
 import org.jabref.gui.actions.SimpleCommand;
 import org.jabref.gui.actions.StandardActions;
-import org.jabref.gui.bibtexhighlighter.BibTeXHighlighter;
+import org.jabref.gui.bibtexhighlighter.BibTeXCodeArea;
 import org.jabref.gui.icon.IconTheme;
 import org.jabref.gui.keyboard.CodeAreaKeyBindings;
 import org.jabref.gui.keyboard.KeyBindingRepository;
@@ -45,14 +45,12 @@ import org.jabref.model.undo.CompoundEdit;
 import org.jabref.model.undo.UndoableChangeType;
 import org.jabref.model.undo.UndoableFieldChange;
 import org.jabref.model.util.FileUpdateMonitor;
-import org.jabref.model.util.Range;
 
 import com.tobiasdiez.easybind.EasyBind;
 import com.tobiasdiez.easybind.Subscription;
 import de.saxsys.mvvmfx.utils.validation.ObservableRuleBasedValidator;
 import de.saxsys.mvvmfx.utils.validation.ValidationMessage;
 import io.github.kusoroadeolu.veneer.BibTeXSyntaxHighlighter;
-import jfx.incubator.scene.control.richtext.CodeArea;
 import jfx.incubator.scene.control.richtext.SyntaxDecorator;
 import jfx.incubator.scene.control.richtext.TextPos;
 import org.slf4j.Logger;
@@ -74,8 +72,7 @@ public class SourceTab extends EntryEditorTab {
     private final BibEntryTypesManager entryTypesManager;
     private final KeyBindingRepository keyBindingRepository;
     private final StateManager stateManager;
-    private Map<Field, Range> fieldPositions;
-    private CodeArea codeArea;
+    private BibTeXCodeArea codeArea;
     private BibEntry previousEntry;
     private final BibTeXSyntaxHighlighter bibTeXSyntaxHighlighter;
 
@@ -118,21 +115,21 @@ public class SourceTab extends EntryEditorTab {
         codeArea.setSyntaxDecorator(currentDecorator);
     }
 
-    /// Method similar to [BibEntry#getStringRepresentation(BibEntry, BibDatabaseMode, BibEntryTypesManager, FieldPreferences)]. This method additionally updates [#fieldPositions].
+    /// Serializes the entry and associates its field positions with the exact source sent to the editor.
     private String getSourceString(BibEntry entry, BibDatabaseMode type, FieldPreferences fieldPreferences) throws IOException {
         try (StringWriter writer = new StringWriter()) {
             BibWriter bibWriter = new BibWriter(writer, "\n"); // JavaFX works with LF only
             FieldWriter fieldWriter = new FieldWriter(fieldPreferences);
             BibEntryWriter bibEntryWriter = new BibEntryWriter(fieldWriter, entryTypesManager);
             bibEntryWriter.write(entry, bibWriter, type, true);
-            fieldPositions = bibEntryWriter.getFieldPositions();
-            return writer.toString();
+            String source = writer.toString();
+            codeArea.setSourceFieldPositions(source, bibEntryWriter.getFieldPositions());
+            return source;
         }
     }
 
     private void setupSourceEditor() {
-        codeArea = new CodeArea();
-        codeArea.setWrapText(true);
+        codeArea = new BibTeXCodeArea(stateManager, bibTeXSyntaxHighlighter);
         codeArea.setOnInputMethodTextChanged(event -> {
             String committed = event.getCommitted();
             if (!committed.isEmpty()) {
@@ -140,14 +137,9 @@ public class SourceTab extends EntryEditorTab {
                 codeArea.getModel().replace(null, caretPos, caretPos, committed);
             }
         });
-        codeArea.getStyleClass().addAll("bibtex-code-area");
 
         codeArea.addEventFilter(KeyEvent.KEY_PRESSED, event -> CodeAreaKeyBindings.call(codeArea, event, keyBindingRepository));
         codeArea.addEventFilter(KeyEvent.KEY_PRESSED, this::listenForSaveKeybinding);
-
-        BibTeXHighlighter bibTeXHighlighter = new BibTeXHighlighter(stateManager, bibTeXSyntaxHighlighter);
-        bibTeXHighlighter.setFieldPositionsProvider(() -> fieldPositions != null ? fieldPositions : Map.of());
-        codeArea.setSyntaxDecorator(bibTeXHighlighter);
 
         ActionFactory factory = new ActionFactory();
         ContextMenu contextMenu = new ContextMenu();
@@ -301,16 +293,16 @@ public class SourceTab extends EntryEditorTab {
             String fieldValue = field.getValue();
 
             if (!newEntry.hasField(fieldName)) {
-                compound.applyEdit(new UndoableFieldChange(outOfFocusEntry, fieldName, fieldValue, null));
+                compound.applyEdit(new UndoableFieldChange(outOfFocusEntry, fieldName, fieldValue, ""));
             }
         }
 
         // Then set all fields that have been set by the user.
         for (Map.Entry<Field, String> field : newEntry.getFieldMap().entrySet()) {
             Field fieldName = field.getKey();
-            String oldValue = outOfFocusEntry.getField(fieldName).orElse(null);
+            String oldValue = outOfFocusEntry.getField(fieldName).orElse("");
             String newValue = field.getValue();
-            if (!Objects.equals(oldValue, newValue)) {
+            if (!oldValue.equals(newValue)) {
                 // Test if the field is legally set.
                 List<String> errors = FieldWriter.checkBalancedBraces(newValue);
                 if (!errors.isEmpty()) {
