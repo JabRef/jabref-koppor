@@ -36,7 +36,6 @@ import javafx.scene.layout.VBox;
 import javafx.stage.DirectoryChooser;
 import javafx.stage.FileChooser;
 import javafx.stage.Modality;
-import javafx.stage.Stage;
 import javafx.stage.Window;
 import javafx.stage.WindowEvent;
 import javafx.util.Duration;
@@ -100,12 +99,17 @@ public class JabRefDialogService implements DialogService {
     }
 
     private FXDialog createDialog(AlertType type, String title, String content) {
+        return createDialog(type, title, content, true);
+    }
+
+    private FXDialog createDialog(AlertType type, String title, String content, boolean editable) {
         FXDialog alert = new FXDialog(type, title, true);
         alert.setHeaderText(null);
         alert.getDialogPane().setMinHeight(Region.USE_PREF_SIZE);
         alert.setResizable(true);
 
         TextArea area = new TextArea(content);
+        area.setEditable(editable);
         area.setWrapText(true);
 
         alert.getDialogPane().setContent(area);
@@ -154,7 +158,7 @@ public class JabRefDialogService implements DialogService {
 
     private <T> ChoiceDialog<T> createChoiceDialog(String title, String content, String okButtonLabel, T defaultChoice, Collection<T> choices) {
         ChoiceDialog<T> choiceDialog = new ChoiceDialog<>(defaultChoice, choices);
-        ((Stage) choiceDialog.getDialogPane().getScene().getWindow()).getIcons().add(IconTheme.getJabRefIcon());
+        IconTheme.applyLogo(choiceDialog);
         ButtonType okButtonType = new ButtonType(okButtonLabel, ButtonBar.ButtonData.OK_DONE);
         choiceDialog.getDialogPane().getButtonTypes().setAll(ButtonType.CANCEL, okButtonType);
         choiceDialog.setHeaderText(title);
@@ -215,7 +219,7 @@ public class JabRefDialogService implements DialogService {
 
     @Override
     public void showWarningDialogAndWait(String title, String content) {
-        FXDialog alert = createDialog(AlertType.WARNING, title, content);
+        FXDialog alert = createDialog(AlertType.WARNING, title, content, false);
         alert.showAndWait();
     }
 
@@ -403,7 +407,7 @@ public class JabRefDialogService implements DialogService {
         progressDialog.setTitle(title);
         progressDialog.setContentText(content);
         progressDialog.setGraphic(null);
-        ((Stage) progressDialog.getDialogPane().getScene().getWindow()).getIcons().add(IconTheme.getJabRefIcon());
+        IconTheme.applyLogo(progressDialog);
         progressDialog.setOnCloseRequest(_ -> task.cancel());
         DialogPane dialogPane = progressDialog.getDialogPane();
         dialogPane.getButtonTypes().add(ButtonType.CANCEL);
@@ -487,8 +491,13 @@ public class JabRefDialogService implements DialogService {
 
     @Override
     public Optional<Path> showFileSaveDialog(FileDialogConfiguration fileDialogConfiguration) {
+        return showFileSaveDialog(fileDialogConfiguration, mainWindow);
+    }
+
+    @Override
+    public Optional<Path> showFileSaveDialog(FileDialogConfiguration fileDialogConfiguration, Window owner) {
         FileChooser chooser = getConfiguredFileChooser(fileDialogConfiguration);
-        File file = chooser.showSaveDialog(mainWindow);
+        File file = chooser.showSaveDialog(owner);
         Optional.ofNullable(chooser.getSelectedExtensionFilter()).ifPresent(fileDialogConfiguration::setSelectedExtensionFilter);
         return Optional.ofNullable(file).map(File::toPath);
     }
@@ -508,8 +517,13 @@ public class JabRefDialogService implements DialogService {
 
     @Override
     public Optional<Path> showDirectorySelectionDialog(DirectoryDialogConfiguration directoryDialogConfiguration) {
+        return showDirectorySelectionDialog(directoryDialogConfiguration, mainWindow);
+    }
+
+    @Override
+    public Optional<Path> showDirectorySelectionDialog(DirectoryDialogConfiguration directoryDialogConfiguration, Window owner) {
         DirectoryChooser chooser = getConfiguredDirectoryChooser(directoryDialogConfiguration);
-        File file = chooser.showDialog(mainWindow);
+        File file = chooser.showDialog(owner);
         return Optional.ofNullable(file).map(File::toPath);
     }
 
@@ -543,8 +557,15 @@ public class JabRefDialogService implements DialogService {
 
     @Override
     public Optional<Path> showFileOpenFromArchiveDialog(Path archivePath) throws IOException {
+        return showFileOpenFromArchiveDialog(archivePath, mainWindow);
+    }
+
+    @Override
+    public Optional<Path> showFileOpenFromArchiveDialog(Path archivePath, Window owner) throws IOException {
         try (FileSystem zipFile = FileSystems.newFileSystem(archivePath, (ClassLoader) null)) {
-            return new ZipFileChooser(zipFile).showAndWait();
+            ZipFileChooser chooser = new ZipFileChooser(zipFile);
+            chooser.initOwner(owner);
+            return chooser.showAndWait();
         } catch (NoClassDefFoundError exc) {
             throw new IOException("Could not instantiate ZIP-archive reader.", exc);
         }

@@ -12,10 +12,13 @@ import java.util.Optional;
 import java.util.Properties;
 
 import javafx.scene.Node;
+import javafx.scene.control.Dialog;
 import javafx.scene.image.Image;
 import javafx.scene.paint.Color;
+import javafx.stage.Stage;
 
 import org.jabref.architecture.AllowedToUseClassGetResource;
+import org.jabref.logic.os.OS;
 
 import org.jspecify.annotations.NullMarked;
 import org.kordamp.ikonli.Ikon;
@@ -45,6 +48,7 @@ import org.slf4j.LoggerFactory;
 import tools.maran.svg.SVG;
 import tools.maran.svg.materialdesign.MDIInterface;
 import tools.maran.svg.materialdesign.MDITechnology;
+import tools.maran.svg.materialdesign.MDIWorld;
 
 @AllowedToUseClassGetResource("JavaFX internally handles the passed URLs properly.")
 @NullMarked
@@ -79,6 +83,35 @@ public class IconTheme {
         return LOGO_SET.stream()
                        .map(name -> new Image(getIconUrl(name).toString()))
                        .toList();
+    }
+
+    /// Applies the JabRef icon set to the given [Stage] on platforms that support window icons (non-macOS).
+    /// On macOS, stage icons are omitted so that macOS LaunchServices and dynamic Asset Catalogs natively manage the Dock icon.
+    public static void applyLogo(Stage stage) {
+        if (!OS.OS_X) {
+            stage.getIcons().addAll(getLogoSet());
+        }
+    }
+
+    /// Applies the specified icon to the given [Stage] on platforms that support window icons (non-macOS).
+    public static void applyLogo(Stage stage, Image image) {
+        if (!OS.OS_X) {
+            stage.getIcons().add(image);
+        }
+    }
+
+    /// Applies the default JabRef icon to the window of the given [Dialog] on platforms that support window icons (non-macOS).
+    public static void applyLogo(Dialog<?> dialog) {
+        applyLogo(dialog, getJabRefIcon());
+    }
+
+    /// Applies the specified icon to the window of the given [Dialog] on platforms that support window icons (non-macOS).
+    public static void applyLogo(Dialog<?> dialog, Image image) {
+        if (!OS.OS_X) {
+            if (dialog.getDialogPane().getScene() != null && dialog.getDialogPane().getScene().getWindow() instanceof Stage stage) {
+                stage.getIcons().add(image);
+            }
+        }
     }
 
     public static Optional<JabRefIcon> findJabRefIcon(String iconCode) {
@@ -133,8 +166,8 @@ public class IconTheme {
         ADD_FILLED(MaterialDesignP.PLUS_CIRCLE),
         ADD_NOBOX(MaterialDesignP.PLUS),
         ADD_ARTICLE(MaterialDesignP.PLUS),
-        ADD_ENTRY(MaterialDesignP.PLAYLIST_PLUS),
-        CASE_SENSITIVE(MaterialDesignA.ALPHABETICAL),
+        ADD_ENTRY(MDITechnology.PLAYLIST_PLUS),
+        CASE_SENSITIVE(MDIInterface.ALPHABETICAL),
         EDIT_ENTRY(MaterialDesignT.TOOLTIP_EDIT),
         EDIT_STRINGS(MaterialDesignT.TOOLTIP_TEXT),
         FOLDER(MaterialDesignF.FOLDER_OUTLINE),
@@ -145,21 +178,21 @@ public class IconTheme {
         DOI(MaterialDesignB.BARCODE_SCAN),
         DUPLICATE(MaterialDesignC.CONTENT_DUPLICATE),
         EDIT(MaterialDesignP.PENCIL),
-        NEW(MaterialDesignF.FOLDER_PLUS),
-        SAVE(MaterialDesignC.CONTENT_SAVE),
+        NEW(MDITechnology.FOLDER_PLUS),
+        SAVE(MDITechnology.CONTENT_SAVE),
         SAVE_ALL(MaterialDesignC.CONTENT_SAVE_ALL),
         CLOSE(MaterialDesignC.CLOSE_CIRCLE),
-        PASTE(JabRefMaterialDesignIcon.PASTE),
-        CUT(MaterialDesignC.CONTENT_CUT),
-        COPY(MaterialDesignC.CONTENT_COPY),
+        PASTE(MDITechnology.CLIPBOARD_TEXT),
+        CUT(MDITechnology.CONTENT_CUT),
+        COPY(MDITechnology.CONTENT_COPY),
         COMMENT(MaterialDesignC.COMMENT),
-        REDO(MaterialDesignR.REDO),
-        UNDO(MaterialDesignU.UNDO),
+        REDO(MDIInterface.REDO),
+        UNDO(MDIInterface.UNDO),
         MARKER(MaterialDesignM.MARKER),
         REFRESH(MaterialDesignR.REFRESH),
         MEMORYSTICK(MaterialDesignU.USB_FLASH_DRIVE_OUTLINE),
-        DELETE_ENTRY(MaterialDesignD.DELETE),
-        SEARCH(MaterialDesignM.MAGNIFY),
+        DELETE_ENTRY(MDIInterface.DELETE),
+        SEARCH(MDIInterface.MAGNIFY),
         FILE_SEARCH(MaterialDesignF.FILE_FIND),
         FILE_STAR(MaterialDesignF.FILE_STAR),
         PDF_METADATA_READ(MaterialDesignF.FORMAT_ALIGN_TOP),
@@ -170,15 +203,15 @@ public class IconTheme {
         HELP(MaterialDesignH.HELP_CIRCLE),
         UP(MaterialDesignA.ARROW_UP),
         DOWN(MaterialDesignA.ARROW_DOWN),
-        LEFT(MaterialDesignA.ARROW_LEFT_BOLD),
-        RIGHT(MaterialDesignA.ARROW_RIGHT_BOLD),
+        LEFT(MDIInterface.ARROW_LEFT_BOLD),
+        RIGHT(MDIInterface.ARROW_RIGHT_BOLD),
         SOURCE(MaterialDesignC.CODE_BRACES),
-        MAKE_KEY(MaterialDesignK.KEY_VARIANT),
-        CLEANUP_ENTRIES(MaterialDesignB.BROOM),
+        MAKE_KEY(MDIInterface.KEY_VARIANT),
+        CLEANUP_ENTRIES(MDIWorld.BROOM),
         PRIORITY(MaterialDesignF.FLAG),
         PRIORITY_HIGH(Color.RED, MaterialDesignF.FLAG),
         PRIORITY_MEDIUM(Color.ORANGE, MaterialDesignF.FLAG),
-        PRIORITY_LOW(Color.rgb(111, 204, 117), MaterialDesignF.FLAG),
+        PRIORITY_LOW(Color.rgb(25, 118, 210, 1), MaterialDesignF.FLAG),
         PRINTED(MaterialDesignP.PRINTER),
         RANKING(MaterialDesignS.STAR),
         RANK1(MaterialDesignS.STAR, MaterialDesignS.STAR_OUTLINE, MaterialDesignS.STAR_OUTLINE, MaterialDesignS.STAR_OUTLINE, MaterialDesignS.STAR_OUTLINE),
@@ -192,7 +225,7 @@ public class IconTheme {
         AUTO_GROUP(MaterialDesignA.AUTO_FIX),
         GROUP_INTERSECTION(JabRefMaterialDesignIcon.SET_CENTER),
         GROUP_UNION(JabRefMaterialDesignIcon.SET_ALL),
-        EMAIL(MaterialDesignE.EMAIL),
+        EMAIL(MDITechnology.EMAIL),
         EXPORT_TO_CLIPBOARD(MaterialDesignC.CLIPBOARD_ARROW_LEFT),
         ATTACH_FILE(MaterialDesignP.PAPERCLIP),
         AUTO_FILE_LINK(MaterialDesignF.FILE_FIND),
@@ -207,20 +240,27 @@ public class IconTheme {
         AUTO_LINKED_FILE(MaterialDesignL.LINK_PLUS),
         QUALITY_ASSURED(MaterialDesignC.CERTIFICATE),
         QUALITY(MaterialDesignC.CERTIFICATE),
-        OPEN(MaterialDesignF.FOLDER_OUTLINE),
+        OPEN(MDITechnology.FOLDER_OUTLINE),
         OPEN_LIST(MaterialDesignF.FOLDER_OPEN_OUTLINE),
         ADD_ROW(MaterialDesignS.SERVER_PLUS),
         REMOVE_ROW(MaterialDesignS.SERVER_MINUS),
         PICTURE(MaterialDesignF.FILE_IMAGE),
-        READ_STATUS_READ(Color.rgb(111, 204, 117, 1), MaterialDesignE.EYE),
+        READ_STATUS_READ(Color.rgb(46, 165, 50, 1), MaterialDesignE.EYE),
         READ_STATUS_SKIMMED(Color.ORANGE, MaterialDesignE.EYE),
         READ_STATUS(MaterialDesignE.EYE),
         RELEVANCE(MaterialDesignS.STAR_CIRCLE),
+        // The golden color is used only to indicate that an entry is marked as relevant in the table;
+        // menus continue to use the neutral icon. This follows the discussion in
+        // https://github.com/JabRef/jabref/pull/17356, aiming for consistency with the colored Priority and Read Status icons.
+        // The amber shade is intended to remain visible in both light and dark themes,
+        // although its contrast against a white background may be limited.
+        RELEVANT_COLORED(Color.rgb(255, 179, 0), MaterialDesignS.STAR_CIRCLE),
         MERGE_ENTRIES(MaterialDesignC.COMPARE),
         CONNECT_OPEN_OFFICE(MaterialDesignO.OPEN_IN_APP),
         PLAIN_TEXT_IMPORT_TODO(MaterialDesignC.CHECKBOX_BLANK_CIRCLE_OUTLINE),
         PLAIN_TEXT_IMPORT_DONE(MaterialDesignC.CHECKBOX_MARKED_CIRCLE_OUTLINE),
         DONATE(MaterialDesignG.GIFT),
+        CONTRIBUTE(MaterialDesignS.SOURCE_PULL),
         MOVE_TAB_ARROW(MaterialDesignA.ARROW_UP_BOLD),
         OPTIONAL(MaterialDesignL.LABEL_OUTLINE),
         REQUIRED(MaterialDesignL.LABEL),
@@ -257,9 +297,9 @@ public class IconTheme {
         CHECK(MaterialDesignC.CHECK),
         WARNING(MaterialDesignA.ALERT),
         ERROR(MaterialDesignA.ALERT_CIRCLE),
-        REG_EX(MaterialDesignR.REGEX),
-        FULLTEXT(MaterialDesignF.FILE_EYE),
-        FILTER(MaterialDesignF.FILTER),
+        REG_EX(MDITechnology.REGEX),
+        FULLTEXT(MDITechnology.FILE_EYE),
+        FILTER(MDIInterface.FILTER),
         INVERT(MaterialDesignI.INVERT_COLORS),
         CONSOLE(MaterialDesignC.CONSOLE),
         FORUM(MaterialDesignF.FORUM),
@@ -291,7 +331,7 @@ public class IconTheme {
         NEW_GROUP(MaterialDesignP.PLUS),
         OPEN_LINK(MaterialDesignO.OPEN_IN_NEW),
         LOOKUP_IDENTIFIER(MaterialDesignS.SEARCH_WEB),
-        ADD_ENTRY_IMMEDIATE(MaterialDesignP.PLUS),
+        ADD_ENTRY_IMMEDIATE(MDIInterface.PLUS),
         ADD_ENTRY_IDENTIFIER(MaterialDesignC.CALL_RECEIVED),
         ADD_ENTRY_PLAINTEXT(MaterialDesignP.PLUS_BOX),
         LINKED_FILE_ADD(MaterialDesignP.PLUS),
@@ -322,10 +362,10 @@ public class IconTheme {
         LINK_VARIANT(MaterialDesignL.LINK_VARIANT),
         PROTECT_STRING(MaterialDesignC.CODE_BRACES),
         SELECT_ICONS(MaterialDesignA.APPS),
-        KEEP_SEARCH_STRING(MaterialDesignE.EARTH),
+        KEEP_SEARCH_STRING(MDIWorld.EARTH),
         KEEP_ON_TOP(MaterialDesignP.PIN),
         KEEP_ON_TOP_OFF(MaterialDesignP.PIN_OFF),
-        OPEN_GLOBAL_SEARCH(MaterialDesignO.OPEN_IN_NEW),
+        OPEN_GLOBAL_SEARCH(MDIInterface.OPEN_IN_NEW),
         REMOVE_TAGS(MaterialDesignC.CLOSE),
         ACCEPT_LEFT(MaterialDesignS.SUBDIRECTORY_ARROW_LEFT),
         ACCEPT_RIGHT(MaterialDesignS.SUBDIRECTORY_ARROW_RIGHT),
