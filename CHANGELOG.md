@@ -16,6 +16,8 @@ Note that this project **does not** adhere to [Semantic Versioning](https://semv
 - We added an MCP server, with which AI agents can search the opened libraries and the PDFs linked to their entries. [#931](https://github.com/JabRef/jabref-issue-melting-pot/issues/931)
 - We added an integrity check that reports a URL and visit date made redundant by the entry's DOI. [#802](https://github.com/JabRef/jabref-koppor/pull/802)
 - We added an integrity check for URLs and visit dates on published papers and URLs repeating the DOI. [#802](https://github.com/JabRef/jabref-koppor/pull/802)
+- We added an option to automatically merge changes made to the library file outside JabRef into the open library. [#8431](https://github.com/JabRef/jabref/issues/8431)
+- We added merging of conflicted copies left by sync clients, per library or as a global default (off by default). [#16827](https://github.com/JabRef/jabref/pull/16827)
 
 ### Changed
 
@@ -29,6 +31,10 @@ Note that this project **does not** adhere to [Semantic Versioning](https://semv
 - We fixed an issue where clicking the current star rating of an entry did not clear its rank. [#9031](https://github.com/JabRef/jabref/issues/9031)
 - We fixed a crash when creating a blank entry with the `[authorsAlpha]` citation key pattern. [#11877](https://github.com/JabRef/jabref/issues/11877)
 - We fixed crashes when citation key patterns used out-of-range numbers. [#18183](https://github.com/JabRef/jabref/pull/18183)
+- We fixed an issue where renaming or deleting an entry did not update the links in all identical entries. [#18199](https://github.com/JabRef/jabref/issues/18199)
+- We fixed inherited table values staying outdated after changes to cross-referenced or `xdata` entries. [#7730](https://github.com/JabRef/jabref/issues/7730)
+- We fixed links to referenced entries disappearing when accepting external edits to those entries. [#18016](https://github.com/JabRef/jabref/pull/18016)
+- We fixed an issue where accepting external changes could overwrite edits made meanwhile in JabRef or by other users. [#18016](https://github.com/JabRef/jabref/pull/18016)
 - We fixed library searches to match equivalent LaTeX and Unicode spellings. [#18140](https://github.com/JabRef/jabref/issues/18140)
 - We fixed an issue where undoing a preamble change or accepting an externally added preamble could fail. [#18185](https://github.com/JabRef/jabref/pull/18185)
 - We fixed the identifier lookup for uppercase RFC numbers and for SSRN links with too large numbers. [#18185](https://github.com/JabRef/jabref/pull/18185)
@@ -37,6 +43,11 @@ Note that this project **does not** adhere to [Semantic Versioning](https://semv
 - We fixed an issue where libraries opened or saved shortly before JabRef was killed were missing from recent libraries. [#16911](https://github.com/JabRef/jabref/pull/16911)
 - We fixed exceptions in the LaTeX citations tab when LaTeX files disappeared while the directory was monitored. [#18201](https://github.com/JabRef/jabref/pull/18201)
 - We fixed errors caused by keys without a value in the `study.yml` file of a systematic literature review. [#18201](https://github.com/JabRef/jabref/pull/18201)
+- We fixed missing warnings and incomplete error messages when importing multiple files. [#18160](https://github.com/JabRef/jabref/issues/18160)
+- We fixed an issue where accepting an external change to an entry lost its table position, selection, and open entry editor. [#16813](https://github.com/JabRef/jabref/pull/16813)
+- We fixed an issue where saving a library silently overwrote external changes that were still waiting for review. [#16813](https://github.com/JabRef/jabref/pull/16813)
+- We fixed an issue where JabRef froze when another program added or deleted many entries of a large library. [#16813](https://github.com/JabRef/jabref/pull/16813)
+- We fixed an issue where JabRef could freeze when closing a library or using "Save as" during an autosave. [#18208](https://github.com/JabRef/jabref/issues/18208)
 
 ### Removed
 

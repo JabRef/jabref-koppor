@@ -47,6 +47,19 @@ testModuleInfo {
 }
 
 tasks.named<Test>("test") {
+    // JabGuiArchitectureTest imports all JabRef classes into a JVM that already ran other GUI tests.
+    // Together, they exceed Gradle's default of 512 MB.
+    maxHeapSize = "1g"
+
+    if (project.hasProperty("crossrefProfile")) {
+        include("**/MainTableCrossrefPerformanceTest.class")
+        maxHeapSize = "4g"
+        maxParallelForks = 1
+        systemProperty("crossrefProfile", "true")
+        outputs.upToDateWhen { false }
+        outputs.cacheIf { false }
+        testLogging.showStandardStreams = true
+    }
     if (project.hasProperty("sharedDatabaseProfile")) {
         maxHeapSize = "4g"
         systemProperty("sharedDatabaseProfile", "true")
