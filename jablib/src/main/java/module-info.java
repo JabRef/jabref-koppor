@@ -6,6 +6,9 @@
 /// [org.jabref.model.entry.BibEntry], [org.jabref.logic.importer.ImportFormatReader],
 /// [org.jabref.logic.exporter.ExporterFactory], and
 /// [org.jabref.logic.openoffice.engine.CitationEngine] (Writer citation actions).
+/// Start library validation with [org.jabref.logic.integrity.IntegrityCheck].
+/// Bibliography text scanning, including inline URL diagnostics for BibLaTeX, is provided by
+/// [org.jabref.logic.util.strings.LatexSpecialCharacters].
 /// Writer style contracts live in [org.jabref.logic.openoffice.style]; family-specific helpers
 /// live in [org.jabref.logic.openoffice.bst], [org.jabref.logic.openoffice.csl], and [org.jabref.logic.openoffice.jstyle].
 ///
@@ -243,7 +246,7 @@ open module org.jabref.jablib {
 
     // region nimbusds / OAuth2
     requires json.smart;
-    requires transitive nimbusds.oauth2.oidc.sdk;
+    requires transitive oauth2.oidc.sdk;
     // endregion
 
     // region: SQL databases
@@ -257,7 +260,7 @@ open module org.jabref.jablib {
     requires transitive com.google.common;
     requires java.string.similarity;
     requires transitive org.apache.commons.csv;
-    requires org.apache.commons.io;
+    requires transitive org.apache.commons.io;
     requires org.apache.commons.lang3;
     requires org.apache.commons.text;
     // endregion
@@ -315,6 +318,7 @@ open module org.jabref.jablib {
     // endregion
 
     // region: jgit
+    requires /*runtime*/ org.bouncycastle.provider;
     requires transitive org.eclipse.jgit;
     requires transitive org.eclipse.jgit.ssh.apache;
     // ssh-agent / Pageant / Windows OpenSSH agent support, discovered by ssh.apache as a service

@@ -21,7 +21,7 @@ frontmatter are skipped; the library's own sidecars and PDFs are never hidden by
 scratch PDF folder ignored by a catch-all `*` still opens). Unparseable Hayagriva files are
 reported as warnings without aborting the scan.
 Scanning must not write or modify any file in the directory.
-See [ADR 82](../decisions/0082-directory-as-library-with-hayagriva-sidecars.md) for more details.
+See [ADR 87](../decisions/0087-directory-as-library-with-hayagriva-sidecars.md) for more details.
 
 Needs: impl
 
@@ -31,6 +31,19 @@ Needs: impl
 When "Open last edited libraries" is enabled, a directory library that was open on shutdown is
 reopened on the next start, exactly like `.bib` libraries: its root directory is remembered in
 the last-opened list and routed back through the directory-library opener.
+
+Needs: impl
+
+## External file changes appear live in an open directory library
+`req~directory-library.inbound-sync~2`
+
+While a directory library is open, external creation, modification, deletion, and renaming of
+`.yml`/`.yaml`/`.md`/`.pdf` files under its root must be reflected in the open library. Changed
+entries are updated in place (the entry identity is preserved), renames are detected via a
+grace window over the monitor's delete + create events and keep the affected entries, and files
+written by JabRef itself are recognized by fingerprint and not re-imported. All resulting
+database mutations carry a non-local event source so the future write-back direction can ignore
+them.
 
 Needs: impl
 
