@@ -41,8 +41,6 @@ open module org.jabref {
     requires de.saxsys.mvvmfx.validation;
 
     requires org.controlsfx.controls;
-    requires org.fxmisc.flowless;
-    requires org.fxmisc.richtext;
 
     requires org.kordamp.ikonli.core;
     requires org.kordamp.ikonli.javafx;
@@ -55,8 +53,6 @@ open module org.jabref {
             with org.jabref.gui.icon.JabRefIkonHandler;
     provides org.kordamp.ikonli.IkonProvider
             with JabRefIconProvider;
-
-    requires reactfx;
 
     requires tools.maran.svg;
     requires tools.maran.svg.materialdesign;

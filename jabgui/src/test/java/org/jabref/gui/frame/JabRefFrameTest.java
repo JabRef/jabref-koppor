@@ -33,6 +33,7 @@ import org.jabref.gui.preferences.GuiPreferences;
 import org.jabref.gui.shared.SharedDatabaseErrorTab;
 import org.jabref.gui.shared.SharedDatabaseUIManager;
 import org.jabref.gui.testutils.JavaFxExtension;
+import org.jabref.injection.Injector;
 import org.jabref.logic.FilePreferences;
 import org.jabref.logic.ai.AiService;
 import org.jabref.logic.ai.embedding.AsyncEmbeddingModel;
@@ -48,7 +49,6 @@ import org.jabref.model.database.BibDatabaseContext;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.LinkedFile;
 
-import com.airhacks.afterburner.injection.Injector;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -57,12 +57,14 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(JavaFxExtension.class)
@@ -94,6 +96,19 @@ class JabRefFrameTest {
         JabRefFrame.closeSelectedNonLibraryTab(tabbedPane);
 
         assertEquals(List.of(vetoingTab), tabbedPane.getTabs());
+    }
+
+    // [utest->req~jabgui.autosaveandbackup.autosave-shutdown~1]
+    @Test
+    void librariesAlreadyConfirmedStayOpenIfAnotherOneIsNotClosed() {
+        LibraryTab confirmed = mock(LibraryTab.class);
+        when(confirmed.requestClose()).thenReturn(true);
+        LibraryTab returnedTo = mock(LibraryTab.class);
+        when(returnedTo.requestClose()).thenReturn(false);
+
+        assertFalse(JabRefFrame.requestCloseOfAll(List.of(confirmed, returnedTo)));
+
+        verify(confirmed).cancelClose();
     }
 
     @Test

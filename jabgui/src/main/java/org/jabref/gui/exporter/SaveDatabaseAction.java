@@ -33,6 +33,7 @@ import org.jabref.gui.maintable.columns.MainTableColumn;
 import org.jabref.gui.preferences.GuiPreferences;
 import org.jabref.gui.util.FileDialogConfiguration;
 import org.jabref.gui.util.UiTaskExecutor;
+import org.jabref.injection.Injector;
 import org.jabref.logic.exporter.AtomicFileWriter;
 import org.jabref.logic.exporter.BibDatabaseWriter;
 import org.jabref.logic.exporter.BibWriter;
@@ -53,7 +54,6 @@ import org.jabref.model.entry.BibEntryTypesManager;
 import org.jabref.model.metadata.SaveOrder;
 import org.jabref.model.metadata.SelfContainedSaveOrder;
 
-import com.airhacks.afterburner.injection.Injector;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -280,6 +280,11 @@ public class SaveDatabaseAction {
         }
 
         synchronized (libraryTab) {
+            if (mode == SaveDatabaseMode.SILENT && libraryTab.isClosingOrClosed()) {
+                // The user may discard the changes, or has already done so
+                LOGGER.debug("Not autosaving {}, because its tab is being closed", targetPath);
+                return SaveResult.FAILURE;
+            }
             if (libraryTab.isSaving()) {
                 // Another thread is already writing this library; that save is still in flight.
                 return SaveResult.ALREADY_SAVING;

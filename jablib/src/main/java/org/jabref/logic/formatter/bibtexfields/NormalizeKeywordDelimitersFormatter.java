@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
 
+import org.jabref.injection.Injector;
 import org.jabref.logic.cleanup.KeywordSeparatorAware;
 import org.jabref.logic.formatter.Formatter;
 import org.jabref.logic.importer.KeywordImportNormalizer;
@@ -12,7 +13,6 @@ import org.jabref.logic.preferences.JabRefCliPreferences;
 import org.jabref.model.entry.BibEntryPreferences;
 import org.jabref.model.entry.KeywordList;
 
-import com.airhacks.afterburner.injection.Injector;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;

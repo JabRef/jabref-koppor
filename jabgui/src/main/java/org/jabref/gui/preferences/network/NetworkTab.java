@@ -169,7 +169,7 @@ public class NetworkTab extends AbstractPreferenceTabView<NetworkTabViewModel> {
         Button addCertificate = new Button(Localization.lang("Browse for certificate..."));
         addCertificate.setGraphic(IconTheme.JabRefIcons.ADD_NOBOX.getGraphicNode());
         addCertificate.getStyleClass().add("add-certificate");
-        addCertificate.setOnAction(_ -> viewModel.addCertificateFile());
+        addCertificate.setOnAction(_ -> viewModel.addCertificateFile(this.getContent().getScene().getWindow()));
         GridPane.setHalignment(addCertificate, HPos.RIGHT);
         GridPane.setValignment(addCertificate, VPos.TOP);
 

@@ -62,6 +62,11 @@ public class Injector {
         return registerExistingAndInject(instantiate(clazz));
     }
 
+    /// Drops all registered singletons, so that tests start from a clean state.
+    public static void forgetAll() {
+        SERVICES.clear();
+    }
+
     private static Object createService(Class<?> clazz) {
         // Registering before injecting fields lets cyclic @Inject references terminate
         SERVICES.putIfAbsent(clazz, instantiate(clazz));
