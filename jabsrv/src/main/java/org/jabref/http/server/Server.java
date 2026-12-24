@@ -27,9 +27,11 @@ import org.jabref.http.server.resources.LibrariesResource;
 import org.jabref.http.server.resources.LibraryResource;
 import org.jabref.http.server.resources.MapResource;
 import org.jabref.http.server.resources.RootResource;
+import org.jabref.http.server.resources.UpdatesResource;
 import org.jabref.http.server.resources.callback.CallbackResource;
 import org.jabref.http.server.resources.command.CommandResource;
 import org.jabref.http.server.services.CitationCacheService;
+import org.jabref.http.server.services.SyncStates;
 import org.jabref.logic.UiMessageHandler;
 import org.jabref.logic.citedrive.OAuthSessionRegistry;
 import org.jabref.logic.os.OS;
@@ -123,6 +125,7 @@ public class Server {
         ServiceLocatorUtilities.addOneConstant(serviceLocator, oAuthSessionRegistry);
         ServiceLocatorUtilities.addOneConstant(serviceLocator, preferences, "preferences", CliPreferences.class);
         ServiceLocatorUtilities.addOneConstant(serviceLocator, new CitationCacheService());
+        ServiceLocatorUtilities.addOneConstant(serviceLocator, new SyncStates());
         ServiceLocatorUtilities.addOneConstant(serviceLocator, new FormatterService());
         ServiceLocatorUtilities.addOneConstant(serviceLocator, preferences.getCustomEntryTypesRepository(), "entrytypesmanager", BibEntryTypesManager.class);
         ServiceLocatorUtilities.addFactoryConstants(serviceLocator, new GsonFactory());
@@ -142,6 +145,7 @@ public class Server {
         resourceConfig.register(LibrariesQueryResource.class);
         resourceConfig.register(LibraryResource.class);
         resourceConfig.register(MapResource.class);
+        resourceConfig.register(UpdatesResource.class);
 
         // Other resources
         resourceConfig.register(CommandResource.class);

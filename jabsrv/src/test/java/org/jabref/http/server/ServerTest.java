@@ -13,6 +13,7 @@ import org.jabref.http.dto.GsonFactory;
 import org.jabref.http.dto.GsonMessageBodyReader;
 import org.jabref.http.dto.GsonMessageBodyWriter;
 import org.jabref.http.server.cayw.format.FormatterService;
+import org.jabref.http.server.services.SyncStates;
 import org.jabref.logic.FilePreferences;
 import org.jabref.logic.bibtex.FieldPreferences;
 import org.jabref.logic.importer.ImportFormatPreferences;
@@ -86,6 +87,15 @@ public abstract class ServerTest extends JerseyTest {
         });
         resourceConfig.register(GsonMessageBodyReader.class);
         resourceConfig.register(GsonMessageBodyWriter.class);
+    }
+
+    protected void addSyncStatesToResourceConfig(ResourceConfig resourceConfig) {
+        resourceConfig.register(new AbstractBinder() {
+            @Override
+            protected void configure() {
+                bind(new SyncStates()).to(SyncStates.class);
+            }
+        });
     }
 
     protected void addFormatterServiceToResourceConfig(ResourceConfig resourceConfig) {
