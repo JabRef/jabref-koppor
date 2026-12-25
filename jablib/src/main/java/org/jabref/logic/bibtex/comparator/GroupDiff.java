@@ -16,10 +16,17 @@ public record GroupDiff(Optional<GroupTreeNode> originalGroupRoot, Optional<Grou
         final Optional<GroupTreeNode> originalGroups = originalMetaData.getGroups();
         final Optional<GroupTreeNode> newGroups = newMetaData.getGroups();
 
-        if (!originalGroups.equals(newGroups)) {
+        // special case: the data model may contain the single "All Entries" group without any children
+        boolean bothGroupsAreEmpty = groupsAreEmpty(originalGroups) && groupsAreEmpty(newGroups);
+
+        if (!originalGroups.equals(newGroups) && !bothGroupsAreEmpty) {
             return Optional.of(new GroupDiff(originalGroups, newGroups));
         } else {
             return Optional.empty();
         }
+    }
+
+    private static boolean groupsAreEmpty(Optional<GroupTreeNode> groups) {
+        return groups.map(g -> g.getChildren().isEmpty()).orElse(true);
     }
 }
