@@ -22,14 +22,17 @@ import org.jspecify.annotations.NullMarked;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 
-/// A session at an Overleaf server: overleaf.com or a self-hosted instance (Community Edition, Server Pro).
+/// A session at a self-hosted Overleaf server (Community Edition, Server Pro).
+///
+/// Not meant for overleaf.com: its [Acceptable Use Policy](https://www.overleaf.com/legal) forbids access "by any
+/// means other than our publicly supported interfaces".
 ///
 /// Overleaf has no public API for editing. This client uses the endpoints of Overleaf's own web editor, as found in
 /// <https://github.com/overleaf/overleaf> (`services/web` and `services/real-time`).
 @NullMarked
 public class OverleafClient {
 
-    /// Name of the session cookie of overleaf.com; self-hosted instances call it `overleaf.sid` by default
+    /// Assumed if only the value is given; the Community Edition calls its cookie `overleaf.sid`
     private static final String DEFAULT_SESSION_COOKIE = "overleaf_session2";
     private static final Duration TIMEOUT = Duration.ofSeconds(30);
 
@@ -51,7 +54,7 @@ public class OverleafClient {
         this.server = URLUtil.createUri(StringUtil.removeStringAtTheEnd(address, "/") + "/");
     }
 
-    /// Logs in with email and password. Works for servers that do not ask for a captcha, which overleaf.com does.
+    /// Logs in with email and password. Works for servers that do not ask for a captcha.
     ///
     /// @throws IOException with the server's reason if it refused the login
     public static OverleafClient login(String server, String email, String password) throws IOException {
@@ -73,9 +76,9 @@ public class OverleafClient {
         return client;
     }
 
-    /// Takes over the session of a browser, for servers whose login needs a captcha or single sign-on.
+    /// Takes over the session of a browser, for servers whose login needs single sign-on.
     ///
-    /// @param sessionCookie the session cookie as shown by the browser: `name=value`, or the value alone for overleaf.com
+    /// @param sessionCookie the session cookie as shown by the browser: `name=value`, or the value alone if the cookie is named `overleaf_session2`
     // [impl->req~overleaf.login~1]
     public static OverleafClient withSessionCookie(String server, String sessionCookie) {
         OverleafClient client = new OverleafClient(server);

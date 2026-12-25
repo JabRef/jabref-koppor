@@ -18,14 +18,14 @@
                 <ColumnConstraints hgrow="ALWAYS"/>
             </columnConstraints>
             <Label text="%Server"/>
-            <TextField fx:id="server" GridPane.columnIndex="1"/>
+            <TextField fx:id="server" promptText="https://overleaf.example.org" GridPane.columnIndex="1"/>
             <Label text="%Email" GridPane.rowIndex="1"/>
             <TextField fx:id="email" GridPane.columnIndex="1" GridPane.rowIndex="1"/>
             <Label text="%Password" GridPane.rowIndex="2"/>
             <PasswordField fx:id="password" GridPane.columnIndex="1" GridPane.rowIndex="2"/>
             <Label text="%Session cookie" GridPane.rowIndex="3"/>
             <PasswordField fx:id="sessionCookie" GridPane.columnIndex="1" GridPane.rowIndex="3"/>
-            <Label text="%If the server asks for a captcha or single sign-on (as overleaf.com does), log in with your browser and paste the session cookie here instead of email and password." wrapText="true"
+            <Label text="%If the server uses single sign-on, log in with your browser and paste the session cookie here instead of email and password." wrapText="true"
                    GridPane.columnIndex="1" GridPane.rowIndex="4"/>
             <Button fx:id="logInButton" onAction="#logIn" text="%Log in and list projects" GridPane.columnIndex="1" GridPane.rowIndex="5"/>
             <Label text="%Project" GridPane.rowIndex="6" GridPane.valignment="TOP"/>

@@ -6,8 +6,9 @@ parent: Requirements
 ## Log in to Overleaf
 `req~overleaf.login~1`
 
-JabRef logs in to overleaf.com or a self-hosted Overleaf server with email and password.
-For servers whose login needs a captcha or single sign-on, JabRef accepts the session cookie of a browser instead.
+JabRef logs in to a self-hosted Overleaf server with email and password.
+For servers whose login needs single sign-on, JabRef accepts the session cookie of a browser instead.
+No server is preset: the terms of overleaf.com do not permit this kind of access.
 Neither password nor session cookie is stored.
 
 Needs: impl

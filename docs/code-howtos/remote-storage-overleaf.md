@@ -4,7 +4,7 @@ grand_parent: Code Howtos
 ---
 # Remote Overleaf storage
 
-JabRef can keep a library and a BibTeX file of an [Overleaf](https://www.overleaf.com) project the same while both are edited (File > Overleaf).
+JabRef can keep a library and a BibTeX file of a project on a self-hosted [Overleaf](https://github.com/overleaf/overleaf) server the same while both are edited (File > Overleaf).
 The code is in `org.jabref.logic.overleaf` and `org.jabref.gui.overleaf`.
 
 ## Design
@@ -39,8 +39,11 @@ They may change without notice.
 - Learn of others' changes: `otUpdateApplied` event with `op`.
 
 The real-time connection speaks version 0.9 of the socket.io protocol.
-The login of overleaf.com asks for a captcha.
-There, the session cookie of a browser (`overleaf_session2`) is used instead.
+For servers with single sign-on, the session cookie of a browser is used instead of email and password.
+
+The feature is meant for self-hosted servers (Community Edition, Server Pro).
+The [Acceptable Use Policy](https://www.overleaf.com/legal) of overleaf.com forbids access "by any means other than our publicly supported interfaces" and use that is not "consistent with normal, manual human interaction".
+JabRef therefore offers no default server.
 
 Known limitations:
 

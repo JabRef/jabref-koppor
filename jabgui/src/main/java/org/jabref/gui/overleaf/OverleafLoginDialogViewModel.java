@@ -30,7 +30,8 @@ public class OverleafLoginDialogViewModel extends AbstractViewModel {
     }
 
     // ponytail: server and email are remembered until JabRef exits; move to the preferences when retyping annoys
-    private static String lastServer = "https://www.overleaf.com";
+    /// No default: overleaf.com does not permit access by other means than its publicly supported interfaces
+    private static String lastServer = "";
     private static String lastEmail = "";
 
     private final StringProperty server = new SimpleStringProperty(lastServer);
