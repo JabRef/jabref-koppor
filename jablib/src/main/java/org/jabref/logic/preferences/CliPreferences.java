@@ -21,6 +21,7 @@ import org.jabref.logic.git.preferences.GitPreferences;
 import org.jabref.logic.importer.ImportFormatPreferences;
 import org.jabref.logic.importer.ImporterPreferences;
 import org.jabref.logic.importer.util.GrobidPreferences;
+import org.jabref.logic.jabrefonline.JabRefOnlinePreferences;
 import org.jabref.logic.journals.AbbreviationPreferences;
 import org.jabref.logic.journals.JournalAbbreviationRepository;
 import org.jabref.logic.layout.LayoutFormatterPreferences;
@@ -99,6 +100,8 @@ public interface CliPreferences {
     ProxyPreferences getProxyPreferences();
 
     CiteDrivePreferences getCiteDrivePreferences();
+
+    JabRefOnlinePreferences getJabRefOnlinePreferences();
 
     SSLPreferences getSSLPreferences();
 

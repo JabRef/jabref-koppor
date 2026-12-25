@@ -3,8 +3,10 @@ package org.jabref.logic.shared.jabdrive;
 import java.io.IOException;
 import java.io.Reader;
 import java.io.StringWriter;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.jabref.logic.bibtex.FieldPreferences;
 import org.jabref.logic.citationkeypattern.CitationKeyPatternPreferences;
@@ -15,12 +17,14 @@ import org.jabref.logic.importer.ImportFormatPreferences;
 import org.jabref.logic.importer.fileformat.BibtexParser;
 import org.jabref.logic.shared.SynchronizationEventListenerTest;
 import org.jabref.model.database.BibDatabaseContext;
+import org.jabref.model.database.event.EntriesAddedEvent;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.BibEntryTypesManager;
 import org.jabref.model.entry.field.StandardField;
 import org.jabref.model.entry.types.StandardEntryType;
 import org.jabref.model.metadata.SaveOrder;
 
+import com.google.common.eventbus.Subscribe;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Answers;
@@ -85,6 +89,72 @@ class JabDriveSynchronizerTest {
         assertEquals(clientContextA.getDatabase().getEntries(), clientContextB.getDatabase().getEntries());
         assertEquals(entries[0].getSharedBibEntryData(), entries[1].getSharedBibEntryData());
         assertEquals(1, entries[1].getSharedBibEntryData().getVersion());
+    }
+
+    @Test
+    void libraryIsChangedThroughTheGivenExecutorOnly() throws Exception {
+        shareExampleEntry();
+        AtomicBoolean inExecutor = new AtomicBoolean();
+        List<Boolean> changesMadeInExecutor = new ArrayList<>();
+        BibDatabaseContext context = new BibDatabaseContext();
+        context.getDatabase().registerListener(new Object() {
+            @Subscribe
+            public void listen(EntriesAddedEvent event) {
+                changesMadeInExecutor.add(inExecutor.get());
+            }
+        });
+
+        new JabDriveSynchronizer(context, server, codec, action -> {
+            inExecutor.set(true);
+            try {
+                action.run();
+            } finally {
+                inExecutor.set(false);
+            }
+        }).synchronize();
+
+        assertEquals(List.of(true), changesMadeInExecutor);
+    }
+
+    @Test
+    void changeOfOtherClientArrivesAfterTheConflictingLocalChangeWasTakenBack() throws Exception {
+        BibEntry[] entries = shareExampleEntry();
+        entries[0].setField(StandardField.YEAR, "2026");
+        entries[1].setField(StandardField.YEAR, "2027");
+        synchronizerA.synchronize();
+        // The conflict is left unresolved
+        synchronizerB.synchronize();
+        entries[1].setField(StandardField.YEAR, "1991");
+
+        // The library of client B is loaded again: all that is left is the state in its metadata
+        new JabDriveSynchronizer(clientContextB, server, codec).synchronize();
+
+        assertEquals("2026", entries[1].getField(StandardField.YEAR).orElseThrow());
+    }
+
+    @Test
+    void entryTheServerTookBeforeThePushFailedIsKnownAsSynchronized() {
+        BibEntry taken = getBibEntryExample(1);
+        clientContextA.getDatabase().insertEntry(taken);
+        clientContextA.getDatabase().insertEntry(getBibEntryExample(2));
+        JabDrive failingAfterTheFirstEntry = new JabDrive() {
+            @Override
+            public Changes pull(long since) {
+                return server.pull(since);
+            }
+
+            @Override
+            public PushResult push(List<EntryUpdate> updates) throws IOException {
+                throw new PartialPushException(server.push(updates.subList(0, 1)), new IOException("Connection lost"));
+            }
+        };
+
+        assertThrows(IOException.class, new JabDriveSynchronizer(clientContextA, failingAfterTheFirstEntry, codec)::synchronize);
+
+        List<String> state = clientContextA.getMetaData().getUnknownMetaData().get(JabDriveSynchronizer.META_DATA_KEY);
+        assertEquals(1, taken.getSharedBibEntryData().getVersion());
+        assertEquals(List.of(taken.getSharedBibEntryData().getSharedIdAsString()),
+                state.stream().skip(2).map(entry -> entry.split(":")[0]).toList());
     }
 
     @Test

@@ -8,6 +8,7 @@ import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.StringProperty;
 
 import org.jabref.gui.preferences.PreferenceTabViewModel;
+import org.jabref.logic.jabrefonline.JabRefOnlinePreferences;
 import org.jabref.logic.l10n.Localization;
 import org.jabref.logic.net.CiteDrivePreferences;
 import org.jabref.logic.preferences.CliPreferences;
@@ -27,11 +28,16 @@ public class ExternalStoragesTabViewModel implements PreferenceTabViewModel {
     private final StringProperty citeDriveApiBaseUrlProperty = new SimpleStringProperty("");
     private final StringProperty citeDriveAppBaseUrlProperty = new SimpleStringProperty("");
 
+    private final BooleanProperty jabRefOnlineEnabledProperty = new SimpleBooleanProperty();
+    private final StringProperty jabRefOnlineApiUrlProperty = new SimpleStringProperty("");
+
     private final CiteDrivePreferences citeDrivePreferences;
+    private final JabRefOnlinePreferences jabRefOnlinePreferences;
     private final CliPreferences preferences;
 
     private final Validator apiBaseUrlValidator;
     private final Validator appBaseUrlValidator;
+    private final Validator jabRefOnlineApiUrlValidator;
 
     public ExternalStoragesTabViewModel(CliPreferences preferences) {
         this.preferences = preferences;
@@ -39,6 +45,15 @@ public class ExternalStoragesTabViewModel implements PreferenceTabViewModel {
 
         apiBaseUrlValidator = urlValidator(citeDriveApiBaseUrlProperty, Localization.lang("Server address"));
         appBaseUrlValidator = urlValidator(citeDriveAppBaseUrlProperty, Localization.lang("Web address"));
+        this.jabRefOnlinePreferences = preferences.getJabRefOnlinePreferences();
+        jabRefOnlineApiUrlValidator = new FunctionBasedValidator<>(
+                jabRefOnlineApiUrlProperty,
+                JabRefOnlinePreferences::isAcceptableUrl,
+                ValidationMessage.error("%s > %s > %s %n %n %s".formatted(
+                        Localization.lang("External storages"),
+                        Localization.lang("JabRef Online"),
+                        Localization.lang("Server address"),
+                        Localization.lang("Please enter a valid HTTPS URL"))));
     }
 
     private static Validator urlValidator(StringProperty url, String fieldName) {
@@ -57,12 +72,17 @@ public class ExternalStoragesTabViewModel implements PreferenceTabViewModel {
         rememberCiteDriveLoginProperty.setValue(citeDrivePreferences.shouldPersistRefreshToken());
         citeDriveApiBaseUrlProperty.setValue(citeDrivePreferences.getApiBaseUrl());
         citeDriveAppBaseUrlProperty.setValue(citeDrivePreferences.getAppBaseUrl());
+        jabRefOnlineEnabledProperty.setValue(jabRefOnlinePreferences.isEnabled());
+        jabRefOnlineApiUrlProperty.setValue(jabRefOnlinePreferences.getApiUrl());
     }
 
     @Override
     public void storeSettings() {
         citeDrivePreferences.setEnabled(citeDriveEnabledProperty.getValue());
         citeDrivePreferences.setAppBaseUrl(citeDriveAppBaseUrlProperty.getValue().trim());
+        jabRefOnlinePreferences.setEnabled(jabRefOnlineEnabledProperty.getValue());
+        // A changed address ends the login: the session belongs to the server that issued it
+        jabRefOnlinePreferences.setApiUrl(jabRefOnlineApiUrlProperty.getValue().trim());
     }
 
     @Override
@@ -74,7 +94,9 @@ public class ExternalStoragesTabViewModel implements PreferenceTabViewModel {
 
     @Override
     public boolean validateSettings() {
-        return apiBaseUrlValidator.getValidationStatus().isValid() && appBaseUrlValidator.getValidationStatus().isValid();
+        return apiBaseUrlValidator.getValidationStatus().isValid()
+                && appBaseUrlValidator.getValidationStatus().isValid()
+                && jabRefOnlineApiUrlValidator.getValidationStatus().isValid();
     }
 
     /// Back to JabRef's own CiteDrive addresses
@@ -82,6 +104,22 @@ public class ExternalStoragesTabViewModel implements PreferenceTabViewModel {
         CiteDrivePreferences defaults = CiteDrivePreferences.getDefault();
         citeDriveApiBaseUrlProperty.setValue(defaults.getApiBaseUrl());
         citeDriveAppBaseUrlProperty.setValue(defaults.getAppBaseUrl());
+    }
+
+    public void resetJabRefOnlineAddress() {
+        jabRefOnlineApiUrlProperty.setValue(JabRefOnlinePreferences.getDefault().getApiUrl());
+    }
+
+    public BooleanProperty jabRefOnlineEnabledProperty() {
+        return jabRefOnlineEnabledProperty;
+    }
+
+    public StringProperty jabRefOnlineApiUrlProperty() {
+        return jabRefOnlineApiUrlProperty;
+    }
+
+    public ValidationStatus jabRefOnlineApiUrlValidationStatus() {
+        return jabRefOnlineApiUrlValidator.getValidationStatus();
     }
 
     public BooleanProperty citeDriveEnabledProperty() {

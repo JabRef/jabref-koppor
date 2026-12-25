@@ -45,6 +45,8 @@ final class KeyringUtil {
         static final KeyringSlot CUSTOM_API_KEYS = new KeyringSlot("org.jabref.apikeys.bundle", "keys", "org.jabref.apikeys.bundle");
         static final KeyringSlot PROXY_PASSWORD = new KeyringSlot("org.jabref.proxy", "proxy", "org.jabref");
         static final KeyringSlot GITHUB_PAT = new KeyringSlot("org.jabref.github", "github", "org.jabref");
+        /// Never stored encrypted: no legacy service
+        static final KeyringSlot JABREF_ONLINE_SESSION = new KeyringSlot("org.jabref.online", "session", "org.jabref.online");
 
         /// Slot holding a custom API key for the fetcher with the given name.
         static KeyringSlot customApiKey(String fetcherName) {
@@ -129,7 +131,8 @@ final class KeyringUtil {
         try {
             return keyring.getPassword(slot.service(), slot.account());
         } catch (PasswordAccessException _) {
-            if (slot.equals(KeyringSlot.CUSTOM_API_KEYS)) {
+            if (slot.service().equals(slot.legacyService())) {
+                // No legacy location to migrate from
                 return "";
             }
             return migrateLegacySecret(keyring, slot);

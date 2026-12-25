@@ -56,6 +56,9 @@ import org.jabref.gui.importer.actions.ImportCommand;
 import org.jabref.gui.importer.actions.OpenDatabaseAction;
 import org.jabref.gui.importer.fetcher.LookupIdentifierAction;
 import org.jabref.gui.integrity.IntegrityCheckAction;
+import org.jabref.gui.jabrefonline.JabRefOnlineLoginAction;
+import org.jabref.gui.jabrefonline.JabRefOnlineLogoutAction;
+import org.jabref.gui.jabrefonline.JabRefOnlineSyncAction;
 import org.jabref.gui.libraryproperties.LibraryPropertiesAction;
 import org.jabref.gui.linkedfile.RedownloadMissingFilesAction;
 import org.jabref.gui.maintable.NewLibraryFromPdfActionOffline;
@@ -91,6 +94,7 @@ import org.jabref.logic.git.util.GitHandlerRegistry;
 import org.jabref.logic.help.HelpFile;
 import org.jabref.logic.importer.IdFetcher;
 import org.jabref.logic.importer.WebFetchers;
+import org.jabref.logic.jabrefonline.JabRefOnlinePreferences;
 import org.jabref.logic.journals.JournalAbbreviationRepository;
 import org.jabref.logic.l10n.Localization;
 import org.jabref.logic.os.OS;
@@ -209,6 +213,7 @@ public class MainMenu extends MenuBar {
                         factory.createMenuItem(StandardActions.GIT_SHARE, new GitShareToGitHubAction(dialogService, stateManager))
                 ),
                 citeDriveMenu(factory),
+                jabRefOnlineMenu(factory),
                 factory.createSubMenu(StandardActions.REMOTE_DB,
                         factory.createMenuItem(StandardActions.CONNECT_TO_SHARED_DB, new ConnectToSharedDatabaseCommand(frame, dialogService))),
                 // endregion
@@ -452,6 +457,18 @@ public class MainMenu extends MenuBar {
     }
 
     /// CiteDrive is opt-in: without it the menu is not shown at all
+    /// Opt-in, like CiteDrive
+    private Menu jabRefOnlineMenu(ActionFactory factory) {
+        JabRefOnlinePreferences onlinePreferences = preferences.getJabRefOnlinePreferences();
+        Menu jabRefOnline = factory.createSubMenu(StandardActions.JABREF_ONLINE,
+                factory.createMenuItem(StandardActions.JABREF_ONLINE_SYNC, new JabRefOnlineSyncAction(dialogService, stateManager, preferences, taskExecutor, entryTypesManager, nativeDesktop)),
+                new SeparatorMenuItem(),
+                factory.createMenuItem(StandardActions.JABREF_ONLINE_LOGIN, new JabRefOnlineLoginAction(dialogService, onlinePreferences, taskExecutor)),
+                factory.createMenuItem(StandardActions.JABREF_ONLINE_LOGOUT, new JabRefOnlineLogoutAction(dialogService, onlinePreferences, taskExecutor)));
+        jabRefOnline.visibleProperty().bind(onlinePreferences.enabledProperty());
+        return jabRefOnline;
+    }
+
     private Menu citeDriveMenu(ActionFactory factory) {
         Menu citeDrive = factory.createSubMenu(StandardActions.CITE_DRIVE,
                 factory.createMenuItem(StandardActions.CITE_DRIVE_IMPORT, new CiteDriveImportAction(dialogService, nativeDesktop, preferences)),
