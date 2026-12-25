@@ -46,3 +46,5 @@ If the connection to the server is lost, JabRef reconnects by itself and synchro
 If reconnecting fails repeatedly, JabRef stops synchronizing and tells the user.
 
 Needs: impl
+
+<!-- markdownlint-disable-file MD022 -->
