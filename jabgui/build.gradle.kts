@@ -47,6 +47,9 @@ testModuleInfo {
 }
 
 tasks.named<Test>("test") {
+    // The architecture test imports all classes of JabRef, which takes half of Gradle's default of 512 MB -
+    // in a JVM shared with up to 99 other test classes
+    maxHeapSize = "1g"
     if (project.hasProperty("crossrefProfile")) {
         include("**/MainTableCrossrefPerformanceTest.class")
         maxHeapSize = "4g"
