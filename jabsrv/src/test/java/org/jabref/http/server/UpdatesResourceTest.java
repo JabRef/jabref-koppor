@@ -118,6 +118,11 @@ class UpdatesResourceTest extends ServerTest {
     }
 
     @Test
+    void checkpointThatIsNoNumberIsRefused() {
+        assertEquals(400, target(path).queryParam("since", "yesterday").request().get().getStatus());
+    }
+
+    @Test
     void unknownLibraryIsNotFound() {
         assertEquals(404, target("/libraries/unknown/updates").request().get().getStatus());
     }

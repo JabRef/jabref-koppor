@@ -57,8 +57,15 @@ public class UpdatesResource {
     /// @param since the checkpoint of the client's last pull
     @GET
     @Produces(MediaType.APPLICATION_JSON)
-    public String pull(@PathParam("id") String id, @QueryParam("since") @DefaultValue("0") long since) throws IOException {
-        return gson.toJson(getSyncState(id).pull(since));
+    public String pull(@PathParam("id") String id, @QueryParam("since") @DefaultValue("0") String since) throws IOException {
+        long checkpoint;
+        try {
+            // Parsed here: letting Jersey convert the parameter needs reflection, which the native image does not offer
+            checkpoint = Long.parseLong(since);
+        } catch (NumberFormatException _) {
+            throw new BadRequestException("The checkpoint has to be a number.");
+        }
+        return gson.toJson(getSyncState(id).pull(checkpoint));
     }
 
     /// Push: takes over the changes that are based on the current version of their entry.
@@ -70,8 +77,7 @@ public class UpdatesResource {
     public String push(@PathParam("id") String id, String updates) throws IOException {
         List<EntryUpdate> parsedUpdates;
         try {
-            parsedUpdates = gson.fromJson(updates, new TypeToken<List<EntryUpdate>>() {
-            }.getType());
+            parsedUpdates = gson.fromJson(updates, TypeToken.getParameterized(List.class, EntryUpdate.class).getType());
         } catch (JsonParseException _) {
             throw new BadRequestException("The updates have to be a JSON list.");
         }
