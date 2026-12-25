@@ -64,6 +64,7 @@ The structure version in use is recorded in the `metadata` table under the key `
 * The int range (~2.1 billion ids) is not a practical limitation for bibliographies, so widening to `BIGSERIAL` would be churn without benefit.
 * The planned structure version 3 switches to client-generated [CUID2](https://github.com/paralleldrive/cuid2) strings (full length, not the short form used for processor ids). The motivation is not the id range but *who mints identity*: a client-generated id exists before any database round-trip, which makes inserts idempotent upserts, lets notifications reference brand-new entries, and enables offline-first synchronization (JabDrive). It is also safe in JSON/JavaScript, where 64-bit integers lose precision.
 * `SharedBibEntryData` already models this future: `sharedIdAsString` is the leading representation, `sharedIdAsInt` the bridge for the current `SERIAL` implementation. Existing numeric ids migrate either as their decimal string or by minting fresh CUID2s.
+* Until then, an id that is no number is not the id of a row: `sharedIdAsInt` is -1 for it, and the entry is inserted as a new one. This is what happens to an entry that got its CUID2 from the [JabDrive synchronization](remote-storage-jabdrive.md) - see [Using both for one library](remote-storage.md#using-both-for-one-library).
 
 ```mermaid
 erDiagram

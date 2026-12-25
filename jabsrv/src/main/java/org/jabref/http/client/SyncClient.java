@@ -15,6 +15,7 @@ import org.jabref.logic.shared.jabdrive.PushResult;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonParseException;
+import jakarta.ws.rs.core.UriBuilder;
 import org.jspecify.annotations.NullMarked;
 
 /// Talks to the `updates` resource of a library served by JabRef's HTTP server
@@ -28,12 +29,12 @@ public class SyncClient implements JabDrive {
 
     /// @param library the address of the library, for instance `http://localhost:23119/libraries/demo`
     public SyncClient(URI library) {
-        this.updates = URI.create(library.toString().replaceAll("/+$", "") + "/updates");
+        this.updates = UriBuilder.fromUri(library).path("updates").build();
     }
 
     @Override
     public Changes pull(long since) throws IOException {
-        Changes changes = send(HttpRequest.newBuilder(URI.create(updates + "?since=" + since)).GET(), Changes.class);
+        Changes changes = send(HttpRequest.newBuilder(UriBuilder.fromUri(updates).queryParam("since", since).build()).GET(), Changes.class);
         if ((changes.state() == null) || (changes.updates() == null) || changes.updates().contains(null)) {
             throw new IOException("Malformed answer of " + updates);
         }

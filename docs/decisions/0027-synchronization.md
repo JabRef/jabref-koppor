@@ -40,6 +40,8 @@ Moreover, the optimistic offline lock does not say how a set of data is synchron
 Both shortcomings are resolved by our algorithm.
 This algorithm is described at [Remote JabDrive storage](../code-howtos/remote-storage-jabdrive.md).
 
+The identifiers of the entries are decided in [ADR-0087](0087-use-cuid2-for-entry-ids.md).
+
 ### Algorithm based on "optimistic offline lock"
 
 [Optimistic Offline Lock](https://martinfowler.com/eaaCatalog/optimisticOfflineLock.html) is a well-established technique to prevent conflicts in concurrent business transactions.

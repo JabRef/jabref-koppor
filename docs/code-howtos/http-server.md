@@ -74,6 +74,13 @@ The library name `current` denotes the currently focussed library in JabRef.
 ./gradlew :jabsrv-cli:run --args="../jablib/src/test/resources/testbib/complex.bib"
 ```
 
+## Synchronizing libraries
+
+Each served library can be synchronized at `/libraries/{id}/updates`.
+The interface and the algorithm are described at [Remote JabDrive storage](remote-storage-jabdrive.md).
+
+To try it out, start the server and run `org.jabref.http.client.SyncClientDemo` (in the tests of `jabsrv`) with the address of a library and a `.bib` file - once for each "client".
+
 ## Logging in to CiteDrive without the GUI
 
 `jabsrv --citedrive-login` prints the CiteDrive login address, waits for the browser to come back to `/callback`, stores the refresh token in the system keyring, and exits.

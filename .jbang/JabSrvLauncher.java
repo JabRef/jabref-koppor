@@ -58,6 +58,7 @@
 //DEPS com.nimbusds:oauth2-oidc-sdk:11.39.1
 //DEPS net.minidev:json-smart:2.6.1
 
+//SOURCES ../jabsrv/src/main/java/org/jabref/http/client/SyncClient.java
 //SOURCES ../jabsrv/src/main/java/org/jabref/http/dto/BibEntryDTO.java
 //SOURCES ../jabsrv/src/main/java/org/jabref/http/dto/cayw/SimpleJson.java
 //SOURCES ../jabsrv/src/main/java/org/jabref/http/dto/GlobalExceptionMapper.java
@@ -109,8 +110,10 @@
 //SOURCES ../jabsrv/src/main/java/org/jabref/http/server/resources/GroupsResource.java
 //SOURCES ../jabsrv/src/main/java/org/jabref/http/server/resources/MapResource.java
 //SOURCES ../jabsrv/src/main/java/org/jabref/http/server/resources/RootResource.java
+//SOURCES ../jabsrv/src/main/java/org/jabref/http/server/resources/UpdatesResource.java
 //SOURCES ../jabsrv/src/main/java/org/jabref/http/server/services/CitationCacheService.java
 //SOURCES ../jabsrv/src/main/java/org/jabref/http/server/services/ServerUtils.java
+//SOURCES ../jabsrv/src/main/java/org/jabref/http/server/services/SyncStates.java
 //SOURCES ../jabsrv/src/main/java/org/jabref/http/server/CORSFilter.java
 //SOURCES ../jabsrv/src/main/java/org/jabref/http/server/Server.java
 

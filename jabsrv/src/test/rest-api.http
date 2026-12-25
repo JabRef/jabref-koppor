@@ -112,3 +112,24 @@ GET http://localhost:23119/libraries/notfound
 
 GET http://localhost:23119/libraries/demo/entries/%3Cscript%3Ealert(1)%3C%2Fscript%3E/entries/%3Cscript%3Ealert(1)%3C%2Fscript%3E
 Accept: text/html
+
+### JabDrive synchronization: pull all entries of the demo library
+
+// See docs/code-howtos/remote-storage-jabdrive.md
+
+GET http://localhost:23119/libraries/demo/updates?since=0
+Accept: application/json
+
+### JabDrive synchronization: push a new entry
+
+POST http://localhost:23119/libraries/demo/updates
+Content-Type: application/json
+
+[
+  {
+    "id": "tz4a98xxat96iws9zmbrgj3a",
+    "version": 0,
+    "hash": "",
+    "bibtex": "@Misc{demo,\n  title = {Pushed entry},\n}\n"
+  }
+]

@@ -248,6 +248,7 @@ class JabDriveSynchronizerTest {
     }
 
     /// A library synchronized through PostgreSQL before: the ids of the SQL rows are not taken for ids of this server
+    // [utest->adr~use-cuid2-for-entry-ids~1]
     @Test
     void idOfSqlSynchronizationIsReplaced() throws Exception {
         BibEntry bibEntryOfClientA = getBibEntryExample(1);

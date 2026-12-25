@@ -250,6 +250,7 @@ public class JabDriveSynchronizer {
             if ((base == null) && !mintedIds.contains(id)) {
                 // New for this server - an id assigned by another synchronization (SQL, another server) does not
                 // count. The id is generated here, so that pushing again after a lost answer does not duplicate the entry.
+                // [impl->adr~use-cuid2-for-entry-ids~1]
                 id = CUID.randomCUID2().toString();
                 shared.setSharedId(id);
                 mintedIds.add(id);
