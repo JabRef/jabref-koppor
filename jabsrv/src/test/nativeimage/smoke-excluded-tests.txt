@@ -29,3 +29,8 @@ org.jabref.http.server.LibrariesResourceTest.twoExplicitTestLibraries
 # external binary ignores (it serves real, non-empty libraries with shared static
 # state), so the empty-databases scenario can't be reproduced here. ---
 org.jabref.http.server.cayw.CAYWResourceTest.emptyOpenDatabasesDoesNotCrash
+
+# --- Stateful: the synchronization state of a library lives as long as the
+# server. The assertions expect the state of a freshly started server, which
+# the in-process container gives each test, but one running binary does not. ---
+org.jabref.http.server.UpdatesResourceTest

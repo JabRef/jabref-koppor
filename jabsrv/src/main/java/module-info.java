@@ -7,6 +7,7 @@
 module org.jabref.jabsrv {
 
     exports org.jabref.http;
+    exports org.jabref.http.client;
     exports org.jabref.http.dto to com.google.gson, org.glassfish.hk2.locator;
     exports org.jabref.http.dto.cayw to com.google.gson;
     exports org.jabref.http.server;
@@ -36,6 +37,7 @@ module org.jabref.jabsrv {
 
     requires transitive org.slf4j;
     requires java.logging;
+    requires java.net.http;
 
     requires com.google.common;
 

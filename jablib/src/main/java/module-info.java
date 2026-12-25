@@ -121,6 +121,7 @@ open module org.jabref.jablib {
     exports org.jabref.model.study;
     exports org.jabref.logic.shared.security;
     exports org.jabref.logic.shared.event;
+    exports org.jabref.logic.shared.jabdrive;
     exports org.jabref.logic.citation;
     exports org.jabref.logic.crawler;
     exports org.jabref.logic.pseudonymization;

@@ -58,7 +58,9 @@ public class CanonicalBibEntry {
             sj.add(line);
         }
 
-        sj.add("  _jabref_shared = {sharedId: %d, version: %d}".formatted(entry.getSharedBibEntryData().getSharedIdAsInt(), entry.getSharedBibEntryData().getVersion()));
+        // The id is a number (SQL synchronization) or a CUID2 (JabDrive synchronization)
+        String sharedId = entry.getSharedBibEntryData().getSharedIdAsString();
+        sj.add("  _jabref_shared = {sharedId: %s, version: %d}".formatted(sharedId.isEmpty() ? "-1" : sharedId, entry.getSharedBibEntryData().getVersion()));
 
         sb.append(sj);
 
