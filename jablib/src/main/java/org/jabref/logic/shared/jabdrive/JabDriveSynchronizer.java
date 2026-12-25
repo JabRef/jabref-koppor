@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.Executor;
 import java.util.function.Function;
 
 import org.jabref.logic.importer.ParseException;
@@ -43,7 +44,8 @@ import org.slf4j.LoggerFactory;
 /// dirty, an entry without known id is new, and a known id without entry is a deletion. That state is kept in the
 /// library's metadata, so that it is saved (or discarded) together with the entries it describes.
 ///
-/// Everything runs on the caller's thread.
+/// The requests to the server run on the caller's thread. Reading and changing the library runs on the executor
+/// given - the caller's thread, if none is given.
 @NullMarked
 public class JabDriveSynchronizer {
 
@@ -63,6 +65,7 @@ public class JabDriveSynchronizer {
     private final BibDatabase database;
     private final JabDrive remote;
     private final EntryCodec codec;
+    private final Executor libraryExecutor;
     private final EventBus eventBus = new EventBus();
 
     private String serverState = "";
@@ -74,6 +77,13 @@ public class JabDriveSynchronizer {
     private final Set<String> mintedIds = new HashSet<>();
 
     public JabDriveSynchronizer(BibDatabaseContext context, JabDrive remote, EntryCodec codec) {
+        this(context, remote, codec, Runnable::run);
+    }
+
+    /// @param libraryExecutor runs what reads or changes the library and returns when that is done - for a library
+    ///                        shown in the user interface, on the thread of the user interface
+    public JabDriveSynchronizer(BibDatabaseContext context, JabDrive remote, EntryCodec codec, Executor libraryExecutor) {
+        this.libraryExecutor = libraryExecutor;
         this.context = context;
         this.database = context.getDatabase();
         this.remote = remote;
@@ -99,12 +109,12 @@ public class JabDriveSynchronizer {
             serverState = changes.state();
             boolean rejected;
             try {
-                merge(changes.updates());
+                libraryExecutor.execute(() -> merge(changes.updates()));
                 checkpoint = changes.checkpoint();
                 rejected = push();
             } finally {
                 // Also if the push failed: the library has to be saved with the state of what was merged into it
-                storeState();
+                libraryExecutor.execute(this::storeState);
             }
             if (!rejected) {
                 return;
@@ -121,22 +131,24 @@ public class JabDriveSynchronizer {
         SharedBibEntryData shared = merged.getSharedBibEntryData();
         String id = shared.getSharedIdAsString();
         PushResult result = remote.push(List.of(new EntryUpdate(id, shared.getVersion(), "", codec.toBibtex(merged, context.getMode()))));
-        idsInConflict.remove(id);
-        if (result.accepted().isEmpty()) {
-            // The shared entry changed once more: the conflict is reported again
-            merge(result.rejected());
-        } else {
-            HashInfo accepted = result.accepted().getFirst();
-            BibEntry local = Optional.ofNullable(localEntriesById().get(id)).orElseGet(() -> {
-                database.insertEntry(merged, EntriesEventSource.SHARED);
-                return merged;
-            });
-            if (local != merged) {
-                overwrite(local, merged);
+        libraryExecutor.execute(() -> {
+            idsInConflict.remove(id);
+            if (result.accepted().isEmpty()) {
+                // The shared entry changed once more: the conflict is reported again
+                merge(result.rejected());
+            } else {
+                HashInfo accepted = result.accepted().getFirst();
+                BibEntry local = Optional.ofNullable(localEntriesById().get(id)).orElseGet(() -> {
+                    database.insertEntry(merged, EntriesEventSource.SHARED);
+                    return merged;
+                });
+                if (local != merged) {
+                    overwrite(local, merged);
+                }
+                setRevision(local, accepted.id(), accepted.version(), accepted.hash());
             }
-            setRevision(local, accepted.id(), accepted.version(), accepted.hash());
-        }
-        storeState();
+            storeState();
+        });
     }
 
     private void merge(List<EntryUpdate> updates) {
@@ -230,6 +242,28 @@ public class JabDriveSynchronizer {
         List<EntryUpdate> updates = new ArrayList<>();
         Map<String, BibEntry> pushedEntries = new HashMap<>();
         Map<String, String> pushedHashes = new HashMap<>();
+        libraryExecutor.execute(() -> collectLocalChanges(updates, pushedEntries, pushedHashes));
+        if (updates.isEmpty()) {
+            return false;
+        }
+
+        PushResult result = remote.push(updates);
+        libraryExecutor.execute(() -> {
+            for (HashInfo accepted : result.accepted()) {
+                BibEntry entry = pushedEntries.get(accepted.id());
+                if (entry == null) {
+                    synced.remove(accepted.id());
+                    continue;
+                }
+                // Not the hash of the entry as it is now: what the user changed since the push started stays dirty
+                setRevision(entry, accepted.id(), accepted.version(), accepted.hash(), pushedHashes.get(accepted.id()));
+            }
+            merge(result.rejected());
+        });
+        return !result.rejected().isEmpty();
+    }
+
+    private void collectLocalChanges(List<EntryUpdate> updates, Map<String, BibEntry> pushedEntries, Map<String, String> pushedHashes) {
         Set<String> presentIds = new HashSet<>();
         for (BibEntry entry : database.getEntriesSnapshot()) {
             SharedBibEntryData shared = entry.getSharedBibEntryData();
@@ -272,22 +306,6 @@ public class JabDriveSynchronizer {
                 updates.add(new EntryUpdate(id, base.version(), "", null));
             }
         });
-        if (updates.isEmpty()) {
-            return false;
-        }
-
-        PushResult result = remote.push(updates);
-        for (HashInfo accepted : result.accepted()) {
-            BibEntry entry = pushedEntries.get(accepted.id());
-            if (entry == null) {
-                synced.remove(accepted.id());
-                continue;
-            }
-            // Not the hash of the entry as it is now: what the user changed since the push started stays dirty
-            setRevision(entry, accepted.id(), accepted.version(), accepted.hash(), pushedHashes.get(accepted.id()));
-        }
-        merge(result.rejected());
-        return !result.rejected().isEmpty();
     }
 
     private void setRevision(BibEntry entry, String id, int version, String serverHash) {

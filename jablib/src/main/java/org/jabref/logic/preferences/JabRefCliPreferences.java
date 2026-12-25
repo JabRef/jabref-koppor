@@ -69,6 +69,7 @@ import org.jabref.logic.importer.fileformat.CustomImporter;
 import org.jabref.logic.importer.plaincitation.PlainCitationParserChoice;
 import org.jabref.logic.importer.util.GrobidPreferences;
 import org.jabref.logic.importer.util.MetaDataParser;
+import org.jabref.logic.jabrefonline.JabRefOnlinePreferences;
 import org.jabref.logic.journals.AbbreviationPreferences;
 import org.jabref.logic.journals.JournalAbbreviationLoader;
 import org.jabref.logic.journals.JournalAbbreviationRepository;
@@ -356,6 +357,13 @@ public class JabRefCliPreferences implements CliPreferences {
     private static final String CITE_DRIVE_API_BASE_URL = "citeDriveApiBaseUrl";
     private static final String CITE_DRIVE_APP_BASE_URL = "citeDriveAppBaseUrl";
 
+    // JabRef Online
+    // The session is handled by the keyring
+    private static final String JABREF_ONLINE_ENABLED = "jabRefOnlineEnabled";
+    private static final String JABREF_ONLINE_API_URL = "jabRefOnlineApiUrl";
+    private static final String JABREF_ONLINE_EMAIL = "jabRefOnlineEmail";
+    private static final String JABREF_ONLINE_REMEMBER_LOGIN = "jabRefOnlineRememberLogin";
+
     // SSL
     private static final String SSL_TRUSTSTORE_PATH = "truststorePath";
 
@@ -507,6 +515,7 @@ public class JabRefCliPreferences implements CliPreferences {
     private RemotePreferences remotePreferences;
     private ProxyPreferences proxyPreferences;
     private CiteDrivePreferences citeDrivePreferences;
+    private JabRefOnlinePreferences jabRefOnlinePreferences;
     private SSLPreferences sslPreferences;
     private SearchPreferences searchPreferences;
     private AutoLinkPreferences autoLinkPreferences;
@@ -1232,6 +1241,7 @@ public class JabRefCliPreferences implements CliPreferences {
         getPushToApplicationPreferences();
         getAbbreviationPreferences();
         getGitPreferences();
+        getJabRefOnlinePreferences();
         getSSLPreferences();
         getBibEntryPreferences();
         getCitationKeyPatternPreferences();
@@ -3065,6 +3075,52 @@ public class JabRefCliPreferences implements CliPreferences {
         } catch (IllegalArgumentException _) {
             return defaultType;
         }
+    }
+    // endregion
+
+    // region JabRefOnlinePreferences
+    @Override
+    public JabRefOnlinePreferences getJabRefOnlinePreferences() {
+        if (jabRefOnlinePreferences != null) {
+            return jabRefOnlinePreferences;
+        }
+
+        JabRefOnlinePreferences defaultValues = JabRefOnlinePreferences.getDefault();
+        boolean rememberLogin = getBoolean(JABREF_ONLINE_REMEMBER_LOGIN, defaultValues.shouldRememberLogin());
+
+        jabRefOnlinePreferences = new JabRefOnlinePreferences(
+                getBoolean(JABREF_ONLINE_ENABLED, defaultValues.isEnabled()),
+                get(JABREF_ONLINE_API_URL, defaultValues.getApiUrl()),
+                get(JABREF_ONLINE_EMAIL, defaultValues.getEmail()),
+                rememberLogin ? readKeyring(KeyringSlot.JABREF_ONLINE_SESSION).orElse(defaultValues.getSessionCookie())
+                              : defaultValues.getSessionCookie(),
+                rememberLogin);
+
+        bindBoolean(jabRefOnlinePreferences.enabledProperty(), JABREF_ONLINE_ENABLED, defaultValues.isEnabled());
+        bindString(jabRefOnlinePreferences.apiUrlProperty(), JABREF_ONLINE_API_URL, defaultValues.getApiUrl());
+        bindString(jabRefOnlinePreferences.emailProperty(), JABREF_ONLINE_EMAIL, defaultValues.getEmail());
+        bindToKeyring(jabRefOnlinePreferences.sessionCookieProperty(), KeyringSlot.JABREF_ONLINE_SESSION, jabRefOnlinePreferences::shouldRememberLogin);
+        bindCustom(jabRefOnlinePreferences.rememberLoginProperty(), JABREF_ONLINE_REMEMBER_LOGIN, defaultValues.shouldRememberLogin(),
+                (_, _, newValue) -> {
+                    putBoolean(JABREF_ONLINE_REMEMBER_LOGIN, newValue);
+                    if (!publishingCredentials.get() && !newValue) {
+                        writeKeyring(KeyringSlot.JABREF_ONLINE_SESSION, "");
+                    }
+                },
+                () -> {
+                    boolean shouldRemember = getBoolean(JABREF_ONLINE_REMEMBER_LOGIN, defaultValues.shouldRememberLogin());
+                    jabRefOnlinePreferences.rememberLoginProperty().set(shouldRemember);
+                    // After the address, which ends the session of the address before
+                    jabRefOnlinePreferences.sessionCookieProperty().set(
+                            shouldRemember ? readKeyring(KeyringSlot.JABREF_ONLINE_SESSION).orElse(defaultValues.getSessionCookie())
+                                           : defaultValues.getSessionCookie());
+                },
+                () -> {
+                    jabRefOnlinePreferences.rememberLoginProperty().set(defaultValues.shouldRememberLogin());
+                    jabRefOnlinePreferences.sessionCookieProperty().set(defaultValues.getSessionCookie());
+                });
+
+        return jabRefOnlinePreferences;
     }
     // endregion
 
