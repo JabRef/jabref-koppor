@@ -52,8 +52,9 @@ public class JabRefOnlineSyncAction extends SimpleCommand {
     private final BibEntryTypesManager entryTypesManager;
     private final NativeDesktop nativeDesktop;
     private final JabRefOnlineLoginAction loginAction;
-    /// Two synchronizations of one library at the same time would both add its new entries
-    private final Set<BibDatabaseContext> running = new HashSet<>();
+    /// Two synchronizations of one library at the same time would both add its new entries.
+    /// By [BibDatabaseContext#getUid()]: the hash code of a library changes with its content.
+    private final Set<String> running = new HashSet<>();
 
     public JabRefOnlineSyncAction(DialogService dialogService,
                                   StateManager stateManager,
@@ -84,7 +85,7 @@ public class JabRefOnlineSyncAction extends SimpleCommand {
             loginAction.login(() -> synchronize(library));
             return;
         }
-        if (running.contains(library)) {
+        if (running.contains(library.getUid())) {
             dialogService.notify(Localization.lang("The library is already being synchronized with JabRef Online."));
             return;
         }
@@ -103,7 +104,7 @@ public class JabRefOnlineSyncAction extends SimpleCommand {
         Conflicts conflicts = new Conflicts();
         synchronizer.registerListener(conflicts);
 
-        running.add(library);
+        running.add(library.getUid());
         run(library, synchronizer, conflicts, session, synchronizer::synchronize);
     }
 
@@ -124,10 +125,15 @@ public class JabRefOnlineSyncAction extends SimpleCommand {
                       .onSuccess(_ -> {
                           List<BibEntry> merged = conflicts.resolve();
                           if (merged.isEmpty()) {
-                              running.remove(library);
-                              dialogService.notify(conflicts.unresolved
-                                                   ? Localization.lang("Synchronized with JabRef Online. Conflicting changes are left unsynchronized.")
-                                                   : Localization.lang("Synchronized with JabRef Online."));
+                              running.remove(library.getUid());
+                              // One notification: a second one would cover the first
+                              String message = conflicts.unresolved
+                                               ? Localization.lang("Synchronized with JabRef Online. Conflicting changes are left unsynchronized.")
+                                               : Localization.lang("Synchronized with JabRef Online.");
+                              if (conflicts.removed > 0) {
+                                  message += " " + Localization.lang("%0 entries were deleted on the shared side. Use \"Undo\" to restore them.", String.valueOf(conflicts.removed));
+                              }
+                              dialogService.notify(message);
                               return;
                           }
                           // A merged entry can be refused again, if it was changed once more meanwhile
@@ -138,9 +144,9 @@ public class JabRefOnlineSyncAction extends SimpleCommand {
                           });
                       })
                       .onFailure(exception -> {
-                          running.remove(library);
+                          running.remove(library.getUid());
                           if (exception instanceof NotLoggedInException) {
-                              session.expire();
+                              session.forget();
                               dialogService.notify(Localization.lang("The login to JabRef Online has expired."));
                               loginAction.login(() -> synchronize(library));
                               return;
@@ -169,6 +175,7 @@ public class JabRefOnlineSyncAction extends SimpleCommand {
     private class Conflicts {
         private final List<UpdateRefusedEvent> refused = new ArrayList<>();
         private boolean unresolved;
+        private int removed;
 
         @Subscribe
         public void listen(UpdateRefusedEvent event) {
@@ -179,8 +186,7 @@ public class JabRefOnlineSyncAction extends SimpleCommand {
         public void listen(SharedEntriesNotPresentEvent event) {
             BibDatabaseContext library = event.bibDatabaseContext();
             stateManager.getUndoManager(library).addEdit(new UndoableRemoveEntries(library.getDatabase(), event.bibEntries()));
-            dialogService.notify(Localization.lang("%0 entries were deleted on the shared side. Use \"Undo\" to restore them.",
-                    String.valueOf(event.bibEntries().size())));
+            removed += event.bibEntries().size();
         }
 
         /// Lets the user merge the entries changed on both sides.

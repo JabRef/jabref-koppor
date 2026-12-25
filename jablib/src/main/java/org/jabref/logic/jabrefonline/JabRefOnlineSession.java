@@ -24,28 +24,42 @@ public class JabRefOnlineSession {
 
     /// @throws IOException if JabRef Online cannot be reached or does not accept the credentials
     public void login(String email, String password, boolean remember) throws IOException {
-        if (!JabRefOnlinePreferences.isAcceptableUrl(preferences.getApiUrl())) {
-            throw new IOException("The password is not sent to " + preferences.getApiUrl() + ": the connection is not encrypted");
+        store(email, authenticate(email, password), remember);
+    }
+
+    /// The part of the login that asks JabRef Online. It leaves the preferences alone, so the user interface can
+    /// run it in the background.
+    ///
+    /// @return the session, for [#store(String, String, boolean)]
+    /// @throws IOException if JabRef Online cannot be reached or does not accept the credentials
+    public String authenticate(String email, String password) throws IOException {
+        String apiUrl = preferences.getApiUrl();
+        if (!JabRefOnlinePreferences.isAcceptableUrl(apiUrl)) {
+            throw new IOException("The password is not sent to " + apiUrl + ": the connection is not encrypted");
         }
-        JabRefOnlineClient client = new JabRefOnlineClient(URLUtil.createUri(preferences.getApiUrl()));
+        JabRefOnlineClient client = new JabRefOnlineClient(URLUtil.createUri(apiUrl));
         client.login(email, password);
+        return client.getSessionCookie().orElseThrow(() -> new IOException("JabRef Online accepted the login without starting a session"));
+    }
+
+    public void store(String email, String sessionCookie, boolean remember) {
         preferences.setEmail(email);
         // First: it decides whether the session goes to the keyring
         preferences.setRememberLogin(remember);
-        preferences.setSessionCookie(client.getSessionCookie().orElse(""));
+        preferences.setSessionCookie(sessionCookie);
     }
 
     /// Forgets the login - also if JabRef Online cannot be told so.
     public void logout() throws IOException {
         Optional<JabRefOnlineClient> client = getClient();
-        preferences.setSessionCookie("");
+        forget();
         if (client.isPresent()) {
             client.get().logout();
         }
     }
 
-    /// Forgets a login JabRef Online does not know any more.
-    public void expire() {
+    /// Forgets the login without telling JabRef Online - which does not know it any more, or is told by the caller.
+    public void forget() {
         preferences.setSessionCookie("");
     }
 

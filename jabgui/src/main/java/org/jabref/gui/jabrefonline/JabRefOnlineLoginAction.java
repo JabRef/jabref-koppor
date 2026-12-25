@@ -74,11 +74,11 @@ public class JabRefOnlineLoginAction extends SimpleCommand {
         boolean shouldRemember = remember.isSelected();
         // Kept also for a failed login: the dialog comes back with it
         preferences.setEmail(givenEmail);
-        BackgroundTask.wrap(() -> {
-                          new JabRefOnlineSession(preferences).login(givenEmail, givenPassword, shouldRemember);
-                          return null;
-                      })
-                      .onSuccess(_ -> {
+        JabRefOnlineSession session = new JabRefOnlineSession(preferences);
+        BackgroundTask.wrap(() -> session.authenticate(givenEmail, givenPassword))
+                      .onSuccess(sessionCookie -> {
+                          // Here and not in the background: the menu listens to the preferences
+                          session.store(givenEmail, sessionCookie, shouldRemember);
                           dialogService.notify(Localization.lang("Logged in to JabRef Online as %0.", givenEmail));
                           onLoggedIn.run();
                       })

@@ -13,6 +13,7 @@ Note that this project **does not** adhere to [Semantic Versioning](https://semv
 
 - We added BibTeX syntax highlighting when reviewing backup and external library changes. [#18172](https://github.com/JabRef/jabref/pull/18172)
 - We added the synchronization of libraries with JabRef's HTTP server (`/libraries/{id}/updates`). [#803](https://github.com/JabRef/jabref-koppor/pull/803)
+- We added synchronizing a library with an account at [JabRef Online](https://www.jabref.org/), including the login. It is enabled in the preferences ("External storages"). [#804](https://github.com/JabRef/jabref-koppor/pull/804)
 
 ### Changed
 
