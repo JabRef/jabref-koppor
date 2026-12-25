@@ -69,7 +69,7 @@ public class JabRefOnlinePreferences {
             }
             return "https".equalsIgnoreCase(uri.getScheme())
                     || ("http".equalsIgnoreCase(uri.getScheme()) && LOCAL_HOSTS.contains(uri.getHost().toLowerCase(Locale.ROOT)));
-        } catch (URISyntaxException e) {
+        } catch (URISyntaxException _) {
             return false;
         }
     }
