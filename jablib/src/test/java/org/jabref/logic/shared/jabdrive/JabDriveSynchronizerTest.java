@@ -29,6 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -245,6 +246,38 @@ class JabDriveSynchronizerTest {
         JabDriveSynchronizer synchronizerToOtherServer = new JabDriveSynchronizer(clientContextA, new SyncState(codec), codec);
 
         assertThrows(IOException.class, synchronizerToOtherServer::synchronize);
+    }
+
+    @Test
+    void lostAnswerOfPushDoesNotDuplicateEntry() throws Exception {
+        JabDrive lossyConnection = new JabDrive() {
+            private boolean loseAnswer = true;
+
+            @Override
+            public Changes pull(long since) {
+                return server.pull(since);
+            }
+
+            @Override
+            public PushResult push(List<EntryUpdate> updates) throws IOException {
+                PushResult result = server.push(updates);
+                if (loseAnswer) {
+                    loseAnswer = false;
+                    throw new IOException("Answer lost");
+                }
+                return result;
+            }
+        };
+        JabDriveSynchronizer synchronizer = new JabDriveSynchronizer(clientContextA, lossyConnection, codec);
+        clientContextA.getDatabase().insertEntry(getBibEntryExample(1));
+
+        assertThrows(IOException.class, synchronizer::synchronize);
+        assertTrue(clientContextA.getMetaData().getUnknownMetaData().containsKey(JabDriveSynchronizer.META_DATA_KEY));
+        synchronizer.synchronize();
+        synchronizerB.synchronize();
+
+        assertEquals(1, server.pull(0).updates().size());
+        assertEquals(clientContextA.getDatabase().getEntries(), clientContextB.getDatabase().getEntries());
     }
 
     /// A library synchronized through PostgreSQL before: the ids of the SQL rows are not taken for ids of this server

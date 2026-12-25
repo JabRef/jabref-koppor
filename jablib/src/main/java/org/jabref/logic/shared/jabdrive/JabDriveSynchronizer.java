@@ -97,10 +97,15 @@ public class JabDriveSynchronizer {
                 throw new IOException("The JabDrive server does not hold the state this library was synchronized with");
             }
             serverState = changes.state();
-            merge(changes.updates());
-            checkpoint = changes.checkpoint();
-            boolean rejected = push();
-            storeState();
+            boolean rejected;
+            try {
+                merge(changes.updates());
+                checkpoint = changes.checkpoint();
+                rejected = push();
+            } finally {
+                // Also if the push failed: the library has to be saved with the state of what was merged into it
+                storeState();
+            }
             if (!rejected) {
                 return;
             }
