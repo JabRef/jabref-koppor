@@ -2,6 +2,7 @@ package org.jabref.logic.overleaf;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 import org.jspecify.annotations.NullMarked;
 import tools.jackson.databind.JsonNode;
@@ -22,7 +23,7 @@ public record OverleafDocument(String id, String path) {
     private static void collect(JsonNode folder, String prefix, List<OverleafDocument> result) {
         for (JsonNode doc : folder.path("docs")) {
             String name = doc.path("name").asString("");
-            if (name.toLowerCase().endsWith(".bib")) {
+            if (name.toLowerCase(Locale.ROOT).endsWith(".bib")) {
                 result.add(new OverleafDocument(doc.path("_id").asString(), prefix + name));
             }
         }

@@ -29,6 +29,7 @@ class OverleafSyncTest {
     private static final String DOCUMENT_ID = "doc";
     private static final String ENTRY_A = "@article{a,\n  title = {A},\n}\n";
     private static final String ENTRY_B = "\n@article{b,\n  title = {B},\n}\n";
+    private static final String ENTRY_C = "\n@article{c,\n  title = {C},\n}\n";
 
     /// The document as the server holds it
     private final StringBuilder document = new StringBuilder(ENTRY_A);
@@ -135,6 +136,17 @@ class OverleafSyncTest {
         sync.start(OverleafSync.Start.USE_OVERLEAF);
 
         awaitBothSides(ENTRY_A);
+    }
+
+    @Test
+    void startWithOverleafVersionTakesChangesMadeWhileChoosing() throws IOException, InterruptedException {
+        Files.writeString(file, ENTRY_B);
+
+        assertTrue(sync.join(sync.connect().getFirst()));
+        collaboratorAppends(ENTRY_C);
+        sync.start(OverleafSync.Start.USE_OVERLEAF);
+
+        awaitBothSides(ENTRY_A + ENTRY_C);
     }
 
     @Test

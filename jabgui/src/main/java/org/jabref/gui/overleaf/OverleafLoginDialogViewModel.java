@@ -60,6 +60,9 @@ public class OverleafLoginDialogViewModel extends AbstractViewModel {
         String emailAddress = email.get();
         String passwordText = password.get();
         String cookie = sessionCookie.get();
+        // Of the previous login; a failed attempt must not leave them selectable
+        client = null;
+        projects.clear();
         if (OverleafClient.isHostedByOverleaf(serverAddress) && !preferences.isOverleafComEnabled()) {
             dialogService.showInformationDialogAndWait(
                     Localization.lang("Synchronize with Overleaf project"),

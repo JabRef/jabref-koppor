@@ -15,6 +15,7 @@ class OverleafClientTest {
             "true, https://WWW.Overleaf.com/project",
             "true, https://de.overleaf.com/",
             "true, https://www.sharelatex.com",
+            "true, https://www.overleaf.com.",
             "false, https://overleaf.example.org",
             "false, https://notoverleaf.com",
             "false, http://localhost:8080",

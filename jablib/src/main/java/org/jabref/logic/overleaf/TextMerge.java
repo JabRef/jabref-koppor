@@ -1,6 +1,7 @@
 package org.jabref.logic.overleaf;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
@@ -33,7 +34,7 @@ final class TextMerge {
         }
 
         String join(int begin, int end) {
-            return String.join("", List.of(lines).subList(begin, end));
+            return String.join("", Arrays.asList(lines).subList(begin, end));
         }
     }
 

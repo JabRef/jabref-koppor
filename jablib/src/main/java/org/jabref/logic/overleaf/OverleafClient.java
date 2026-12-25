@@ -72,7 +72,8 @@ public class OverleafClient {
         if (host == null) {
             return false;
         }
-        String lowerCaseHost = host.toLowerCase(Locale.ROOT);
+        // A fully qualified name may end with a dot
+        String lowerCaseHost = StringUtil.removeStringAtTheEnd(host.toLowerCase(Locale.ROOT), ".");
         return Stream.of("overleaf.com", "sharelatex.com")
                      .anyMatch(domain -> lowerCaseHost.equals(domain) || lowerCaseHost.endsWith("." + domain));
     }

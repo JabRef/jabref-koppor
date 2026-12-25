@@ -68,6 +68,8 @@ public class OverleafConnectAction extends SimpleCommand {
                 tab.overleafSyncProperty().set(null);
             }
             BibDatabaseContext context = tab.getBibDatabaseContext();
+            // Filled below; the callback must not clear a synchronization that replaced its own
+            OverleafSync[] own = new OverleafSync[1];
             OverleafSync sync = new OverleafSync(
                     selection.client(),
                     selection.project(),
@@ -75,9 +77,12 @@ public class OverleafConnectAction extends SimpleCommand {
                     context.getMetaData().getEncoding().orElse(StandardCharsets.UTF_8),
                     fileUpdateMonitor,
                     reason -> UiTaskExecutor.runInJavaFXThread(() -> {
-                        tab.overleafSyncProperty().set(null);
+                        if (tab.overleafSyncProperty().get() == own[0]) {
+                            tab.overleafSyncProperty().set(null);
+                        }
                         dialogService.notify(Localization.lang("Stopped synchronizing with Overleaf: %0", reason));
                     }));
+            own[0] = sync;
             BackgroundTask.wrap(sync::connect)
                           .onSuccess(documents -> chooseDocument(tab, sync, documents))
                           .onFailure(exception -> failed(sync, exception))
@@ -113,7 +118,7 @@ public class OverleafConnectAction extends SimpleCommand {
     }
 
     private void chooseStart(LibraryTab tab, OverleafSync sync, OverleafDocument document, boolean differs) {
-        OverleafSync.Start start = OverleafSync.Start.USE_OVERLEAF;
+        OverleafSync.Start start = OverleafSync.Start.MERGE;
         if (differs) {
             ButtonType useOverleaf = new ButtonType(Localization.lang("Use Overleaf version"), ButtonBar.ButtonData.YES);
             ButtonType useLibrary = new ButtonType(Localization.lang("Upload library"), ButtonBar.ButtonData.NO);
@@ -127,9 +132,7 @@ public class OverleafConnectAction extends SimpleCommand {
                 sync.close();
                 return;
             }
-            if (choice == useLibrary) {
-                start = OverleafSync.Start.USE_LIBRARY;
-            }
+            start = choice == useLibrary ? OverleafSync.Start.USE_LIBRARY : OverleafSync.Start.USE_OVERLEAF;
         }
         // Before the file is written for the first time: what comes from Overleaf is to be merged without a review
         // [impl->req~overleaf.no-review~1]
@@ -143,6 +146,11 @@ public class OverleafConnectAction extends SimpleCommand {
                           return document;
                       })
                       .onSuccess(_ -> {
+                          if (tab.getTabPane() == null) {
+                              // Closed meanwhile: nobody would stop the synchronization
+                              sync.close();
+                              return;
+                          }
                           tab.overleafSyncProperty().set(sync);
                           dialogService.notify(Localization.lang("Synchronizing with %0 on Overleaf.", document.path()));
                       })

@@ -4,6 +4,7 @@ import java.util.Objects;
 import java.util.function.Supplier;
 
 import javafx.beans.binding.BooleanExpression;
+import javafx.beans.property.SimpleObjectProperty;
 
 import org.jabref.gui.DialogService;
 import org.jabref.gui.LibraryTab;
@@ -25,7 +26,7 @@ public class OverleafDisconnectAction extends SimpleCommand {
         this.dialogService = dialogService;
         this.executable.bind(BooleanExpression.booleanExpression(
                 stateManager.activeTabProperty()
-                            .flatMap(tab -> tab.map(LibraryTab::overleafSyncProperty).orElse(null))
+                            .flatMap(tab -> tab.map(LibraryTab::overleafSyncProperty).orElseGet(SimpleObjectProperty::new))
                             .map(Objects::nonNull)
                             .orElse(false)));
     }

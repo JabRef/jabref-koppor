@@ -2,6 +2,9 @@ package org.jabref.logic.overleaf;
 
 import java.io.IOException;
 import java.io.OutputStream;
+import java.nio.ByteBuffer;
+import java.nio.CharBuffer;
+import java.nio.charset.CharacterCodingException;
 import java.nio.charset.Charset;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -42,7 +45,9 @@ public class OverleafSync implements FileUpdateListener, AutoCloseable {
     /// Which side to take when file and document differ at the start, where there is no common ancestor yet
     public enum Start {
         USE_OVERLEAF,
-        USE_LIBRARY
+        USE_LIBRARY,
+        /// For a document that was the same as the library when it was joined: what changed since is merged
+        MERGE
     }
 
     private static final Logger LOGGER = LoggerFactory.getLogger(OverleafSync.class);
@@ -108,11 +113,15 @@ public class OverleafSync implements FileUpdateListener, AutoCloseable {
     }
 
     public void start(Start start) throws IOException {
+        if (start != Start.MERGE) {
+            // The user took time to choose; the choice applies to the document as it is now.
+            // With USE_LIBRARY, the document is the ancestor, which makes the whole difference a change of the file.
+            synced = fetch().content();
+        }
         if (start == Start.USE_OVERLEAF && !synced.equals(readFile())) {
             // No snapshot to check against: the user just chose to replace the content of the file
             writeFile(synced, null);
         }
-        // With USE_LIBRARY, the document is the ancestor, which makes the whole difference a change of the file
         started = true;
         fileMonitor.addListenerForFile(file, this);
         scheduleRound(FILE_QUIET_MILLIS);
@@ -139,8 +148,12 @@ public class OverleafSync implements FileUpdateListener, AutoCloseable {
             } catch (IOException | RuntimeException e) {
                 OverleafSocket current = socket;
                 if (current != null && current.isClosed() && !stopped) {
-                    // The connection was lost in the middle of the round; reconnecting leads to another one
+                    // The connection was lost; reconnecting leads to another round
                     LOGGER.debug("Synchronization with Overleaf interrupted", e);
+                    if (beginReconnect()) {
+                        // Its close event was ignored, as it came before the start or during the previous reconnect
+                        reconnect(Localization.lang("Connection to Overleaf lost"));
+                    }
                     return;
                 }
                 LOGGER.warn("Synchronization with Overleaf failed", e);
@@ -238,16 +251,29 @@ public class OverleafSync implements FileUpdateListener, AutoCloseable {
             case OverleafSocket.CLOSED,
                  "forceDisconnect",
                  "reconnectGracefully" -> {
-                // Before the start, the caller learns about the lost connection from its next call.
+                // A round waiting for its confirmation would keep the reconnect waiting, too
+                CompletableFuture<Void> applied = ownUpdateApplied;
+                if (applied != null) {
+                    applied.completeExceptionally(new IOException(Localization.lang("Connection to Overleaf lost")));
+                }
+                // Before the start, the first round notices the lost connection.
                 // While reconnecting, the event stems from a failed attempt.
-                if (started && !stopped && !reconnecting) {
-                    reconnecting = true;
+                if (started && !stopped && beginReconnect()) {
                     executor.execute(() -> reconnect(arguments.path(0).asString(Localization.lang("Connection to Overleaf lost"))));
                 }
             }
             default ->
                     LOGGER.trace("Ignoring event {} of Overleaf", name);
         }
+    }
+
+    /// @return whether the caller has to reconnect: no reconnect is running yet
+    private synchronized boolean beginReconnect() {
+        if (reconnecting) {
+            return false;
+        }
+        reconnecting = true;
+        return true;
     }
 
     /// Server restarts and network hiccups are common. The ancestor is kept, so what changed on either side while
@@ -336,8 +362,15 @@ public class OverleafSync implements FileUpdateListener, AutoCloseable {
     /// @param expected the state the file was in when it was read; a file changed since is not overwritten
     /// @throws FileChangedException if the file is not in the expected state anymore
     private void writeFile(String content, @Nullable FileSnapshot expected) throws IOException {
+        ByteBuffer bytes;
+        try {
+            // Not getBytes: that replaces what the encoding cannot represent, and the replacement would go to Overleaf
+            bytes = charset.newEncoder().encode(CharBuffer.wrap(content.replace("\n", lineSeparator)));
+        } catch (CharacterCodingException e) {
+            throw new IOException(Localization.lang("The encoding %0 of the library cannot represent the content of the Overleaf document.", charset.displayName()), e);
+        }
         try (OutputStream out = new AtomicFileOutputStream(file, false, expected)) {
-            out.write(content.replace("\n", lineSeparator).getBytes(charset));
+            out.write(bytes.array(), bytes.arrayOffset(), bytes.remaining());
         }
     }
 }
