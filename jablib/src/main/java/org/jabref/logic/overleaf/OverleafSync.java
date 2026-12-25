@@ -77,7 +77,11 @@ public class OverleafSync implements FileUpdateListener, AutoCloseable {
     private volatile @Nullable OverleafDocument document;
     private volatile @Nullable CompletableFuture<Void> ownUpdateApplied;
     private @Nullable ScheduledFuture<?> scheduledRound;
+    /// Identifies the socket whose events count
+    private volatile @Nullable Object connection;
     private volatile boolean remoteChanged;
+    /// `System.nanoTime()` until which a collaborator is taken to be typing
+    private volatile long collaboratorQuietUntil = System.nanoTime();
     private volatile boolean stopped;
     /// Before [#start], nothing may be merged: which side to take is still open
     private volatile boolean started;
@@ -100,9 +104,20 @@ public class OverleafSync implements FileUpdateListener, AutoCloseable {
 
     /// @return the BibTeX files of the project, one of which is to be passed to [#join]
     public List<OverleafDocument> connect() throws IOException {
-        OverleafSocket opened = client.open(project, this::onEvent);
+        OverleafSocket opened = open();
         socket = opened;
         return OverleafDocument.bibliographiesOf(opened.awaitProject());
+    }
+
+    /// Events of a socket that has been replaced meanwhile are dropped: they would be taken for those of its successor
+    private OverleafSocket open() throws IOException {
+        Object opened = new Object();
+        connection = opened;
+        return client.open(project, (name, arguments) -> {
+            if (connection == opened) {
+                onEvent(name, arguments);
+            }
+        });
     }
 
     /// @return whether the document differs from the library file, in which case [#start] needs to know which to take
@@ -142,6 +157,8 @@ public class OverleafSync implements FileUpdateListener, AutoCloseable {
         if (pending != null) {
             pending.cancel(false);
         }
+        // A save must not cut the wait for a collaborator short
+        long delayMillis = Math.max(quietMillis, TimeUnit.NANOSECONDS.toMillis(collaboratorQuietUntil - System.nanoTime()));
         scheduledRound = executor.schedule(() -> {
             try {
                 synchronize();
@@ -159,7 +176,7 @@ public class OverleafSync implements FileUpdateListener, AutoCloseable {
                 LOGGER.warn("Synchronization with Overleaf failed", e);
                 stop(e.getMessage());
             }
-        }, quietMillis, TimeUnit.MILLISECONDS);
+        }, delayMillis, TimeUnit.MILLISECONDS);
     }
 
     // [impl->req~overleaf.synchronize~1]
@@ -230,6 +247,7 @@ public class OverleafSync implements FileUpdateListener, AutoCloseable {
                 if (update.has("op")) {
                     // A collaborator's change. Its content is not used: the next round fetches the document.
                     remoteChanged = true;
+                    collaboratorQuietUntil = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(COLLABORATOR_QUIET_MILLIS);
                     scheduleRound(COLLABORATOR_QUIET_MILLIS);
                 } else {
                     // The confirmation of an own change carries only the version
@@ -283,7 +301,7 @@ public class OverleafSync implements FileUpdateListener, AutoCloseable {
         for (int attempt = 0; attempt < MAX_RECONNECTS && !stopped; attempt++) {
             closeSocket();
             try {
-                OverleafSocket opened = client.open(project, this::onEvent);
+                OverleafSocket opened = open();
                 try {
                     opened.awaitProject();
                 } catch (IOException e) {

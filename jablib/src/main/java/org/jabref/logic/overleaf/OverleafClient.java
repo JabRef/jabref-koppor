@@ -158,7 +158,7 @@ public class OverleafClient {
         OverleafSocket socket = new OverleafSocket(eventListener);
         try {
             http.newWebSocketBuilder()
-                .header("Origin", StringUtil.removeStringAtTheEnd(server.toString(), "/"))
+                .header("Origin", server.getScheme() + "://" + server.getAuthority())
                 .connectTimeout(TIMEOUT)
                 .buildAsync(address, socket)
                 .join();

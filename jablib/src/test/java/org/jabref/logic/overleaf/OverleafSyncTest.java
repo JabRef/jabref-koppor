@@ -181,6 +181,19 @@ class OverleafSyncTest {
     }
 
     @Test
+    void saveDoesNotCutTheWaitForACollaboratorShort() throws IOException, InterruptedException {
+        sync.join(sync.connect().getFirst());
+        sync.start(OverleafSync.Start.USE_OVERLEAF);
+
+        collaboratorAppends(ENTRY_B);
+        sync.fileUpdated();
+        Thread.sleep(1500);
+
+        assertEquals(ENTRY_A, Files.readString(file));
+        awaitBothSides(ENTRY_A + ENTRY_B);
+    }
+
+    @Test
     void changesOfBothSidesAreKept() throws IOException, InterruptedException {
         sync.join(sync.connect().getFirst());
         sync.start(OverleafSync.Start.USE_OVERLEAF);
