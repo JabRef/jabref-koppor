@@ -243,7 +243,11 @@ public enum StandardActions implements Action {
     CITE_DRIVE(Localization.lang("CiteDrive")),
     CITE_DRIVE_IMPORT(Localization.lang("Import from CiteDrive")),
     CITE_DRIVE_LOGIN(Localization.lang("Login...")), // "Authorize" would be the more technical term here.
-    CITE_DRIVE_PUSH(Localization.lang("Push to CiteDrive"));
+    CITE_DRIVE_PUSH(Localization.lang("Push to CiteDrive")),
+
+    OVERLEAF(Localization.lang("Overleaf")),
+    OVERLEAF_CONNECT(Localization.lang("Synchronize with Overleaf project...")),
+    OVERLEAF_DISCONNECT(Localization.lang("Stop synchronizing with Overleaf"));
 
     private final String text;
     private final String description;

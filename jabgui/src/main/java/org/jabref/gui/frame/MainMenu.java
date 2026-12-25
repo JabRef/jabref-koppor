@@ -66,6 +66,8 @@ import org.jabref.gui.mergeentries.MergeWithFetchedEntryAction;
 import org.jabref.gui.mergeentries.UpdateWithBibliographicInformationByWebFetchers;
 import org.jabref.gui.mergeentries.threewaymerge.MergeEntriesAction;
 import org.jabref.gui.newentry.NewEntryDialogTab;
+import org.jabref.gui.overleaf.OverleafConnectAction;
+import org.jabref.gui.overleaf.OverleafDisconnectAction;
 import org.jabref.gui.preferences.GuiPreferences;
 import org.jabref.gui.preferences.ShowPreferencesAction;
 import org.jabref.gui.preview.PreviewControls;
@@ -209,6 +211,9 @@ public class MainMenu extends MenuBar {
                         factory.createMenuItem(StandardActions.GIT_SHARE, new GitShareToGitHubAction(dialogService, stateManager))
                 ),
                 citeDriveMenu(factory),
+                factory.createSubMenu(StandardActions.OVERLEAF,
+                        factory.createMenuItem(StandardActions.OVERLEAF_CONNECT, new OverleafConnectAction(frame::getCurrentLibraryTab, dialogService, stateManager, preferences, taskExecutor, fileUpdateMonitor)),
+                        factory.createMenuItem(StandardActions.OVERLEAF_DISCONNECT, new OverleafDisconnectAction(frame::getCurrentLibraryTab, dialogService, stateManager))),
                 factory.createSubMenu(StandardActions.REMOTE_DB,
                         factory.createMenuItem(StandardActions.CONNECT_TO_SHARED_DB, new ConnectToSharedDatabaseCommand(frame, dialogService))),
                 // endregion

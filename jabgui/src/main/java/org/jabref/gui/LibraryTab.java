@@ -17,11 +17,13 @@ import javafx.application.Platform;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.IntegerProperty;
 import javafx.beans.property.ListProperty;
+import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleIntegerProperty;
 import javafx.beans.property.SimpleListProperty;
+import javafx.beans.property.SimpleObjectProperty;
 import javafx.beans.value.ObservableBooleanValue;
 import javafx.beans.value.ObservableValue;
 import javafx.collections.ListChangeListener;
@@ -85,6 +87,7 @@ import org.jabref.logic.importer.FetcherServerException;
 import org.jabref.logic.importer.ParserResult;
 import org.jabref.logic.journals.JournalAbbreviationRepository;
 import org.jabref.logic.l10n.Localization;
+import org.jabref.logic.overleaf.OverleafSync;
 import org.jabref.logic.pdf.FileAnnotationCache;
 import org.jabref.logic.search.SearchBackend;
 import org.jabref.logic.search.SearchContext;
@@ -149,6 +152,8 @@ public class LibraryTab extends Tab implements CommandSelectionTab {
     private final DialogService dialogService;
     private final GuiPreferences preferences;
     private final FileUpdateMonitor fileUpdateMonitor;
+    /// The running synchronization of the library file with an Overleaf project; holds `null` if there is none
+    private final ObjectProperty<@Nullable OverleafSync> overleafSync = new SimpleObjectProperty<>();
     private final StateManager stateManager;
     private final BibEntryTypesManager entryTypesManager;
     private final JournalAbbreviationRepository journalAbbreviationRepository;
@@ -1169,6 +1174,14 @@ public class LibraryTab extends Tab implements CommandSelectionTab {
         } catch (Throwable e) {
             LOGGER.error("Problem when closing change monitor", e);
         }
+        try {
+            OverleafSync sync = overleafSync.get();
+            if (sync != null) {
+                sync.close();
+            }
+        } catch (Throwable e) {
+            LOGGER.error("Problem when closing Overleaf synchronization", e);
+        }
         // Dropped before closing, so a failing backend shutdown cannot skip it: the registration keeps
         // the context reachable from the StateManager, and its backend factories capture this tab.
         stateManager.removeSearchContext(bibDatabaseContext);
@@ -1277,6 +1290,10 @@ public class LibraryTab extends Tab implements CommandSelectionTab {
     /// @return A list containing the selected entries. Is never null.
     public List<BibEntry> getSelectedEntries() {
         return mainTable.getSelectedEntries();
+    }
+
+    public ObjectProperty<@Nullable OverleafSync> overleafSyncProperty() {
+        return overleafSync;
     }
 
     @Override

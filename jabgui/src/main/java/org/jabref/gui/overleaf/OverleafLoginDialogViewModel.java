@@ -1,0 +1,108 @@
+package org.jabref.gui.overleaf;
+
+import javafx.beans.property.BooleanProperty;
+import javafx.beans.property.ObjectProperty;
+import javafx.beans.property.SimpleBooleanProperty;
+import javafx.beans.property.SimpleObjectProperty;
+import javafx.beans.property.SimpleStringProperty;
+import javafx.beans.property.StringProperty;
+import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
+
+import org.jabref.gui.AbstractViewModel;
+import org.jabref.gui.DialogService;
+import org.jabref.logic.l10n.Localization;
+import org.jabref.logic.overleaf.OverleafClient;
+import org.jabref.logic.overleaf.OverleafProject;
+import org.jabref.logic.util.BackgroundTask;
+import org.jabref.logic.util.TaskExecutor;
+
+import org.jspecify.annotations.Nullable;
+
+public class OverleafLoginDialogViewModel extends AbstractViewModel {
+
+    /// The project to synchronize with, and the session to reach it
+    public record Selection(OverleafClient client, OverleafProject project) {
+    }
+
+    // ponytail: server and email are remembered until JabRef exits; move to the preferences when retyping annoys
+    private static String lastServer = "https://www.overleaf.com";
+    private static String lastEmail = "";
+
+    private final StringProperty server = new SimpleStringProperty(lastServer);
+    private final StringProperty email = new SimpleStringProperty(lastEmail);
+    private final StringProperty password = new SimpleStringProperty("");
+    private final StringProperty sessionCookie = new SimpleStringProperty("");
+    private final BooleanProperty loggingIn = new SimpleBooleanProperty();
+    private final ObservableList<OverleafProject> projects = FXCollections.observableArrayList();
+    private final ObjectProperty<@Nullable OverleafProject> selectedProject = new SimpleObjectProperty<>();
+
+    private final DialogService dialogService;
+    private final TaskExecutor taskExecutor;
+    private @Nullable OverleafClient client;
+
+    public OverleafLoginDialogViewModel(DialogService dialogService, TaskExecutor taskExecutor) {
+        this.dialogService = dialogService;
+        this.taskExecutor = taskExecutor;
+    }
+
+    /// Logs in, with the session cookie if one is given, and lists the projects of the user.
+    public void logIn() {
+        String serverAddress = server.get();
+        String emailAddress = email.get();
+        String passwordText = password.get();
+        String cookie = sessionCookie.get();
+        BackgroundTask.wrap(() -> {
+                          OverleafClient loggedIn = cookie.isBlank()
+                                                    ? OverleafClient.login(serverAddress, emailAddress, passwordText)
+                                                    : OverleafClient.withSessionCookie(serverAddress, cookie);
+                          return new LoggedIn(loggedIn, loggedIn.getProjects());
+                      })
+                      .onRunning(() -> loggingIn.set(true))
+                      .onFinished(() -> loggingIn.set(false))
+                      .onSuccess(loggedIn -> {
+                          lastServer = serverAddress;
+                          lastEmail = emailAddress;
+                          client = loggedIn.client();
+                          projects.setAll(loggedIn.projects());
+                      })
+                      .onFailure(exception -> dialogService.showErrorDialogAndWait(Localization.lang("Could not log in to Overleaf"), exception))
+                      .executeWith(taskExecutor);
+    }
+
+    private record LoggedIn(OverleafClient client, java.util.List<OverleafProject> projects) {
+    }
+
+    public @Nullable Selection getSelection() {
+        OverleafProject project = selectedProject.get();
+        return client == null || project == null ? null : new Selection(client, project);
+    }
+
+    public StringProperty serverProperty() {
+        return server;
+    }
+
+    public StringProperty emailProperty() {
+        return email;
+    }
+
+    public StringProperty passwordProperty() {
+        return password;
+    }
+
+    public StringProperty sessionCookieProperty() {
+        return sessionCookie;
+    }
+
+    public BooleanProperty loggingInProperty() {
+        return loggingIn;
+    }
+
+    public ObservableList<OverleafProject> getProjects() {
+        return projects;
+    }
+
+    public ObjectProperty<@Nullable OverleafProject> selectedProjectProperty() {
+        return selectedProject;
+    }
+}
