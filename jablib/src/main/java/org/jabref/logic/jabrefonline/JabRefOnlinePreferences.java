@@ -1,5 +1,10 @@
 package org.jabref.logic.jabrefonline;
 
+import java.net.URI;
+import java.net.URISyntaxException;
+import java.util.Locale;
+import java.util.Set;
+
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleStringProperty;
@@ -9,6 +14,9 @@ import org.jspecify.annotations.NullMarked;
 
 @NullMarked
 public class JabRefOnlinePreferences {
+
+    /// Literal addresses and the one name that stays on the computer
+    private static final Set<String> LOCAL_HOSTS = Set.of("localhost", "127.0.0.1", "[::1]");
 
     private final BooleanProperty enabled;
     /// The address of the GraphQL interface
@@ -47,6 +55,22 @@ public class JabRefOnlinePreferences {
 
     public static JabRefOnlinePreferences getDefault() {
         return new JabRefOnlinePreferences();
+    }
+
+    /// The address gets the password: it has to be reached through TLS - or be on this computer.
+    ///
+    /// [impl->req~jabref-online.encrypted-connection~1]
+    public static boolean isAcceptableUrl(String url) {
+        try {
+            URI uri = new URI(url);
+            if ((uri.getHost() == null) || uri.getHost().isBlank() || (uri.getRawUserInfo() != null)) {
+                return false;
+            }
+            return "https".equalsIgnoreCase(uri.getScheme())
+                    || ("http".equalsIgnoreCase(uri.getScheme()) && LOCAL_HOSTS.contains(uri.getHost().toLowerCase(Locale.ROOT)));
+        } catch (URISyntaxException e) {
+            return false;
+        }
     }
 
     public boolean isEnabled() {

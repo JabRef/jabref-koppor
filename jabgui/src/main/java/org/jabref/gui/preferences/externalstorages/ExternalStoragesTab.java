@@ -6,7 +6,7 @@ import org.jabref.logic.l10n.Localization;
 
 import org.jspecify.annotations.NullMarked;
 
-/// Services a library can be sent to, currently CiteDrive.
+/// Services a library can be sent to: CiteDrive and JabRef Online.
 @NullMarked
 public class ExternalStoragesTab extends AbstractPreferenceTabView<ExternalStoragesTabViewModel> {
 
@@ -32,6 +32,13 @@ public class ExternalStoragesTab extends AbstractPreferenceTabView<ExternalStora
                                                 field -> field.validate(viewModel.appBaseUrlValidationStatus()))
                                         .button(Localization.lang("Reset to default"), IconTheme.JabRefIcons.REFRESH, viewModel::resetCiteDriveAddresses),
                                 settingsGroup -> settingsGroup.disableWhen(viewModel.citeDriveEnabledProperty().not())))
+                .section(Localization.lang("JabRef Online"), jabRefOnline -> jabRefOnline
+                        .checkbox(Localization.lang("Enable JabRef Online"), viewModel.jabRefOnlineEnabledProperty())
+                        .group(settings -> settings
+                                        .stringField(Localization.lang("Server address"), viewModel.jabRefOnlineApiUrlProperty(),
+                                                field -> field.validate(viewModel.jabRefOnlineApiUrlValidationStatus()))
+                                        .button(Localization.lang("Reset to default"), IconTheme.JabRefIcons.REFRESH, viewModel::resetJabRefOnlineAddress),
+                                settingsGroup -> settingsGroup.disableWhen(viewModel.jabRefOnlineEnabledProperty().not())))
                 .build());
     }
 }

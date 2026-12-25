@@ -113,6 +113,27 @@ public class SharedDatabaseUIManager {
 
     // [impl->req~shared-database.conflict-merge-dialog~1]
     private void handleUpdateRefused(UpdateRefusedEvent updateRefusedEvent) {
+        askToMerge(updateRefusedEvent, dialogService, preferences, stateManager, nativeDesktop).ifPresent(mergedBibEntry -> {
+            DatabaseSynchronizer synchronizer = updateRefusedEvent.bibDatabaseContext().getDBMSSynchronizer();
+            // The library may have closed while the event waited for the JavaFX thread.
+            if (synchronizer == null) {
+                return;
+            }
+            synchronizer.synchronizeSharedEntry(mergedBibEntry);
+            synchronizer.synchronizeLocalDatabase();
+        });
+    }
+
+    /// Tells the user that the entry was changed on both sides and offers to merge the two versions. The one
+    /// path for conflicts of every synchronization: the SQL database and JabDrive.
+    ///
+    /// @return the merged entry, based on the shared version - it still has to be sent to the shared side;
+    ///         empty if the user leaves the conflict unresolved
+    public static Optional<BibEntry> askToMerge(UpdateRefusedEvent updateRefusedEvent,
+                                                DialogService dialogService,
+                                                GuiPreferences preferences,
+                                                StateManager stateManager,
+                                                NativeDesktop nativeDesktop) {
         dialogService.notify(Localization.lang("Update refused."));
 
         BibEntry localBibEntry = updateRefusedEvent.localBibEntry();
@@ -128,25 +149,18 @@ public class SharedDatabaseUIManager {
         ButtonType merge = new ButtonType(Localization.lang("Merge entries"), ButtonBar.ButtonData.YES);
 
         Optional<ButtonType> response = dialogService.showCustomButtonDialogAndWait(AlertType.CONFIRMATION, Localization.lang("Update refused"), message, ButtonType.CANCEL, merge);
-
-        if (response.isPresent() && response.get().equals(merge)) {
-            MergeEntriesDialog dialog = new MergeEntriesDialog(localBibEntry, sharedBibEntry, preferences, stateManager, nativeDesktop);
-            dialog.setTitle(Localization.lang("Update refused"));
-            Optional<BibEntry> mergedEntry = dialogService.showCustomDialogAndWait(dialog).map(EntriesMergeResult::mergedEntry);
-
-            mergedEntry.ifPresent(mergedBibEntry -> {
-                mergedBibEntry.getSharedBibEntryData().setSharedId(sharedBibEntry.getSharedBibEntryData().getSharedIdAsString());
-                mergedBibEntry.getSharedBibEntryData().setVersion(sharedBibEntry.getSharedBibEntryData().getVersion());
-
-                DatabaseSynchronizer synchronizer = updateRefusedEvent.bibDatabaseContext().getDBMSSynchronizer();
-                // The library may have closed while the event waited for the JavaFX thread.
-                if (synchronizer == null) {
-                    return;
-                }
-                synchronizer.synchronizeSharedEntry(mergedBibEntry);
-                synchronizer.synchronizeLocalDatabase();
-            });
+        if (response.filter(merge::equals).isEmpty()) {
+            return Optional.empty();
         }
+
+        MergeEntriesDialog dialog = new MergeEntriesDialog(localBibEntry, sharedBibEntry, preferences, stateManager, nativeDesktop);
+        dialog.setTitle(Localization.lang("Update refused"));
+        Optional<BibEntry> mergedEntry = dialogService.showCustomDialogAndWait(dialog).map(EntriesMergeResult::mergedEntry);
+        mergedEntry.ifPresent(mergedBibEntry -> {
+            mergedBibEntry.getSharedBibEntryData().setSharedId(sharedBibEntry.getSharedBibEntryData().getSharedIdAsString());
+            mergedBibEntry.getSharedBibEntryData().setVersion(sharedBibEntry.getSharedBibEntryData().getVersion());
+        });
+        return mergedEntry;
     }
 
     @Subscribe

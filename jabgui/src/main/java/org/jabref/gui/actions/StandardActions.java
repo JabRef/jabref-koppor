@@ -243,7 +243,12 @@ public enum StandardActions implements Action {
     CITE_DRIVE(Localization.lang("CiteDrive")),
     CITE_DRIVE_IMPORT(Localization.lang("Import from CiteDrive")),
     CITE_DRIVE_LOGIN(Localization.lang("Login...")), // "Authorize" would be the more technical term here.
-    CITE_DRIVE_PUSH(Localization.lang("Push to CiteDrive"));
+    CITE_DRIVE_PUSH(Localization.lang("Push to CiteDrive")),
+
+    JABREF_ONLINE(Localization.lang("JabRef Online")),
+    JABREF_ONLINE_SYNC(Localization.lang("Synchronize library")),
+    JABREF_ONLINE_LOGIN(Localization.lang("Log in...")),
+    JABREF_ONLINE_LOGOUT(Localization.lang("Log out"));
 
     private final String text;
     private final String description;

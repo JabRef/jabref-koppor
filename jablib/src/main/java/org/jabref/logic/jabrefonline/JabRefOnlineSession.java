@@ -24,6 +24,9 @@ public class JabRefOnlineSession {
 
     /// @throws IOException if JabRef Online cannot be reached or does not accept the credentials
     public void login(String email, String password, boolean remember) throws IOException {
+        if (!JabRefOnlinePreferences.isAcceptableUrl(preferences.getApiUrl())) {
+            throw new IOException("The password is not sent to " + preferences.getApiUrl() + ": the connection is not encrypted");
+        }
         JabRefOnlineClient client = new JabRefOnlineClient(URLUtil.createUri(preferences.getApiUrl()));
         client.login(email, password);
         preferences.setEmail(email);
