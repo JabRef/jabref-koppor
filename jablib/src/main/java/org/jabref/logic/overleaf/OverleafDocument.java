@@ -9,7 +9,6 @@ import tools.jackson.databind.JsonNode;
 ///
 /// @param path the path within the project, for example `literature/references.bib`
 public record OverleafDocument(String id, String path) {
-
     /// @param project the project as described by the server when joining it
     /// @return the BibTeX files of the project. Files linked from elsewhere (a reference manager, another project) are not among them: Overleaf keeps them read-only
     static List<OverleafDocument> bibliographiesOf(JsonNode project) {

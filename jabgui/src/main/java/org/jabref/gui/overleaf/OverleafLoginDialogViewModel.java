@@ -1,5 +1,7 @@
 package org.jabref.gui.overleaf;
 
+import java.util.List;
+
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.SimpleBooleanProperty;
@@ -70,7 +72,7 @@ public class OverleafLoginDialogViewModel extends AbstractViewModel {
                       .executeWith(taskExecutor);
     }
 
-    private record LoggedIn(OverleafClient client, java.util.List<OverleafProject> projects) {
+    private record LoggedIn(OverleafClient client, List<OverleafProject> projects) {
     }
 
     public @Nullable Selection getSelection() {

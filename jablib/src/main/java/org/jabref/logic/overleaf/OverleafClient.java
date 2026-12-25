@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.concurrent.CompletionException;
 import java.util.function.BiConsumer;
 
+import org.jabref.logic.util.URLUtil;
 import org.jabref.logic.util.strings.StringUtil;
 
 import org.jsoup.Jsoup;
@@ -44,7 +45,7 @@ public class OverleafClient {
         if (!address.contains("://")) {
             address = "https://" + address;
         }
-        this.server = URI.create(StringUtil.removeStringAtTheEnd(address, "/") + "/");
+        this.server = URLUtil.createUri(StringUtil.removeStringAtTheEnd(address, "/") + "/");
     }
 
     /// Logs in with email and password. Works for servers that do not ask for a captcha, which overleaf.com does.
@@ -121,7 +122,7 @@ public class OverleafClient {
             throw new IOException("Overleaf refused the connection: " + handshake.body());
         }
         String sessionId = handshake.body().split(":", 2)[0];
-        URI address = URI.create(server.toString().replaceFirst("^http", "ws") + "socket.io/1/websocket/" + sessionId + query);
+        URI address = URLUtil.createUri(server.toString().replaceFirst("^http", "ws") + "socket.io/1/websocket/" + sessionId + query);
         OverleafSocket socket = new OverleafSocket(eventListener);
         try {
             http.newWebSocketBuilder()
@@ -130,7 +131,7 @@ public class OverleafClient {
                 .buildAsync(address, socket)
                 .join();
         } catch (CompletionException e) {
-            throw new IOException("Could not connect to Overleaf", e.getCause());
+            throw new IOException("Could not connect to Overleaf", e);
         }
         return socket;
     }

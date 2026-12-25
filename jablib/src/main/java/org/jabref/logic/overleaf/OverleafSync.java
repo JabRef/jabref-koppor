@@ -10,9 +10,9 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 
 import org.jabref.logic.exporter.AtomicFileOutputStream;
@@ -44,7 +44,10 @@ public class OverleafSync implements FileUpdateListener, AutoCloseable {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(OverleafSync.class);
     private static final int TIMEOUT_SECONDS = 30;
-    private static final int DEBOUNCE_MILLIS = 500;
+    private static final int FILE_QUIET_MILLIS = 500;
+    /// A collaborator in the middle of typing leaves entries half-written, which the library should not get to see.
+    /// ponytail: a pause of this length within an unfinished entry still lets it through.
+    private static final int COLLABORATOR_QUIET_MILLIS = 3000;
     private static final int MAX_ROUNDS = 5;
     private static final int MAX_RECONNECTS = 5;
     private static final int RECONNECT_DELAY_SECONDS = 10;
@@ -58,7 +61,6 @@ public class OverleafSync implements FileUpdateListener, AutoCloseable {
     private final Charset charset;
     private final FileUpdateMonitor fileMonitor;
     private final Consumer<String> onStopped;
-    private final AtomicBoolean roundScheduled = new AtomicBoolean();
     private final ScheduledExecutorService executor = Executors.newSingleThreadScheduledExecutor(runnable -> {
         Thread thread = new Thread(runnable, "JabRef Overleaf synchronization");
         thread.setDaemon(true);
@@ -68,8 +70,12 @@ public class OverleafSync implements FileUpdateListener, AutoCloseable {
     private volatile @Nullable OverleafSocket socket;
     private volatile @Nullable OverleafDocument document;
     private volatile @Nullable CompletableFuture<Void> ownUpdateApplied;
+    private @Nullable ScheduledFuture<?> scheduledRound;
     private volatile boolean remoteChanged;
     private volatile boolean stopped;
+    /// Before [#start], nothing may be merged: which side to take is still open
+    private volatile boolean started;
+    private volatile boolean reconnecting;
 
     /// The text file and document both held after the last round. Only used on the executor's thread once started.
     private String synced = "";
@@ -106,28 +112,40 @@ public class OverleafSync implements FileUpdateListener, AutoCloseable {
             writeFile(synced, null);
         }
         // With USE_LIBRARY, the document is the ancestor, which makes the whole difference a change of the file
+        started = true;
         fileMonitor.addListenerForFile(file, this);
-        scheduleRound();
+        scheduleRound(FILE_QUIET_MILLIS);
     }
 
     @Override
     public void fileUpdated() {
-        scheduleRound();
+        scheduleRound(FILE_QUIET_MILLIS);
     }
 
-    /// Several events in a row (a save writes more than once, a collaborator types) are handled by a single round.
-    private void scheduleRound() {
-        if (!stopped && roundScheduled.compareAndSet(false, true)) {
-            executor.schedule(() -> {
-                roundScheduled.set(false);
-                try {
-                    synchronize();
-                } catch (IOException | RuntimeException e) {
-                    LOGGER.warn("Synchronization with Overleaf failed", e);
-                    stop(e.getMessage());
-                }
-            }, DEBOUNCE_MILLIS, TimeUnit.MILLISECONDS);
+    /// Several events in a row (a save writes more than once, a collaborator types) are handled by a single round,
+    /// which starts once no further event has arrived for the given time.
+    private synchronized void scheduleRound(int quietMillis) {
+        if (stopped || !started) {
+            return;
         }
+        ScheduledFuture<?> pending = scheduledRound;
+        if (pending != null) {
+            pending.cancel(false);
+        }
+        scheduledRound = executor.schedule(() -> {
+            try {
+                synchronize();
+            } catch (IOException | RuntimeException e) {
+                OverleafSocket current = socket;
+                if (current != null && current.isClosed() && !stopped) {
+                    // The connection was lost in the middle of the round; reconnecting leads to another one
+                    LOGGER.debug("Synchronization with Overleaf interrupted", e);
+                    return;
+                }
+                LOGGER.warn("Synchronization with Overleaf failed", e);
+                stop(e.getMessage());
+            }
+        }, quietMillis, TimeUnit.MILLISECONDS);
     }
 
     private void synchronize() throws IOException {
@@ -178,7 +196,7 @@ public class OverleafSync implements FileUpdateListener, AutoCloseable {
             Thread.currentThread().interrupt();
             throw new IOException("Interrupted while sending to Overleaf", e);
         } catch (ExecutionException e) {
-            throw new IOException(e.getCause().getMessage(), e.getCause());
+            throw new IOException(String.valueOf(e.getCause() == null ? e.getMessage() : e.getCause().getMessage()), e);
         } catch (TimeoutException e) {
             throw new IOException("Overleaf did not confirm the change in time", e);
         } finally {
@@ -197,7 +215,7 @@ public class OverleafSync implements FileUpdateListener, AutoCloseable {
                 if (update.has("op")) {
                     // A collaborator's change. Its content is not used: the next round fetches the document.
                     remoteChanged = true;
-                    scheduleRound();
+                    scheduleRound(COLLABORATOR_QUIET_MILLIS);
                 } else {
                     // The confirmation of an own change carries only the version
                     CompletableFuture<Void> applied = ownUpdateApplied;
@@ -215,8 +233,16 @@ public class OverleafSync implements FileUpdateListener, AutoCloseable {
                     stop(message);
                 }
             }
-            case OverleafSocket.CLOSED, "forceDisconnect", "reconnectGracefully" ->
+            case OverleafSocket.CLOSED,
+                 "forceDisconnect",
+                 "reconnectGracefully" -> {
+                // Before the start, the caller learns about the lost connection from its next call.
+                // While reconnecting, the event stems from a failed attempt.
+                if (started && !stopped && !reconnecting) {
+                    reconnecting = true;
                     executor.execute(() -> reconnect(arguments.path(0).asString("Connection to Overleaf lost")));
+                }
+            }
             default ->
                     LOGGER.trace("Ignoring event {} of Overleaf", name);
         }
@@ -229,10 +255,19 @@ public class OverleafSync implements FileUpdateListener, AutoCloseable {
             closeSocket();
             try {
                 OverleafSocket opened = client.open(project, this::onEvent);
-                opened.awaitProject();
+                try {
+                    opened.awaitProject();
+                } catch (IOException e) {
+                    opened.close();
+                    throw e;
+                }
                 socket = opened;
+                if (stopped) {
+                    opened.close();
+                }
+                reconnecting = false;
                 remoteChanged = true;
-                scheduleRound();
+                scheduleRound(FILE_QUIET_MILLIS);
                 return;
             } catch (IOException e) {
                 LOGGER.debug("Could not reconnect to Overleaf", e);

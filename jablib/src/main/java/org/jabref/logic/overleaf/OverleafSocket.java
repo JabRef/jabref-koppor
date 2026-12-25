@@ -89,7 +89,7 @@ public class OverleafSocket implements WebSocket.Listener, AutoCloseable {
             Thread.currentThread().interrupt();
             throw new IOException("Interrupted while waiting for Overleaf", e);
         } catch (ExecutionException e) {
-            throw new IOException(e.getCause().getMessage(), e.getCause());
+            throw new IOException(String.valueOf(e.getCause() == null ? e.getMessage() : e.getCause().getMessage()), e);
         } catch (TimeoutException e) {
             throw new IOException("Overleaf did not answer in time", e);
         }
@@ -208,6 +208,10 @@ public class OverleafSocket implements WebSocket.Listener, AutoCloseable {
         if (report) {
             eventListener.accept(CLOSED, MAPPER.createArrayNode().add(message));
         }
+    }
+
+    boolean isClosed() {
+        return closed;
     }
 
     /// Closes the connection without reporting [#CLOSED].
