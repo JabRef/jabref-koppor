@@ -248,6 +248,7 @@ Needs: impl, utest
 While external changes are offered for review, saving the library to the same file must first ask whether to review the changes, overwrite them, or cancel saving.
 This also applies to saving when closing a library and before a Git commit, and does not depend on whether external changes are merged automatically.
 Autosave must wait until the review is completed or dismissed.
+A library file that cannot be parsed after an external change, for example because it contains merge conflict markers, must be reported and treated like a pending review.
 
 Needs: impl, utest
 
@@ -402,6 +403,8 @@ Needs: impl
 
 ## JabRef selects the last selected entries of the libraries on startup
 `req~ux.startup.last-selected-entries~1`
+
+When JabRef reopens the libraries of the last session, it selects in each library the entry that was selected when JabRef was closed. The entry is found by its citation key; an entry without a citation key, or with a citation key shared by several entries, is not restored.
 
 Needs: impl
 
