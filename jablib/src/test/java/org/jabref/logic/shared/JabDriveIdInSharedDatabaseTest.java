@@ -38,6 +38,7 @@ class JabDriveIdInSharedDatabaseTest {
         connectorTest.close();
     }
 
+    // [utest->req~jabdrive.sql-compatibility~1]
     @Test
     void entriesWithCuid2AreInsertedAsNewRows() throws Exception {
         BibEntry first = new BibEntry(StandardEntryType.Article).withField(StandardField.TITLE, "first");

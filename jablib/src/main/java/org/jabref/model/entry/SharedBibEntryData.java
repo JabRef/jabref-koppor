@@ -49,6 +49,7 @@ public class SharedBibEntryData implements Comparable<SharedBibEntryData> {
         } catch (NumberFormatException _) {
             // An id that is no number (a CUID2 of the JabDrive synchronization) is no id of an SQL row: for the SQL
             // synchronization, the entry is not shared yet. A hash of the string would be taken for a row's id.
+            // [impl->req~jabdrive.sql-compatibility~1]
             this.sharedIdAsInt = -1;
         }
     }

@@ -204,6 +204,7 @@ public class JabDriveSynchronizer {
             }
             return;
         }
+        // [impl->req~jabdrive.concurrent-edit-detection~1]
         if (dirty && !localHash.equals(update.hash())) {
             parse(update).ifPresent(sharedEntry -> {
                 sharedEntry.getSharedBibEntryData().setSharedId(id);
@@ -213,15 +214,15 @@ public class JabDriveSynchronizer {
             });
             return;
         }
-        if (!dirty) {
-            Optional<BibEntry> remoteEntry = parse(update);
-            if (remoteEntry.isEmpty()) {
-                return;
-            }
-            overwrite(local, remoteEntry.get());
+        if (dirty) {
+            // Dirty with the server's checksum: the same change was made on both sides
+            setRevision(local, id, update.version(), update.hash());
+        } else {
+            parse(update).ifPresent(remoteEntry -> {
+                overwrite(local, remoteEntry);
+                setRevision(local, id, update.version(), update.hash());
+            });
         }
-        // Dirty with the server's checksum: the same change was made on both sides
-        setRevision(local, id, update.version(), update.hash());
     }
 
     /// @return whether the server rejected a change
@@ -256,6 +257,7 @@ public class JabDriveSynchronizer {
                 // New for this server - an id assigned by another synchronization (SQL, another server) does not
                 // count. The id is generated here, so that pushing again after a lost answer does not duplicate the entry.
                 // [impl->adr~use-cuid2-for-entry-ids~1]
+                // [impl->req~jabdrive.sql-compatibility~1]
                 id = CUID.randomCUID2().toString();
                 shared.setSharedId(id);
                 mintedIds.add(id);

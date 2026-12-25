@@ -92,11 +92,13 @@ public class SyncState implements JabDrive {
                     accepted.add(store(update.id(), 1, hash, update.bibtex()));
                 }
             } else if (current.hash().equals(hash)) {
+                // [impl->req~jabdrive.idempotent-push~1]
                 // The same content again: the answer to an earlier push got lost, or two clients made the same change
                 accepted.add(new HashInfo(update.id(), current.version(), hash));
             } else if (current.version() == update.version()) {
                 accepted.add(store(update.id(), current.version() + 1, hash, update.bibtex()));
             } else {
+                // [impl->req~jabdrive.concurrent-edit-detection~1]
                 rejected.add(toUpdate(update.id(), current));
             }
         }

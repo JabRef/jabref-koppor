@@ -1,7 +1,7 @@
 package org.jabref.logic.shared.jabdrive;
 
 import java.io.IOException;
-import java.io.StringReader;
+import java.io.Reader;
 import java.io.StringWriter;
 import java.util.List;
 import java.util.Optional;
@@ -26,6 +26,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.Answers;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -142,6 +143,7 @@ class JabDriveSynchronizerTest {
         assertEquals(Optional.of("2001"), entries[0].getField(StandardField.YEAR));
     }
 
+    // [utest->req~jabdrive.concurrent-edit-detection~1]
     @Test
     void conflictIsKeptUntilMerged() throws Exception {
         BibEntry[] entries = shareExampleEntry();
@@ -208,7 +210,7 @@ class JabDriveSynchronizerTest {
         assertEquals(List.of(entries[1]), clientContextB.getDatabase().getEntries());
         assertEquals(clientContextB.getDatabase().getEntries(), clientContextA.getDatabase().getEntries());
         assertEquals(1, entries[1].getSharedBibEntryData().getVersion());
-        assertEquals(false, id.equals(entries[1].getSharedBibEntryData().getSharedIdAsString()));
+        assertNotEquals(id, entries[1].getSharedBibEntryData().getSharedIdAsString());
     }
 
     @Test
@@ -248,6 +250,7 @@ class JabDriveSynchronizerTest {
         assertThrows(IOException.class, synchronizerToOtherServer::synchronize);
     }
 
+    // [utest->req~jabdrive.idempotent-push~1]
     @Test
     void lostAnswerOfPushDoesNotDuplicateEntry() throws Exception {
         JabDrive lossyConnection = new JabDrive() {
@@ -282,6 +285,7 @@ class JabDriveSynchronizerTest {
 
     /// A library synchronized through PostgreSQL before: the ids of the SQL rows are not taken for ids of this server
     // [utest->adr~use-cuid2-for-entry-ids~1]
+    // [utest->req~jabdrive.sql-compatibility~1]
     @Test
     void idOfSqlSynchronizationIsReplaced() throws Exception {
         BibEntry bibEntryOfClientA = getBibEntryExample(1);
@@ -310,7 +314,7 @@ class JabDriveSynchronizerTest {
                 .writeDatabase(context);
         ImportFormatPreferences importFormatPreferences = mock(ImportFormatPreferences.class, Answers.RETURNS_DEEP_STUBS);
         when(importFormatPreferences.bibEntryPreferences().getKeywordSeparator()).thenReturn(',');
-        return new BibtexParser(importFormatPreferences).parse(new StringReader(bib.toString())).getDatabaseContext();
+        return new BibtexParser(importFormatPreferences).parse(Reader.of(bib.toString())).getDatabaseContext();
     }
 
     @Test

@@ -27,11 +27,13 @@ import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
+import org.jspecify.annotations.NullMarked;
 
 /// The JabDrive synchronization of a library, see `docs/code-howtos/remote-storage-jabdrive.md`.
 ///
 /// The synchronized state starts with the entries of the served library and is kept apart from it afterwards:
 /// neither do pushed changes reach the served library, nor do later changes of the served library reach the clients.
+@NullMarked
 @Path("libraries/{id}/updates")
 public class UpdatesResource {
 

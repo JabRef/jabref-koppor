@@ -74,3 +74,5 @@ Example: `V1StGXR8_Z5jdHi6B-myT`.
 * Good, because short
 * Bad, because it contains `_` and `-`, and is case-sensitive
 * Bad, because it needs another dependency
+
+<!-- markdownlint-disable-file MD022 -->
