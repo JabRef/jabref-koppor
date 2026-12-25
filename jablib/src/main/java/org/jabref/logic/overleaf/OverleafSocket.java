@@ -32,7 +32,7 @@ import tools.jackson.databind.node.ObjectNode;
 ///
 /// The server joins the project named in the handshake by itself and answers with a `joinProjectResponse` event.
 @NullMarked
-public class OverleafSocket implements WebSocket.Listener, AutoCloseable {
+class OverleafSocket implements WebSocket.Listener, AutoCloseable {
 
     /// Name of the pseudo event reported to the listener when the connection is gone
     public static final String CLOSED = "closed";

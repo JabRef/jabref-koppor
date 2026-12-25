@@ -144,7 +144,7 @@ public class OverleafClient {
     /// Opens the real-time connection to a project.
     ///
     /// @param eventListener see [OverleafSocket]
-    public OverleafSocket open(OverleafProject project, BiConsumer<String, JsonNode> eventListener) throws IOException {
+    OverleafSocket open(OverleafProject project, BiConsumer<String, JsonNode> eventListener) throws IOException {
         String query = "?projectId=" + project.id();
         // Answer: `<session id>:<heartbeat timeout>:<close timeout>:<transports>`
         HttpResponse<String> handshake = get("socket.io/1/" + query + "&t=" + System.currentTimeMillis());
