@@ -25,7 +25,7 @@ public class JabRefOnlineLogoutAction extends SimpleCommand {
         this.dialogService = dialogService;
         this.preferences = preferences;
         this.taskExecutor = taskExecutor;
-        this.executable.bind(preferences.sessionCookieProperty().isNotEmpty());
+        this.executable.bind(preferences.sessionProperty().isNotEmpty());
     }
 
     @Override

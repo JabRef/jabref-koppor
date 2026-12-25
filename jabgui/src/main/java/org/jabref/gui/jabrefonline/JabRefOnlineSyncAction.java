@@ -1,9 +1,11 @@
 package org.jabref.gui.jabrefonline;
 
 import java.io.IOException;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ExecutionException;
@@ -21,6 +23,7 @@ import org.jabref.logic.jabrefonline.JabRefOnlinePreferences;
 import org.jabref.logic.jabrefonline.JabRefOnlineSession;
 import org.jabref.logic.jabrefonline.NotLoggedInException;
 import org.jabref.logic.l10n.Localization;
+import org.jabref.logic.shared.DatabaseLocation;
 import org.jabref.logic.shared.event.SharedEntriesNotPresentEvent;
 import org.jabref.logic.shared.event.UpdateRefusedEvent;
 import org.jabref.logic.shared.jabdrive.EntryCodec;
@@ -53,7 +56,7 @@ public class JabRefOnlineSyncAction extends SimpleCommand {
     private final NativeDesktop nativeDesktop;
     private final JabRefOnlineLoginAction loginAction;
     /// Two synchronizations of one library at the same time would both add its new entries.
-    /// By [BibDatabaseContext#getUid()]: the hash code of a library changes with its content.
+    /// By [#getKey(BibDatabaseContext)]: the hash code of a library changes with its content.
     private final Set<String> running = new HashSet<>();
 
     public JabRefOnlineSyncAction(DialogService dialogService,
@@ -85,7 +88,13 @@ public class JabRefOnlineSyncAction extends SimpleCommand {
             loginAction.login(() -> synchronize(library));
             return;
         }
-        if (running.contains(library.getUid())) {
+        // The synchronizer replaces the ids the entries have in the SQL database, which then adds all of them again
+        // [impl->req~jabref-online.synchronize~1]
+        if (library.getLocation() == DatabaseLocation.SHARED) {
+            dialogService.notify(Localization.lang("A library in a shared SQL database cannot be synchronized with JabRef Online."));
+            return;
+        }
+        if (running.contains(getKey(library))) {
             dialogService.notify(Localization.lang("The library is already being synchronized with JabRef Online."));
             return;
         }
@@ -104,8 +113,14 @@ public class JabRefOnlineSyncAction extends SimpleCommand {
         Conflicts conflicts = new Conflicts();
         synchronizer.registerListener(conflicts);
 
-        running.add(library.getUid());
+        running.add(getKey(library));
         run(library, synchronizer, conflicts, session, synchronizer::synchronize);
+    }
+
+    /// The file, so that closing and opening the library again while it is synchronized does not start a second
+    /// synchronization of it
+    private static String getKey(BibDatabaseContext library) {
+        return library.getDatabasePath().map(Path::toString).orElseGet(library::getUid);
     }
 
     /// The requests to JabRef Online run in the background, the changes to the library in the JavaFX thread.
@@ -116,7 +131,7 @@ public class JabRefOnlineSyncAction extends SimpleCommand {
                           return null;
                       })
                       .onFinished(() -> {
-                          if (!library.getMetaData().getUnknownMetaData().getOrDefault(JabDriveSynchronizer.META_DATA_KEY, List.of()).equals(stateBefore)) {
+                          if (!Objects.equals(library.getMetaData().getUnknownMetaData().get(JabDriveSynchronizer.META_DATA_KEY), stateBefore)) {
                               // The state of the synchronization is part of the library: without it being saved, the next
                               // synchronization takes the entries for new ones
                               stateManager.getUndoManager(library).markChanged();
@@ -125,7 +140,7 @@ public class JabRefOnlineSyncAction extends SimpleCommand {
                       .onSuccess(_ -> {
                           List<BibEntry> merged = conflicts.resolve();
                           if (merged.isEmpty()) {
-                              running.remove(library.getUid());
+                              running.remove(getKey(library));
                               // One notification: a second one would cover the first
                               String message = conflicts.unresolved
                                                ? Localization.lang("Synchronized with JabRef Online. Conflicting changes are left unsynchronized.")
@@ -144,7 +159,7 @@ public class JabRefOnlineSyncAction extends SimpleCommand {
                           });
                       })
                       .onFailure(exception -> {
-                          running.remove(library.getUid());
+                          running.remove(getKey(library));
                           if (exception instanceof NotLoggedInException) {
                               session.forget();
                               dialogService.notify(Localization.lang("The login to JabRef Online has expired."));
@@ -152,8 +167,11 @@ public class JabRefOnlineSyncAction extends SimpleCommand {
                               return;
                           }
                           LOGGER.warn("Synchronization with JabRef Online failed", exception);
-                          dialogService.showErrorDialogAndWait(Localization.lang("Synchronization with JabRef Online failed"), exception.getLocalizedMessage());
+                          dialogService.showErrorDialogAndWait(Localization.lang("Synchronization with JabRef Online failed"), Objects.requireNonNullElse(exception.getLocalizedMessage(), exception.toString()));
                       })
+                      // A first synchronization pushes entry by entry
+                      .showToUser(true)
+                      .setTitle(Localization.lang("Synchronize with JabRef Online"))
                       .executeWith(taskExecutor);
     }
 

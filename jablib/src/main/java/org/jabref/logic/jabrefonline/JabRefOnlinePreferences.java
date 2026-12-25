@@ -22,24 +22,25 @@ public class JabRefOnlinePreferences {
     /// The address of the GraphQL interface
     private final StringProperty apiUrl;
     private final StringProperty email;
-    /// Stands for the login (see [JabRefOnlineClient#getSessionCookie()]); empty if nobody is logged in
-    private final StringProperty sessionCookie;
+    /// Stands for the login: the address it belongs to and, after a space, what [JabRefOnlineClient#getSessionCookie()]
+    /// returned. Empty if nobody is logged in. [JabRefOnlineSession] reads and writes it.
+    private final StringProperty session;
     /// Whether the session is kept in the keyring, so that it outlives JabRef
     private final BooleanProperty rememberLogin;
 
     public JabRefOnlinePreferences(boolean enabled,
                                    String apiUrl,
                                    String email,
-                                   String sessionCookie,
+                                   String session,
                                    boolean rememberLogin) {
         this.enabled = new SimpleBooleanProperty(enabled);
         this.apiUrl = new SimpleStringProperty(apiUrl);
         this.email = new SimpleStringProperty(email);
-        this.sessionCookie = new SimpleStringProperty(sessionCookie);
+        this.session = new SimpleStringProperty(session);
         this.rememberLogin = new SimpleBooleanProperty(rememberLogin);
         // The session is the login at the old server and must not be sent to another one
         // [impl->req~jabref-online.session-bound-to-server~1]
-        this.apiUrl.addListener((_, _, _) -> this.sessionCookie.set(""));
+        this.apiUrl.addListener((_, _, _) -> this.session.set(""));
     }
 
     // Creates object with default preference values
@@ -48,7 +49,7 @@ public class JabRefOnlinePreferences {
                 false,                        // opt-in
                 "https://www.jabref.org/api", // apiUrl
                 "",                           // email: nobody logged in yet
-                "",                           // sessionCookie: nobody logged in
+                "",                           // session: nobody logged in
                 true                          // rememberLogin: in the keyring
         );
     }
@@ -109,16 +110,16 @@ public class JabRefOnlinePreferences {
         return email;
     }
 
-    public String getSessionCookie() {
-        return sessionCookie.get();
+    public String getSession() {
+        return session.get();
     }
 
-    public void setSessionCookie(String sessionCookie) {
-        this.sessionCookie.set(sessionCookie);
+    public void setSession(String session) {
+        this.session.set(session);
     }
 
-    public StringProperty sessionCookieProperty() {
-        return sessionCookie;
+    public StringProperty sessionProperty() {
+        return session;
     }
 
     public boolean shouldRememberLogin() {

@@ -110,7 +110,11 @@ public class JabDriveSynchronizer {
             boolean rejected;
             try {
                 libraryExecutor.execute(() -> merge(changes.updates()));
-                checkpoint = changes.checkpoint();
+                if (idsInConflict.isEmpty()) {
+                    checkpoint = changes.checkpoint();
+                }
+                // Otherwise, the changes are pulled again: a conflict is kept in memory only, and the entry needs
+                // the revision of the server also if the user takes the local change back instead of merging.
                 rejected = push();
             } finally {
                 // Also if the push failed: the library has to be saved with the state of what was merged into it
@@ -247,7 +251,15 @@ public class JabDriveSynchronizer {
             return false;
         }
 
-        PushResult result = remote.push(updates);
+        PushResult answer;
+        IOException failure = null;
+        try {
+            answer = remote.push(updates);
+        } catch (PartialPushException e) {
+            answer = e.getResult();
+            failure = e.getFailure();
+        }
+        PushResult result = answer;
         libraryExecutor.execute(() -> {
             for (HashInfo accepted : result.accepted()) {
                 BibEntry entry = pushedEntries.get(accepted.id());
@@ -260,6 +272,9 @@ public class JabDriveSynchronizer {
             }
             merge(result.rejected());
         });
+        if (failure != null) {
+            throw failure;
+        }
         return !result.rejected().isEmpty();
     }
 

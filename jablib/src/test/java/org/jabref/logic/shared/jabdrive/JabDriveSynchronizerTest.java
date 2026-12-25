@@ -117,6 +117,47 @@ class JabDriveSynchronizerTest {
     }
 
     @Test
+    void changeOfOtherClientArrivesAfterTheConflictingLocalChangeWasTakenBack() throws Exception {
+        BibEntry[] entries = shareExampleEntry();
+        entries[0].setField(StandardField.YEAR, "2026");
+        entries[1].setField(StandardField.YEAR, "2027");
+        synchronizerA.synchronize();
+        // The conflict is left unresolved
+        synchronizerB.synchronize();
+        entries[1].setField(StandardField.YEAR, "1991");
+
+        // The library of client B is loaded again: all that is left is the state in its metadata
+        new JabDriveSynchronizer(clientContextB, server, codec).synchronize();
+
+        assertEquals("2026", entries[1].getField(StandardField.YEAR).orElseThrow());
+    }
+
+    @Test
+    void entryTheServerTookBeforeThePushFailedIsKnownAsSynchronized() {
+        BibEntry taken = getBibEntryExample(1);
+        clientContextA.getDatabase().insertEntry(taken);
+        clientContextA.getDatabase().insertEntry(getBibEntryExample(2));
+        JabDrive failingAfterTheFirstEntry = new JabDrive() {
+            @Override
+            public Changes pull(long since) {
+                return server.pull(since);
+            }
+
+            @Override
+            public PushResult push(List<EntryUpdate> updates) throws IOException {
+                throw new PartialPushException(server.push(updates.subList(0, 1)), new IOException("Connection lost"));
+            }
+        };
+
+        assertThrows(IOException.class, new JabDriveSynchronizer(clientContextA, failingAfterTheFirstEntry, codec)::synchronize);
+
+        List<String> state = clientContextA.getMetaData().getUnknownMetaData().get(JabDriveSynchronizer.META_DATA_KEY);
+        assertEquals(1, taken.getSharedBibEntryData().getVersion());
+        assertEquals(List.of(taken.getSharedBibEntryData().getSharedIdAsString()),
+                state.stream().skip(2).map(entry -> entry.split(":")[0]).toList());
+    }
+
+    @Test
     void changeReachesOtherClient() throws Exception {
         BibEntry[] entries = shareExampleEntry();
 

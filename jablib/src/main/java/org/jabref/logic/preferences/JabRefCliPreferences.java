@@ -3092,14 +3092,14 @@ public class JabRefCliPreferences implements CliPreferences {
                 getBoolean(JABREF_ONLINE_ENABLED, defaultValues.isEnabled()),
                 get(JABREF_ONLINE_API_URL, defaultValues.getApiUrl()),
                 get(JABREF_ONLINE_EMAIL, defaultValues.getEmail()),
-                rememberLogin ? readKeyring(KeyringSlot.JABREF_ONLINE_SESSION).orElse(defaultValues.getSessionCookie())
-                              : defaultValues.getSessionCookie(),
+                rememberLogin ? readKeyring(KeyringSlot.JABREF_ONLINE_SESSION).orElse(defaultValues.getSession())
+                              : defaultValues.getSession(),
                 rememberLogin);
 
         bindBoolean(jabRefOnlinePreferences.enabledProperty(), JABREF_ONLINE_ENABLED, defaultValues.isEnabled());
         bindString(jabRefOnlinePreferences.apiUrlProperty(), JABREF_ONLINE_API_URL, defaultValues.getApiUrl());
         bindString(jabRefOnlinePreferences.emailProperty(), JABREF_ONLINE_EMAIL, defaultValues.getEmail());
-        bindToKeyring(jabRefOnlinePreferences.sessionCookieProperty(), KeyringSlot.JABREF_ONLINE_SESSION, jabRefOnlinePreferences::shouldRememberLogin);
+        bindToKeyring(jabRefOnlinePreferences.sessionProperty(), KeyringSlot.JABREF_ONLINE_SESSION, jabRefOnlinePreferences::shouldRememberLogin);
         bindCustom(jabRefOnlinePreferences.rememberLoginProperty(), JABREF_ONLINE_REMEMBER_LOGIN, defaultValues.shouldRememberLogin(),
                 (_, _, newValue) -> {
                     putBoolean(JABREF_ONLINE_REMEMBER_LOGIN, newValue);
@@ -3111,13 +3111,13 @@ public class JabRefCliPreferences implements CliPreferences {
                     boolean shouldRemember = getBoolean(JABREF_ONLINE_REMEMBER_LOGIN, defaultValues.shouldRememberLogin());
                     jabRefOnlinePreferences.rememberLoginProperty().set(shouldRemember);
                     // After the address, which ends the session of the address before
-                    jabRefOnlinePreferences.sessionCookieProperty().set(
-                            shouldRemember ? readKeyring(KeyringSlot.JABREF_ONLINE_SESSION).orElse(defaultValues.getSessionCookie())
-                                           : defaultValues.getSessionCookie());
+                    jabRefOnlinePreferences.sessionProperty().set(
+                            shouldRemember ? readKeyring(KeyringSlot.JABREF_ONLINE_SESSION).orElse(defaultValues.getSession())
+                                           : defaultValues.getSession());
                 },
                 () -> {
                     jabRefOnlinePreferences.rememberLoginProperty().set(defaultValues.shouldRememberLogin());
-                    jabRefOnlinePreferences.sessionCookieProperty().set(defaultValues.getSessionCookie());
+                    jabRefOnlinePreferences.sessionProperty().set(defaultValues.getSession());
                 });
 
         return jabRefOnlinePreferences;

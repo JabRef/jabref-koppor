@@ -1,5 +1,6 @@
 package org.jabref.gui.jabrefonline;
 
+import java.util.Objects;
 import java.util.Optional;
 
 import javafx.application.Platform;
@@ -47,7 +48,11 @@ public class JabRefOnlineLoginAction extends SimpleCommand {
 
     /// @param onLoggedIn what to do once the login succeeded; not called if the user gives up
     public void login(Runnable onLoggedIn) {
-        TextField email = new TextField(preferences.getEmail());
+        login(preferences.getEmail(), onLoggedIn);
+    }
+
+    private void login(String suggestedEmail, Runnable onLoggedIn) {
+        TextField email = new TextField(suggestedEmail);
         PasswordField password = new PasswordField();
         CheckBox remember = new CheckBox(Localization.lang("Remember the login between sessions"));
         remember.setSelected(preferences.shouldRememberLogin());
@@ -72,8 +77,6 @@ public class JabRefOnlineLoginAction extends SimpleCommand {
         String givenEmail = email.getText().trim();
         String givenPassword = password.getText();
         boolean shouldRemember = remember.isSelected();
-        // Kept also for a failed login: the dialog comes back with it
-        preferences.setEmail(givenEmail);
         JabRefOnlineSession session = new JabRefOnlineSession(preferences);
         BackgroundTask.wrap(() -> session.authenticate(givenEmail, givenPassword))
                       .onSuccess(sessionCookie -> {
@@ -84,8 +87,9 @@ public class JabRefOnlineLoginAction extends SimpleCommand {
                       })
                       .onFailure(exception -> {
                           LOGGER.warn("Login to JabRef Online failed", exception);
-                          dialogService.showErrorDialogAndWait(Localization.lang("Login to JabRef Online failed"), exception.getLocalizedMessage());
-                          login(onLoggedIn);
+                          dialogService.showErrorDialogAndWait(Localization.lang("Login to JabRef Online failed"), Objects.requireNonNullElse(exception.getLocalizedMessage(), exception.toString()));
+                          // Not through the preferences: they name the account that is logged in
+                          login(givenEmail, onLoggedIn);
                       })
                       .executeWith(taskExecutor);
     }

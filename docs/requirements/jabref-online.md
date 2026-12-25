@@ -35,6 +35,7 @@ Needs: impl, utest
 Without a login - or with one JabRef Online does not know any more - JabRef asks for it first.
 An entry changed on both sides is offered in the merge dialog of the shared SQL database; entries deleted in the account are removed and can be brought back with "Undo".
 The library is marked as changed afterwards, because the state of the synchronization is stored in it.
+A library in a shared SQL database is not synchronized: the two synchronizations cannot run on the same library at the same time.
 
 Needs: impl
 
@@ -44,3 +45,5 @@ Needs: impl
 Before a library is synchronized for the first time, JabRef says that its entries and those of the account are brought together, and asks.
 
 Needs: impl
+
+<!-- markdownlint-disable-file MD022 -->

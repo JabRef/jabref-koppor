@@ -47,26 +47,38 @@ public class JabRefOnlineDrive implements JabDrive {
         return changes;
     }
 
+    /// @return the new revision; empty if JabRef Online refused the change
+    private Optional<OnlineDocument> push(EntryUpdate update) throws IOException {
+        String bibtex = update.bibtex();
+        if (bibtex == null) {
+            return client.delete(update.id(), update.version());
+        }
+        BibEntry entry;
+        try {
+            entry = codec.fromBibtex(bibtex);
+        } catch (ParseException e) {
+            throw new IOException(e);
+        }
+        return (update.version() == 0)
+               ? client.add(update.id(), entry)
+               : client.update(update.id(), update.version(), entry);
+    }
+
     @Override
     public PushResult push(List<EntryUpdate> updates) throws IOException {
         List<HashInfo> accepted = new ArrayList<>();
         Set<String> refused = new HashSet<>();
         // ponytail: one request per entry - one request with all mutations, once synchronizing a big library takes too long
         for (EntryUpdate update : updates) {
-            String bibtex = update.bibtex();
             Optional<OnlineDocument> revision;
-            if (bibtex == null) {
-                revision = client.delete(update.id(), update.version());
-            } else {
-                BibEntry entry;
-                try {
-                    entry = codec.fromBibtex(bibtex);
-                } catch (ParseException e) {
-                    throw new IOException(e);
+            try {
+                revision = push(update);
+            } catch (IOException e) {
+                if (accepted.isEmpty()) {
+                    throw e;
                 }
-                revision = (update.version() == 0)
-                           ? client.add(update.id(), entry)
-                           : client.update(update.id(), update.version(), entry);
+                // What JabRef Online took over so far must not be pushed again
+                throw new PartialPushException(new PushResult(accepted, List.of()), e);
             }
             revision.ifPresentOrElse(
                     document -> accepted.add(new HashInfo(document.id(), document.generation(), (document.entry() == null) ? "" : EntryCodec.hash(document.entry()))),

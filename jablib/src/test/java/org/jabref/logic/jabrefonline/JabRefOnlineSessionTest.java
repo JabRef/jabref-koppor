@@ -80,6 +80,17 @@ class JabRefOnlineSessionTest {
         assertFalse(session.isLoggedIn());
     }
 
+    /// [utest->req~jabref-online.session-bound-to-server~1]
+    @Test
+    void sessionIsNotSentToAnotherAddress() throws IOException {
+        session.login(FakeJabRefOnline.EMAIL, FakeJabRefOnline.PASSWORD, true);
+
+        // As imported preferences: the address changes without the session being cleared
+        JabRefOnlinePreferences imported = new JabRefOnlinePreferences(true, "https://jabref.example.org/api", FakeJabRefOnline.EMAIL, preferences.getSession(), true);
+
+        assertEquals(Optional.empty(), new JabRefOnlineSession(imported).getClient());
+    }
+
     /// [utest->req~jabref-online.encrypted-connection~1]
     @Test
     void passwordIsNotSentUnencrypted() {
