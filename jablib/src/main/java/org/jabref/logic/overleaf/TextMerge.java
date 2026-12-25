@@ -3,6 +3,7 @@ package org.jabref.logic.overleaf;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 import org.eclipse.jgit.diff.Edit;
 import org.eclipse.jgit.diff.HistogramDiff;
@@ -10,16 +11,20 @@ import org.eclipse.jgit.diff.Sequence;
 import org.eclipse.jgit.diff.SequenceComparator;
 import org.eclipse.jgit.merge.MergeAlgorithm;
 import org.eclipse.jgit.merge.MergeChunk;
+import org.jspecify.annotations.NullMarked;
 
 /// Line-based merging and diffing of texts, with the algorithms Git uses.
+@NullMarked
 final class TextMerge {
+
+    private static final Pattern AFTER_LINE_BREAK = Pattern.compile("(?<=\n)");
 
     /// A text as lines including their terminators, so that a missing final line break is a difference like any other
     private static final class Lines extends Sequence {
         private final String[] lines;
 
         Lines(String text) {
-            this.lines = text.isEmpty() ? new String[0] : text.split("(?<=\n)");
+            this.lines = text.isEmpty() ? new String[0] : AFTER_LINE_BREAK.split(text);
         }
 
         @Override

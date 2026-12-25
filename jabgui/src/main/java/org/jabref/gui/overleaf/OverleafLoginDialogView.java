@@ -16,7 +16,9 @@ import org.jabref.logic.util.TaskExecutor;
 
 import com.airhacks.afterburner.views.ViewLoader;
 import jakarta.inject.Inject;
+import org.jspecify.annotations.NullMarked;
 
+@NullMarked
 public class OverleafLoginDialogView extends BaseDialog<OverleafLoginDialogViewModel.Selection> {
 
     @FXML private TextField server;

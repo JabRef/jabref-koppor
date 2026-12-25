@@ -3,11 +3,13 @@ package org.jabref.logic.overleaf;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.jspecify.annotations.NullMarked;
 import tools.jackson.databind.JsonNode;
 
 /// An editable text file of an Overleaf project.
 ///
 /// @param path the path within the project, for example `literature/references.bib`
+@NullMarked
 public record OverleafDocument(String id, String path) {
     /// @param project the project as described by the server when joining it
     /// @return the BibTeX files of the project. Files linked from elsewhere (a reference manager, another project) are not among them: Overleaf keeps them read-only

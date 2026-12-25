@@ -50,13 +50,13 @@ class TextMergeTest {
     void operationsTurnOneTextIntoTheOther(String from, String to) {
         StringBuilder text = new StringBuilder(from);
         for (Map<String, Object> operation : TextMerge.operations(from, to)) {
-            int position = (int) operation.get("p");
+            int position = (int) operation.getOrDefault("p", -1);
             if (operation.containsKey("d")) {
-                String deleted = (String) operation.get("d");
+                String deleted = (String) operation.getOrDefault("d", "");
                 assertEquals(deleted, text.substring(position, position + deleted.length()));
                 text.delete(position, position + deleted.length());
             } else {
-                text.insert(position, (String) operation.get("i"));
+                text.insert(position, (String) operation.getOrDefault("i", ""));
             }
         }
         assertEquals(to, text.toString());

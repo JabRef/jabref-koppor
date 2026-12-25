@@ -13,10 +13,12 @@ import java.util.List;
 import java.util.concurrent.CompletionException;
 import java.util.function.BiConsumer;
 
+import org.jabref.logic.l10n.Localization;
 import org.jabref.logic.util.URLUtil;
 import org.jabref.logic.util.strings.StringUtil;
 
 import org.jsoup.Jsoup;
+import org.jspecify.annotations.NullMarked;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 
@@ -24,6 +26,7 @@ import tools.jackson.databind.JsonNode;
 ///
 /// Overleaf has no public API for editing. This client uses the endpoints of Overleaf's own web editor, as found in
 /// <https://github.com/overleaf/overleaf> (`services/web` and `services/real-time`).
+@NullMarked
 public class OverleafClient {
 
     /// Name of the session cookie of overleaf.com; self-hosted instances call it `overleaf.sid` by default
@@ -73,6 +76,7 @@ public class OverleafClient {
     /// Takes over the session of a browser, for servers whose login needs a captcha or single sign-on.
     ///
     /// @param sessionCookie the session cookie as shown by the browser: `name=value`, or the value alone for overleaf.com
+    // [impl->req~overleaf.login~1]
     public static OverleafClient withSessionCookie(String server, String sessionCookie) {
         OverleafClient client = new OverleafClient(server);
         String[] nameAndValue = sessionCookie.strip().split("=", 2);
@@ -102,7 +106,7 @@ public class OverleafClient {
     public List<OverleafProject> getProjects() throws IOException {
         HttpResponse<String> response = get("user/projects");
         if (response.statusCode() != 200) {
-            throw new IOException("Not logged in at " + server);
+            throw new IOException(Localization.lang("Not logged in at %0", server.toString()));
         }
         List<OverleafProject> projects = new ArrayList<>();
         OverleafSocket.MAPPER.readTree(response.body())
@@ -119,10 +123,11 @@ public class OverleafClient {
         // Answer: `<session id>:<heartbeat timeout>:<close timeout>:<transports>`
         HttpResponse<String> handshake = get("socket.io/1/" + query + "&t=" + System.currentTimeMillis());
         if (handshake.statusCode() != 200) {
-            throw new IOException("Overleaf refused the connection: " + handshake.body());
+            throw new IOException(Localization.lang("Overleaf refused the connection: %0", handshake.body()));
         }
         String sessionId = handshake.body().split(":", 2)[0];
-        URI address = URLUtil.createUri(server.toString().replaceFirst("^http", "ws") + "socket.io/1/websocket/" + sessionId + query);
+        // http becomes ws, https becomes wss
+        URI address = URLUtil.createUri("ws" + server.toString().substring("http".length()) + "socket.io/1/websocket/" + sessionId + query);
         OverleafSocket socket = new OverleafSocket(eventListener);
         try {
             http.newWebSocketBuilder()
@@ -131,7 +136,7 @@ public class OverleafClient {
                 .buildAsync(address, socket)
                 .join();
         } catch (CompletionException e) {
-            throw new IOException("Could not connect to Overleaf", e);
+            throw new IOException(Localization.lang("Could not connect to Overleaf"), e);
         }
         return socket;
     }
@@ -145,7 +150,7 @@ public class OverleafClient {
             return http.send(request.timeout(TIMEOUT).build(), HttpResponse.BodyHandlers.ofString());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new IOException("Interrupted while talking to Overleaf", e);
+            throw new IOException(Localization.lang("Interrupted while waiting for Overleaf"), e);
         }
     }
 }

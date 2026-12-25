@@ -12,6 +12,9 @@ import org.jabref.gui.actions.SimpleCommand;
 import org.jabref.logic.l10n.Localization;
 import org.jabref.logic.overleaf.OverleafSync;
 
+import org.jspecify.annotations.NullMarked;
+
+@NullMarked
 public class OverleafDisconnectAction extends SimpleCommand {
 
     private final Supplier<LibraryTab> tabSupplier;

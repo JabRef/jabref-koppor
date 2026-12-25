@@ -15,6 +15,9 @@ import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BiConsumer;
 
+import org.jabref.logic.l10n.Localization;
+
+import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -28,6 +31,7 @@ import tools.jackson.databind.node.ObjectNode;
 /// (<https://github.com/socketio/socket.io-spec/tree/0.9.x>): text frames of the form `type:id:endpoint:data`.
 ///
 /// The server joins the project named in the handshake by itself and answers with a `joinProjectResponse` event.
+@NullMarked
 public class OverleafSocket implements WebSocket.Listener, AutoCloseable {
 
     /// Name of the pseudo event reported to the listener when the connection is gone
@@ -87,11 +91,11 @@ public class OverleafSocket implements WebSocket.Listener, AutoCloseable {
             return future.get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new IOException("Interrupted while waiting for Overleaf", e);
+            throw new IOException(Localization.lang("Interrupted while waiting for Overleaf"), e);
         } catch (ExecutionException e) {
             throw new IOException(String.valueOf(e.getCause() == null ? e.getMessage() : e.getCause().getMessage()), e);
         } catch (TimeoutException e) {
-            throw new IOException("Overleaf did not answer in time", e);
+            throw new IOException(Localization.lang("Overleaf did not answer in time"), e);
         }
     }
 
@@ -99,16 +103,16 @@ public class OverleafSocket implements WebSocket.Listener, AutoCloseable {
     private synchronized void send(String frame) throws IOException {
         WebSocket socket = webSocket;
         if (socket == null || closed) {
-            throw new IOException("Not connected to Overleaf");
+            throw new IOException(Localization.lang("Not connected to Overleaf"));
         }
         LOGGER.trace("Sending {}", frame);
         try {
             socket.sendText(frame, true).get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new IOException("Interrupted while sending to Overleaf", e);
+            throw new IOException(Localization.lang("Interrupted while waiting for Overleaf"), e);
         } catch (ExecutionException | TimeoutException e) {
-            throw new IOException("Could not send to Overleaf", e);
+            throw new IOException(Localization.lang("Connection to Overleaf lost"), e);
         }
     }
 
@@ -138,7 +142,7 @@ public class OverleafSocket implements WebSocket.Listener, AutoCloseable {
         LOGGER.trace("Received {}", frame);
         switch (frame.type()) {
             case '0' ->
-                    connectionLost("Overleaf closed the connection");
+                    connectionLost(Localization.lang("Connection to Overleaf lost"));
             case '2' ->
                     send("2::");
             case '5' -> {
@@ -149,7 +153,7 @@ public class OverleafSocket implements WebSocket.Listener, AutoCloseable {
                     case "joinProjectResponse" ->
                             project.complete(arguments.path(0).path("project"));
                     case "connectionRejected" ->
-                            connectionLost("Overleaf rejected the connection: " + arguments.path(0).path("message").asString(""));
+                            connectionLost(Localization.lang("Overleaf refused the connection: %0", arguments.path(0).path("message").asString("")));
                     default ->
                             eventListener.accept(name, arguments);
                 }
@@ -173,7 +177,7 @@ public class OverleafSocket implements WebSocket.Listener, AutoCloseable {
                 }
             }
             case '7' ->
-                    connectionLost("Overleaf reported an error: " + frame.data());
+                    connectionLost(Localization.lang("Overleaf refused the connection: %0", frame.data()));
             default -> {
                 // 1 (connected), 8 (no operation)
             }
@@ -182,14 +186,14 @@ public class OverleafSocket implements WebSocket.Listener, AutoCloseable {
 
     @Override
     public @Nullable CompletionStage<?> onClose(WebSocket webSocket, int statusCode, String reason) {
-        connectionLost("Connection to Overleaf closed");
+        connectionLost(Localization.lang("Connection to Overleaf lost"));
         return null;
     }
 
     @Override
     public void onError(WebSocket webSocket, Throwable error) {
         LOGGER.debug("Connection to Overleaf failed", error);
-        connectionLost("Connection to Overleaf failed: " + error.getMessage());
+        connectionLost(Localization.lang("Connection to Overleaf lost"));
     }
 
     private void connectionLost(String message) {

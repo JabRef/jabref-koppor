@@ -17,10 +17,12 @@ import java.util.function.Consumer;
 
 import org.jabref.logic.exporter.AtomicFileOutputStream;
 import org.jabref.logic.exporter.FileChangedException;
+import org.jabref.logic.l10n.Localization;
 import org.jabref.logic.util.io.FileSnapshot;
 import org.jabref.model.util.FileUpdateListener;
 import org.jabref.model.util.FileUpdateMonitor;
 
+import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -34,6 +36,7 @@ import tools.jackson.databind.node.ObjectNode;
 /// operational-transformation update, what it adds to the file is written to the file.
 ///
 /// Usage: [#connect], [#join], [#start], and finally [#close].
+@NullMarked
 public class OverleafSync implements FileUpdateListener, AutoCloseable {
 
     /// Which side to take when file and document differ at the start, where there is no common ancestor yet
@@ -61,11 +64,9 @@ public class OverleafSync implements FileUpdateListener, AutoCloseable {
     private final Charset charset;
     private final FileUpdateMonitor fileMonitor;
     private final Consumer<String> onStopped;
-    private final ScheduledExecutorService executor = Executors.newSingleThreadScheduledExecutor(runnable -> {
-        Thread thread = new Thread(runnable, "JabRef Overleaf synchronization");
-        thread.setDaemon(true);
-        return thread;
-    });
+    /// One thread for everything that changes file or document, so that rounds and reconnects never overlap
+    private final ScheduledExecutorService executor = Executors.newSingleThreadScheduledExecutor(
+            Thread.ofPlatform().daemon().name("JabRef Overleaf synchronization").factory());
 
     private volatile @Nullable OverleafSocket socket;
     private volatile @Nullable OverleafDocument document;
@@ -148,6 +149,7 @@ public class OverleafSync implements FileUpdateListener, AutoCloseable {
         }, quietMillis, TimeUnit.MILLISECONDS);
     }
 
+    // [impl->req~overleaf.synchronize~1]
     private void synchronize() throws IOException {
         for (int round = 0; round < MAX_ROUNDS && !stopped; round++) {
             FileSnapshot snapshot = FileSnapshot.read(file);
@@ -194,11 +196,11 @@ public class OverleafSync implements FileUpdateListener, AutoCloseable {
             applied.get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new IOException("Interrupted while sending to Overleaf", e);
+            throw new IOException(Localization.lang("Interrupted while waiting for Overleaf"), e);
         } catch (ExecutionException e) {
             throw new IOException(String.valueOf(e.getCause() == null ? e.getMessage() : e.getCause().getMessage()), e);
         } catch (TimeoutException e) {
-            throw new IOException("Overleaf did not confirm the change in time", e);
+            throw new IOException(Localization.lang("Overleaf did not answer in time"), e);
         } finally {
             ownUpdateApplied = null;
         }
@@ -225,7 +227,7 @@ public class OverleafSync implements FileUpdateListener, AutoCloseable {
                 }
             }
             case "otUpdateError" -> {
-                String message = "Overleaf refused the change: " + arguments.path(0).asString(arguments.path(0).toString());
+                String message = Localization.lang("Overleaf refused the change: %0", arguments.path(0).asString(arguments.path(0).toString()));
                 CompletableFuture<Void> applied = ownUpdateApplied;
                 if (applied != null) {
                     applied.completeExceptionally(new IOException(message));
@@ -240,7 +242,7 @@ public class OverleafSync implements FileUpdateListener, AutoCloseable {
                 // While reconnecting, the event stems from a failed attempt.
                 if (started && !stopped && !reconnecting) {
                     reconnecting = true;
-                    executor.execute(() -> reconnect(arguments.path(0).asString("Connection to Overleaf lost")));
+                    executor.execute(() -> reconnect(arguments.path(0).asString(Localization.lang("Connection to Overleaf lost"))));
                 }
             }
             default ->
@@ -250,6 +252,7 @@ public class OverleafSync implements FileUpdateListener, AutoCloseable {
 
     /// Server restarts and network hiccups are common. The ancestor is kept, so what changed on either side while
     /// offline is merged by the round following the reconnect.
+    // [impl->req~overleaf.reconnect~1]
     private void reconnect(String reason) {
         for (int attempt = 0; attempt < MAX_RECONNECTS && !stopped; attempt++) {
             closeSocket();
@@ -308,7 +311,7 @@ public class OverleafSync implements FileUpdateListener, AutoCloseable {
     private OverleafSocket currentSocket() throws IOException {
         OverleafSocket current = socket;
         if (current == null) {
-            throw new IOException("Not connected to Overleaf");
+            throw new IOException(Localization.lang("Not connected to Overleaf"));
         }
         return current;
     }
@@ -316,7 +319,7 @@ public class OverleafSync implements FileUpdateListener, AutoCloseable {
     private OverleafDocument currentDocument() throws IOException {
         OverleafDocument current = document;
         if (current == null) {
-            throw new IOException("No Overleaf document chosen");
+            throw new IOException(Localization.lang("Not connected to Overleaf"));
         }
         return current;
     }

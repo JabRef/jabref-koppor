@@ -25,12 +25,14 @@ import org.jabref.model.database.BibDatabaseContext;
 import org.jabref.model.metadata.MetaData;
 import org.jabref.model.util.FileUpdateMonitor;
 
+import org.jspecify.annotations.NullMarked;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /// Asks for an Overleaf project and keeps one of its BibTeX files and the file of the current library the same from
 /// then on. The open library follows its file through "Automatically merge external changes", which is switched on
 /// for the library.
+@NullMarked
 public class OverleafConnectAction extends SimpleCommand {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(OverleafConnectAction.class);
@@ -55,6 +57,7 @@ public class OverleafConnectAction extends SimpleCommand {
         this.executable.bind(ActionHelper.needsSavedLocalDatabase(stateManager));
     }
 
+    // [impl->req~overleaf.connect~1]
     @Override
     public void execute() {
         LibraryTab tab = tabSupplier.get();
@@ -83,25 +86,30 @@ public class OverleafConnectAction extends SimpleCommand {
     }
 
     private void chooseDocument(LibraryTab tab, OverleafSync sync, List<OverleafDocument> documents) {
-        Optional<OverleafDocument> document = documents.size() <= 1
-                                              ? documents.stream().findFirst()
-                                              : dialogService.showChoiceDialogAndWait(
-                                                                     Localization.lang("Synchronize with Overleaf project"),
-                                                                     Localization.lang("BibTeX file of the project"),
-                                                                     Localization.lang("Synchronize"),
-                                                                     documents.stream().map(OverleafDocument::path).toList())
-                                                             .flatMap(path -> documents.stream().filter(candidate -> candidate.path().equals(path)).findFirst());
         if (documents.isEmpty()) {
-            dialogService.showErrorDialogAndWait(Localization.lang("Synchronize with Overleaf project"), Localization.lang("The project contains no BibTeX file."));
-        }
-        if (document.isEmpty()) {
             sync.close();
+            dialogService.showErrorDialogAndWait(Localization.lang("Synchronize with Overleaf project"), Localization.lang("The project contains no BibTeX file."));
             return;
         }
-        BackgroundTask.wrap(() -> sync.join(document.get()))
-                      .onSuccess(differs -> chooseStart(tab, sync, document.get(), differs))
-                      .onFailure(exception -> failed(sync, exception))
-                      .executeWith(taskExecutor);
+        selectDocument(documents).ifPresentOrElse(
+                document -> BackgroundTask.wrap(() -> sync.join(document))
+                                          .onSuccess(differs -> chooseStart(tab, sync, document, differs))
+                                          .onFailure(exception -> failed(sync, exception))
+                                          .executeWith(taskExecutor),
+                sync::close);
+    }
+
+    /// @return the only BibTeX file of the project, or the one the user picked; empty if the user cancelled
+    private Optional<OverleafDocument> selectDocument(List<OverleafDocument> documents) {
+        if (documents.size() == 1) {
+            return Optional.of(documents.getFirst());
+        }
+        return dialogService.showChoiceDialogAndWait(
+                                    Localization.lang("Synchronize with Overleaf project"),
+                                    Localization.lang("BibTeX file of the project"),
+                                    Localization.lang("Synchronize"),
+                                    documents.stream().map(OverleafDocument::path).toList())
+                            .flatMap(path -> documents.stream().filter(candidate -> candidate.path().equals(path)).findFirst());
     }
 
     private void chooseStart(LibraryTab tab, OverleafSync sync, OverleafDocument document, boolean differs) {
@@ -109,20 +117,22 @@ public class OverleafConnectAction extends SimpleCommand {
         if (differs) {
             ButtonType useOverleaf = new ButtonType(Localization.lang("Use Overleaf version"), ButtonBar.ButtonData.YES);
             ButtonType useLibrary = new ButtonType(Localization.lang("Upload library"), ButtonBar.ButtonData.NO);
-            Optional<ButtonType> choice = dialogService.showCustomButtonDialogAndWait(
-                    Alert.AlertType.CONFIRMATION,
-                    Localization.lang("Synchronize with Overleaf project"),
-                    Localization.lang("The library differs from %0 on Overleaf. Which version should both sides start with?", document.path()),
-                    useOverleaf, useLibrary, ButtonType.CANCEL);
-            if (choice.isEmpty() || choice.get() == ButtonType.CANCEL) {
+            ButtonType choice = dialogService.showCustomButtonDialogAndWait(
+                                                     Alert.AlertType.CONFIRMATION,
+                                                     Localization.lang("Synchronize with Overleaf project"),
+                                                     Localization.lang("The library differs from %0 on Overleaf. Which version should both sides start with?", document.path()),
+                                                     useOverleaf, useLibrary, ButtonType.CANCEL)
+                                             .orElse(ButtonType.CANCEL);
+            if (choice == ButtonType.CANCEL) {
                 sync.close();
                 return;
             }
-            if (choice.get() == useLibrary) {
+            if (choice == useLibrary) {
                 start = OverleafSync.Start.USE_LIBRARY;
             }
         }
         // Before the file is written for the first time: what comes from Overleaf is to be merged without a review
+        // [impl->req~overleaf.no-review~1]
         MetaData metaData = tab.getBibDatabaseContext().getMetaData();
         if (!metaData.getSynchronizeWithFile().orElseGet(() -> preferences.getLibraryPreferences().shouldSynchronizeWithFile())) {
             metaData.setSynchronizeWithFile(true);

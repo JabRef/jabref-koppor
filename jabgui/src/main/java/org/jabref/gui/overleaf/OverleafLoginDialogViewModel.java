@@ -19,8 +19,10 @@ import org.jabref.logic.overleaf.OverleafProject;
 import org.jabref.logic.util.BackgroundTask;
 import org.jabref.logic.util.TaskExecutor;
 
+import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
+@NullMarked
 public class OverleafLoginDialogViewModel extends AbstractViewModel {
 
     /// The project to synchronize with, and the session to reach it
