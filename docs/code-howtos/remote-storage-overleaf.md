@@ -43,7 +43,7 @@ For servers with single sign-on, the session cookie of a browser is used instead
 
 The feature is meant for self-hosted servers (Community Edition, Server Pro).
 The [Acceptable Use Policy](https://www.overleaf.com/legal) of overleaf.com forbids access "by any means other than our publicly supported interfaces" and use that is not "consistent with normal, manual human interaction".
-JabRef therefore offers no default server.
+JabRef therefore offers no default server and refuses to connect to overleaf.com, unless the hidden preference `enableOverleafCom` is set to `true` (not available in the GUI; for users who have Overleaf's permission).
 
 Known limitations:
 

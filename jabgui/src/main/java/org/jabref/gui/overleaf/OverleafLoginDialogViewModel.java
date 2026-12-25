@@ -16,6 +16,7 @@ import org.jabref.gui.DialogService;
 import org.jabref.logic.l10n.Localization;
 import org.jabref.logic.overleaf.OverleafClient;
 import org.jabref.logic.overleaf.OverleafProject;
+import org.jabref.logic.preferences.CliPreferences;
 import org.jabref.logic.util.BackgroundTask;
 import org.jabref.logic.util.TaskExecutor;
 
@@ -44,9 +45,11 @@ public class OverleafLoginDialogViewModel extends AbstractViewModel {
 
     private final DialogService dialogService;
     private final TaskExecutor taskExecutor;
+    private final CliPreferences preferences;
     private @Nullable OverleafClient client;
 
-    public OverleafLoginDialogViewModel(DialogService dialogService, TaskExecutor taskExecutor) {
+    public OverleafLoginDialogViewModel(DialogService dialogService, TaskExecutor taskExecutor, CliPreferences preferences) {
+        this.preferences = preferences;
         this.dialogService = dialogService;
         this.taskExecutor = taskExecutor;
     }
@@ -57,6 +60,12 @@ public class OverleafLoginDialogViewModel extends AbstractViewModel {
         String emailAddress = email.get();
         String passwordText = password.get();
         String cookie = sessionCookie.get();
+        if (OverleafClient.isHostedByOverleaf(serverAddress) && !preferences.isOverleafComEnabled()) {
+            dialogService.showInformationDialogAndWait(
+                    Localization.lang("Synchronize with Overleaf project"),
+                    Localization.lang("Synchronizing with overleaf.com is not offered, because its Acceptable Use Policy only permits access through its publicly supported interfaces. Use a self-hosted Overleaf server instead."));
+            return;
+        }
         BackgroundTask.wrap(() -> {
                           OverleafClient loggedIn = cookie.isBlank()
                                                     ? OverleafClient.login(serverAddress, emailAddress, passwordText)

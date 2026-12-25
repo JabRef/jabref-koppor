@@ -8,10 +8,18 @@ parent: Requirements
 
 JabRef logs in to a self-hosted Overleaf server with email and password.
 For servers whose login needs single sign-on, JabRef accepts the session cookie of a browser instead.
-No server is preset: the terms of overleaf.com do not permit this kind of access.
+No server is preset.
 Neither password nor session cookie is stored.
 
 Needs: impl
+
+## No synchronization with overleaf.com
+`req~overleaf.overleaf-com~1`
+
+JabRef refuses to connect to overleaf.com and sharelatex.com (including subdomains) with an information message, because their Acceptable Use Policy only permits access through the publicly supported interfaces.
+The hidden preference `enableOverleafCom`, which is not offered in the GUI and off by default, lifts the refusal for users who have Overleaf's permission.
+
+Needs: impl, utest
 
 ## Connect a library to an Overleaf project
 `req~overleaf.connect~1`

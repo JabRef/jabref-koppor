@@ -100,6 +100,11 @@ public interface CliPreferences {
 
     CiteDrivePreferences getCiteDrivePreferences();
 
+    /// Hidden setting `enableOverleafCom`, off by default and not offered in the GUI: whether synchronizing with
+    /// overleaf.com is allowed, whose Acceptable Use Policy forbids access by other means than its publicly
+    /// supported interfaces. For users who have Overleaf's permission.
+    boolean isOverleafComEnabled();
+
     SSLPreferences getSSLPreferences();
 
     CitationKeyPatternPreferences getCitationKeyPatternPreferences();

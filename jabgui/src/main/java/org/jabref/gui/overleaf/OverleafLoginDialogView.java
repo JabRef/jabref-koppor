@@ -8,6 +8,7 @@ import javafx.scene.control.PasswordField;
 import javafx.scene.control.TextField;
 
 import org.jabref.gui.DialogService;
+import org.jabref.gui.preferences.GuiPreferences;
 import org.jabref.gui.util.BaseDialog;
 import org.jabref.gui.util.ViewModelListCellFactory;
 import org.jabref.logic.l10n.Localization;
@@ -31,6 +32,7 @@ public class OverleafLoginDialogView extends BaseDialog<OverleafLoginDialogViewM
 
     @Inject private DialogService dialogService;
     @Inject private TaskExecutor taskExecutor;
+    @Inject private GuiPreferences preferences;
 
     private OverleafLoginDialogViewModel viewModel;
 
@@ -47,7 +49,7 @@ public class OverleafLoginDialogView extends BaseDialog<OverleafLoginDialogViewM
 
     @FXML
     private void initialize() {
-        viewModel = new OverleafLoginDialogViewModel(dialogService, taskExecutor);
+        viewModel = new OverleafLoginDialogViewModel(dialogService, taskExecutor, preferences);
 
         server.textProperty().bindBidirectional(viewModel.serverProperty());
         email.textProperty().bindBidirectional(viewModel.emailProperty());

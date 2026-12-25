@@ -10,8 +10,10 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.CompletionException;
 import java.util.function.BiConsumer;
+import java.util.stream.Stream;
 
 import org.jabref.logic.l10n.Localization;
 import org.jabref.logic.util.URLUtil;
@@ -47,11 +49,32 @@ public class OverleafClient {
                                               .build();
 
     private OverleafClient(String server) {
+        this.server = toUri(server);
+    }
+
+    private static URI toUri(String server) {
         String address = server.strip();
         if (!address.contains("://")) {
             address = "https://" + address;
         }
-        this.server = URLUtil.createUri(StringUtil.removeStringAtTheEnd(address, "/") + "/");
+        return URLUtil.createUri(StringUtil.removeStringAtTheEnd(address, "/") + "/");
+    }
+
+    /// @return whether the server is the hosted service of Overleaf, to which the terms at <https://www.overleaf.com/legal> apply (they name overleaf.com and sharelatex.com)
+    // [impl->req~overleaf.overleaf-com~1]
+    public static boolean isHostedByOverleaf(String server) {
+        String host;
+        try {
+            host = toUri(server).getHost();
+        } catch (IllegalArgumentException _) {
+            return false;
+        }
+        if (host == null) {
+            return false;
+        }
+        String lowerCaseHost = host.toLowerCase(Locale.ROOT);
+        return Stream.of("overleaf.com", "sharelatex.com")
+                     .anyMatch(domain -> lowerCaseHost.equals(domain) || lowerCaseHost.endsWith("." + domain));
     }
 
     /// Logs in with email and password. Works for servers that do not ask for a captcha.
