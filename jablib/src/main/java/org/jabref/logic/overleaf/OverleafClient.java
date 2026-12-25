@@ -96,7 +96,7 @@ public class OverleafClient {
             if (!text.isEmpty()) {
                 return text;
             }
-        } catch (JacksonException e) {
+        } catch (JacksonException _) {
             // Not JSON: the status has to do
         }
         return "HTTP " + response.statusCode();

@@ -62,9 +62,13 @@ final class TextMerge {
         if (theirs.equals(base)) {
             return ours;
         }
-        List<Lines> sequences = List.of(new Lines(base), new Lines(ours), new Lines(theirs));
+        Lines baseLines = new Lines(base);
+        Lines ourLines = new Lines(ours);
+        Lines theirLines = new Lines(theirs);
+        // In the order of the sequence indexes of the chunks
+        List<Lines> sequences = List.of(baseLines, ourLines, theirLines);
         StringBuilder merged = new StringBuilder();
-        for (MergeChunk chunk : new MergeAlgorithm().merge(COMPARATOR, sequences.get(0), sequences.get(1), sequences.get(2))) {
+        for (MergeChunk chunk : new MergeAlgorithm().merge(COMPARATOR, baseLines, ourLines, theirLines)) {
             // ponytail: conflicting lines are taken from Overleaf, where the collaborators see them; the local version
             // stays reachable by undo in JabRef. Merge entry-wise (org.jabref.logic.git.merge) if that loses too much.
             if (chunk.getConflictState() == MergeChunk.ConflictState.NO_CONFLICT || chunk.getSequenceIndex() == THEIRS) {

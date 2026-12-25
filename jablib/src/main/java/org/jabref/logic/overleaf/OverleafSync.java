@@ -277,7 +277,7 @@ public class OverleafSync implements FileUpdateListener, AutoCloseable {
             }
             try {
                 TimeUnit.SECONDS.sleep(RECONNECT_DELAY_SECONDS);
-            } catch (InterruptedException e) {
+            } catch (InterruptedException _) {
                 Thread.currentThread().interrupt();
                 return;
             }
