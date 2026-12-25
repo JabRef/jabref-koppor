@@ -7,6 +7,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.jabref.logic.FilePreferences;
 import org.jabref.logic.cleanup.RenamePdfCleanup;
 import org.jabref.logic.externalfiles.LinkedFileHandler;
+import org.jabref.logic.shared.DatabaseLocation;
+import org.jabref.logic.util.strings.StringUtil;
 import org.jabref.model.database.BibDatabaseContext;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.LinkedFile;
@@ -23,12 +25,21 @@ public class AutoRenameFileOnEntryChange {
     // Import/transfer processing and entry-change events may access this shared state from different threads.
     private static final Map<String, @Nullable Boolean> PENDING_TRANSFER_EDITS = new ConcurrentHashMap<>();
 
+    private final BibDatabaseContext bibDatabaseContext;
     private final FilePreferences filePreferences;
     private final RenamePdfCleanup renamePdfCleanup;
 
     public AutoRenameFileOnEntryChange(BibDatabaseContext bibDatabaseContext, FilePreferences filePreferences) {
+        this.bibDatabaseContext = bibDatabaseContext;
         this.filePreferences = filePreferences;
         renamePdfCleanup = new RenamePdfCleanup(false, () -> bibDatabaseContext, filePreferences);
+    }
+
+    /// The library properties override the global preference when set (`MetaData#getAutoRenameFilesOnChange`);
+    /// without a filename pattern there is nothing to rename to.
+    public static boolean isEnabled(BibDatabaseContext bibDatabaseContext, FilePreferences filePreferences) {
+        return !StringUtil.isBlank(filePreferences.getFileNamePattern())
+                && bibDatabaseContext.getMetaData().getAutoRenameFilesOnChange().orElseGet(filePreferences::shouldAutoRenameFilesOnChange);
     }
 
     static void suspendForPendingTransfer(String entryId) {
@@ -44,7 +55,8 @@ public class AutoRenameFileOnEntryChange {
     }
 
     static boolean reconcileTransferredFile(BibEntry entry, LinkedFile file, BibDatabaseContext context, FilePreferences preferences) {
-        if (!Boolean.TRUE.equals(PENDING_TRANSFER_EDITS.get(entry.getId())) || !isAutoRenameEnabled(preferences)) {
+        // Never true for a directory library: only listen() sets the flag, and it returns earlier for those (SidecarWriteBack renames the pair)
+        if (!Boolean.TRUE.equals(PENDING_TRANSFER_EDITS.get(entry.getId())) || !isEnabled(context, preferences)) {
             return false;
         }
 
@@ -56,17 +68,10 @@ public class AutoRenameFileOnEntryChange {
         }
     }
 
-    private static boolean isAutoRenameEnabled(FilePreferences preferences) {
-        if (!preferences.shouldAutoRenameFilesOnChange()) {
-            return false;
-        }
-        String pattern = preferences.getFileNamePattern();
-        return !pattern.isEmpty();
-    }
-
     @Subscribe
     public void listen(FieldChangedEvent event) {
-        if (!isAutoRenameEnabled(filePreferences)) {
+        // A directory library renames its sidecar/PDF pairs in the write-back (see SidecarWriteBack)
+        if (bibDatabaseContext.getLocation() == DatabaseLocation.DIRECTORY || !isEnabled(bibDatabaseContext, filePreferences)) {
             return;
         }
 

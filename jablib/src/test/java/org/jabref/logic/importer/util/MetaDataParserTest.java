@@ -109,6 +109,24 @@ public class MetaDataParserTest {
     }
 
     @Test
+    void parsesAutoRenameFilesOnChangeOverride() throws ParseException {
+        MetaDataParser parser = new MetaDataParser(new DummyFileUpdateMonitor());
+        MetaData parsed = parser.parse(Map.of(MetaData.AUTO_RENAME_FILES_ON_CHANGE, "false;"), ',', "userAndHost");
+
+        assertEquals(Optional.of(false), parsed.getAutoRenameFilesOnChange());
+    }
+
+    @Test
+    void malformedAutoRenameFilesOnChangeOverrideClearsThePreviousOne() throws ParseException {
+        MetaData existing = new MetaData();
+        existing.setAutoRenameFilesOnChange(true);
+        MetaDataParser parser = new MetaDataParser(new DummyFileUpdateMonitor());
+        MetaData parsed = parser.parse(existing, Map.of(MetaData.AUTO_RENAME_FILES_ON_CHANGE, "yes;"), ',', "userAndHost");
+
+        assertEquals(Optional.empty(), parsed.getAutoRenameFilesOnChange());
+    }
+
+    @Test
     void groupsUnderLegacyKeyAreFlagged() throws ParseException {
         MetaDataParser parser = new MetaDataParser(new DummyFileUpdateMonitor());
         MetaData parsed = parser.parse(Map.of(MetaData.GROUPSTREE_LEGACY, "0 AllEntriesGroup:;"), ',', "userAndHost");
