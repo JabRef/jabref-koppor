@@ -353,6 +353,7 @@ public class JabRefCliPreferences implements CliPreferences {
     // CiteDrive
     // RefreshToken
     private static final String CITE_DRIVE_ENABLED = "citeDriveEnabled";
+    private static final String ENABLE_OVERLEAF_COM = "enableOverleafCom";
     private static final String CITE_DRIVE_PERSIST_TOKEN = "citeDrivePersistToken";
     private static final String CITE_DRIVE_API_BASE_URL = "citeDriveApiBaseUrl";
     private static final String CITE_DRIVE_APP_BASE_URL = "citeDriveAppBaseUrl";
@@ -1749,6 +1750,11 @@ public class JabRefCliPreferences implements CliPreferences {
     }
 
     // region: CiteDrive Preferences
+    @Override
+    public boolean isOverleafComEnabled() {
+        return getBoolean(ENABLE_OVERLEAF_COM, false);
+    }
+
     @Override
     public CiteDrivePreferences getCiteDrivePreferences() {
         if (citeDrivePreferences != null) {

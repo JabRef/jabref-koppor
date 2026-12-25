@@ -44,6 +44,7 @@ import org.jabref.logic.git.util.GitHandlerRegistry;
 import org.jabref.logic.journals.JournalAbbreviationRepository;
 import org.jabref.logic.l10n.Localization;
 import org.jabref.logic.os.OS;
+import org.jabref.logic.overleaf.OverleafSync;
 import org.jabref.logic.shared.DatabaseLocation;
 import org.jabref.logic.util.StandardFileType;
 import org.jabref.logic.util.TaskExecutor;
@@ -226,6 +227,14 @@ public class SaveDatabaseAction {
             libraryTab.resetChangeMonitor();
             libraryTab.installAutosaveManagerAndBackupManager();
             libraryTab.createSearchContext();
+
+            // It synchronizes the file the library had before
+            OverleafSync overleafSync = libraryTab.overleafSyncProperty().get();
+            if (overleafSync != null) {
+                overleafSync.close();
+                libraryTab.overleafSyncProperty().set(null);
+                dialogService.notify(Localization.lang("Stopped synchronizing with Overleaf."));
+            }
 
             preferences.getLastFilesOpenedPreferences().getFileHistory().newFile(file);
         } else if (managersShutDown) {
