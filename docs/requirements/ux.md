@@ -266,7 +266,8 @@ Needs: impl, utest
 When a file synchronization client (Dropbox, Nextcloud, ownCloud, OneDrive, Syncthing) leaves a conflicted copy next to a library that is set to automatically merge external changes and to have such copies merged (a per-library setting with a global default, off unless enabled), JabRef must merge independent additions from that copy and offer a review before replacing or removing existing content.
 JabRef must offer to delete the copy once nothing of it is left to review.
 Deleting is the user's decision; JabRef must not remove the copy on its own.
-A copy with no bibliography entries must leave the open library intact and must not be offered for deletion.
+JabRef must ignore a copy with no bibliography entries, leaving both the open library and the copy intact.
+JabRef must warn only once per unreadable copy version in an application session, even if the library is reopened.
 JabRef must discover copies and read their snapshots in the background, and must only parse regular files without following symbolic links.
 Once a copy has been fully merged or reviewed, the next library save must record its version so the same copy is skipped on reopen.
 A changed copy remains eligible for merging or review.
