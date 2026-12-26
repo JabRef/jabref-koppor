@@ -90,6 +90,7 @@ public class MetaData {
 
     public static final String SYNCHRONIZE_WITH_FILE = "synchronizeWithFile";
     public static final String MERGE_CONFLICTED_COPIES = "mergeConflictedCopies";
+    public static final String MERGED_CONFLICTED_COPY_VERSIONS = "mergedConflictedCopyVersions";
     public static final String GIT_AUTO_PULL = "gitAutoPull";
     public static final String GIT_AUTO_COMMIT = "gitAutoCommit";
     public static final String GIT_AUTO_PUSH = "gitAutoPush";
@@ -565,8 +566,11 @@ public class MetaData {
         latexFileDirectory.putAll(other.latexFileDirectory);
         blgFilePathMap.clear();
         blgFilePathMap.putAll(other.blgFilePathMap);
+        // Metadata reviews and undo cannot move the record of which copies have been handled.
+        List<String> mergedCopyVersions = (source == MetaDataChangeSource.JOURNAL ? this : other).getMergedConflictedCopyVersions();
         unknownMetaData.clear();
         unknownMetaData.putAll(other.unknownMetaData);
+        setMergedConflictedCopyVersions(mergedCopyVersions);
         unknownJsonMetaData.clear();
         unknownJsonMetaData.putAll(other.unknownJsonMetaData);
 
@@ -692,6 +696,19 @@ public class MetaData {
 
     public Map<String, String> getLatexFileDirectories() {
         return Collections.unmodifiableMap(latexFileDirectory);
+    }
+
+    /// Version receipts are written with the bibliographic changes they describe.
+    public List<String> getMergedConflictedCopyVersions() {
+        return List.copyOf(unknownMetaData.getOrDefault(MERGED_CONFLICTED_COPY_VERSIONS, List.of()));
+    }
+
+    public void setMergedConflictedCopyVersions(List<String> versions) {
+        if (versions.isEmpty()) {
+            unknownMetaData.remove(MERGED_CONFLICTED_COPY_VERSIONS);
+        } else {
+            unknownMetaData.put(MERGED_CONFLICTED_COPY_VERSIONS, List.copyOf(versions));
+        }
     }
 
     public Map<String, List<String>> getUnknownMetaData() {

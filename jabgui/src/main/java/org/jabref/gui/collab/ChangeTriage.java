@@ -46,7 +46,7 @@ public final class ChangeTriage {
     /// Outcome of comparing external changes against the baseline.
     ///
     /// @param diskOnly       changes to items untouched in memory; already accepted, to be applied without asking
-    /// @param bothSides      changes to items that were modified in memory as well, in a way that cannot be merged automatically; need a review
+    /// @param bothSides      changes that require review, including existing items changed in a conflicted copy
     /// @param memoryOnly     not external changes at all: differences caused by unsaved in-memory edits; to be dropped
     /// @param ancestors      the ancestor of every entry changed in `diskOnly` once that change is applied, which for a merged entry is not what memory holds then
     /// @param partialMerges  for changes in `bothSides` of which a part could be merged, the change in `diskOnly` that applies this part
@@ -65,6 +65,16 @@ public final class ChangeTriage {
     /// Entries modified on both sides are merged field by field into a new, accepted [EntryChange]. If some fields
     /// conflict, the others are merged nevertheless, and the original change is left for review as well.
     public static Triage triage(LibraryBaseline baseline, List<DatabaseChange> changes, BibDatabaseContext local, @Nullable DatabaseChangeResolverFactory resolverFactory) {
+        return triage(baseline, changes, local, resolverFactory, false);
+    }
+
+    /// The current library baseline is not the common ancestor of changes made by another sync client.
+    static Triage triageCopy(LibraryBaseline baseline, List<DatabaseChange> changes, BibDatabaseContext local, @Nullable DatabaseChangeResolverFactory resolverFactory) {
+        return triage(baseline, changes, local, resolverFactory, true);
+    }
+
+    private static Triage triage(LibraryBaseline baseline, List<DatabaseChange> changes, BibDatabaseContext local,
+                                 @Nullable DatabaseChangeResolverFactory resolverFactory, boolean fromConflictedCopy) {
         Triage triage = new Triage(new ArrayList<>(), new ArrayList<>(), new ArrayList<>(), new HashMap<>(), new HashMap<>(), new HashMap<>());
         // A group change is always accompanied by the metadata change it is part of, which precedes it in the list
         Side groupsSide = Side.BOTH;
@@ -80,7 +90,7 @@ public final class ChangeTriage {
                     if (entrySide == Side.DISK) {
                         triage.ancestors().put(entryChange, entryChange.getNewEntry());
                     }
-                    if (entrySide != Side.BOTH) {
+                    if (entrySide != Side.BOTH || fromConflictedCopy) {
                         yield entrySide;
                     }
                     LibraryBaseline.EntryMerge merge = baseline.mergeEntry(entryChange.getOldEntry(), entryChange.getNewEntry());
@@ -131,8 +141,12 @@ public final class ChangeTriage {
             };
             switch (side) {
                 case DISK -> {
-                    change.accept();
-                    triage.diskOnly().add(change);
+                    if (fromConflictedCopy && !(change instanceof EntryAdd || change instanceof BibTexStringAdd)) {
+                        triage.bothSides().add(change);
+                    } else {
+                        change.accept();
+                        triage.diskOnly().add(change);
+                    }
                 }
                 case BOTH ->
                         triage.bothSides().add(change);

@@ -1,12 +1,16 @@
 package org.jabref.gui.collab;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -34,6 +38,7 @@ import org.jabref.logic.util.io.FileSnapshot;
 import org.jabref.model.database.BibDatabaseContext;
 import org.jabref.model.entry.BibEntryTypesManager;
 import org.jabref.model.groups.GroupTreeNode;
+import org.jabref.model.metadata.MetaData;
 import org.jabref.model.metadata.event.MetaDataChangedEvent;
 import org.jabref.model.util.FileUpdateListener;
 import org.jabref.model.util.FileUpdateMonitor;
@@ -83,6 +88,7 @@ public class DatabaseChangeMonitor implements FileUpdateListener {
 
     /// Whether a save is running. Guarded by [#lock]; the library must not be merged into meanwhile.
     private boolean changeDetectionSuspended;
+    private boolean closed;
 
     @Nullable private ExternalLibraryChangeNotification activeNotification;
 
@@ -111,6 +117,7 @@ public class DatabaseChangeMonitor implements FileUpdateListener {
     /// Conflicted copies already merged, with the state they had at that time; a copy is written once by the sync
     /// client, so the same file is not merged again on every scan.
     private final Map<Path, FileSnapshot> mergedConflictedCopies = new HashMap<>();
+    @Nullable private CopyMerge activeCopyMerge;
 
     public DatabaseChangeMonitor(BibDatabaseContext database,
                                  FileUpdateMonitor fileMonitor,
@@ -181,13 +188,13 @@ public class DatabaseChangeMonitor implements FileUpdateListener {
         /// The scan the changes stem from, which may be overtaken while the notification or the dialog is open
         private final int generation = scanGeneration;
         private final List<DatabaseChange> changes;
-        @Nullable private final Path conflictedCopy;
+        @Nullable private final CopyVersion conflictedCopy;
         /// Whether the review is over, so that the notification has to go
         private boolean closed;
 
         /// @param changes        the changes to review; empty when the file cannot be read, so that there is nothing to compare
         /// @param conflictedCopy the file the changes come from when it is a conflicted copy rather than the library file itself
-        public ExternalLibraryChangeNotification(List<DatabaseChange> changes, String description, @Nullable Path conflictedCopy) {
+        public ExternalLibraryChangeNotification(List<DatabaseChange> changes, String description, @Nullable CopyVersion conflictedCopy) {
             super(Localization.lang("External changes detected"), description);
             this.changes = changes;
             this.conflictedCopy = conflictedCopy;
@@ -228,12 +235,18 @@ public class DatabaseChangeMonitor implements FileUpdateListener {
             if (!areAllChangesResolved.orElse(false)) {
                 return false;
             }
+            if (conflictedCopy != null) {
+                synchronized (lock) {
+                    if (changeDetectionSuspended && !DatabaseChangeMonitor.this.closed) {
+                        dialogService.notify(Localization.lang("The library is currently being saved. Please try again."));
+                        return false;
+                    }
+                    closed = true;
+                    return applyCopyReview(conflictedCopy.path(), conflictedCopy.state(), databaseChangesResolverDialog.getResolvedChanges());
+                }
+            }
             // Before applying, which may offer a new review
             clearActiveNotification(this);
-            closed = true;
-            if (conflictedCopy != null) {
-                return applyCopyReview(conflictedCopy, databaseChangesResolverDialog.getResolvedChanges());
-            }
             return applyReview(generation, changes, databaseChangesResolverDialog.getResolvedChanges(), databaseChangesResolverDialog.resolvedChangesMatchDisk());
         }
     }
@@ -640,129 +653,170 @@ public class DatabaseChangeMonitor implements FileUpdateListener {
         }
     }
 
-    /// Merges the copies a sync client left next to the library file (see [ConflictedCopies]) the same way as the
-    /// library file itself: against the baseline, with a review only for real conflicts. Runs after each scan, since
-    /// a client writes the copy together with the library file, when the library is opened, and when synchronization
-    /// is switched on.
-    ///
-    /// Copies are merged one after the other, but all against the same baseline: like the library file, every copy is
-    /// a complete snapshot taken from that baseline, so an entry one copy added is not deleted in the next copy, it
-    /// merely is not there yet.
+    /// Starts a pass over copies left by a sync client, against the same baseline for every copy.
+    /// Directory discovery and snapshot reads run in the background. A newer pass supersedes this one.
     /// [impl->req~ux.external-library-changes.conflicted-copies~1]
     private void mergeConflictedCopies(@Nullable LibraryBaseline scannedBaseline) {
         Path path = monitoredPath.orElse(null);
-        if (path == null || scannedBaseline == null || !isMergingConflictedCopies()) {
-            return;
+        CopyMerge merge;
+        synchronized (lock) {
+            if (path == null || scannedBaseline == null || closed || changeDetectionSuspended || !isMergingConflictedCopies()) {
+                return;
+            }
+            merge = new CopyMerge(scanGeneration, scannedBaseline);
+            activeCopyMerge = merge;
         }
-        Optional<Path> next = ConflictedCopies.find(path).stream()
-                                              .filter(copy -> !Objects.equals(FileSnapshot.read(copy), mergedConflictedCopies.get(copy)))
-                                              .findFirst();
-        if (next.isEmpty()) {
-            return;
-        }
-        Path copy = next.get();
-        // Claimed before the scan so that a scan triggered in the meantime does not merge the same copy twice;
-        // released again if the merge does not go through, so that a later attempt can retry
-        FileSnapshot claimed = FileSnapshot.read(copy);
-        mergedConflictedCopies.put(copy, claimed);
-        ChangeScanner scanner = new ChangeScanner(database, dialogService, preferences, entryTypesManager, stateManager, nativeDesktop);
-        // No new generation: merging a copy must not cancel the library scan it may run alongside
-        int generation = scanGeneration;
-        BackgroundTask.wrap(() -> scanCopy(scanner, copy))
-                      .onSuccess(scanned -> {
-                          synchronized (lock) {
-                              if (scanned.isEmpty() || isOvertaken(generation) || !isMergingConflictedCopies()) {
-                                  mergedConflictedCopies.remove(copy);
-                                  return;
-                              }
-                              // The state that was parsed, so that the copy is neither merged again nor deleted in another state
-                              mergedConflictedCopies.put(copy, scanned.get().state());
-                              mergeCopy(scannedBaseline, scanner, scanner.triage(scannedBaseline, scanned.get().changes()), copy);
-                          }
-                      })
-                      .onFailure(e -> {
-                          LOGGER.error("Error while merging conflicted copy {}", copy, e);
-                          mergedConflictedCopies.remove(copy);
-                          dialogService.notify(Localization.lang("Could not read the conflicted copy '%0'.", copy.getFileName().toString()));
-                      })
+        BackgroundTask.wrap(() -> ConflictedCopies.find(path).stream()
+                                                  .flatMap(copy -> Optional.ofNullable(FileSnapshot.read(copy))
+                                                                           .filter(FileSnapshot::exists)
+                                                                           .map(state -> new CopyVersion(copy, state))
+                                                                           .stream())
+                                                  .toList())
+                      .onSuccess(copies -> mergeNextCopy(merge, copies.iterator()))
+                      .onFailure(e -> LOGGER.warn("Could not check for conflicted copies of {}", path, e))
                       .executeWith(taskExecutor);
     }
 
-    /// Applies what changed in the conflicted copy only, and offers the review for what changed on both sides; the
-    /// copy is offered for deletion once nothing of it is left to review.
+    private record CopyMerge(int generation, LibraryBaseline baseline) {
+    }
+
+    private record CopyVersion(Path path, FileSnapshot state) {
+        String receiptPrefix() {
+            return Base64.getUrlEncoder().encodeToString(path.getFileName().toString().getBytes(StandardCharsets.UTF_8)) + ":";
+        }
+
+        String receipt() {
+            return receiptPrefix() + state.size() + ":" + state.lastModifiedTime();
+        }
+    }
+
+    private boolean isCurrentCopyMerge(CopyMerge merge) {
+        return activeCopyMerge == merge && !isOvertaken(merge.generation()) && isMergingConflictedCopies();
+    }
+
+    private void mergeNextCopy(CopyMerge merge, Iterator<CopyVersion> copies) {
+        synchronized (lock) {
+            if (!isCurrentCopyMerge(merge)) {
+                return;
+            }
+            while (copies.hasNext()) {
+                CopyVersion copy = copies.next();
+                if (copy.state().equals(mergedConflictedCopies.get(copy.path()))
+                        || database.getMetaData().getMergedConflictedCopyVersions().contains(copy.receipt())) {
+                    continue;
+                }
+                ChangeScanner scanner = new ChangeScanner(database, dialogService, preferences, entryTypesManager, stateManager, nativeDesktop);
+                BackgroundTask.wrap(() -> scanCopy(scanner, copy))
+                              .onSuccess(scanned -> {
+                                  synchronized (lock) {
+                                      if (!isCurrentCopyMerge(merge)) {
+                                          return;
+                                      }
+                                      scanned.ifPresent(changes -> {
+                                          mergedConflictedCopies.put(copy.path(), copy.state());
+                                          mergeCopy(scanner, scanner.triageCopy(merge.baseline(), changes), copy);
+                                      });
+                                  }
+                                  mergeNextCopy(merge, copies);
+                              })
+                              .onFailure(e -> {
+                                  LOGGER.error("Error while merging conflicted copy {}", copy.path(), e);
+                                  synchronized (lock) {
+                                      if (!isCurrentCopyMerge(merge)) {
+                                          return;
+                                      }
+                                      dialogService.notify(Localization.lang("Could not read the conflicted copy '%0'.", copy.path().getFileName().toString()));
+                                  }
+                                  mergeNextCopy(merge, copies);
+                              })
+                              .executeWith(taskExecutor);
+                return;
+            }
+            activeCopyMerge = null;
+        }
+    }
+
+    /// Applies independent additions and offers review for changes to existing content. The copy is offered for
+    /// deletion once nothing of it is left to review.
     ///
     /// A conflicted copy is never the file the library must match, so the library stays marked as changed. Nor does
     /// it move the baseline: relative to the library file, what was taken over from the copy is an unsaved edit until
     /// the library is saved, and the next scan of the file must see it as such.
-    private void mergeCopy(LibraryBaseline scannedBaseline, ChangeScanner scanner, ChangeTriage.Triage triage, Path copy) {
+    private void mergeCopy(ChangeScanner scanner, ChangeTriage.Triage triage, CopyVersion copy) {
         if (!triage.diskOnly().isEmpty()) {
             if (applyResolvedChanges(triage.diskOnly(), false) == ApplyOutcome.REFUSED) {
                 // What is left of the copy is merged again after the scan just started
-                mergedConflictedCopies.remove(copy);
+                mergedConflictedCopies.remove(copy.path());
                 return;
             }
-            dialogService.notify(Localization.lang("Merged %0 change(s) from the conflicted copy '%1'", String.valueOf(triage.diskOnly().size()), copy.getFileName().toString()));
+            dialogService.notify(Localization.lang("Merged %0 change(s) from the conflicted copy '%1'", String.valueOf(triage.diskOnly().size()), copy.path().getFileName().toString()));
         }
         List<DatabaseChange> toReview = scanner.changesToReview(triage);
         if (toReview.isEmpty()) {
+            finishCopyReview(copy);
             dialogService.notify(new ConflictedCopyMergedNotification(copy, true));
         } else {
             // Shown next to, not instead of, a pending review of the library file itself
             dialogService.notify(new ExternalLibraryChangeNotification(toReview,
-                    Localization.lang("The conflicted copy '%0' contains changes that need review.", copy.getFileName().toString()),
+                    Localization.lang("The conflicted copy '%0' contains changes that need review.", copy.path().getFileName().toString()),
                     copy));
         }
-        mergeConflictedCopies(scannedBaseline);
     }
 
-    private record ScannedCopy(FileSnapshot state, List<DatabaseChange> changes) {
+    /// The receipt is saved with the library so a discarded save cannot hide unapplied copy changes on reopen.
+    private void finishCopyReview(CopyVersion copy) {
+        MetaData metaData = database.getMetaData();
+        List<String> receipts = new ArrayList<>(metaData.getMergedConflictedCopyVersions());
+        String prefix = copy.receiptPrefix();
+        receipts.removeIf(receipt -> receipt.startsWith(prefix));
+        receipts.add(copy.receipt());
+        metaData.setMergedConflictedCopyVersions(receipts);
+        undoManager.markChanged();
     }
 
-    /// Parses the copy once it has settled and only if it is still in that state afterwards; empty when it kept
-    /// changing or was interrupted, in which case the sync client's next write starts over.
-    private static Optional<ScannedCopy> scanCopy(ChangeScanner scanner, Path copy) throws IOException {
+    /// Parses only the discovered version, once settled, and discards results if it changed while parsing.
+    private static Optional<List<DatabaseChange>> scanCopy(ChangeScanner scanner, CopyVersion copy) throws IOException {
         Optional<FileSnapshot> settled;
         try {
-            // A copy whose attributes cannot be read is not merged
-            settled = awaitStableFile(copy, () -> false).map(SettledFile::state);
+            settled = awaitStableFile(copy.path(), () -> false).map(SettledFile::state);
         } catch (InterruptedException e) {
-            LOGGER.debug("Interrupted while waiting for {} to stop changing; the merge is abandoned", copy, e);
+            LOGGER.debug("Interrupted while waiting for {} to stop changing; the merge is abandoned", copy.path(), e);
             Thread.currentThread().interrupt();
             return Optional.empty();
         }
-        if (settled.isEmpty()) {
+        if (settled.filter(copy.state()::equals).isEmpty()) {
             return Optional.empty();
         }
-        List<DatabaseChange> changes = scanner.scanFile(copy);
-        if (!settled.get().matches(copy)) {
-            LOGGER.debug("{} changed while being parsed; the merge is abandoned", copy);
+        List<DatabaseChange> changes = scanner.scanFile(copy.path());
+        if (!copy.state().matches(copy.path())) {
+            LOGGER.debug("{} changed while being parsed; the merge is abandoned", copy.path());
             return Optional.empty();
         }
-        return Optional.of(new ScannedCopy(settled.get(), changes));
+        return Optional.of(changes);
     }
 
     /// Nothing of the copy is left to look at, so it only clutters the folder; deleting stays the user's call, and a
     /// change the user rejected in the review lives on in the copy only.
     @NullMarked
     private class ConflictedCopyMergedNotification extends Notifications.FileNotification {
-        ConflictedCopyMergedNotification(Path copy, boolean everythingApplied) {
+        ConflictedCopyMergedNotification(CopyVersion version, boolean everythingApplied) {
             super(Localization.lang("Conflicted copy merged"),
                     everythingApplied
-                    ? Localization.lang("All changes of '%0' are in the library.", copy.getFileName().toString())
-                    : Localization.lang("Review of '%0' is complete. The changes you rejected exist only in the copy.", copy.getFileName().toString()));
+                    ? Localization.lang("All changes of '%0' are in the library.", version.path().getFileName().toString())
+                    : Localization.lang("Review of '%0' is complete. The changes you rejected exist only in the copy.", version.path().getFileName().toString()));
             setOnClick(_ -> OnClickBehaviour.REMOVE);
             // The sync client may replace the copy while the notification is showing; only the merged state is deleted
-            FileSnapshot mergedState = mergedConflictedCopies.get(copy);
+            Path copy = version.path();
             getActions().add(new NotificationAction<>(Localization.lang("Delete copy"), _ -> {
-                if (mergedState == null || !mergedState.matches(copy)) {
-                    dialogService.notify(Localization.lang("'%0' has changed since it was merged and was not deleted.", copy.getFileName().toString()));
+                if (!Files.isRegularFile(copy, LinkOption.NOFOLLOW_LINKS) || !version.state().matches(copy)) {
+                    dialogService.notify(Localization.lang("'%0' has changed since it was merged and was not deleted.", version.path().getFileName().toString()));
                     return OnClickBehaviour.REMOVE;
                 }
                 try {
                     Files.deleteIfExists(copy);
                 } catch (IOException e) {
                     LOGGER.error("Could not delete conflicted copy {}", copy, e);
-                    dialogService.notify(Localization.lang("Could not delete '%0'.", copy.getFileName().toString()));
+                    dialogService.notify(Localization.lang("Could not delete '%0'.", version.path().getFileName().toString()));
                 }
                 return OnClickBehaviour.REMOVE;
             }));
@@ -778,15 +832,20 @@ public class DatabaseChangeMonitor implements FileUpdateListener {
     ///
     /// @param resolved the reviewed changes, accepted or not
     /// @return whether the decisions were applied
-    boolean applyCopyReview(Path copy, List<DatabaseChange> resolved) {
+    boolean applyCopyReview(Path copy, FileSnapshot state, List<DatabaseChange> resolved) {
+        CopyVersion version = new CopyVersion(copy, state);
         synchronized (lock) {
+            if (closed || changeDetectionSuspended || !state.matches(copy)) {
+                return false;
+            }
             if (applyResolvedChanges(resolved, false) == ApplyOutcome.REFUSED) {
                 // What is left of the copy is merged again after the scan just started
                 mergedConflictedCopies.remove(copy);
                 return false;
             }
+            finishCopyReview(version);
         }
-        dialogService.notify(new ConflictedCopyMergedNotification(copy, resolved.stream().allMatch(DatabaseChange::isAccepted)));
+        dialogService.notify(new ConflictedCopyMergedNotification(version, resolved.stream().allMatch(DatabaseChange::isAccepted)));
         return true;
     }
 
@@ -907,7 +966,9 @@ public class DatabaseChangeMonitor implements FileUpdateListener {
 
     public void unregister() {
         synchronized (lock) {
+            closed = true;
             scanGeneration++;
+            activeCopyMerge = null;
         }
         // A review offered by this monitor must not outlive it: its changes belong to the file it watched
         withdrawActiveNotification();
