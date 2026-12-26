@@ -81,7 +81,32 @@ class RuleBasedPlainCitationParserTest {
                                 .withField(StandardField.TITLE, "A large scale analysis of semantic versioning in npm")
                                 .withField(StandardField.BOOKTITLE, "2023 IEEE/ACM 20th International Conference on Mining Software Repositories (MSR)")
                                 .withField(StandardField.YEAR, "2023")
-                                .withField(StandardField.PAGES, "485-497"))
+                                .withField(StandardField.PAGES, "485-497")),
+                Arguments.of(
+                        "[5] A. Decan and T. Mens, “What do package dependencies tell us about semantic versioning?” IEEE Transactions on Software Engineering, vol. 47, no. 6, pp. 1226–1240, 2021.",
+                        new BibEntry(StandardEntryType.Article)
+                                .withField(StandardField.AUTHOR, "A. Decan and T. Mens")
+                                .withField(StandardField.TITLE, "What do package dependencies tell us about semantic versioning?")
+                                .withField(StandardField.JOURNAL, "IEEE Transactions on Software Engineering")
+                                .withField(StandardField.YEAR, "2021")
+                                .withField(StandardField.VOLUME, "47")
+                                .withField(StandardField.NUMBER, "6")
+                                .withField(StandardField.PAGES, "1226-1240")),
+                Arguments.of(
+                        "[6] J. Doe and J. Smith, \"Mind the gap!\" in Proceedings of the Example Conference, 2020, pp. 1-10.",
+                        new BibEntry(StandardEntryType.InProceedings)
+                                .withField(StandardField.AUTHOR, "J. Doe and J. Smith")
+                                .withField(StandardField.TITLE, "Mind the gap!")
+                                .withField(StandardField.BOOKTITLE, "Proceedings of the Example Conference")
+                                .withField(StandardField.YEAR, "2020")
+                                .withField(StandardField.PAGES, "1-10")),
+                Arguments.of(
+                        "“Is semantic versioning used?” Journal of Examples, vol. 3, 2019.",
+                        new BibEntry(StandardEntryType.Article)
+                                .withField(StandardField.TITLE, "Is semantic versioning used?")
+                                .withField(StandardField.JOURNAL, "Journal of Examples")
+                                .withField(StandardField.YEAR, "2019")
+                                .withField(StandardField.VOLUME, "3"))
         );
     }
 

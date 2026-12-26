@@ -30,8 +30,8 @@ public class RuleBasedPlainCitationParser implements PlainCitationParser {
     private static final String INITIALS_GROUP = "INITIALS";
     private static final String LASTNAME_GROUP = "LASTNAME";
 
-    /// IEEE style quotes the title and separates it by a comma, e.g., `[10] S. Serbout and C. Pautasso, “How are web apis versioned?,” Journal of Web Engineering, vol. 23`.
-    private static final Pattern IEEE_PATTERN = Pattern.compile("^\\s*(?:\\[\\d+]\\s*)?(?<AUTHORS>[^“”\"]+,\\s)?[“\"](?<TITLE>[^“”\"]+)(?:,[”\"]|[”\"],)\\s(?<REMAINDER>.*)$", Pattern.DOTALL);
+    /// IEEE style quotes the title and separates it by a comma, unless the title ends with a question mark or an exclamation mark, e.g., `[10] S. Serbout and C. Pautasso, “How are web apis versioned?,” Journal of Web Engineering, vol. 23`.
+    private static final Pattern IEEE_PATTERN = Pattern.compile("^\\s*(?:\\[\\d+]\\s*)?(?<AUTHORS>[^“”\"]+,\\s)?[“\"](?<TITLE>[^“”\"]+)(?:,[”\"]|[”\"],|(?<=[?!])[”\"])\\s(?<REMAINDER>.*)$", Pattern.DOTALL);
 
     private static final Pattern URL_PATTERN = Pattern.compile(
             "(?:^|[\\W])((ht|f)tp(s?):\\/\\/|www\\.)" +
