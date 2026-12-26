@@ -9,7 +9,9 @@ import java.util.regex.MatchResult;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import org.jabref.logic.importer.fileformat.pdf.RuleBasedBibliographyPdfImporter;
 import org.jabref.model.entry.BibEntry;
+import org.jabref.model.entry.field.InternalField;
 import org.jabref.model.entry.field.StandardField;
 import org.jabref.model.entry.identifier.DOI;
 import org.jabref.model.entry.types.EntryType;
@@ -27,6 +29,9 @@ public class RuleBasedPlainCitationParser implements PlainCitationParser {
     private static final Pattern TAG_PATTERN = Pattern.compile("\\[\\w+_tag]");
     private static final String INITIALS_GROUP = "INITIALS";
     private static final String LASTNAME_GROUP = "LASTNAME";
+
+    /// IEEE style quotes the title and separates it by a comma, unless the title ends with a question mark or an exclamation mark, e.g., `[10] S. Serbout and C. Pautasso, “How are web apis versioned?,” Journal of Web Engineering, vol. 23`.
+    private static final Pattern IEEE_PATTERN = Pattern.compile("^\\s*(?:\\[\\d+]\\s*)?(?<AUTHORS>[^“”\"]+,\\s)?[“\"](?<TITLE>[^“”\"]+)(?:,[”\"]|[”\"],|(?<=[?!])[”\"])\\s(?<REMAINDER>.*)$", Pattern.DOTALL);
 
     private static final Pattern URL_PATTERN = Pattern.compile(
             "(?:^|[\\W])((ht|f)tp(s?):\\/\\/|www\\.)" +
@@ -86,6 +91,11 @@ public class RuleBasedPlainCitationParser implements PlainCitationParser {
 
     @Override
     public Optional<BibEntry> parsePlainCitation(String text) {
+        Matcher ieee = IEEE_PATTERN.matcher(text);
+        if (ieee.matches()) {
+            return parseIeeeCitation(ieee);
+        }
+
         urls = new ArrayList<>();
         authors = new ArrayList<>();
         year = "";
@@ -107,6 +117,17 @@ public class RuleBasedPlainCitationParser implements PlainCitationParser {
         String inputWithoutPages = findPages(inputWithoutVolume);
         String nonParsed = findParts(inputWithoutPages);
         return generateEntity(nonParsed);
+    }
+
+    /// The rules of this class split at commas and dots and would take the labels `vol` and `pp` for parts of the citation,
+    /// which makes a journal article a book.
+    private static Optional<BibEntry> parseIeeeCitation(Matcher ieee) {
+        String authors = Optional.ofNullable(ieee.group("AUTHORS")).orElse("");
+        String citation = authors + "“" + ieee.group("TITLE") + ",” " + ieee.group("REMAINDER");
+        Optional<BibEntry> entry = new RuleBasedBibliographyPdfImporter().parsePlainCitation(citation);
+        // The importer uses the label of the reference as citation key
+        entry.ifPresent(parsed -> parsed.clearField(InternalField.KEY_FIELD));
+        return entry;
     }
 
     private Optional<BibEntry> generateEntity(String input) {

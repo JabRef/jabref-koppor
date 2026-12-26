@@ -57,8 +57,10 @@ public class RuleBasedBibliographyPdfImporter extends BibliographyFromPdfImporte
     private static final Pattern NO = Pattern.compile(", no\\. (\\d+)(.*)");
     private static final Pattern PROCEEDINGS_INDICATION = Pattern.compile("^in (Proc\\. )?(.*)");
     private static final Pattern WORKSHOP = Pattern.compile("Workshop");
-    private static final Pattern AUTHORS_AND_TITLE_AT_BEGINNING = Pattern.compile("^([^“]+), “(.*?)(”,|,”) ");
-    private static final Pattern TITLE = Pattern.compile("“(.*?)”, (.*)");
+    /// IEEE omits the comma after a title ending with a question mark or an exclamation mark.
+    private static final String END_OF_TITLE = "(?:”,|,”|(?<=[?!])”) ";
+    private static final Pattern AUTHORS_AND_TITLE_AT_BEGINNING = Pattern.compile("^([^“]+), “(.*?)" + END_OF_TITLE);
+    private static final Pattern TITLE = Pattern.compile("“(.*?)" + END_OF_TITLE + "(.*)");
 
     @Nullable private final CitationKeyPatternPreferences citationKeyPatternPreferences;
     private final NormalizeUnicodeFormatter normalizeUnicodeFormatter = new NormalizeUnicodeFormatter();

@@ -287,7 +287,17 @@ class RuleBasedBibliographyPdfImporterTest {
                         .withField(StandardField.COMMENT, "[18] Z. Yao, D. S. Weld, W.-P. Chen, and H. Sun, “Staqc: A systematically mined question-code dataset from stack overflow,” in Proceedings of the 2018 World Wide Web Conference, 2018, pp. 1693–1703.")
                         .withField(StandardField.TITLE, "Staqc: A systematically mined question-code dataset from stack overflow")
                         .withField(StandardField.PAGES, "1693-1703")
-                        .withField(StandardField.YEAR, "2018")
+                        .withField(StandardField.YEAR, "2018"),
+                new BibEntry(StandardEntryType.Article)
+                        .withCitationKey("5")
+                        .withField(StandardField.AUTHOR, "A. Decan and T. Mens")
+                        .withField(StandardField.COMMENT, "[5] A. Decan and T. Mens, “What do package dependencies tell us about semantic versioning?” IEEE Transactions on Software Engineering, vol. 47, no. 6, pp. 1226–1240, 2021.")
+                        .withField(StandardField.JOURNAL, "IEEE Transactions on Software Engineering")
+                        .withField(StandardField.TITLE, "What do package dependencies tell us about semantic versioning?")
+                        .withField(StandardField.VOLUME, "47")
+                        .withField(StandardField.NUMBER, "6")
+                        .withField(StandardField.PAGES, "1226-1240")
+                        .withField(StandardField.YEAR, "2021")
         );
     }
 
