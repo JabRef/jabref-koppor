@@ -70,6 +70,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Answers;
 import org.mockito.ArgumentCaptor;
 
@@ -1271,12 +1272,13 @@ class DatabaseChangeMonitorTest {
     }
 
     // [utest->req~ux.external-library-changes.conflicted-copies~1]
-    @Test
-    void emptyConflictedCopyDoesNotRemoveEntriesOrOfferDeletion(@TempDir Path tempDir) throws IOException {
+    @ParameterizedTest
+    @ValueSource(strings = {"", "% Placeholder without entries", "@String{example = {Example}}"})
+    void copyWithoutEntriesIsIgnored(String contents, @TempDir Path tempDir) throws IOException {
         Path library = tempDir.resolve("library.bib");
         Files.writeString(library, "@Article{a, title = {A}}");
         Path copy = tempDir.resolve("library (conflicted copy 2026-09-03).bib");
-        Files.writeString(copy, "");
+        Files.writeString(copy, contents);
         BibEntry original = new BibEntry().withCitationKey("a").withField(StandardField.TITLE, "A");
         BibDatabase database = new BibDatabase(List.of(original));
         BibDatabaseContext databaseContext = new BibDatabaseContext(database);
@@ -1286,8 +1288,8 @@ class DatabaseChangeMonitorTest {
         createSynchronizingMonitor(databaseContext, dialogService);
 
         assertEquals(List.of(original), database.getEntries());
-        assertEquals("", Files.readString(copy));
-        verify(dialogService, never()).notify(any(Notifications.FileNotification.class));
+        assertEquals(contents, Files.readString(copy));
+        verifyNoInteractions(dialogService);
     }
 
     // [utest->req~ux.external-library-changes.conflicted-copies~1]
@@ -1355,6 +1357,42 @@ class DatabaseChangeMonitorTest {
         ArgumentCaptor<Notifications.FileNotification> notification = ArgumentCaptor.forClass(Notifications.FileNotification.class);
         verify(dialogService).notify(notification.capture());
         assertEquals(Localization.lang("External changes detected"), notification.getValue().getTitle());
+    }
+
+    // [utest->req~ux.external-library-changes.conflicted-copies~1]
+    @Test
+    void unreadableCopyWarnsOncePerVersionAcrossScansAndReopening(@TempDir Path tempDir) throws IOException {
+        Path library = tempDir.resolve("library.bib");
+        String original = "@Article{a, title = {A}}";
+        writeLibrary(library, original);
+        Path copy = tempDir.resolve("library (conflicted copy 2026-09-03).bib");
+        String broken = "@article{a,\n<<<<<<< HEAD\n  title = {A}\n=======\n  title = {B}\n>>>>>>> branch\n}\n";
+        writeLibrary(copy, broken);
+        DialogService dialogService = mock(DialogService.class);
+        String warning = Localization.lang("Could not read the conflicted copy '%0'.", copy.getFileName().toString());
+        DatabaseChangeMonitor monitor = createSynchronizingMonitor(loadLibrary(library), dialogService);
+        verify(dialogService).notify(warning);
+
+        writeLibrary(library, original);
+        monitor.fileUpdated();
+        verify(dialogService).notify(warning);
+        monitor.unregister();
+
+        BibDatabaseContext reopened = loadLibrary(library);
+        DatabaseChangeMonitor reopenedMonitor = createSynchronizingMonitor(reopened, dialogService);
+        verify(dialogService).notify(warning);
+
+        writeLibrary(copy, broken.replace("title = {B}", "title = {Another title}"));
+        writeLibrary(library, original);
+        reopenedMonitor.fileUpdated();
+        verify(dialogService, times(2)).notify(warning);
+        verify(dialogService, never()).notify(any(Notifications.FileNotification.class));
+
+        writeLibrary(copy, original + "\n@Article{b, title = {Recovered addition}}");
+        writeLibrary(library, original);
+        reopenedMonitor.fileUpdated();
+        assertEquals(Optional.of("Recovered addition"), reopened.getDatabase().getEntryByCitationKey("b").orElseThrow().getField(StandardField.TITLE));
+        verify(dialogService, times(2)).notify(warning);
     }
 
     @Test

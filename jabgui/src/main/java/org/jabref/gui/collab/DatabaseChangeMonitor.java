@@ -16,6 +16,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BooleanSupplier;
 import java.util.stream.IntStream;
 
@@ -53,6 +54,9 @@ import org.slf4j.LoggerFactory;
 public class DatabaseChangeMonitor implements FileUpdateListener {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(DatabaseChangeMonitor.class);
+
+    // A library can be reopened in the same session while the same unreadable copy is still in the folder.
+    private static final Set<CopyVersion> WARNED_UNREADABLE_COPIES = ConcurrentHashMap.newKeySet();
     private static final int STABLE_FILE_ATTEMPTS = 20;
     private static final long STABLE_FILE_INTERVAL_MILLIS = 250;
     /// A writer pausing between two chunks must not pass as finished: the file has to look the same this many times in a row
@@ -720,12 +724,14 @@ public class DatabaseChangeMonitor implements FileUpdateListener {
                                   mergeNextCopy(merge, copies);
                               })
                               .onFailure(e -> {
-                                  LOGGER.error("Error while merging conflicted copy {}", copy.path(), e);
                                   synchronized (lock) {
                                       if (!isCurrentCopyMerge(merge)) {
                                           return;
                                       }
-                                      dialogService.notify(Localization.lang("Could not read the conflicted copy '%0'.", copy.path().getFileName().toString()));
+                                      if (WARNED_UNREADABLE_COPIES.add(copy)) {
+                                          LOGGER.warn("Could not read conflicted copy {}", copy.path(), e);
+                                          dialogService.notify(Localization.lang("Could not read the conflicted copy '%0'.", copy.path().getFileName().toString()));
+                                      }
                                   }
                                   mergeNextCopy(merge, copies);
                               })
@@ -787,12 +793,21 @@ public class DatabaseChangeMonitor implements FileUpdateListener {
         if (settled.filter(copy.state()::equals).isEmpty()) {
             return Optional.empty();
         }
-        List<DatabaseChange> changes = scanner.scanFile(copy.path());
+        Optional<List<DatabaseChange>> changes;
+        try {
+            changes = scanner.scanFile(copy.path());
+        } catch (IOException e) {
+            if (copy.state().matches(copy.path())) {
+                throw e;
+            }
+            LOGGER.debug("{} changed while being read; the merge is abandoned", copy.path(), e);
+            return Optional.empty();
+        }
         if (!copy.state().matches(copy.path())) {
             LOGGER.debug("{} changed while being parsed; the merge is abandoned", copy.path());
             return Optional.empty();
         }
-        return Optional.of(changes);
+        return changes;
     }
 
     /// Nothing of the copy is left to look at, so it only clutters the folder; deleting stays the user's call, and a

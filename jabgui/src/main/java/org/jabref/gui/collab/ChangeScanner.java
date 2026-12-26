@@ -82,10 +82,11 @@ public class ChangeScanner {
         return Optional.of(compare(result));
     }
 
-    /// The differences between the in-memory library and the given file, e.g. a conflicted copy left by a sync client.
+    /// Compares the in-memory library with a conflicted copy left by a sync client.
     ///
-    /// @throws IOException when the file cannot be read or parsed; unlike for the library file itself, an unreadable copy must not pass as "nothing to merge"
-    public List<DatabaseChange> scanFile(Path file) throws IOException {
+    /// @return the changes, or an empty optional if the copy contains no entries and should be ignored
+    /// @throws IOException when the copy cannot be read or parsed
+    public Optional<List<DatabaseChange>> scanFile(Path file) throws IOException {
         if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
             throw new IOException("Conflicted copy is not a regular file: " + file);
         }
@@ -96,9 +97,9 @@ public class ChangeScanner {
         }
         // A copy without entries is not evidence that the sync client deleted every library entry.
         if (!result.getDatabase().hasEntries()) {
-            throw new IOException("Conflicted copy contains no entries: " + file);
+            return Optional.empty();
         }
-        return DatabaseChangeList.compareAndGetChanges(database, result.getDatabaseContext(), entryTypesManager, databaseChangeResolverFactory);
+        return Optional.of(DatabaseChangeList.compareAndGetChanges(database, result.getDatabaseContext(), entryTypesManager, databaseChangeResolverFactory));
     }
 
     /// @return the given external changes sorted by the side they happened on, see [ChangeTriage#triage]
