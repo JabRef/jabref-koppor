@@ -40,6 +40,7 @@ public final class ConflictedCopies {
         Pattern pattern = patternFor(library);
         try (Stream<Path> files = Files.list(directory)) {
             return files.filter(file -> pattern.matcher(file.getFileName().toString()).matches())
+                        .filter(file -> !Files.isSymbolicLink(file))
                         .sorted()
                         .toList();
         } catch (IOException e) {

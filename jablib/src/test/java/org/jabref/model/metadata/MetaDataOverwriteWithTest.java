@@ -22,6 +22,7 @@ import org.jabref.model.groups.ExplicitGroup;
 import org.jabref.model.groups.GroupHierarchyType;
 import org.jabref.model.groups.GroupTreeNode;
 import org.jabref.model.metadata.SaveOrder.OrderType;
+import org.jabref.model.metadata.event.MetaDataChangeSource;
 
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
@@ -69,6 +70,18 @@ class MetaDataOverwriteWithTest {
             assertNotEquals(valueOf(field, untouched), valueOf(field, source),
                     "'%s' is left at its default here, so the copy of it is never tested".formatted(field.getName()));
         }
+    }
+
+    @Test
+    void journalMetadataChangesPreserveCopyReceipts() {
+        MetaData metadata = new MetaData();
+        metadata.setMergedConflictedCopyVersions(List.of("current receipt"));
+        MetaData replacement = new MetaData();
+        replacement.setMergedConflictedCopyVersions(List.of("other receipt"));
+
+        metadata.overwriteWith(replacement, MetaDataChangeSource.JOURNAL);
+
+        assertEquals(List.of("current receipt"), metadata.getMergedConflictedCopyVersions());
     }
 
     private static MetaData populated() {
