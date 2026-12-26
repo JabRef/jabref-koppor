@@ -3,7 +3,10 @@ package org.jabref.logic.importer.plaincitation;
 import java.util.Optional;
 import java.util.stream.Stream;
 
+import org.jabref.logic.database.DuplicateCheck;
+import org.jabref.model.database.BibDatabaseMode;
 import org.jabref.model.entry.BibEntry;
+import org.jabref.model.entry.BibEntryTypesManager;
 import org.jabref.model.entry.field.StandardField;
 import org.jabref.model.entry.types.StandardEntryType;
 
@@ -14,6 +17,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class RuleBasedPlainCitationParserTest {
 
@@ -41,7 +45,43 @@ class RuleBasedPlainCitationParserTest {
                                 .withField(StandardField.YEAR, "2020")
                                 .withField(StandardField.VOLUME, "5")
                                 .withField(StandardField.NUMBER, "2")
-                                .withField(StandardField.PAGES, "10--20"))
+                                .withField(StandardField.PAGES, "10--20")),
+                Arguments.of(
+                        "N. Kano, N. Seraku, F. Takahashi, and S. Tsuji, \"Attractive Quality and Must-Be Quality,\" Journal of the Japanese Society for Quality Control, vol. 41, pp. 39-48, 1984.",
+                        new BibEntry(StandardEntryType.Article)
+                                .withField(StandardField.AUTHOR, "N. Kano and N. Seraku and F. Takahashi and S. Tsuji")
+                                .withField(StandardField.TITLE, "Attractive Quality and Must-Be Quality")
+                                .withField(StandardField.JOURNAL, "Journal of the Japanese Society for Quality Control")
+                                .withField(StandardField.YEAR, "1984")
+                                .withField(StandardField.VOLUME, "41")
+                                .withField(StandardField.PAGES, "39-48")),
+                Arguments.of(
+                        "[10] S. Serbout and C. Pautasso, “How are web apis versioned in practice? a large-scale empirical study,” Journal of Web Engineering, vol. 23, no. 4, pp. 465–506, 2024.",
+                        new BibEntry(StandardEntryType.Article)
+                                .withField(StandardField.AUTHOR, "S. Serbout and C. Pautasso")
+                                .withField(StandardField.TITLE, "How are web apis versioned in practice? a large-scale empirical study")
+                                .withField(StandardField.JOURNAL, "Journal of Web Engineering")
+                                .withField(StandardField.YEAR, "2024")
+                                .withField(StandardField.VOLUME, "23")
+                                .withField(StandardField.NUMBER, "4")
+                                .withField(StandardField.PAGES, "465-506")),
+                Arguments.of(
+                        "A. Decan and T. Mens, “Lost in zero space - an empirical comparison of 0.y.z releases in software package distributions,” Science of Computer Programming, vol. 208, p. 102656, 2021.",
+                        new BibEntry(StandardEntryType.Article)
+                                .withField(StandardField.AUTHOR, "A. Decan and T. Mens")
+                                .withField(StandardField.TITLE, "Lost in zero space - an empirical comparison of 0.y.z releases in software package distributions")
+                                .withField(StandardField.JOURNAL, "Science of Computer Programming")
+                                .withField(StandardField.YEAR, "2021")
+                                .withField(StandardField.VOLUME, "208")
+                                .withField(StandardField.PAGES, "102656")),
+                Arguments.of(
+                        "[21] D. Pinckney, F. Cassano, A. Guha, and J. Bell, “A large scale analysis of semantic versioning in npm,” in 2023 IEEE/ACM 20th International Conference on Mining Software Repositories (MSR), 2023, pp. 485–497.",
+                        new BibEntry(StandardEntryType.InProceedings)
+                                .withField(StandardField.AUTHOR, "D. Pinckney and F. Cassano and A. Guha and J. Bell")
+                                .withField(StandardField.TITLE, "A large scale analysis of semantic versioning in npm")
+                                .withField(StandardField.BOOKTITLE, "2023 IEEE/ACM 20th International Conference on Mining Software Repositories (MSR)")
+                                .withField(StandardField.YEAR, "2023")
+                                .withField(StandardField.PAGES, "485-497"))
         );
     }
 
@@ -53,6 +93,19 @@ class RuleBasedPlainCitationParserTest {
         assertFalse(actual.getField(StandardField.COMMENT).orElse("").contains("_tag]"));
         actual.clearField(StandardField.COMMENT);
         assertEquals(expected, actual);
+    }
+
+    @Test
+    void ieeeCitationIsDuplicateOfLibraryEntry() {
+        BibEntry libraryEntry = new BibEntry(StandardEntryType.Article)
+                .withField(StandardField.AUTHOR, "Kano, N. and Seraku, N. and Takahashi, F. and Tsuji, S.")
+                .withField(StandardField.JOURNAL, "Journal of the Japanese Society for Quality Control")
+                .withField(StandardField.TITLE, "Attractive Quality and Must-Be Quality")
+                .withField(StandardField.YEAR, "1984")
+                .withField(StandardField.PAGES, "39--48")
+                .withField(StandardField.VOLUME, "41");
+        BibEntry parsed = parser.parsePlainCitation("[1] N. Kano, N. Seraku, F. Takahashi, and S. Tsuji, “Attractive Quality and Must-Be Quality,” Journal of the Japanese Society for Quality Control, vol. 41, pp. 39–48, 1984.").orElseThrow();
+        assertTrue(new DuplicateCheck(new BibEntryTypesManager()).isDuplicate(parsed, libraryEntry, BibDatabaseMode.BIBTEX));
     }
 
     @Test
