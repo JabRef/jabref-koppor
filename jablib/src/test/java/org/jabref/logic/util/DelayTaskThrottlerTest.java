@@ -33,4 +33,13 @@ class DelayTaskThrottlerTest {
             throttler.shutdown();
         }
     }
+
+    @Test
+    void scheduleAfterShutdownDoesNotThrow() {
+        DelayTaskThrottler throttler = new DelayTaskThrottler(200);
+        throttler.shutdown();
+
+        assertDoesNotThrow(() -> throttler.schedule(() -> {
+        }));
+    }
 }
