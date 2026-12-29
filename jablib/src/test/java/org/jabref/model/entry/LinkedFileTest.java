@@ -18,7 +18,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-public class LinkedFileTest {
+class LinkedFileTest {
 
     // An absolute path from a foreign machine, unlikely to exist locally as-is.
     private static final String FOREIGN_ABSOLUTE_LINK = (OS.WINDOWS ? "C:\\old\\literature\\paper.pdf" : "/old/literature/paper.pdf");
