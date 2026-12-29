@@ -39,3 +39,7 @@ AI decisions:
 
 * [Track reference-list provenance in PDF metadata merging](0075-track-reference-list-provenance-in-pdf-metadata-merge.md)
 * [Use conservative text evidence for PDF authors](0076-use-conservative-text-evidence-for-pdf-authors.md)
+
+File synchronization decisions:
+
+- [ADR-0088: Merge sync conflicted copies without a known ancestor](0088-merge-sync-conflicted-copies-without-a-known-ancestor.md).

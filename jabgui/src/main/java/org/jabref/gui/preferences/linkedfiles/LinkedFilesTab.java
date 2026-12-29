@@ -8,16 +8,19 @@ import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.cell.TextFieldTableCell;
 
+import org.jabref.gui.DialogService;
 import org.jabref.gui.actions.StandardActions;
 import org.jabref.gui.desktop.os.NativeDesktop;
 import org.jabref.gui.icon.IconTheme;
 import org.jabref.gui.preferences.AbstractPreferenceTabView;
+import org.jabref.gui.preferences.GuiPreferences;
 import org.jabref.gui.util.BindingsHelper;
 import org.jabref.gui.util.ControlHelper;
 import org.jabref.gui.util.ValueTableCellFactory;
 import org.jabref.gui.walkthrough.declarative.WalkthroughNodeIds;
 import org.jabref.logic.help.HelpFile;
 import org.jabref.logic.l10n.Localization;
+import org.jabref.logic.util.TaskExecutor;
 
 public class LinkedFilesTab extends AbstractPreferenceTabView<LinkedFilesTabViewModel> {
 
@@ -37,7 +40,11 @@ public class LinkedFilesTab extends AbstractPreferenceTabView<LinkedFilesTabView
     /// font tracks the configured font size.
     private final Label mappingNote = new Label(Localization.lang("When a linked file's absolute path cannot be found, try substituting a mapped directory for a matching prefix."));
 
-    public LinkedFilesTab() {
+    public LinkedFilesTab(GuiPreferences preferences,
+                          DialogService dialogService,
+                          TaskExecutor taskExecutor,
+                          NativeDesktop nativeDesktop) {
+        super(preferences, dialogService, taskExecutor, nativeDesktop);
         this.viewModel = new LinkedFilesTabViewModel(
                 dialogService,
                 preferences.getFilePreferences(),

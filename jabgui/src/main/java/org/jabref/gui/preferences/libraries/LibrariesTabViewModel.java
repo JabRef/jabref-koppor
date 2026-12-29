@@ -32,6 +32,7 @@ public class LibrariesTabViewModel implements PreferenceTabViewModel {
 
     private final BooleanProperty alwaysReformatBibProperty = new SimpleBooleanProperty();
     private final BooleanProperty autosaveLocalLibraries = new SimpleBooleanProperty();
+
     private final BooleanProperty synchronizeLocalLibraries = new SimpleBooleanProperty();
     private final BooleanProperty mergeConflictedCopies = new SimpleBooleanProperty();
 

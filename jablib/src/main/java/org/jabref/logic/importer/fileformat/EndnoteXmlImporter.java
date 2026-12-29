@@ -35,6 +35,7 @@ import org.jabref.model.entry.types.IEEETranEntryType;
 import org.jabref.model.entry.types.StandardEntryType;
 
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -92,16 +93,12 @@ public class EndnoteXmlImporter extends Importer implements Parser {
     private static final UnknownField FIELD_ALT_TITLE = new UnknownField("alt-title");
 
     private final ImportFormatPreferences preferences;
+    private final @Nullable XMLInputFactory xmlInputFactory;
 
-    private final XMLInputFactory xmlInputFactory;
-
-    // [impl->req~import.xml-input-resources~1]
     public EndnoteXmlImporter(ImportFormatPreferences preferences) {
         this.preferences = preferences;
-        xmlInputFactory = XmlParserFactory.createInputFactory();
-
-        // required for reading Unicode characters such as &#xf6;
-        xmlInputFactory.setProperty(XMLInputFactory.IS_COALESCING, true);
+        xmlInputFactory = XmlParserFactory.tryCreateInputFactory(
+                factory -> factory.setProperty(XMLInputFactory.IS_COALESCING, true));
     }
 
     @Override
@@ -142,8 +139,9 @@ public class EndnoteXmlImporter extends Importer implements Parser {
     public ParserResult importDatabase(@NonNull BufferedReader input) throws IOException {
         List<BibEntry> bibItems = new ArrayList<>();
 
+        // [impl->req~import.xml-input-resources~1]
         try {
-            XMLStreamReader reader = xmlInputFactory.createXMLStreamReader(input);
+            XMLStreamReader reader = XmlParserFactory.createStreamReader(xmlInputFactory, input);
 
             while (reader.hasNext()) {
                 reader.next();

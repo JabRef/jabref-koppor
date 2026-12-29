@@ -61,11 +61,11 @@ public class ModsImporter extends Importer implements Parser {
     private static final Pattern MODS_PATTERN = Pattern.compile("<mods(?:\\s|>)");
 
     private final String keywordSeparator;
-    private final XMLInputFactory xmlInputFactory;
+    private final @Nullable XMLInputFactory xmlInputFactory;
 
     public ModsImporter(ImportFormatPreferences importFormatPreferences) {
         keywordSeparator = importFormatPreferences.bibEntryPreferences().getKeywordSeparator() + " ";
-        xmlInputFactory = XmlParserFactory.createInputFactory();
+        xmlInputFactory = XmlParserFactory.tryCreateInputFactory();
     }
 
     @Override
@@ -78,7 +78,7 @@ public class ModsImporter extends Importer implements Parser {
     public ParserResult importDatabase(@NonNull BufferedReader input) throws IOException {
         List<BibEntry> bibItems = new ArrayList<>();
         try {
-            XMLStreamReader reader = xmlInputFactory.createXMLStreamReader(input);
+            XMLStreamReader reader = XmlParserFactory.createStreamReader(xmlInputFactory, input);
             parseModsCollection(bibItems, reader);
         } catch (XMLStreamException e) {
             LOGGER.debug("could not parse document", e);

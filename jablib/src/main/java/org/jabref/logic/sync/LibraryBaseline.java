@@ -8,6 +8,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.Predicate;
 
 import org.jabref.logic.citationkeypattern.GlobalCitationKeyPatterns;
@@ -122,6 +124,24 @@ public final class LibraryBaseline {
                 citationKeyPatterns);
     }
 
+    /// Remembers items absent at save time so an older conflicted copy does not silently bring them back.
+    public void rememberDeletedCopyItems(BibDatabaseContext context) {
+        MetaData metaData = context.getMetaData();
+        Set<String> deleted = new TreeSet<>(metaData.getDeletedCopyItems());
+        entriesById.values().stream()
+                   .flatMap(entry -> entry.citationKey().stream())
+                   .filter(key -> context.getDatabase().getEntryByCitationKey(key).isEmpty())
+                   .map(key -> "entry:" + key)
+                   .forEach(deleted::add);
+        strings.keySet().stream()
+               .filter(name -> context.getDatabase().getStringByName(name).isEmpty())
+               .map(name -> "string:" + name)
+               .forEach(deleted::add);
+        if (!deleted.isEmpty()) {
+            metaData.putUnknownMetaDataItem(MetaData.DELETED_COPY_ITEMS, List.copyOf(deleted));
+        }
+    }
+
     /// Lookup tables over the baseline entries for disk entries without an in-memory counterpart. They are built on
     /// the first lookup of each pass. The in-memory entries must not change during the pass.
     public final class Lookup {
@@ -155,21 +175,22 @@ public final class LibraryBaseline {
 
         /// A disk entry without in-memory counterpart is either new on disk, or was deleted in memory (and possibly
         /// modified on disk as well). Only an entry whose baseline counterpart is gone from memory counts as deleted
-        /// there; a duplicate of an entry still in memory is an addition.
+        /// there; a duplicate of an entry still in memory is an addition. Keep every plausible deleted origin so the
+        /// caller can send ambiguous renames to review and retain their ancestors for the next scan.
         ///
+        /// @param remote         the entry found on disk
         /// @param existsInMemory whether the in-memory entry with the given id still exists
-        /// @return the id of the entry deleted in memory, or empty when the disk entry is new
-        public Optional<String> deletedOriginOf(BibEntry remote, Predicate<String> existsInMemory) {
-            Optional<String> identified = baseIdOf(remote).filter(id -> !existsInMemory.test(id));
+        /// @return the possible origins among entries deleted in memory, or an empty list for a new disk entry
+        public List<String> deletedOriginsOf(BibEntry remote, Predicate<String> existsInMemory) {
+            Optional<String> identified = baseIdOf(remote);
             if (identified.isPresent()) {
-                return identified;
+                return identified.filter(id -> !existsInMemory.test(id)).stream().toList();
             }
-            // Neither key nor content match: an entry deleted in memory may still be the origin, with key and a
-            // field changed on disk; then the deletion and the change need a review
             if (goneFromMemory == null) {
                 goneFromMemory = entriesById.keySet().stream().filter(id -> !existsInMemory.test(id)).toList();
             }
-            return closestOf(goneFromMemory, remote);
+            EntrySnapshot snapshot = EntrySnapshot.view(remote);
+            return goneFromMemory.stream().filter(id -> isClose(entriesById.get(id), snapshot)).toList();
         }
 
         /// Identical content under the same key is the entry itself; identical content under another key is the entry
@@ -220,7 +241,7 @@ public final class LibraryBaseline {
     /// An entry deleted in memory that the disk still has: unchanged there, only the deletion counts; otherwise both
     /// sides changed it.
     ///
-    /// @param originId the baseline entry the disk entry was taken from, see [Lookup#deletedOriginOf]
+    /// @param originId the baseline entry the disk entry was taken from, see [Lookup#deletedOriginsOf]
     public Side sideOfEntryDeletedInMemory(String originId, BibEntry remote) {
         return EntrySnapshot.view(remote).equals(entriesById.get(originId)) ? Side.MEMORY : Side.BOTH;
     }
@@ -239,13 +260,14 @@ public final class LibraryBaseline {
     public EntryMerge mergeEntry(BibEntry local, BibEntry remote) {
         EntrySnapshot base = entriesById.get(local.getId());
         // Without a common ancestor (entry new on both sides), an empty entry of the in-memory type makes every field
-        // an addition, so only fields set differently on both sides count as conflicts; the in-memory type is kept
+        // an addition. Check the type separately, since there is no ancestral type to compare against.
         BibEntry ancestor = base == null ? new BibEntry(local.getType()) : base.toEntry();
         BibEntry merged = new BibEntry(local);
         BibEntry nextAncestor = new BibEntry(remote);
         boolean conflicting = false;
 
-        if (ConflictRules.entryTypeChangedDifferently(ancestor, local, remote)) {
+        if ((base == null && !local.getType().equals(remote.getType()))
+                || ConflictRules.entryTypeChangedDifferently(ancestor, local, remote)) {
             nextAncestor.setType(ancestor.getType());
             conflicting = true;
         } else if (base != null && !ancestor.getType().equals(remote.getType())) {
@@ -273,6 +295,8 @@ public final class LibraryBaseline {
                 merged.setField(field, value);
             }
         });
+        // The copy's parsed serialization describes the original local contents.
+        merged.setChanged(true);
         return new EntryMerge(merged, nextAncestor, conflicting);
     }
 
@@ -359,7 +383,7 @@ public final class LibraryBaseline {
         if (!one.type().equals(other.type())) {
             return false;
         }
-        int differences = 0;
+        int differences = one.comments().equals(other.comments()) ? 0 : 1;
         for (Map.Entry<Field, String> field : one.fields().entrySet()) {
             if (field.getKey() != InternalField.KEY_FIELD && !field.getValue().equals(other.fields().get(field.getKey())) && ++differences > 1) {
                 return false;
@@ -488,6 +512,7 @@ public final class LibraryBaseline {
         serialized.remove(MetaData.SYNCHRONIZE_WITH_FILE);
         serialized.remove(MetaData.MERGE_CONFLICTED_COPIES);
         serialized.remove(MetaData.MERGED_CONFLICTED_COPY_VERSIONS);
+        serialized.remove(MetaData.DELETED_COPY_ITEMS);
         return serialized;
     }
 }

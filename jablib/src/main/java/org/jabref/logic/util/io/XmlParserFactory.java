@@ -1,5 +1,8 @@
 package org.jabref.logic.util.io;
 
+import java.io.Reader;
+import java.util.function.Consumer;
+
 import javax.xml.XMLConstants;
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
@@ -7,6 +10,7 @@ import javax.xml.parsers.FactoryConfigurationError;
 import javax.xml.parsers.ParserConfigurationException;
 import javax.xml.stream.XMLInputFactory;
 import javax.xml.stream.XMLStreamException;
+import javax.xml.stream.XMLStreamReader;
 import javax.xml.transform.TransformerConfigurationException;
 import javax.xml.transform.TransformerFactory;
 
@@ -16,8 +20,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.xml.sax.SAXException;
 
-/// Shared XML security settings. Callers select whether DOCTYPE declarations are accepted,
-/// retain their configured factory, and create a fresh reader or builder for each input.
+/// Shared XML security settings. Callers select whether DOCTYPE declarations are accepted
+/// and create a fresh reader or builder for each input.
 @NullMarked
 public final class XmlParserFactory {
     private static final Logger LOGGER = LoggerFactory.getLogger(XmlParserFactory.class);
@@ -65,8 +69,44 @@ public final class XmlParserFactory {
     }
 
     // [impl->req~import.xml-input-resources~1]
-    public static XMLInputFactory createInputFactory() {
-        return hardenInputFactory(XMLInputFactory.newFactory());
+    public static XMLInputFactory createInputFactory() throws XMLStreamException {
+        return createInputFactory(_ -> {
+        });
+    }
+
+    /// Apply parser-specific settings as part of the guarded StAX setup.
+    public static XMLInputFactory createInputFactory(Consumer<XMLInputFactory> configure) throws XMLStreamException {
+        try {
+            XMLInputFactory factory = hardenInputFactory(XMLInputFactory.newFactory());
+            configure.accept(factory);
+            return factory;
+        } catch (IllegalArgumentException | UnsupportedOperationException | javax.xml.stream.FactoryConfigurationError e) {
+            throw new XMLStreamException("Could not configure XML parser", e);
+        }
+    }
+
+    public static @Nullable XMLInputFactory tryCreateInputFactory() {
+        return tryCreateInputFactory(_ -> {
+        });
+    }
+
+    /// Returns `null` on setup failure so importers can still be registered.
+    public static @Nullable XMLInputFactory tryCreateInputFactory(Consumer<XMLInputFactory> configure) {
+        try {
+            return createInputFactory(configure);
+        } catch (XMLStreamException e) {
+            LOGGER.error("Could not initialize XML importer", e);
+            return null;
+        }
+    }
+
+    public static XMLStreamReader createStreamReader(@Nullable XMLInputFactory factory, Reader input) throws XMLStreamException {
+        if (factory == null) {
+            throw new XMLStreamException("XML parser factory could not be configured");
+        }
+        synchronized (factory) {
+            return factory.createXMLStreamReader(input);
+        }
     }
 
     static XMLInputFactory hardenInputFactory(XMLInputFactory factory) {

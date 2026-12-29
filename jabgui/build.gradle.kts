@@ -47,8 +47,7 @@ testModuleInfo {
 }
 
 tasks.named<Test>("test") {
-    // JabGuiArchitectureTest imports all JabRef classes into a JVM that already ran other GUI tests.
-    // Together, they exceed Gradle's default of 512 MB.
+    // The full suite's ArchUnit import can exhaust the default test worker heap.
     maxHeapSize = "1g"
 
     if (project.hasProperty("crossrefProfile")) {
@@ -277,9 +276,8 @@ javaModulePackaging {
     }
     targetsWithOs("macos") {
         options.addAll(
-            // Needs to be listed everyhwere, because of https://github.com/gradlex-org/java-module-packaging/issues/104
-            "--license-file", "$projectDir/buildres/LICENSE_with_Privacy.md",
-
+            // PKG uses the RTF file. DMG takes its plain text from JabRef-license.plist.
+            "--license-file", "$projectDir/buildres/macos/LICENSE_with_Privacy.rtf",
             "--file-associations", "$projectDir/buildres/macos/bibtexAssociations.properties",
             "--resource-dir", layout.projectDirectory.dir("buildres").dir("macos").asFile.absolutePath,
 

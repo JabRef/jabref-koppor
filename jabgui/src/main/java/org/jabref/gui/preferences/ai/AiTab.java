@@ -14,16 +14,21 @@ import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 
+import org.jabref.gui.DialogService;
+import org.jabref.gui.desktop.os.NativeDesktop;
 import org.jabref.gui.icon.IconTheme;
 import org.jabref.gui.preferences.AbstractPreferenceTabView;
+import org.jabref.gui.preferences.GuiPreferences;
 import org.jabref.gui.preferences.ai.AiTabViewModel.ConnectionTestState;
 import org.jabref.gui.preferences.forms.PasswordFieldEditor;
+import org.jabref.gui.theme.StyleClasses;
 import org.jabref.gui.util.BindingsHelper;
 import org.jabref.logic.ai.AiNamingUtils;
 import org.jabref.logic.ai.AiService;
@@ -31,9 +36,9 @@ import org.jabref.logic.ai.embedding.EmbeddingModelMetadataService;
 import org.jabref.logic.ai.preferences.AiPreferences;
 import org.jabref.logic.help.HelpFile;
 import org.jabref.logic.l10n.Localization;
+import org.jabref.logic.util.TaskExecutor;
 import org.jabref.model.ai.llm.AiProvider;
 
-import com.airhacks.afterburner.injection.Injector;
 import com.dlsc.unitfx.IntegerInputField;
 
 import static org.jabref.gui.preferences.forms.FormMetrics.GAP;
@@ -47,8 +52,13 @@ public class AiTab extends AbstractPreferenceTabView<AiTabViewModel> {
     private TabPane templatesTabPane;
     private ComboBox<String> chatModelCombo;
 
-    public AiTab(AiPreferences workingAiPreferences) {
-        AiService aiService = Injector.instantiateModelOrService(AiService.class);
+    public AiTab(GuiPreferences preferences,
+                 DialogService dialogService,
+                 TaskExecutor taskExecutor,
+                 NativeDesktop nativeDesktop,
+                 AiService aiService,
+                 AiPreferences workingAiPreferences) {
+        super(preferences, dialogService, taskExecutor, nativeDesktop);
         this.viewModel = new AiTabViewModel(
                 preferences.getAiPreferences(),
                 workingAiPreferences,
@@ -116,7 +126,8 @@ public class AiTab extends AbstractPreferenceTabView<AiTabViewModel> {
                                                               .dependents(expert -> expert
                                                                       .stringField(Localization.lang("API base URL (used only for LLM)"), viewModel.apiBaseUrlProperty(),
                                                                               baseUrl -> baseUrl.disableWhen(viewModel.disableApiBaseUrlProperty())
-                                                                                                .validate(viewModel.getApiBaseUrlValidationStatus()))
+                                                                                                .validate(viewModel.getApiBaseUrlValidationStatus())
+                                                                                                .attach(buildResetApiBaseUrlButton()))
                                                                       .searchableCombo(Localization.lang("Embedding model"),
                                                                               viewModel.embeddingModelsProperty(),
                                                                               viewModel.selectedEmbeddingModelProperty(),
@@ -136,6 +147,7 @@ public class AiTab extends AbstractPreferenceTabView<AiTabViewModel> {
                                                                                       .stackedField(Localization.lang("Document splitter - chunk size"), integerField(viewModel.documentSplitterChunkSizeProperty()),
                                                                                               chunkSize -> chunkSize.validate(viewModel.getDocumentSplitterChunkSizeValidationStatus())))
                                                                               .group(rightColumn -> rightColumn
+                                                                                      // [impl->req~ai.expert-settings.chat-inference-global.temperature~1]
                                                                                       .stackedField(Localization.lang("Temperature"), textField(viewModel.temperatureProperty()),
                                                                                               temperature -> temperature.validate(viewModel.getTemperatureTypeValidationStatus())
                                                                                                                         .validate(viewModel.getTemperatureRangeValidationStatus()))
@@ -284,6 +296,15 @@ public class AiTab extends AbstractPreferenceTabView<AiTabViewModel> {
         TextField field = new TextField();
         field.textProperty().bindBidirectional(value);
         return field;
+    }
+
+    private Button buildResetApiBaseUrlButton() {
+        Button resetButton = new Button();
+        resetButton.setGraphic(IconTheme.JabRefIcons.REFRESH.getGraphicNode());
+        resetButton.getStyleClass().addAll(StyleClasses.NARROW_ICON_BUTTON);
+        resetButton.setTooltip(new Tooltip(Localization.lang("Reset to default")));
+        resetButton.setOnAction(_ -> viewModel.resetApiBaseUrl());
+        return resetButton;
     }
 
     /// One tab per prompt template, plus the two reset buttons underneath.
