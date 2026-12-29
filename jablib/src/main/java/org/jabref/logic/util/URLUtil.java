@@ -172,7 +172,7 @@ public class URLUtil {
     }
 
     /// @return true if the URL uses an HTTP or HTTPS scheme
-    public static boolean isHttpUrl(@NonNull URL url) {
+    public static boolean isHttpUrl(URL url) {
         String protocol = url.getProtocol();
         return "http".equalsIgnoreCase(protocol) || "https".equalsIgnoreCase(protocol);
     }
