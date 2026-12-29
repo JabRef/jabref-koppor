@@ -34,6 +34,7 @@ Note that this project **does not** adhere to [Semantic Versioning](https://semv
 - We changed the preferences dialog to list its pages in collapsible groups. [#18239](https://github.com/JabRef/jabref/pull/18239)
 - We changed the entry editor to focus the citation key field when a newly added entry opens. [#16929](https://github.com/JabRef/jabref/pull/16929)
 - We changed regular expression file search to match expanded values, such as `July.pdf` when `[month]` refers to `jul`. [#18267](https://github.com/JabRef/jabref/issues/18267)
+- We changed the main table to keep the entry shown in the entry editor visible when enlarging the entry editor. [#17167](https://github.com/JabRef/jabref/pull/17167)
 
 ### Fixed
 
