@@ -664,6 +664,20 @@ See <https://github.com/JabRef/jabref/issues/16529>.
 
 Needs: impl, utest
 
+## The default failure handler must log each failed UI background task once
+`req~ux.background-tasks.default-failure-logging~1`
+
+When a UI background task has no custom failure handler, the executor must leave logging to the default handler.
+
+Needs: impl, utest
+
+## The UI task executor must log the original stack trace for tasks with a custom failure handler
+`req~ux.background-tasks.custom-failure-logging~1`
+
+The stack trace must be available in the event log even when the custom handler only displays a dialog.
+
+Needs: impl, utest
+
 ## macOS text inputs must provide native Control-key editing shortcuts by default
 `req~macos.text-editing-shortcuts~1`
 
