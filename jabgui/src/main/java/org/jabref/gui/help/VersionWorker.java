@@ -91,7 +91,7 @@ public class VersionWorker {
             // notify the user about a newer version
             if (dialogService.showCustomDialogAndWait(
                                      new NewVersionDialog(installedVersion, newerVersion.get(), dialogService, nativeDesktop))
-                             .orElse(true)) {
+                             .orElse(false)) {
                 internalPreferences.setIgnoredVersion(newerVersion.get());
             }
         }
