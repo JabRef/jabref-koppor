@@ -38,7 +38,6 @@ env:
   # Merge order: MILESTONES, then BRANCHES, then PRS in the order given, then the automatic ones, oldest PR first, then ALL_PRS_OF.
   # Only PRs neither on a milestone nor merged automatically belong here, e.g. JabRef/jabref PRs from forks.
   PRS: |
-    https://github.com/JabRef/jabref/pull/17134
   # Repositories whose open PRs (drafts included) are all merged, after the automatic JabRef/jabref ones, oldest PR first.
   ALL_PRS_OF: palukku/jabref
   # JabRef/jabref-koppor milestone numbers; their open PRs are merged before everything else, milestone by milestone
