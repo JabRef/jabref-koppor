@@ -97,6 +97,7 @@ public class PreviewTabViewModel implements PreferenceTabViewModel {
 
     private final DialogService dialogService;
     private final JournalAbbreviationRepository abbreviationRepository;
+    private final BibEntryTypesManager entryTypesManager;
     private final PreviewPreferences previewPreferences;
     private final LayoutFormatterPreferences layoutFormatterPreferences;
     private final TaskExecutor taskExecutor;
@@ -112,13 +113,15 @@ public class PreviewTabViewModel implements PreferenceTabViewModel {
                                LayoutFormatterPreferences layoutFormatterPreferences,
                                TaskExecutor taskExecutor,
                                StateManager stateManager,
-                               JournalAbbreviationRepository abbreviationRepository) {
+                               JournalAbbreviationRepository abbreviationRepository,
+                               BibEntryTypesManager entryTypesManager) {
         this.dialogService = dialogService;
         this.previewPreferences = previewPreferences;
         this.layoutFormatterPreferences = layoutFormatterPreferences;
         this.taskExecutor = taskExecutor;
         this.localDragboard = stateManager.getLocalDragboard();
         this.abbreviationRepository = abbreviationRepository;
+        this.entryTypesManager = entryTypesManager;
 
         sourceTextProperty.addListener((_, _, _) -> {
             if (selectedLayoutProperty.getValue() instanceof TextBasedPreviewLayout layout) {
@@ -154,8 +157,6 @@ public class PreviewTabViewModel implements PreferenceTabViewModel {
                           .filter(stored -> !chosenCustomizedIds.contains(stored.id()))
                           .map(stored -> TextBasedPreviewLayout.fromStyle(stored, layoutFormatterPreferences, abbreviationRepository))
                           .forEach(customizedListProperty::add);
-
-        BibEntryTypesManager entryTypesManager = Injector.instantiateModelOrService(BibEntryTypesManager.class);
 
         Set<String> chosenCslNames = chosenOfType(CitationStylePreviewLayout.class, CitationStylePreviewLayout::getName);
         BackgroundTask.wrap(CSLStyleLoader::getStyles)
