@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 import javafx.beans.property.SimpleStringProperty;
-import javafx.scene.control.CheckBox;
 import javafx.scene.control.TextField;
 import org.jabref.gui.testutils.JavaFxTest;
 import org.jabref.logic.l10n.Localization;
@@ -20,7 +19,7 @@ class ExternalTabTest extends JavaFxTest {
     void loadingTabContainingPathPreservesStoredCommand() {
         interact(() -> {
             var command = new SimpleStringProperty("");
-            TextField field = ExternalTab.commandField(command, new CheckBox());
+            TextField field = ExternalTab.commandField(command);
             List<String> storedCommand = List.of("/some\tpath/terminal", "--argument");
 
             command.set(String.join("\n", storedCommand));
@@ -37,7 +36,7 @@ class ExternalTabTest extends JavaFxTest {
     void browsingToTabContainingPathPreservesPathAndArguments() {
         interact(() -> {
             var command = new SimpleStringProperty("/old/terminal\n--argument");
-            TextField field = ExternalTab.commandField(command, new CheckBox());
+            TextField field = ExternalTab.commandField(command);
 
             command.set(ExternalTabViewModel.replaceExecutable(command.get(), "/new\tpath/terminal"));
 
@@ -57,7 +56,7 @@ class ExternalTabTest extends JavaFxTest {
     void initiallyTabContainingPathIsFlaggedWithoutChangingCommand() {
         interact(() -> {
             var command = new SimpleStringProperty("/some\tpath/terminal\n");
-            TextField field = ExternalTab.commandField(command, new CheckBox());
+            TextField field = ExternalTab.commandField(command);
 
             assertEquals(List.of("/some\tpath/terminal", ""), ExternalTabViewModel.toCommandArguments(command.get()));
             assertFalse(field.isEditable());
@@ -68,7 +67,7 @@ class ExternalTabTest extends JavaFxTest {
     void argumentUpdatePreservesUndoHistoryForTwoPathEdits() {
         interact(() -> {
             var command = new SimpleStringProperty("/original/terminal\n--old");
-            TextField field = ExternalTab.commandField(command, new CheckBox());
+            TextField field = ExternalTab.commandField(command);
 
             field.replaceText(0, field.getLength(), "/first/terminal");
             field.replaceText(0, field.getLength(), "/second/terminal");

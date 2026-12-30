@@ -19,6 +19,7 @@ import picocli.CommandLine;
             Convert.class,
             DoiToBibtex.class,
             Fetch.class,
+            JabFixCommand.class,
             GenerateBibFromAux.class,
             GetCitedWorks.class,
             GetCitingWorks.class,

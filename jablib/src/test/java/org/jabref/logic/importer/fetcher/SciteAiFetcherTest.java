@@ -15,7 +15,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 @ExternalServicesTest
-public class SciteAiFetcherTest {
+class SciteAiFetcherTest {
     private SciteAiFetcher fetcher;
 
     @BeforeEach

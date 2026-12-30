@@ -76,11 +76,6 @@ class AuthorsTest {
     }
 
     @Test
-    void standardUsageNull() {
-        assertEquals("", authorsLayoutFormatter.format(null));
-    }
-
-    @Test
     void standardOxford() {
         authorsLayoutFormatter.setArgument("Oxford");
         assertEquals(

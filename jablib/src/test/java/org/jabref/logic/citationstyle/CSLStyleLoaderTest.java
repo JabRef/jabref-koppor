@@ -36,7 +36,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 @Execution(ExecutionMode.SAME_THREAD)
 @Isolated("CSLStyleLoader maintains a shared static style registry")
-public class CSLStyleLoaderTest {
+class CSLStyleLoaderTest {
 
     @BeforeAll
     static void setup() {

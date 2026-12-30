@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test;
 class PredefinedChatModelUtilTest {
     @Test
     void knownModelUsesItsContextWindowSize() {
-        assertEquals(128000, PredefinedChatModelUtil.getContextWindowSize(AiProvider.OPEN_AI, "gpt-4o-mini"));
+        assertEquals(1050000, PredefinedChatModelUtil.getContextWindowSize(AiProvider.OPEN_AI, "gpt-6.2-sol"));
     }
 
     @Test

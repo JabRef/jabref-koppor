@@ -1,20 +1,13 @@
 package org.jabref.logic.layout.format;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.util.stream.Stream;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 class ToLowerCaseTest {
-
-    @Test
-    void testNull() {
-        assertNull(new ToLowerCase().format(null));
-    }
 
     @ParameterizedTest
     @MethodSource("provideArguments")

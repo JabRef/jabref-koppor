@@ -1,5 +1,7 @@
 package org.jabref.logic.crawler;
 
+import com.fasterxml.jackson.annotation.JsonSetter;
+import com.fasterxml.jackson.annotation.Nulls;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -38,7 +40,11 @@ public class StudyYamlParser {
             }
             yamlToDeserialize = rawString;
         }
-        return yamlMapper.readValue(yamlToDeserialize, Study.class);
+        // A key without a value is null in YAML. Skipping it keeps the default of the model classes.
+        ObjectMapper studyMapper = YAMLMapper.builder()
+                .changeDefaultNullHandling(_ -> JsonSetter.Value.forValueNulls(Nulls.SKIP, Nulls.SKIP))
+                .build();
+        return studyMapper.readValue(yamlToDeserialize, Study.class);
     }
 
     /// Writes the given study instance into a yaml file to the given path

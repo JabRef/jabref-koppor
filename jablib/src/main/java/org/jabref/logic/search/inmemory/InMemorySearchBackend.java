@@ -30,7 +30,6 @@ public class InMemorySearchBackend implements SearchBackend {
         for (BibEntry entry : searcher.getMatches(query)) {
             results.addSearchResult(entry.getId(), marker);
         }
-        query.setSearchResults(results);
         return results;
     }
 

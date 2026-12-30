@@ -410,7 +410,8 @@ public class BibliographyConsistencyCheck {
             return groups.stream()
                     .map(group -> {
                         BitSet presence = new BitSet();
-                        group.forEach(field -> presence.set(indexes.get(field)));
+                        group.forEach(
+                                field -> Optional.ofNullable(indexes.get(field)).ifPresent(presence::set));
                         return presence;
                     })
                     .toList();
@@ -440,17 +441,21 @@ public class BibliographyConsistencyCheck {
                             .add(entry);
                 }
             }
-            List<TypePresence> types = new ArrayList<>(selectedByType.keySet());
+            List<Map.Entry<TypePresence, List<EntryPresence>>> types = new ArrayList<>(selectedByType.entrySet());
             types.sort((left, right) -> {
                 checkCancelled(cancelled);
-                return left.fields.name().compareTo(right.fields.name());
+                return left.getKey()
+                        .fields
+                        .name()
+                        .compareTo(right.getKey().fields.name());
             });
             List<EntryPresence> rows = new ArrayList<>();
             Map<String, BitSet> fieldsByType = new LinkedHashMap<>();
             BitSet allReported = new BitSet();
-            for (TypePresence type : types) {
+            for (Map.Entry<TypePresence, List<EntryPresence>> typeSelection : types) {
                 checkCancelled(cancelled);
-                List<EntryPresence> selected = selectedByType.get(type);
+                TypePresence type = typeSelection.getKey();
+                List<EntryPresence> selected = typeSelection.getValue();
                 BitSet union = new BitSet();
                 BitSet intersection = (BitSet) selected.getFirst().listed().clone();
                 for (EntryPresence entry : selected) {

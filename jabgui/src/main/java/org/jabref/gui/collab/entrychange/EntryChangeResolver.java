@@ -57,7 +57,13 @@ public final class EntryChangeResolver extends DatabaseChangeResolver {
 
     private EntryChange mapMergeResultToExternalChange(
             BibEntry oldEntrySnapshot, EntriesMergeResult entriesMergeResult) {
+        BibEntry mergedEntry = entriesMergeResult.mergedEntry();
+        BibEntry diskEntry = entryChange.getNewEntry();
         return new EntryChange(
-                entryChange.getOldEntry(), oldEntrySnapshot, entriesMergeResult.mergedEntry(), databaseContext, null);
+                entryChange.getOldEntry(),
+                oldEntrySnapshot,
+                mergedEntry.equals(diskEntry) ? diskEntry : mergedEntry,
+                databaseContext,
+                null);
     }
 }

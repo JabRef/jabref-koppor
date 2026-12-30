@@ -25,7 +25,7 @@ import org.junit.jupiter.api.parallel.ResourceLock;
 
 @Execution(ExecutionMode.SAME_THREAD)
 @ResourceLock("embeddedPostgres")
-public class BibFieldsIndexerTest {
+class BibFieldsIndexerTest {
 
     private PostgresServer postgresServer;
 

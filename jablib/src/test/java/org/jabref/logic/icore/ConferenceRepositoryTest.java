@@ -12,7 +12,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
-public class ConferenceRepositoryTest {
+class ConferenceRepositoryTest {
     private static final String TEST_DATA_FILE = "ICORETestData.csv";
     private static ConferenceRepository TEST_REPO;
 

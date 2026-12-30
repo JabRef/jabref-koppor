@@ -42,7 +42,7 @@ public class GenerateSummaryAiDatabaseListener implements AiDatabaseListener {
         this.summarizator.bind(ObservablesHelper.createObjectBinding(
                 () -> SummarizatorFactory.create(aiPreferences), aiPreferences.getSummarizatorProperties()));
 
-        this.chatModel.bind(ObservablesHelper.createClosableObjectBinding(
+        this.chatModel.bind(ObservablesHelper.createObjectBinding(
                 () -> ChatModelFactory.create(aiPreferences), aiPreferences.getChatProperties()));
     }
 

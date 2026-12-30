@@ -18,7 +18,6 @@ import org.jabref.logic.importer.fileformat.BibtexParser;
 import org.jabref.model.database.BibDatabaseMode;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.BibEntryTypesManager;
-import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -83,7 +82,7 @@ class BibEntrySerializer extends BasicDataType<BibEntry> {
     }
 
     @Override
-    public int compare(@NonNull BibEntry a, @NonNull BibEntry b) {
+    public int compare(BibEntry a, BibEntry b) {
         return switch (BibEntryCompare.compareEntries(a, b)) {
             case SUBSET -> -1;
             case SUPERSET -> 1;

@@ -98,7 +98,7 @@ public class AiService implements AutoCloseable {
         this.mvStoreChatHistoryRepository = new MVStoreChatHistoryRepository(
                 Directories.getAiFilesDirectory().resolve(CHAT_HISTORY_FILE_NAME), notificationService);
         this.inMemoryChatHistoryCache = new InMemoryChatHistoryCache(mvStoreChatHistoryRepository);
-        this.currentChatModel.bind(ObservablesHelper.createClosableObjectBinding(
+        this.currentChatModel.bind(ObservablesHelper.createObjectBinding(
                 () -> ChatModelFactory.create(aiPreferences), aiPreferences.getChatProperties()));
         this.modelService = new AiModelService();
 

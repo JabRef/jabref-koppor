@@ -50,7 +50,7 @@ class RegExpBasedFileFinder implements FileFinder {
 
         // We need to supply a custom function to deal with the content of a bracketed expression and
         // expandBracketContent is the default function
-        Function<String, String> expandBracket = BracketedPattern.expandBracketContent(keywordDelimiter, entry, null);
+        Function<String, String> expandBracket = BracketedPattern.expandBracketContent(keywordDelimiter, entry);
         // but, we want to post-process the expanded content so that it can be used as a regex for finding a file name
         Function<String, String> bracketToFileNameRegex = expandBracket.andThen(RegExpBasedFileFinder::toFileNameRegex);
 

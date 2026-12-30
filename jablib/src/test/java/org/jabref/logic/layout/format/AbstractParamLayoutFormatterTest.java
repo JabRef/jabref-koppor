@@ -6,7 +6,7 @@ import java.util.List;
 import org.jabref.logic.layout.AbstractParamLayoutFormatter;
 import org.junit.jupiter.api.Test;
 
-public class AbstractParamLayoutFormatterTest {
+class AbstractParamLayoutFormatterTest {
     static class ParseArgumentTester extends AbstractParamLayoutFormatter {
         public static List<String> callParseArgument(String arg) {
             return parseArgument(arg);
@@ -14,7 +14,7 @@ public class AbstractParamLayoutFormatterTest {
 
         @Override
         public String format(String fieldText) {
-            return null;
+            return fieldText;
         }
 
         @Override

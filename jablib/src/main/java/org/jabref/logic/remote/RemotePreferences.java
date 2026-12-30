@@ -8,7 +8,6 @@ import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.IntegerProperty;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleIntegerProperty;
-import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -162,7 +161,7 @@ public class RemotePreferences {
         return InetAddress.getByName("localhost");
     }
 
-    public @NonNull URI getHttpServerUri() {
+    public URI getHttpServerUri() {
         try {
             return new URI(
                     "http",

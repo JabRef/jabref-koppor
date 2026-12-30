@@ -1,6 +1,16 @@
 package org.jabref.logic.ai.models;
 
 import dev.langchain4j.data.message.UserMessage;
+import dev.langchain4j.http.client.jdk.JdkHttpClient;
+import dev.langchain4j.http.client.jdk.JdkHttpClientBuilder;
+import dev.langchain4j.model.anthropic.AnthropicModelCatalog;
+import dev.langchain4j.model.catalog.ModelCatalog;
+import dev.langchain4j.model.catalog.ModelDescription;
+import dev.langchain4j.model.googleai.GoogleAiGeminiModelCatalog;
+import dev.langchain4j.model.mistralai.MistralAiModelCatalog;
+import dev.langchain4j.model.openai.OpenAiModelCatalog;
+import java.net.http.HttpClient;
+import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import org.jabref.logic.ai.chatting.ChatModel;
@@ -19,7 +29,8 @@ import org.slf4j.LoggerFactory;
 public class AiModelService {
     private static final Logger LOGGER = LoggerFactory.getLogger(AiModelService.class);
 
-    private final List<AiModelProvider> modelProviders = List.of(new OpenAiCompatibleModelProvider());
+    private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(5);
+    private static final Duration READ_TIMEOUT = Duration.ofSeconds(10);
 
     /// Gets the list of available models for the given provider.
     /// First attempts to fetch models dynamically from the API.
@@ -58,17 +69,16 @@ public class AiModelService {
             AiProvider aiProvider,
             String modelName,
             String apiKey,
-            double temperature,
+            @Nullable Double temperature,
             String apiBaseUrl,
             int contextWindowSize,
             TokenEstimatorKind tokenEstimatorKind) {
-        try (ChatModel chatModel = ChatModelFactory.create(
-                aiProvider, modelName, apiKey, temperature, apiBaseUrl, contextWindowSize, tokenEstimatorKind)) {
-            return chatModel
-                    .chat(List.of(UserMessage.from("Reply with OK.")))
-                    .aiMessage()
-                    .text();
-        }
+        ChatModel chatModel = ChatModelFactory.create(
+                aiProvider, modelName, apiKey, temperature, apiBaseUrl, contextWindowSize, tokenEstimatorKind);
+        return chatModel
+                .chat(List.of(UserMessage.from("Reply with OK.")))
+                .aiMessage()
+                .text();
     }
 
     /// Servers report a model they do not have with a "not found" message, e.g., Ollama: `model 'gpt-oss20b' not
@@ -87,15 +97,64 @@ public class AiModelService {
     /// @param apiKey     The API key for authentication (may be null)
     /// @return A list of model names, or an empty list if the fetch fails
     public List<String> fetchModelsSynchronously(AiProvider aiProvider, String apiBaseUrl, @Nullable String apiKey) {
-        for (AiModelProvider provider : modelProviders) {
-            if (provider.supports(aiProvider)) {
-                List<String> models = provider.fetchModels(aiProvider, apiBaseUrl, apiKey);
-                if (!models.isEmpty()) {
-                    return models;
-                }
-            }
+        if (apiKey == null || apiKey.isBlank()) {
+            LOGGER.debug("API key is not provided for {}, skipping model fetch", aiProvider.name());
+            return List.of();
         }
 
-        return List.of();
+        Optional<ModelCatalog> catalog = createModelCatalog(aiProvider, apiBaseUrl, apiKey);
+        if (catalog.isEmpty()) {
+            return List.of();
+        }
+
+        try {
+            List<String> models = catalog.get().listModels().stream()
+                    .map(ModelDescription::name)
+                    .toList();
+            LOGGER.debug("Successfully fetched {} models from {}", models.size(), aiProvider.name());
+            return models;
+        } catch (RuntimeException e) {
+            // JdkHttpClient wraps IOException in RuntimeException; LangChain4jException and IllegalArgumentException
+            // also extend RuntimeException.
+            LOGGER.warn("Could not fetch models from {}", aiProvider.name(), e);
+            return List.of();
+        }
+    }
+
+    private Optional<ModelCatalog> createModelCatalog(AiProvider aiProvider, String apiBaseUrl, String apiKey) {
+        JdkHttpClientBuilder httpClientBuilder = JdkHttpClient.builder()
+                .httpClientBuilder(HttpClient.newBuilder().connectTimeout(CONNECT_TIMEOUT));
+        return switch (aiProvider) {
+            case OPEN_AI ->
+                Optional.of(OpenAiModelCatalog.builder()
+                        .apiKey(apiKey)
+                        .baseUrl(apiBaseUrl)
+                        .httpClientBuilder(httpClientBuilder)
+                        .connectTimeout(CONNECT_TIMEOUT)
+                        .readTimeout(READ_TIMEOUT)
+                        .build());
+            case MISTRAL_AI ->
+                Optional.of(MistralAiModelCatalog.builder()
+                        .apiKey(apiKey)
+                        .baseUrl(apiBaseUrl)
+                        .httpClientBuilder(httpClientBuilder)
+                        .timeout(READ_TIMEOUT)
+                        .build());
+            case ANTHROPIC ->
+                Optional.of(AnthropicModelCatalog.builder()
+                        .apiKey(apiKey)
+                        .baseUrl(apiBaseUrl)
+                        .httpClientBuilder(httpClientBuilder)
+                        .timeout(READ_TIMEOUT)
+                        .build());
+            case GEMINI ->
+                Optional.of(GoogleAiGeminiModelCatalog.builder()
+                        .apiKey(apiKey)
+                        .baseUrl(apiBaseUrl)
+                        .httpClientBuilder(httpClientBuilder)
+                        .timeout(READ_TIMEOUT)
+                        .build());
+            case HUGGING_FACE, DEBUG -> Optional.empty();
+        };
     }
 }

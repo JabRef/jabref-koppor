@@ -39,7 +39,6 @@ import org.jabref.logic.JabRefException;
 import org.jabref.logic.git.preferences.GitPreferences;
 import org.jabref.logic.l10n.Localization;
 import org.jabref.logic.util.strings.StringUtil;
-import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -94,7 +93,7 @@ public class GitHandler {
 
     /// Resolves symlinks so repository detection and repository-relative paths refer to the real file.
     /// Falls back to the lexical absolute path when resolution fails (e.g. the file vanished meanwhile).
-    public static @NonNull Path resolveToRealPath(@NonNull Path path) {
+    public static Path resolveToRealPath(Path path) {
         try {
             return path.toRealPath();
         } catch (IOException e) {
@@ -115,8 +114,7 @@ public class GitHandler {
     /// interleave: the rollback below may only ever delete a `.git` directory this invocation created,
     /// which the entry check guarantees while the lock is held. The registry hands out one handler per
     /// repository path, so the lock covers all in-process callers.
-    public synchronized void initAndCommit(@NonNull Path fileToCommit)
-            throws IOException, GitAPIException, JabRefException {
+    public synchronized void initAndCommit(Path fileToCommit) throws IOException, GitAPIException, JabRefException {
         // NOFOLLOW_LINKS: a dangling .git symlink is invisible to isGitRepository() but is still a
         // pre-existing user-owned entry — initializing over it would let rollback delete it
         if (isGitRepository() || Files.exists(repositoryPath.resolve(Constants.DOT_GIT), LinkOption.NOFOLLOW_LINKS)) {

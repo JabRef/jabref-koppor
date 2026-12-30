@@ -77,7 +77,7 @@ class LayoutEntryTest {
                         reader, mock(LayoutFormatterPreferences.class), mock(JournalAbbreviationRepository.class))
                 .getLayoutFromText();
 
-        return layout.doLayout(entry, null);
+        return layout.doLayout(entry, new BibDatabase());
     }
 
     @ParameterizedTest
@@ -133,7 +133,12 @@ class LayoutEntryTest {
     void unsupportedOperationTypes(int type) {
         List<StringInt> parsedEntries = List.of(new StringInt("place_holder", 0), new StringInt("testString", 0));
         BibDatabaseContext bibDatabaseContext = new BibDatabaseContext(new BibDatabase(), new MetaData(), null);
-        LayoutEntry layoutEntry = new LayoutEntry(parsedEntries, type, null, null, null);
+        LayoutEntry layoutEntry = new LayoutEntry(
+                parsedEntries,
+                type,
+                List.of(),
+                mock(LayoutFormatterPreferences.class),
+                mock(JournalAbbreviationRepository.class));
         assertThrows(
                 UnsupportedOperationException.class,
                 () -> layoutEntry.doLayout(bibDatabaseContext, StandardCharsets.UTF_8));
@@ -144,7 +149,12 @@ class LayoutEntryTest {
     void layoutResult(int type, String expectedValue) {
         List<StringInt> parsedEntries = List.of(new StringInt("place_holder", 0), new StringInt("testString", 0));
         BibDatabaseContext bibDatabaseContext = new BibDatabaseContext(new BibDatabase(), new MetaData(), null);
-        LayoutEntry layoutEntry = new LayoutEntry(parsedEntries, type, null, null, null);
+        LayoutEntry layoutEntry = new LayoutEntry(
+                parsedEntries,
+                type,
+                List.of(),
+                mock(LayoutFormatterPreferences.class),
+                mock(JournalAbbreviationRepository.class));
         assertEquals(expectedValue, layoutEntry.doLayout(bibDatabaseContext, StandardCharsets.UTF_8));
     }
 }

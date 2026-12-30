@@ -31,8 +31,8 @@ class Convert implements Callable<Integer> {
 
     @Option(
             names = {"--input-format"},
-            description = "Input format")
-    private String inputFormat;
+            description = "Input format. Detected automatically if omitted or \"*\".")
+    private String inputFormat = "*";
 
     @Option(
             names = {"--output"},
@@ -48,7 +48,7 @@ class Convert implements Callable<Integer> {
     @Option(
             names = {"--field-formatters"},
             description = "Field Formatter")
-    private String fieldFormatters;
+    private String fieldFormatters = "";
 
     @Override
     public Integer call() throws ImportServiceException, ExportServiceException {

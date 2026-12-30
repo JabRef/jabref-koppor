@@ -53,8 +53,7 @@ public class PdfAnnotationImporter implements AnnotationImporter {
                     } else {
                         FileAnnotation fileAnnotation =
                                 new FileAnnotation(annotation, pageIndex + 1, extractArea(page, annotation));
-                        if ((fileAnnotation.getContent() != null)
-                                && !fileAnnotation.getContent().isEmpty()) {
+                        if (!fileAnnotation.getContent().isEmpty()) {
                             annotationsList.add(fileAnnotation);
                         }
                     }
@@ -109,10 +108,10 @@ public class PdfAnnotationImporter implements AnnotationImporter {
     private FileAnnotation createMarkedAnnotations(int pageIndex, PDPage page, PDAnnotation annotation) {
         Optional<AnnotationArea> area = extractArea(page, annotation);
         FileAnnotation annotationBelongingToMarking = new FileAnnotation(
-                annotation.getCOSObject().getString(COSName.T),
+                annotation.getCOSObject().getString(COSName.T, ""),
                 FileAnnotation.extractModifiedTime(annotation.getModifiedDate()),
                 pageIndex + 1,
-                annotation.getContents(),
+                annotation.getCOSObject().getString(COSName.CONTENTS, ""),
                 FileAnnotationType.valueOf(annotation.getSubtype().toUpperCase(Locale.ROOT)),
                 Optional.empty(),
                 area);

@@ -154,6 +154,8 @@ public class JabRefCliPreferences implements CliPreferences {
     public static final String LIBRARY_BIBLATEX_DEFAULT_MODE = "biblatexMode";
     public static final String LIBRARY_REFORMAT_ON_SAVE_AND_EXPORT = "reformatFileOnSaveAndExport";
     public static final String LIBRARY_AUTO_SAVE = "localAutoSave";
+    public static final String LIBRARY_SYNCHRONIZE_WITH_FILE = "synchronizeWithFile";
+    public static final String LIBRARY_MERGE_CONFLICTED_COPIES = "mergeConflictedCopies";
     public static final String LIBRARY_ADD_IMPORTED_ENTRIES = "addImportedEntries";
     public static final String LIBRARY_ADD_IMPORTED_ENTRIES_GROUP_NAME = "addImportedEntriesGroupName";
     // endregion
@@ -398,12 +400,14 @@ public class JabRefCliPreferences implements CliPreferences {
     private static final String AI_OPEN_AI_CHAT_MODEL = "aiOpenAiChatModel";
     private static final String AI_MISTRAL_AI_CHAT_MODEL = "aiMistralAiChatModel";
     private static final String AI_GEMINI_CHAT_MODEL = "aiGeminiChatModel";
+    private static final String AI_ANTHROPIC_CHAT_MODEL = "aiAnthropicChatModel";
     private static final String AI_HUGGING_FACE_CHAT_MODEL = "aiHuggingFaceChatModel";
     private static final String AI_CUSTOMIZE_SETTINGS = "aiCustomizeSettings";
     private static final String AI_EMBEDDING_MODEL = "aiEmbeddingModel";
     private static final String AI_OPEN_AI_API_BASE_URL = "aiOpenAiApiBaseUrl";
     private static final String AI_MISTRAL_AI_API_BASE_URL = "aiMistralAiApiBaseUrl";
     private static final String AI_GEMINI_API_BASE_URL = "aiGeminiApiBaseUrl";
+    private static final String AI_ANTHROPIC_API_BASE_URL = "aiAnthropicApiBaseUrl";
     private static final String AI_HUGGING_FACE_API_BASE_URL = "aiHuggingFaceApiBaseUrl";
     private static final String AI_ENABLE_DEBUG_PROVIDER = "aiEnableDebugProvider";
     private static final String AI_SUMMARIZATOR_KIND = "aiSummarizatorKind";
@@ -734,6 +738,10 @@ public class JabRefCliPreferences implements CliPreferences {
                 LOGGER.warn("Could not export preferences for memory stick mode: {}", e.getMessage(), e);
             }
         }
+        flushBackingStore();
+    }
+
+    private void flushBackingStore() {
         try {
             preferencesNode.flush();
         } catch (BackingStoreException ex) {
@@ -1580,6 +1588,8 @@ public class JabRefCliPreferences implements CliPreferences {
                         : BibDatabaseMode.BIBTEX,
                 getBoolean(LIBRARY_REFORMAT_ON_SAVE_AND_EXPORT, defaultValues.shouldAlwaysReformatOnSave()),
                 getBoolean(LIBRARY_AUTO_SAVE, defaultValues.shouldAutoSave()),
+                getBoolean(LIBRARY_SYNCHRONIZE_WITH_FILE, defaultValues.shouldSynchronizeWithFile()),
+                getBoolean(LIBRARY_MERGE_CONFLICTED_COPIES, defaultValues.shouldMergeConflictedCopies()),
                 getBoolean(LIBRARY_ADD_IMPORTED_ENTRIES, defaultValues.shouldAddImportedEntries()),
                 get(LIBRARY_ADD_IMPORTED_ENTRIES_GROUP_NAME, defaultValues.getAddImportedEntriesGroupName()));
 
@@ -1595,6 +1605,14 @@ public class JabRefCliPreferences implements CliPreferences {
                 LIBRARY_REFORMAT_ON_SAVE_AND_EXPORT,
                 defaultValues.shouldAlwaysReformatOnSave());
         bindBoolean(libraryPreferences.autoSaveProperty(), LIBRARY_AUTO_SAVE, defaultValues.shouldAutoSave());
+        bindBoolean(
+                libraryPreferences.synchronizeWithFileProperty(),
+                LIBRARY_SYNCHRONIZE_WITH_FILE,
+                defaultValues.shouldSynchronizeWithFile());
+        bindBoolean(
+                libraryPreferences.mergeConflictedCopiesProperty(),
+                LIBRARY_MERGE_CONFLICTED_COPIES,
+                defaultValues.shouldMergeConflictedCopies());
         bindBoolean(
                 libraryPreferences.addImportedEntriesProperty(),
                 LIBRARY_ADD_IMPORTED_ENTRIES,
@@ -2703,6 +2721,11 @@ public class JabRefCliPreferences implements CliPreferences {
                 JabRefCliPreferences::convertListToString,
                 JabRefCliPreferences::convertStringToList);
 
+        // Preferences reach the disk at a regular shutdown only. Opening or saving a library is rare enough to write
+        // the
+        // store through right away, so that a killed JabRef still lists the library under "Recent libraries".
+        lastFilesOpenedPreferences.getFileHistory().addListener((ListChangeListener<Path>) _ -> flushBackingStore());
+
         return lastFilesOpenedPreferences;
     }
 
@@ -2736,11 +2759,13 @@ public class JabRefCliPreferences implements CliPreferences {
                 get(AI_OPEN_AI_CHAT_MODEL, defaultValues.getOpenAiChatModel()),
                 get(AI_MISTRAL_AI_CHAT_MODEL, defaultValues.getMistralAiChatModel()),
                 get(AI_GEMINI_CHAT_MODEL, defaultValues.getGeminiChatModel()),
+                get(AI_ANTHROPIC_CHAT_MODEL, defaultValues.getAnthropicChatModel()),
                 get(AI_HUGGING_FACE_CHAT_MODEL, defaultValues.getHuggingFaceChatModel()),
                 getBoolean(AI_CUSTOMIZE_SETTINGS, defaultValues.getCustomizeExpertSettings()),
                 get(AI_OPEN_AI_API_BASE_URL, defaultValues.getOpenAiApiBaseUrl()),
                 get(AI_MISTRAL_AI_API_BASE_URL, defaultValues.getMistralAiApiBaseUrl()),
                 get(AI_GEMINI_API_BASE_URL, defaultValues.getGeminiApiBaseUrl()),
+                get(AI_ANTHROPIC_API_BASE_URL, defaultValues.getAnthropicApiBaseUrl()),
                 get(AI_HUGGING_FACE_API_BASE_URL, defaultValues.getHuggingFaceApiBaseUrl()),
                 getBoolean(AI_ENABLE_DEBUG_PROVIDER, defaultValues.getEnableAiDebugProvider()),
                 SummarizatorKind.safeValueOf(get(
@@ -2750,7 +2775,12 @@ public class JabRefCliPreferences implements CliPreferences {
                         AI_TOKEN_ESTIMATOR_KIND,
                         defaultValues.getTokenEstimatorKind().name())),
                 get(AI_EMBEDDING_MODEL, defaultValues.embeddingModelProperty().get()),
-                getDouble(AI_TEMPERATURE, defaultValues.temperatureProperty().get()),
+                parseTemperature(
+                        get(
+                                AI_TEMPERATURE,
+                                serializeTemperature(
+                                        defaultValues.temperatureProperty().get())),
+                        defaultValues.temperatureProperty().get()),
                 getInt(
                         AI_CONTEXT_WINDOW_SIZE,
                         defaultValues.contextWindowSizeProperty().get()),
@@ -2814,6 +2844,10 @@ public class JabRefCliPreferences implements CliPreferences {
                 defaultValues.getMistralAiChatModel());
         bindString(aiPreferences.geminiChatModelProperty(), AI_GEMINI_CHAT_MODEL, defaultValues.getGeminiChatModel());
         bindString(
+                aiPreferences.anthropicChatModelProperty(),
+                AI_ANTHROPIC_CHAT_MODEL,
+                defaultValues.getAnthropicChatModel());
+        bindString(
                 aiPreferences.huggingFaceChatModelProperty(),
                 AI_HUGGING_FACE_CHAT_MODEL,
                 defaultValues.getHuggingFaceChatModel());
@@ -2831,6 +2865,10 @@ public class JabRefCliPreferences implements CliPreferences {
                 defaultValues.getMistralAiApiBaseUrl());
         bindString(
                 aiPreferences.geminiApiBaseUrlProperty(), AI_GEMINI_API_BASE_URL, defaultValues.getGeminiApiBaseUrl());
+        bindString(
+                aiPreferences.anthropicApiBaseUrlProperty(),
+                AI_ANTHROPIC_API_BASE_URL,
+                defaultValues.getAnthropicApiBaseUrl());
         bindString(
                 aiPreferences.huggingFaceApiBaseUrlProperty(),
                 AI_HUGGING_FACE_API_BASE_URL,
@@ -2857,10 +2895,13 @@ public class JabRefCliPreferences implements CliPreferences {
                 aiPreferences.embeddingModelProperty(),
                 AI_EMBEDDING_MODEL,
                 defaultValues.embeddingModelProperty().get());
-        bindDouble(
+        bindObject(
                 aiPreferences.temperatureProperty(),
                 AI_TEMPERATURE,
-                defaultValues.temperatureProperty().get());
+                defaultValues.temperatureProperty().get(),
+                JabRefCliPreferences::serializeTemperature,
+                value -> parseTemperature(
+                        value, defaultValues.temperatureProperty().get()));
         bindInt(
                 aiPreferences.contextWindowSizeProperty(),
                 AI_CONTEXT_WINDOW_SIZE,
@@ -3777,4 +3818,19 @@ public class JabRefCliPreferences implements CliPreferences {
         return gitPreferences;
     }
     // endregion
+
+    private static String serializeTemperature(@Nullable Double value) {
+        return value == null ? "" : Double.toString(value);
+    }
+
+    private static @Nullable Double parseTemperature(String value, @Nullable Double defaultValue) {
+        if (value.isBlank()) {
+            return null;
+        }
+        try {
+            return Double.valueOf(value);
+        } catch (NumberFormatException _) {
+            return defaultValue;
+        }
+    }
 }

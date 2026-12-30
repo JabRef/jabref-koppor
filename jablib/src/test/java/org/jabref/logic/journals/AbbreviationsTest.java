@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.CALLS_REAL_METHODS;
 import static org.mockito.Mockito.mockStatic;
@@ -114,7 +115,7 @@ class AbbreviationsTest {
                     Map.of(failed, List.of(new Abbreviation("Journal", "J."))),
                     preferences,
                     executor,
-                    () -> org.junit.jupiter.api.Assertions.fail("Failed writes must not report success"),
+                    () -> fail("Failed writes must not report success"),
                     Unchecked.consumer(paths -> {
                         repository.reload(preferences, executor);
                         executor.submitted.getLast().get(5, TimeUnit.SECONDS);
@@ -189,7 +190,7 @@ class AbbreviationsTest {
                         executor.submitted.getLast().get(5, TimeUnit.SECONDS);
                         callbackCompleted.set(true);
                     }),
-                    failures -> org.junit.jupiter.api.Assertions.fail("Unexpected write failures: " + failures));
+                    failures -> fail("Unexpected write failures: " + failures));
             try {
                 if (saveFirst) {
                     save.run();

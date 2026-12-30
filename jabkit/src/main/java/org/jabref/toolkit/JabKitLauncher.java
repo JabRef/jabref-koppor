@@ -18,6 +18,8 @@ import org.jabref.logic.importer.WebFetchers;
 import org.jabref.logic.journals.JournalAbbreviationLoader;
 import org.jabref.logic.journals.JournalAbbreviationRepository;
 import org.jabref.logic.l10n.Localization;
+import org.jabref.logic.lint.JabFixMode;
+import org.jabref.logic.lint.rule.RuleSet;
 import org.jabref.logic.net.ProxyAuthenticator;
 import org.jabref.logic.net.ProxyPreferences;
 import org.jabref.logic.net.ProxyRegisterer;
@@ -90,7 +92,8 @@ public class JabKitLauncher {
                     ImportService.getAvailableImportFormats(preferences),
                     ExportService.create(preferences, true).getAvailableExportFormats(),
                     WebFetchers.getSearchBasedFetchers(
-                            preferences.getImportFormatPreferences(), preferences.getImporterPreferences()));
+                            preferences.getImportFormatPreferences(), preferences.getImporterPreferences()),
+                    RuleSet.known(preferences.getFieldPreferences()));
 
             // Show help when no arguments are given. Placed after header and footer setup
             // to ensure output matches --help command
@@ -124,7 +127,8 @@ public class JabKitLauncher {
             CommandLine commandLine,
             List<Pair<String, String>> inputFormats,
             List<Pair<String, String>> outputFormats,
-            Set<SearchBasedFetcher> fetchers) {
+            Set<SearchBasedFetcher> fetchers,
+            RuleSet rules) {
 
         final String INPUT_FOOTER_LABEL = Localization.lang("Available import formats:");
         final String OUTPUT_FOOTER_LABEL = Localization.lang("Available output formats:");
@@ -157,6 +161,24 @@ public class JabKitLauncher {
                                 .map(WebFetcher::getName)
                                 .filter(name -> !"Search pre-configured".equals(name))
                                 .collect(Collectors.joining(", ")));
+
+        // `fix` is configured by mode and rule id, so both -- and what each one does -- have to be
+        // discoverable from `--help` alone.
+        commandLine
+                .getSubcommands()
+                .get("fix")
+                .getCommandSpec()
+                .usageMessage()
+                .footer("\n"
+                        + Localization.lang("The following modes are available:") + "\n"
+                        + StringUtil.alignStringTable(Arrays.stream(JabFixMode.values())
+                                .map(mode -> new Pair<>(mode.getKey(), mode.getDescription()))
+                                .toList())
+                        + "\n"
+                        + Localization.lang("The following rules are available:") + "\n"
+                        + StringUtil.alignStringTable(rules.rules().stream()
+                                .map(rule -> new Pair<>(rule.id(), rule.description()))
+                                .toList()));
     }
 
     private static boolean hasCommandOption(CommandLine.Model.CommandSpec commandSpec, String optionName) {

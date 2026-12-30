@@ -1,7 +1,6 @@
 package org.jabref.logic.layout.format;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
 
 import org.jabref.logic.layout.ParamLayoutFormatter;
 import org.junit.jupiter.api.Test;
@@ -20,13 +19,6 @@ class ReplaceTest {
         ParamLayoutFormatter a = new Replace();
         a.setArgument("Bob,Ben");
         assertEquals("Jolly Jumper", a.format("Jolly Jumper"));
-    }
-
-    @Test
-    void formatNull() {
-        ParamLayoutFormatter a = new Replace();
-        a.setArgument("Eds.,Ed.");
-        assertNull(a.format(null));
     }
 
     @Test

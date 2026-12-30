@@ -54,7 +54,7 @@ class ContextMenuFactoryTest {
 
     @BeforeEach
     @SuppressWarnings("unchecked")
-    public void setUp() {
+    void setUp() {
         GuiPreferences guiPreferences = mock(GuiPreferences.class, Answers.RETURNS_DEEP_STUBS);
         ImportFormatPreferences importFormatPreferences =
                 mock(ImportFormatPreferences.class, Answers.RETURNS_DEEP_STUBS);
@@ -98,12 +98,10 @@ class ContextMenuFactoryTest {
 
     @Test
     void createMenuForSelectionNull() {
-        invokeAndWait(() -> {
-            assertThrows(
-                    NullPointerException.class,
-                    () -> factory.createMenuForSelection(null),
-                    "Factory should reject null selection");
-        });
+        invokeAndWait(() -> assertThrows(
+                NullPointerException.class,
+                () -> factory.createMenuForSelection(null),
+                "Factory should reject null selection"));
     }
 
     @Test

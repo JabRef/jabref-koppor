@@ -141,7 +141,7 @@ public class AiChatViewModel extends AbstractViewModel {
         this.documentSplitter.bind(ObservablesHelper.createObjectBinding(
                 () -> DocumentSplitterFactory.create(aiPreferences), aiPreferences.getDocumentSplitterProperties()));
 
-        this.chatModel.bind(ObservablesHelper.createClosableObjectBinding(
+        this.chatModel.bind(ObservablesHelper.createObjectBinding(
                 () -> ChatModelFactory.create(aiPreferences), aiPreferences.getChatProperties()));
 
         BooleanBinding isAiTurnedOff =

@@ -24,7 +24,7 @@ import org.slf4j.LoggerFactory;
 public record BibEntryDTO(SharedBibEntryData sharingMetadata, String userComments, String citationKey, String bibtex)
         implements Comparable<BibEntryDTO> {
 
-    public static final Logger LOGGER = LoggerFactory.getLogger(BibEntryDTO.class);
+    private static final Logger LOGGER = LoggerFactory.getLogger(BibEntryDTO.class);
 
     public BibEntryDTO(
             BibEntry bibEntry,

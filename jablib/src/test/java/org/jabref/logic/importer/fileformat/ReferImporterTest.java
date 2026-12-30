@@ -21,7 +21,7 @@ import org.jabref.model.entry.types.StandardEntryType;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-public class ReferImporterTest {
+class ReferImporterTest {
 
     private ReferImporter referImporter;
 

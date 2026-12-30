@@ -217,7 +217,7 @@ public class ConferenceRepository {
         }
 
         if (!bestMatch.isEmpty()) {
-            return Optional.of(normalizedTitleToConference.get(bestMatch));
+            return Optional.ofNullable(normalizedTitleToConference.get(bestMatch));
         }
 
         return Optional.empty();

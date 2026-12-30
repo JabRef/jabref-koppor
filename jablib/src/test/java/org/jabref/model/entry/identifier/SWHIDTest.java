@@ -11,7 +11,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 @NullMarked
-public class SWHIDTest {
+class SWHIDTest {
 
     private static final String DIRECTORY_SWHID = "swh:1:dir:2dc0f462d191524530f5612d2935851505af41dd";
 

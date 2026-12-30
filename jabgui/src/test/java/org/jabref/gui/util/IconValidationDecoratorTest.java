@@ -13,7 +13,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 @ExtendWith(JavaFxExtension.class)
-public class IconValidationDecoratorTest {
+class IconValidationDecoratorTest {
     static Object[][] decorationTestData() {
         return new Object[][] {
             {Severity.ERROR, IconTheme.JabRefIcons.ERROR.getGraphicNode().toString()},
@@ -23,7 +23,7 @@ public class IconValidationDecoratorTest {
 
     @ParameterizedTest
     @MethodSource("decorationTestData")
-    public void createDecorationNodeTest(Severity severity, String expectedGraphic) {
+    void createDecorationNodeTest(Severity severity, String expectedGraphic) {
         IconValidationDecorator iconValidationDecorator = new IconValidationDecorator();
         Label node = (Label) iconValidationDecorator.createDecorationNode(new ValidationMessage() {
             @Override

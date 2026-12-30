@@ -13,7 +13,7 @@ import org.jabref.model.entry.BibEntryPreferences;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-public class ConvertMSCCodesFormatterTest {
+class ConvertMSCCodesFormatterTest {
 
     private JabRefCliPreferences cliPreferences;
     private AbbreviationPreferences abbreviationPreferences;

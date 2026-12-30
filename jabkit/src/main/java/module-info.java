@@ -26,6 +26,7 @@ module org.jabref.jabkit {
     requires /*runtime*/ org.tinylog.impl;
     requires java.xml;
 
-// region: other libraries (alphabetically)
+    // region: other libraries (alphabetically)
+    requires com.google.common;
 // endregion
 }

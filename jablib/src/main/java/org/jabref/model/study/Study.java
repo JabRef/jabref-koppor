@@ -1,14 +1,11 @@
 package org.jabref.model.study;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
-import org.jspecify.annotations.NonNull;
-import org.jspecify.annotations.Nullable;
 
 /// This class represents a scientific study.
 ///
@@ -29,6 +26,7 @@ import org.jspecify.annotations.Nullable;
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class Study {
     public static final String CURRENT_SCHEMA_VERSION = "2.0.0";
+    public static final int DEFAULT_MAX_RESULTS_PER_CATALOG = 100;
 
     @JsonProperty("version")
     private String version;
@@ -46,8 +44,7 @@ public class Study {
     private List<StudyCatalog> catalogs;
 
     @JsonProperty("max-results-per-catalog")
-    @JsonInclude(JsonInclude.Include.NON_NULL)
-    private Integer maxResultsPerCatalog;
+    private int maxResultsPerCatalog = DEFAULT_MAX_RESULTS_PER_CATALOG;
 
     public Study(
             List<String> authors,
@@ -67,6 +64,7 @@ public class Study {
     private Study() {
         this.version = CURRENT_SCHEMA_VERSION;
         this.authors = new ArrayList<>();
+        this.title = "";
         this.researchQuestions = new ArrayList<>();
         this.queries = new ArrayList<>();
         this.catalogs = new ArrayList<>();
@@ -76,7 +74,7 @@ public class Study {
         return version;
     }
 
-    public void setVersion(@NonNull String version) {
+    public void setVersion(String version) {
         this.version = version;
     }
 
@@ -120,11 +118,11 @@ public class Study {
         this.researchQuestions = researchQuestions;
     }
 
-    public @Nullable Integer getMaxResultsPerCatalog() {
+    public int getMaxResultsPerCatalog() {
         return maxResultsPerCatalog;
     }
 
-    public void setMaxResultsPerCatalog(@Nullable Integer maxResultsPerCatalog) {
+    public void setMaxResultsPerCatalog(int maxResultsPerCatalog) {
         this.maxResultsPerCatalog = maxResultsPerCatalog;
     }
 
@@ -157,7 +155,7 @@ public class Study {
                 && Objects.equals(researchQuestions, otherStudy.researchQuestions)
                 && Objects.equals(queries, otherStudy.queries)
                 && Objects.equals(catalogs, otherStudy.catalogs)
-                && Objects.equals(maxResultsPerCatalog, otherStudy.maxResultsPerCatalog);
+                && maxResultsPerCatalog == otherStudy.maxResultsPerCatalog;
     }
 
     @Override

@@ -1,13 +1,14 @@
 package org.jabref.gui.preferences.citationkeypattern;
 
-import com.airhacks.afterburner.injection.Injector;
-import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
-import javafx.scene.layout.AnchorPane;
+import org.jabref.gui.DialogService;
 import org.jabref.gui.commonfxcontrols.CitationKeyPatternsPanel;
+import org.jabref.gui.desktop.os.NativeDesktop;
 import org.jabref.gui.preferences.AbstractPreferenceTabView;
+import org.jabref.gui.preferences.GuiPreferences;
 import org.jabref.logic.l10n.Localization;
+import org.jabref.logic.util.TaskExecutor;
 import org.jabref.model.entry.BibEntryTypesManager;
 
 public class CitationKeyPatternTab extends AbstractPreferenceTabView<CitationKeyPatternTabViewModel> {
@@ -16,8 +17,16 @@ public class CitationKeyPatternTab extends AbstractPreferenceTabView<CitationKey
     private static final String REGEX_HELP_URL = KEY_PATTERNS_HELP_URL + "#replace-via-regular-expression";
 
     private final CitationKeyPatternsPanel keyPatternsPanel = new CitationKeyPatternsPanel();
+    private final BibEntryTypesManager entryTypesManager;
 
-    public CitationKeyPatternTab() {
+    public CitationKeyPatternTab(
+            GuiPreferences preferences,
+            DialogService dialogService,
+            TaskExecutor taskExecutor,
+            NativeDesktop nativeDesktop,
+            BibEntryTypesManager entryTypesManager) {
+        super(preferences, dialogService, taskExecutor, nativeDesktop);
+        this.entryTypesManager = entryTypesManager;
         this.viewModel = new CitationKeyPatternTabViewModel(
                 preferences.getCitationKeyPatternPreferences(), preferences.getImporterPreferences());
         buildView();
@@ -38,14 +47,10 @@ public class CitationKeyPatternTab extends AbstractPreferenceTabView<CitationKey
                         Localization.lang("General"),
                         general -> general.checkbox(
                                         Localization.lang("Overwrite existing keys"),
-                                        viewModel.overwriteAllowProperty())
-                                .checkbox(
-                                        Localization.lang("Warn before overwriting existing keys"),
-                                        viewModel.overwriteWarningProperty(),
-                                        warn -> warn.disableWhen(viewModel
-                                                        .overwriteAllowProperty()
-                                                        .not())
-                                                .styleClass("padding-left-12"))
+                                        viewModel.overwriteAllowProperty(),
+                                        overwrite -> overwrite.dependents(keys -> keys.checkbox(
+                                                Localization.lang("Warn before overwriting existing keys"),
+                                                viewModel.overwriteWarningProperty())))
                                 .checkbox(
                                         Localization.lang(
                                                 "Generate keys before saving (only for entries without a key)"),
@@ -80,7 +85,7 @@ public class CitationKeyPatternTab extends AbstractPreferenceTabView<CitationKey
                                                 .attachField(viewModel.keyPatternReplacementProperty())
                                                 .help(REGEX_HELP_URL))
                                 .stringField(
-                                        Localization.lang("Remove the following characters:"),
+                                        Localization.lang("Remove the following characters"),
                                         viewModel.unwantedCharactersProperty())
                                 .checkbox(
                                         Localization.lang(
@@ -90,31 +95,28 @@ public class CitationKeyPatternTab extends AbstractPreferenceTabView<CitationKey
                         Localization.lang("Key patterns"),
                         patterns -> patterns.label(
                                         Localization.lang("( Note: Press return to commit changes in the table! )"))
-                                .custom(buildKeyPatternsRegion()),
+                                .table(buildKeyPatternsTable())
+                                .buttonRow(buildResetAllButton()),
                         patternsSection -> patternsSection.help(KEY_PATTERNS_HELP_URL))
                 .build());
     }
 
-    /// The pattern table with a "Reset All" button overlaid in its top-right corner.
-    private Node buildKeyPatternsRegion() {
+    private CitationKeyPatternsPanel buildKeyPatternsTable() {
         keyPatternsPanel.patternListProperty().bindBidirectional(viewModel.patternListProperty());
         keyPatternsPanel.defaultKeyPatternProperty().bindBidirectional(viewModel.defaultKeyPatternProperty());
         keyPatternsPanel.setPrefHeight(180.0);
-        AnchorPane.setLeftAnchor(keyPatternsPanel, 0.0);
-        AnchorPane.setRightAnchor(keyPatternsPanel, 0.0);
+        return keyPatternsPanel;
+    }
 
+    private Button buildResetAllButton() {
         Button resetAll = new Button(Localization.lang("Reset All"));
         resetAll.setOnAction(_ -> keyPatternsPanel.resetAll());
-        AnchorPane.setRightAnchor(resetAll, 0.0);
-        AnchorPane.setTopAnchor(resetAll, 0.0);
-
-        return new AnchorPane(keyPatternsPanel, resetAll);
+        return resetAll;
     }
 
     @Override
     public void setValues() {
         viewModel.setValues();
-        BibEntryTypesManager entryTypesManager = Injector.instantiateModelOrService(BibEntryTypesManager.class);
         keyPatternsPanel.setValues(
                 entryTypesManager.getAllTypes(
                         preferences.getLibraryPreferences().getDefaultBibDatabaseMode()),

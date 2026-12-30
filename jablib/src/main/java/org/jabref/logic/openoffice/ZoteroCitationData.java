@@ -144,7 +144,11 @@ class ZoteroCitationData {
         List<AuthorData> author;
 
         @Nullable
-        IssuedData issued;
+        DateData issued;
+
+        @SerializedName("original-date")
+        @Nullable
+        DateData originalDate;
 
         String getFieldValue(String cslField) {
             @Nullable
@@ -249,7 +253,7 @@ class ZoteroCitationData {
         }
     }
 
-    public static class IssuedData {
+    public static class DateData {
         @Nullable
         String raw;
 

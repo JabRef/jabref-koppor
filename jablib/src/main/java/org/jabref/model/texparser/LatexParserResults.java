@@ -10,6 +10,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 
 public class LatexParserResults {
@@ -31,8 +32,8 @@ public class LatexParserResults {
         parsedTexFiles.put(texFile, parsedFile);
     }
 
-    public LatexParserResult remove(Path texFile) {
-        return parsedTexFiles.remove(texFile);
+    public Optional<LatexParserResult> remove(Path texFile) {
+        return Optional.ofNullable(parsedTexFiles.remove(texFile));
     }
 
     public Set<Path> getBibFiles() {

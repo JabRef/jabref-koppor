@@ -8,7 +8,6 @@ import org.jabref.logic.ai.embedding.EmbeddingModelMetadataService;
 import org.jabref.logic.l10n.Localization;
 import org.jabref.logic.util.BackgroundTask;
 import org.jabref.logic.util.ProgressCounter;
-import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -37,7 +36,7 @@ public class UpdateEmbeddingModelTask extends BackgroundTask<DeepJavaEmbeddingMo
     }
 
     @Override
-    public @NonNull DeepJavaEmbeddingModel call() {
+    public DeepJavaEmbeddingModel call() {
         boolean originallyDownloaded = DeepJavaEmbeddingModel.isDownloaded(embeddingModelName);
         if (!originallyDownloaded) {
             LOGGER.info("Downloading embedding model...");

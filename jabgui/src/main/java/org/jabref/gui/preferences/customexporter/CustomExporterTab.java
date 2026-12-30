@@ -6,15 +6,24 @@ import com.tobiasdiez.easybind.EasyBind;
 import javafx.scene.control.SelectionMode;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
+import org.jabref.gui.DialogService;
+import org.jabref.gui.desktop.os.NativeDesktop;
 import org.jabref.gui.exporter.ExporterViewModel;
 import org.jabref.gui.icon.IconTheme;
 import org.jabref.gui.preferences.AbstractPreferenceTabView;
+import org.jabref.gui.preferences.GuiPreferences;
 import org.jabref.gui.util.ControlHelper;
 import org.jabref.logic.l10n.Localization;
+import org.jabref.logic.util.TaskExecutor;
 
 public class CustomExporterTab extends AbstractPreferenceTabView<CustomExporterTabViewModel> {
 
-    public CustomExporterTab() {
+    public CustomExporterTab(
+            GuiPreferences preferences,
+            DialogService dialogService,
+            TaskExecutor taskExecutor,
+            NativeDesktop nativeDesktop) {
+        super(preferences, dialogService, taskExecutor, nativeDesktop);
         viewModel = new CustomExporterTabViewModel(preferences.getExportPreferences(), dialogService);
         buildView();
     }

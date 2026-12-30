@@ -14,7 +14,7 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
-public class ConferenceUtilsTest {
+class ConferenceUtilsTest {
     @ParameterizedTest(name = "Extract from \"{0}\" should return \"{1}\"")
     @CsvSource({
         "(SERA), SERA", // Simple acronym extraction

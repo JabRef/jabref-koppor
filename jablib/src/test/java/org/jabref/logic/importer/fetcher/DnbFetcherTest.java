@@ -24,7 +24,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.Answers;
 
 @ExternalServicesTest
-public class DnbFetcherTest {
+class DnbFetcherTest {
 
     DnbFetcher dnbFetcher;
     private BibEntry bibEntryISBN9783755300274;

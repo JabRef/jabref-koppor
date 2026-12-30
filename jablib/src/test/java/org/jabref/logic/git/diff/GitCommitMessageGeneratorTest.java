@@ -12,7 +12,7 @@ import org.jabref.model.entry.field.StandardField;
 import org.jabref.model.entry.types.StandardEntryType;
 import org.junit.jupiter.api.Test;
 
-public class GitCommitMessageGeneratorTest {
+class GitCommitMessageGeneratorTest {
 
     @Test
     void unchangedLibraryGeneratesNoMessage() {

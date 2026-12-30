@@ -7,6 +7,7 @@ import dev.langchain4j.data.message.SystemMessage;
 import dev.langchain4j.data.message.UserMessage;
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import org.jabref.model.ai.pipeline.RelevantInformation;
@@ -61,7 +62,11 @@ public record ChatMessage(
     }
 
     public static ChatMessage errorMessage(Throwable throwable) {
-        return dummyChatMessage(Role.ERROR, throwable.getMessage(), Instant.now(), List.of());
+        return dummyChatMessage(
+                Role.ERROR,
+                Objects.requireNonNullElseGet(throwable.getMessage(), throwable::toString),
+                Instant.now(),
+                List.of());
     }
 
     private static ChatMessage dummyChatMessage(

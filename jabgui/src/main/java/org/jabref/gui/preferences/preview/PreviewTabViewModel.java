@@ -1,6 +1,5 @@
 package org.jabref.gui.preferences.preview;
 
-import com.airhacks.afterburner.injection.Injector;
 import de.saxsys.mvvmfx.utils.validation.FunctionBasedValidator;
 import de.saxsys.mvvmfx.utils.validation.ValidationMessage;
 import de.saxsys.mvvmfx.utils.validation.ValidationStatus;
@@ -101,6 +100,7 @@ public class PreviewTabViewModel implements PreferenceTabViewModel {
 
     private final DialogService dialogService;
     private final JournalAbbreviationRepository abbreviationRepository;
+    private final BibEntryTypesManager entryTypesManager;
     private final PreviewPreferences previewPreferences;
     private final LayoutFormatterPreferences layoutFormatterPreferences;
     private final TaskExecutor taskExecutor;
@@ -117,13 +117,15 @@ public class PreviewTabViewModel implements PreferenceTabViewModel {
             LayoutFormatterPreferences layoutFormatterPreferences,
             TaskExecutor taskExecutor,
             StateManager stateManager,
-            JournalAbbreviationRepository abbreviationRepository) {
+            JournalAbbreviationRepository abbreviationRepository,
+            BibEntryTypesManager entryTypesManager) {
         this.dialogService = dialogService;
         this.previewPreferences = previewPreferences;
         this.layoutFormatterPreferences = layoutFormatterPreferences;
         this.taskExecutor = taskExecutor;
         this.localDragboard = stateManager.getLocalDragboard();
         this.abbreviationRepository = abbreviationRepository;
+        this.entryTypesManager = entryTypesManager;
 
         sourceTextProperty.addListener((_, _, _) -> {
             if (selectedLayoutProperty.getValue() instanceof TextBasedPreviewLayout layout) {
@@ -158,8 +160,6 @@ public class PreviewTabViewModel implements PreferenceTabViewModel {
                 .map(stored ->
                         TextBasedPreviewLayout.fromStyle(stored, layoutFormatterPreferences, abbreviationRepository))
                 .forEach(customizedListProperty::add);
-
-        BibEntryTypesManager entryTypesManager = Injector.instantiateModelOrService(BibEntryTypesManager.class);
 
         Set<String> chosenCslNames =
                 chosenOfType(CitationStylePreviewLayout.class, CitationStylePreviewLayout::getName);

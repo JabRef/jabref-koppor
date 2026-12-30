@@ -1,7 +1,6 @@
 package org.jabref.logic.bibtex;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.nio.file.Path;
 import java.util.stream.Stream;
@@ -28,16 +27,10 @@ class FileFieldWriterTest {
         assertEquals("", FileFieldWriter.quote(""));
     }
 
-    @Test
-    void quoteNull() {
-        assertNull(FileFieldWriter.quote(null));
-    }
-
     private static Stream<Arguments> getEncodingTestData() {
         return Stream.of(
                 Arguments.of("a:b;c:d", new String[][] {{"a", "b"}, {"c", "d"}}),
                 Arguments.of("a:;c:d", new String[][] {{"a", ""}, {"c", "d"}}),
-                Arguments.of("a:" + null + ";c:d", new String[][] {{"a", null}, {"c", "d"}}),
                 Arguments.of("a:\\:b;c\\;:d", new String[][] {{"a", ":b"}, {"c;", "d"}}));
     }
 

@@ -2,7 +2,6 @@ package org.jabref.gui.preferences.ai;
 
 import static org.jabref.gui.preferences.forms.FormMetrics.GAP;
 
-import com.airhacks.afterburner.injection.Injector;
 import com.dlsc.unitfx.IntegerInputField;
 import javafx.beans.binding.Bindings;
 import javafx.beans.binding.BooleanBinding;
@@ -18,15 +17,20 @@ import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import org.jabref.gui.DialogService;
+import org.jabref.gui.desktop.os.NativeDesktop;
 import org.jabref.gui.icon.IconTheme;
 import org.jabref.gui.preferences.AbstractPreferenceTabView;
+import org.jabref.gui.preferences.GuiPreferences;
 import org.jabref.gui.preferences.ai.AiTabViewModel.ConnectionTestState;
 import org.jabref.gui.preferences.forms.PasswordFieldEditor;
+import org.jabref.gui.theme.StyleClasses;
 import org.jabref.gui.util.BindingsHelper;
 import org.jabref.logic.ai.AiNamingUtils;
 import org.jabref.logic.ai.AiService;
@@ -34,6 +38,7 @@ import org.jabref.logic.ai.embedding.EmbeddingModelMetadataService;
 import org.jabref.logic.ai.preferences.AiPreferences;
 import org.jabref.logic.help.HelpFile;
 import org.jabref.logic.l10n.Localization;
+import org.jabref.logic.util.TaskExecutor;
 import org.jabref.model.ai.llm.AiProvider;
 
 public class AiTab extends AbstractPreferenceTabView<AiTabViewModel> {
@@ -45,8 +50,14 @@ public class AiTab extends AbstractPreferenceTabView<AiTabViewModel> {
     private TabPane templatesTabPane;
     private ComboBox<String> chatModelCombo;
 
-    public AiTab(AiPreferences workingAiPreferences) {
-        AiService aiService = Injector.instantiateModelOrService(AiService.class);
+    public AiTab(
+            GuiPreferences preferences,
+            DialogService dialogService,
+            TaskExecutor taskExecutor,
+            NativeDesktop nativeDesktop,
+            AiService aiService,
+            AiPreferences workingAiPreferences) {
+        super(preferences, dialogService, taskExecutor, nativeDesktop);
         this.viewModel = new AiTabViewModel(
                 preferences.getAiPreferences(),
                 workingAiPreferences,
@@ -80,11 +91,12 @@ public class AiTab extends AbstractPreferenceTabView<AiTabViewModel> {
                         Localization.lang("General"),
                         general -> general
                                 // [impl->feat~ai.llms.providers~1]
-                                .checkbox(Localization.lang("Enable AI functionality in JabRef"), viewModel.enableAi())
-                                .info(Localization.lang("AI functionality in Jabref includes:"))
-                                .info(Localization.lang("• Chatting with entries."))
-                                .info(Localization.lang("• Summarizing entries."))
-                                .info(Localization.lang("• Turn a citation into a BibTeX or BibLaTeX entry.")),
+                                .checkbox(
+                                Localization.lang("Enable AI functionality in JabRef"),
+                                viewModel.enableAi(),
+                                enableAi -> enableAi.description(Localization.lang(
+                                        "Chat with entries, summarize them, and turn citations into BibTeX or"
+                                                + " BibLaTeX entries."))),
                         generalSection -> generalSection.help(HelpFile.AI_GENERAL_SETTINGS))
                 .section(
                         Localization.lang("Connection"),
@@ -126,18 +138,20 @@ public class AiTab extends AbstractPreferenceTabView<AiTabViewModel> {
                                                 .isNotEmpty())))
                 .section(
                         Localization.lang("Expert settings"),
-                        expertSettings -> expertSettings
-                                .checkbox(
-                                        Localization.lang("Customize expert settings"),
-                                        viewModel.customizeExpertSettingsProperty(),
-                                        customize -> customize.disableWhen(viewModel.disableBasicSettingsProperty()))
-                                .group(
-                                        expert -> expert.stringField(
+                        expertSettings -> expertSettings.checkbox(
+                                Localization.lang("Customize expert settings"),
+                                viewModel.customizeExpertSettingsProperty(),
+                                // Its band is disabled while it is off or AI is off, which covers every expert
+                                // control; individual controls only add their own extra conditions on top.
+                                customize -> customize
+                                        .disableWhen(viewModel.disableBasicSettingsProperty())
+                                        .dependents(expert -> expert.stringField(
                                                         Localization.lang("API base URL (used only for LLM)"),
                                                         viewModel.apiBaseUrlProperty(),
                                                         baseUrl -> baseUrl.disableWhen(
                                                                         viewModel.disableApiBaseUrlProperty())
-                                                                .validate(viewModel.getApiBaseUrlValidationStatus()))
+                                                                .validate(viewModel.getApiBaseUrlValidationStatus())
+                                                                .attach(buildResetApiBaseUrlButton()))
                                                 .searchableCombo(
                                                         Localization.lang("Embedding model"),
                                                         viewModel.embeddingModelsProperty(),
@@ -193,6 +207,7 @@ public class AiTab extends AbstractPreferenceTabView<AiTabViewModel> {
                                                                                                         .getDocumentSplitterChunkSizeValidationStatus())))
                                                                 .group(
                                                                         rightColumn -> rightColumn
+                                                                                // [impl->req~ai.expert-settings.chat-inference-global.temperature~1]
                                                                                 .stackedField(
                                                                                         Localization.lang(
                                                                                                 "Temperature"),
@@ -236,12 +251,7 @@ public class AiTab extends AbstractPreferenceTabView<AiTabViewModel> {
                                                 .button(
                                                         Localization.lang("Reset expert settings to default"),
                                                         IconTheme.JabRefIcons.REFRESH,
-                                                        viewModel::resetExpertSettings),
-                                        // Disabling the group covers every expert control above; individual controls
-                                        // only add their own extra conditions on top.
-                                        expertGroup -> expertGroup
-                                                .visibleWhen(viewModel.customizeExpertSettingsProperty())
-                                                .disableWhen(viewModel.disableExpertSettingsProperty())),
+                                                        viewModel::resetExpertSettings))),
                         expertSection -> expertSection.help(HelpFile.AI_EXPERT_SETTINGS))
 
                 // [impl->feat~ai.expert-settings.templates~1]
@@ -267,10 +277,10 @@ public class AiTab extends AbstractPreferenceTabView<AiTabViewModel> {
                                 .checkbox(
                                         Localization.lang("Generate follow-up questions after AI response"),
                                         viewModel.generateFollowUpQuestionsProperty(),
-                                        followUp -> followUp.disableWhen(viewModel.disableBasicSettingsProperty()))
-                                .field(
-                                        Localization.lang("Number of follow-up questions"),
-                                        buildFollowUpQuestionsCountSpinner())
+                                        followUp -> followUp.disableWhen(viewModel.disableBasicSettingsProperty())
+                                                .dependents(questions -> questions.field(
+                                                        Localization.lang("Number of follow-up questions"),
+                                                        buildFollowUpQuestionsCountSpinner())))
                                 // [impl->feat~ai.response-engines.default~1]
                                 .combo(
                                         Localization.lang("Default response engine"),
@@ -359,8 +369,6 @@ public class AiTab extends AbstractPreferenceTabView<AiTabViewModel> {
         spinner.getValueFactory()
                 .valueProperty()
                 .bindBidirectional(viewModel.followUpQuestionsCountProperty().asObject());
-        spinner.disableProperty()
-                .bind(viewModel.generateFollowUpQuestionsProperty().not());
         return spinner;
     }
 
@@ -388,6 +396,15 @@ public class AiTab extends AbstractPreferenceTabView<AiTabViewModel> {
         TextField field = new TextField();
         field.textProperty().bindBidirectional(value);
         return field;
+    }
+
+    private Button buildResetApiBaseUrlButton() {
+        Button resetButton = new Button();
+        resetButton.setGraphic(IconTheme.JabRefIcons.REFRESH.getGraphicNode());
+        resetButton.getStyleClass().addAll(StyleClasses.NARROW_ICON_BUTTON);
+        resetButton.setTooltip(new Tooltip(Localization.lang("Reset to default")));
+        resetButton.setOnAction(_ -> viewModel.resetApiBaseUrl());
+        return resetButton;
     }
 
     /// One tab per prompt template, plus the two reset buttons underneath.

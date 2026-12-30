@@ -38,7 +38,6 @@ import org.jabref.logic.util.io.FileUtil;
 import org.jabref.model.database.BibDatabaseContext;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.texparser.Citation;
-import org.jabref.model.texparser.LatexParserResult;
 import org.jabref.model.texparser.LatexParserResults;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -108,13 +107,15 @@ public class LatexCitationsTabViewModel extends AbstractViewModel {
     public void bindToEntry(LibraryTab libraryTab, BibEntry entry) {
         currentDatabaseContext = libraryTab.getBibDatabaseContext();
 
-        checkAndUpdateDirectory();
-
+        // The directory monitor can report files as soon as checkAndUpdateDirectory registers the observer.
+        // Setting the entry and its known citations first avoids a missing entry and duplicate citations.
         currentEntry = entry;
         Optional<String> citationKey = entry.getCitationKey();
+        citationKey.ifPresent(key -> citationList.setAll(latexFiles.getCitationsByKey(key)));
+
+        checkAndUpdateDirectory();
 
         if (citationKey.isPresent()) {
-            citationList.setAll(latexFiles.getCitationsByKey(citationKey.get()));
             if (status.get() != Status.IN_PROGRESS) {
                 updateStatus();
             }
@@ -215,14 +216,14 @@ public class LatexCitationsTabViewModel extends AbstractViewModel {
         @Override
         public void onFileCreate(File file) {
             Path path = file.toPath();
-            LatexParserResult result = latexParser.parse(path).get();
-            latexFiles.add(path, result);
+            latexParser.parse(path).ifPresent(result -> {
+                latexFiles.add(path, result);
 
-            Optional<String> citationKey = currentEntry.getCitationKey();
-            if (citationKey.isPresent()) {
-                Collection<Citation> citations = result.getCitationsByKey(citationKey.get());
-                UiTaskExecutor.runInJavaFXThread(() -> citationList.addAll(citations));
-            }
+                currentEntry.getCitationKey().ifPresent(citationKey -> {
+                    Collection<Citation> citations = result.getCitationsByKey(citationKey);
+                    UiTaskExecutor.runInJavaFXThread(() -> citationList.addAll(citations));
+                });
+            });
 
             if (updateStatusOnCreate.get()) {
                 updateStatus();
@@ -231,14 +232,13 @@ public class LatexCitationsTabViewModel extends AbstractViewModel {
 
         @Override
         public void onFileDelete(File file) {
-            LatexParserResult result = latexFiles.remove(file.toPath());
-
-            Optional<String> citationKey = currentEntry.getCitationKey();
-            if (citationKey.isPresent()) {
-                Collection<Citation> citations = result.getCitationsByKey(citationKey.get());
-                UiTaskExecutor.runInJavaFXThread(() -> citationList.removeAll(citations));
-                updateStatus();
-            }
+            latexFiles
+                    .remove(file.toPath())
+                    .flatMap(result -> currentEntry.getCitationKey().map(result::getCitationsByKey))
+                    .ifPresent(citations -> {
+                        UiTaskExecutor.runInJavaFXThread(() -> citationList.removeAll(citations));
+                        updateStatus();
+                    });
         }
 
         @Override

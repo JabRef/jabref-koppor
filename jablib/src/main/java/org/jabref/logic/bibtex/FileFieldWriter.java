@@ -3,7 +3,6 @@ package org.jabref.logic.bibtex;
 import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
-import org.jabref.logic.util.strings.StringUtil;
 import org.jabref.model.entry.LinkedFile;
 
 public class FileFieldWriter {
@@ -14,7 +13,7 @@ public class FileFieldWriter {
         String[][] array = new String[fields.size()][];
         int i = 0;
         for (LinkedFile entry : fields) {
-            if (StringUtil.isNullOrEmpty(entry.getSourceUrl())) {
+            if (entry.getSourceUrl().isEmpty()) {
                 array[i] = new String[] {entry.getDescription(), entry.getLink(), entry.getFileType()};
             } else {
                 array[i] =
@@ -49,9 +48,6 @@ public class FileFieldWriter {
     }
 
     public static String quote(String s) {
-        if (s == null) {
-            return null;
-        }
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < s.length(); i++) {
             char c = s.charAt(i);

@@ -61,6 +61,9 @@ public class ManageStudyDefinitionViewModel {
     private final ObservableList<StudyQuery> queries = FXCollections.observableArrayList();
     /// Catalogs with different overrides per query at load, mapped to the shown value
     private final Map<String, String> mixedNativeQueries = new HashMap<>();
+    /// Limits of the loaded study. They are not shown in the dialog, but have to be kept when saving.
+    private final Map<String, Integer> maxResultsByCatalog = new HashMap<>();
+    private final int maxResultsPerCatalog;
 
     // Observe changes to each item's enabledProperty so bindings re-evaluate when catalogs are toggled
     private final ObservableList<StudyCatalogItem> catalogs =
@@ -99,6 +102,7 @@ public class ManageStudyDefinitionViewModel {
                     return new StudyCatalogItem(name, enabled);
                 })
                 .toList());
+        this.maxResultsPerCatalog = Study.DEFAULT_MAX_RESULTS_PER_CATALOG;
         this.dialogService = dialogService;
         this.workspacePreferences = workspacePreferences;
         this.gitPreferences = gitPreferences;
@@ -124,6 +128,10 @@ public class ManageStudyDefinitionViewModel {
         title.setValue(study.getTitle());
         researchQuestions.addAll(study.getResearchQuestions());
         queries.addAll(study.getQueries());
+        maxResultsPerCatalog = study.getMaxResultsPerCatalog();
+        study.getCatalogs()
+                .forEach(catalog -> catalog.getMaxResults()
+                        .ifPresent(maxResults -> maxResultsByCatalog.put(catalog.getName(), maxResults)));
         Map<String, StudyCatalog> catalogsByName =
                 study.getCatalogs().stream().collect(Collectors.toMap(StudyCatalog::getName, catalog -> catalog));
         catalogs.addAll(WebFetchers.getSearchBasedFetchers(importFormatPreferences, importerPreferences).stream()
@@ -279,15 +287,23 @@ public class ManageStudyDefinitionViewModel {
 
     /// Builds a [Study] from the current UI state without persisting it.
     public Study buildStudy() {
-        return new Study(
+        Study study = new Study(
                 authors,
                 title.getValueSafe(),
                 researchQuestions,
                 buildQueries(),
                 catalogs.stream()
                         .filter(StudyCatalogItem::isEnabled)
-                        .map(item -> new StudyCatalog(item.getName(), item.isEnabled(), item.getReason()))
+                        .map(this::buildCatalog)
                         .toList());
+        study.setMaxResultsPerCatalog(maxResultsPerCatalog);
+        return study;
+    }
+
+    private StudyCatalog buildCatalog(StudyCatalogItem item) {
+        StudyCatalog catalog = new StudyCatalog(item.getName(), item.isEnabled(), item.getReason());
+        Optional.ofNullable(maxResultsByCatalog.get(item.getName())).ifPresent(catalog::setMaxResults);
+        return catalog;
     }
 
     /// Returns copies of the queries with the edited native queries applied

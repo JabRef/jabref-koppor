@@ -74,7 +74,7 @@ public class LtwaRepository {
     /// @param title The title to be abbreviated
     /// @return The abbreviated title
     public Optional<String> abbreviate(String title) {
-        if (title == null || title.isEmpty()) {
+        if (title.isEmpty()) {
             return Optional.empty();
         }
 
@@ -268,10 +268,6 @@ public class LtwaRepository {
 
     /// Restore capitalization and diacritics from the original text to the abbreviation
     private static Optional<String> restoreCapitalizationAndDiacritics(String abbreviation, String original) {
-        if (abbreviation == null || original == null) {
-            return Optional.empty();
-        }
-
         int abbrCodePointCount = abbreviation.codePointCount(0, abbreviation.length());
         int origCodePointCount = original.codePointCount(0, original.length());
 

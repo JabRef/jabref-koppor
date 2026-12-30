@@ -17,6 +17,7 @@ public final class AiNamingUtils {
             case OPEN_AI -> Localization.lang("OpenAI (or API compatible)");
             case MISTRAL_AI -> "Mistral AI";
             case GEMINI -> "Gemini";
+            case ANTHROPIC -> "Anthropic";
             case HUGGING_FACE -> "Hugging Face";
             case DEBUG -> Localization.lang("Debug");
         };

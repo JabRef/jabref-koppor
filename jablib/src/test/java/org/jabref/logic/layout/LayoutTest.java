@@ -6,8 +6,10 @@ import static org.mockito.Mockito.when;
 
 import java.io.IOException;
 import java.io.Reader;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Optional;
 import org.jabref.logic.journals.JournalAbbreviationRepository;
 import org.jabref.logic.layout.format.NameFormatterPreferences;
 import org.jabref.model.database.BibDatabase;
@@ -19,6 +21,7 @@ import org.jabref.model.entry.types.StandardEntryType;
 import org.jabref.model.entry.types.UnknownEntryType;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.Answers;
@@ -44,11 +47,11 @@ class LayoutTest {
     }
 
     private String layout(String layout, List<Path> fileDirForDatabase, BibEntry entry) throws IOException {
-        return layout(layout, fileDirForDatabase, entry, null);
+        return layout(layout, fileDirForDatabase, entry, new BibDatabase());
     }
 
     private String layout(String layout, BibEntry entry) throws IOException {
-        return layout(layout, List.of(), entry, null);
+        return layout(layout, List.of(), entry, new BibDatabase());
     }
 
     @Test
@@ -225,5 +228,14 @@ class LayoutTest {
                 database);
 
         assertEquals("The TeX Book, Addison-Wesley (Reading, MA, Computers and Typesetting)", layoutText);
+    }
+
+    @Test
+    void mainFileDirectoryIsUsedWithoutDatabaseDirectories(@TempDir Path mainFileDirectory) throws IOException {
+        Path file = Files.createFile(mainFileDirectory.resolve("paper.pdf"));
+        when(layoutFormatterPreferences.getMainFileDirectory()).thenReturn(Optional.of(mainFileDirectory));
+        BibEntry entry = new BibEntry(StandardEntryType.Article).withField(StandardField.FILE, ":paper.pdf:PDF");
+
+        assertEquals(file.toString(), layout("\\format[FileLink]{\\file}", entry));
     }
 }

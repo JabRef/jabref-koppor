@@ -9,7 +9,7 @@ public record MeshHeading(String descriptorName, boolean descriptorMajor, List<Q
     /// one per qualifier or just the heading if there are no qualifiers.
     public List<String> toKeywords() {
         String descriptor = descriptorMajor ? descriptorName + "*" : descriptorName;
-        if (qualifierNames == null || qualifierNames.isEmpty()) {
+        if (qualifierNames.isEmpty()) {
             return List.of(descriptor);
         }
         return qualifierNames.stream()

@@ -14,8 +14,7 @@ import org.jabref.model.search.ThrowingErrorListener;
 import org.jabref.search.SearchBaseVisitor;
 import org.jabref.search.SearchLexer;
 import org.jabref.search.SearchParser;
-import org.jspecify.annotations.NonNull;
-import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -26,15 +25,14 @@ public class SearchQuery {
     private final String searchExpression;
     private String normalizedSearchExpression = "";
     private final EnumSet<SearchFlags> searchFlags;
-    private SearchParser.StartContext context;
+    private SearchParser.@Nullable StartContext context;
     private boolean isValidExpression;
-    private SearchResults searchResults;
 
     public SearchQuery(String searchExpression) {
         this(searchExpression, EnumSet.noneOf(SearchFlags.class));
     }
 
-    public SearchQuery(@NonNull String searchExpression, EnumSet<SearchFlags> searchFlags) {
+    public SearchQuery(String searchExpression, EnumSet<SearchFlags> searchFlags) {
         this.searchExpression = searchExpression;
         this.searchFlags = searchFlags;
         String resolved = normalizeDoi(searchExpression, searchFlags);
@@ -72,14 +70,6 @@ public class SearchQuery {
                 .orElse(searchExpression);
     }
 
-    public SearchResults getSearchResults() {
-        return searchResults;
-    }
-
-    public void setSearchResults(SearchResults searchResults) {
-        this.searchResults = searchResults;
-    }
-
     public boolean isValid() {
         return isValidExpression;
     }
@@ -88,7 +78,13 @@ public class SearchQuery {
         return searchFlags;
     }
 
+    /// Returns the parse tree of the search expression.
+    ///
+    /// @throws ParseCancellationException if the expression could not be parsed; check [#isValid()] first
     public SearchParser.StartContext getContext() {
+        if (context == null) {
+            throw new ParseCancellationException("Search expression could not be parsed: " + searchExpression);
+        }
         return context;
     }
 
@@ -161,10 +157,6 @@ public class SearchQuery {
     ///
     /// - TERM: Unescapes `\=, \!, \~, \(, \)`
     public static String unescapeSearchValue(SearchParser.SearchValueContext ctx) {
-        if (ctx == null) {
-            return "";
-        }
-
         String term = ctx.getText();
 
         if (ctx.getStart().getType() == SearchParser.STRING_LITERAL) {
@@ -178,7 +170,6 @@ public class SearchQuery {
         return term;
     }
 
-    @NullMarked
     private static final class SearchRegularExpressionValidator extends SearchBaseVisitor<Boolean> {
 
         private final boolean searchBarRegex;

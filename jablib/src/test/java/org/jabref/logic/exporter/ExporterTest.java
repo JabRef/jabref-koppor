@@ -30,7 +30,7 @@ import org.xml.sax.SAXException;
 
 @Execution(ExecutionMode.SAME_THREAD)
 @ResourceLock("exporter")
-public class ExporterTest {
+class ExporterTest {
 
     private static Stream<Object[]> exportFormats() {
         CliPreferences preferences = mock(CliPreferences.class, Answers.RETURNS_DEEP_STUBS);

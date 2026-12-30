@@ -16,10 +16,9 @@ class Iso690NamesAuthorsTest {
     }
 
     @Test
-    void formatEmptyOrNull() {
+    void formatEmpty() {
         assertEquals("", formatter.format(""));
         assertEquals("", formatter.format("   "));
-        assertEquals("", formatter.format(null));
     }
 
     @Test

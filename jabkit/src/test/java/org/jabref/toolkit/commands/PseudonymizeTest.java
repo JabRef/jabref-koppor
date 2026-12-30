@@ -9,9 +9,9 @@ import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-public class PseudonymizeTest extends AbstractJabKitTest {
+class PseudonymizeTest extends AbstractJabKitTest {
     @Test
-    public void normalUsage(@TempDir Path tempDir) throws IOException {
+    void normalUsage(@TempDir Path tempDir) throws IOException {
         Path origin = getClassResourceAsPath("origin.bib").toAbsolutePath();
         Path output = tempDir.resolve("new.pseudo.bib");
         Path key = tempDir.resolve("new.pseudo.csv");
@@ -22,7 +22,7 @@ public class PseudonymizeTest extends AbstractJabKitTest {
     }
 
     @Test
-    public void automaticFileCreation(@TempDir Path tempDir) throws IOException {
+    void automaticFileCreation(@TempDir Path tempDir) throws IOException {
         Path origin = getClassResourceAsPath("origin.bib");
         Path copy = tempDir.resolve("origin.bib");
         Files.copy(origin, copy);
@@ -34,7 +34,7 @@ public class PseudonymizeTest extends AbstractJabKitTest {
     }
 
     @Test
-    public void forceUsage(@TempDir Path tempDir) throws IOException {
+    void forceUsage(@TempDir Path tempDir) throws IOException {
         Path origin = getClassResourceAsPath("origin.bib").toAbsolutePath();
         Path output = tempDir.resolve("new.pseudo.bib");
         Path key = tempDir.resolve("new.pseudo.csv");
@@ -46,7 +46,7 @@ public class PseudonymizeTest extends AbstractJabKitTest {
     }
 
     @Test
-    public void noForceUsage(@TempDir Path tempDir) throws IOException {
+    void noForceUsage(@TempDir Path tempDir) throws IOException {
         Path origin = getClassResourceAsPath("origin.bib").toAbsolutePath();
         Path output = tempDir.resolve("new.pseudo.bib");
         Path key = tempDir.resolve("new.pseudo.csv");

@@ -29,7 +29,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 @Execution(ExecutionMode.SAME_THREAD)
 @ResourceLock("embeddedPostgres")
-public class SqlBasedLibrarySearcherTest {
+class SqlBasedLibrarySearcherTest {
     private static final TaskExecutor TASK_EXECUTOR = new CurrentThreadTaskExecutor();
     private BibDatabaseContext databaseContext;
     private final CliPreferences preferences = mock(CliPreferences.class);

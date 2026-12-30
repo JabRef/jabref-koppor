@@ -3,6 +3,7 @@ package org.jabref.model.study;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.Objects;
+import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
 public class StudyCatalog {
@@ -16,13 +17,13 @@ public class StudyCatalog {
     private String reason;
 
     @JsonProperty("max-results")
-    @JsonInclude(JsonInclude.Include.NON_NULL)
-    private Integer maxResults;
+    @JsonInclude(JsonInclude.Include.NON_ABSENT)
+    private @Nullable Integer maxResults;
 
     public StudyCatalog(String name, boolean enabled, String reason) {
         this.name = name;
         this.enabled = enabled;
-        this.reason = reason != null ? reason : "";
+        this.reason = reason;
     }
 
     public StudyCatalog(String name, boolean enabled) {
@@ -60,11 +61,17 @@ public class StudyCatalog {
         this.reason = reason;
     }
 
-    public @Nullable Integer getMaxResults() {
-        return maxResults;
+    /// Returns the limit set for this catalog itself. It is empty if the limit of the study applies.
+    public Optional<Integer> getMaxResults() {
+        return Optional.ofNullable(maxResults);
     }
 
-    public void setMaxResults(Integer maxResults) {
+    /// Returns the limit of this catalog, or the given limit of the study if the catalog has none.
+    public int getMaxResultsOrDefault(int studyLimit) {
+        return getMaxResults().orElse(studyLimit);
+    }
+
+    public void setMaxResults(int maxResults) {
         this.maxResults = maxResults;
     }
 
@@ -88,7 +95,7 @@ public class StudyCatalog {
         if (!Objects.equals(getReason(), that.getReason())) {
             return false;
         }
-        return Objects.equals(getMaxResults(), that.getMaxResults());
+        return Objects.equals(maxResults, that.maxResults);
     }
 
     @Override

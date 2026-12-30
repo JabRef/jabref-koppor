@@ -11,7 +11,7 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 @Execution(ExecutionMode.SAME_THREAD)
-public class LtwaRepositoryTest {
+class LtwaRepositoryTest {
     private JournalAbbreviationRepository repository;
 
     @BeforeEach

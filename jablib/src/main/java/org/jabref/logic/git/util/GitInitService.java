@@ -12,11 +12,9 @@ import org.eclipse.jgit.transport.URIish;
 import org.jabref.logic.JabRefException;
 import org.jabref.logic.git.GitHandler;
 import org.jabref.logic.l10n.Localization;
-import org.jspecify.annotations.NonNull;
 
 public final class GitInitService {
-    public static void initRepoAndSetRemote(
-            @NonNull Path bibPath, @NonNull String remoteUrl, GitHandlerRegistry gitHandlerRegistry)
+    public static void initRepoAndSetRemote(Path bibPath, String remoteUrl, GitHandlerRegistry gitHandlerRegistry)
             throws JabRefException {
         Path libraryFile = GitHandler.resolveToRealPath(bibPath);
         Path expectedRoot = libraryFile.getParent();

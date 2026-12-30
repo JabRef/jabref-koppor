@@ -11,6 +11,7 @@ import com.sun.star.text.XTextRangeCompare;
 import com.sun.star.text.XTextSection;
 import com.sun.star.uno.UnoRuntime;
 import com.sun.star.uno.XComponentContext;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -99,7 +100,7 @@ public final class ZoteroCitationStrategy implements AutoCloseable {
         this.ranges = ranges;
     }
 
-    // [impl->req~openoffice.zotero-modifier-compatibility~1]
+    // [impl->req~openoffice.zotero-modifier-compatibility~1,req~import.xml-input-resources~1]
     public OOResult<List<String>, JabRefException> insert(
             List<BibEntry> entries,
             List<BibDatabase> databases,
@@ -177,6 +178,8 @@ public final class ZoteroCitationStrategy implements AutoCloseable {
             citations.add(inserted);
             List<StoredCitation> ordered = order(citations);
             RenderResult rendered = render(ordered, selected, cslStyle, rebuildBib);
+            Map<String, Optional<String>> propertyChanges =
+                    ZoteroDocumentPreferences.prepareCitationStyle(document, cslStyle);
             WriterReferenceMark range = ranges.create(
                     document,
                     context,
@@ -191,7 +194,7 @@ public final class ZoteroCitationStrategy implements AutoCloseable {
                                     mark, inserted.group(), inserted.anchor(), Optional.of(range), mark.name())
                             : citation)
                     .toList();
-            apply(stored, rendered, cslStyle, rebuildBib);
+            apply(stored, rendered, cslStyle, rebuildBib, propertyChanges);
             return OOResult.ok(rendered.unresolvedKeys());
         } catch (StrategyException exception) {
             return OOResult.error(exception);
@@ -199,6 +202,7 @@ public final class ZoteroCitationStrategy implements AutoCloseable {
                 | WriterOperationException
                 | WriterDocumentAccessException
                 | RenderException
+                | IOException
                 | IllegalArgumentException
                 | IllegalStateException
                 | com.sun.star.uno.RuntimeException exception) {
@@ -206,7 +210,7 @@ public final class ZoteroCitationStrategy implements AutoCloseable {
         }
     }
 
-    // [impl->req~openoffice.zotero-modifier-compatibility~1]
+    // [impl->req~openoffice.zotero-modifier-compatibility~1,req~import.xml-input-resources~1]
     public OOResult<List<String>, JabRefException> refresh(List<BibDatabase> databases, OOStyle style) {
         try {
             CitationStyle cslStyle = requireStyle(style);
@@ -215,7 +219,9 @@ public final class ZoteroCitationStrategy implements AutoCloseable {
 
             List<StoredCitation> citations = order(prepareLinks(original, planLinks(original, databases)));
             RenderResult rendered = render(citations, databases, cslStyle, true);
-            apply(citations, rendered, cslStyle, true);
+            Map<String, Optional<String>> propertyChanges =
+                    ZoteroDocumentPreferences.prepareCitationStyle(document, cslStyle);
+            apply(citations, rendered, cslStyle, true, propertyChanges);
             return OOResult.ok(rendered.unresolvedKeys());
         } catch (StrategyException exception) {
             return OOResult.error(exception);
@@ -223,6 +229,7 @@ public final class ZoteroCitationStrategy implements AutoCloseable {
                 | WriterOperationException
                 | WriterDocumentAccessException
                 | RenderException
+                | IOException
                 | IllegalArgumentException
                 | IllegalStateException
                 | com.sun.star.uno.RuntimeException exception) {
@@ -511,9 +518,13 @@ public final class ZoteroCitationStrategy implements AutoCloseable {
                 BstCitationFormat.NUMERIC, bibliography, "", "", preferences.getCslBibliographyBodyFormat(), false);
     }
 
-    private void apply(List<StoredCitation> citations, RenderResult rendered, CitationStyle style, boolean bibliography)
-            throws WriterDocumentAccessException, WriterOperationException, com.sun.star.uno.Exception,
-                    StrategyException {
+    private void apply(
+            List<StoredCitation> citations,
+            RenderResult rendered,
+            CitationStyle style,
+            boolean bibliography,
+            Map<String, Optional<String>> propertyChanges)
+            throws WriterDocumentAccessException, WriterOperationException, com.sun.star.uno.Exception {
         for (StoredCitation citation : citations) {
             if (citation.range().isEmpty() || !rendered.markers().containsKey(citation.group().groupId)) {
                 throw new WriterOperationException("Missing Zotero citation range or rendered text");
@@ -532,12 +543,7 @@ public final class ZoteroCitationStrategy implements AutoCloseable {
         if (bibliography && style.hasBibliography()) {
             rebuildBibliography(rendered.bibliography());
         }
-        if (!ZoteroDocumentPreferences.writeCitationStyle(document, style)) {
-            throw new StrategyException(
-                    Reason.DOCUMENT_FAILURE,
-                    "Cannot persist Zotero document preferences",
-                    Localization.lang("Could not update bibliography"));
-        }
+        ZoteroDocumentPreferences.writePreparedCitationStyle(document, propertyChanges);
     }
 
     private WriterReferenceMark recreateLinkedMark(StoredCitation citation)

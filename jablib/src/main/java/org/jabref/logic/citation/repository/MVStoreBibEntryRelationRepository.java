@@ -15,7 +15,6 @@ import org.jabref.logic.importer.ImportFormatPreferences;
 import org.jabref.logic.importer.fetcher.citation.CitationFetcherType;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.BibEntryTypesManager;
-import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -84,7 +83,7 @@ public class MVStoreBibEntryRelationRepository implements BibEntryRelationReposi
 
     /// Allows insertion of empty list in order to keep track of insertion date for an entry.
     @Override
-    public synchronized void addRelations(@NonNull BibEntry entry, @NonNull List<BibEntry> relations) {
+    public synchronized void addRelations(BibEntry entry, List<BibEntry> relations) {
         entry.getDOI().ifPresent(doi -> {
             if (!relations.isEmpty()) {
                 // Save the relations

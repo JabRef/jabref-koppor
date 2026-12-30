@@ -77,7 +77,7 @@ class JStyleTest {
 
         assertTrue(style.isValid());
         assertTrue(style.isCitationKeyCiteMarkers());
-        assertEquals(true, style.getProperty("IsNumberEntries"));
+        assertEquals(true, style.getProperties().get("IsNumberEntries"));
         assertFalse(style.isNumberEntries());
     }
 
@@ -501,6 +501,32 @@ class JStyleTest {
                         true,
                         new String[] {"a", "b", ""},
                         new Boolean[] {false, false, false},
+                        null));
+    }
+
+    @Test
+    void missingUniquefierSeparatorJoinsUniqueLettersDirectly() throws IOException {
+        JStyle style = new JStyle(
+                JStyleLoader.DEFAULT_NUMERICAL_STYLE_PATH, layoutFormatterPreferences, abbreviationRepository);
+        style.getCitProperties().remove("UniquefierSeparator");
+
+        BibEntry first = new BibEntry()
+                .withCitationKey("a1")
+                .withField(StandardField.AUTHOR, "Alpha Beta")
+                .withField(StandardField.TITLE, "Paper 1")
+                .withField(StandardField.YEAR, "2000");
+        BibEntry second = new BibEntry(first).withCitationKey("a2").withField(StandardField.TITLE, "Paper 2");
+        BibDatabase database = new BibDatabase(List.of(first, second));
+
+        assertEquals(
+                "[Beta, 2000ab]",
+                getCitationMarker2(
+                        style,
+                        List.of(first, second),
+                        Map.of(first, database, second, database),
+                        true,
+                        new String[] {"a", "b"},
+                        new Boolean[] {false, false},
                         null));
     }
 

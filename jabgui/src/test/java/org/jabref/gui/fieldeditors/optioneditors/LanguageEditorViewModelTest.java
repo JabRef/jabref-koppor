@@ -20,7 +20,7 @@ import org.jabref.model.entry.field.StandardField;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-public class LanguageEditorViewModelTest {
+class LanguageEditorViewModelTest {
 
     private LanguageEditorViewModel languageEditorViewModel;
 

@@ -18,6 +18,7 @@ import org.jabref.logic.git.io.GitRevisionLocator;
 import org.jabref.logic.git.preferences.GitPreferences;
 import org.jabref.logic.git.util.GitExceptionUtil;
 import org.jabref.logic.l10n.Localization;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -109,10 +110,10 @@ public class GitStatusChecker {
         }
     }
 
-    private static SyncStatus determineSyncStatus(Repository repo, ObjectId localHead, ObjectId remoteHead)
+    private static SyncStatus determineSyncStatus(Repository repo, @Nullable ObjectId localHead, ObjectId remoteHead)
             throws IOException {
-        if (localHead == null || remoteHead == null) {
-            LOGGER.debug("localHead or remoteHead null");
+        if (localHead == null) {
+            LOGGER.debug("localHead unresolved");
             return SyncStatus.UNKNOWN;
         }
 

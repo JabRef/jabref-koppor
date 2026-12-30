@@ -1,7 +1,6 @@
 package org.jabref.logic.layout.format;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -17,13 +16,13 @@ class WrapFileLinksTest {
 
     @BeforeEach
     void setUp() {
-        formatter = new WrapFileLinks(List.of(), Path.of(""));
+        formatter = new WrapFileLinks(List.of(Path.of("")));
     }
 
     @Test
     void absoluteLinkWithoutAnyFileDirectory(@TempDir Path tempDir) throws IOException {
         Path file = Files.createFile(tempDir.resolve("test.pdf"));
-        WrapFileLinks withoutDirectories = new WrapFileLinks(List.of(), null);
+        WrapFileLinks withoutDirectories = new WrapFileLinks(List.of());
         withoutDirectories.setArgument("\\p");
 
         assertEquals(file.toAbsolutePath().toString(), withoutDirectories.format(file.toString()));
@@ -35,13 +34,8 @@ class WrapFileLinksTest {
     }
 
     @Test
-    void testNull() {
-        assertEquals("", formatter.format(null));
-    }
-
-    @Test
-    void noFormatSetNonEmptyString() {
-        assertThrows(NullPointerException.class, () -> formatter.format("test.pdf"));
+    void nothingIsPrintedWithoutFormat() {
+        assertEquals("", formatter.format("test.pdf"));
     }
 
     @Test
@@ -106,7 +100,7 @@ class WrapFileLinksTest {
 
     @Test
     void path() throws IOException {
-        formatter = new WrapFileLinks(List.of(Path.of("src/test/resources/pdfs/")), Path.of(""));
+        formatter = new WrapFileLinks(List.of(Path.of("src/test/resources/pdfs/")));
         formatter.setArgument("\\p");
         assertEquals(
                 Path.of("src/test/resources/pdfs/encrypted.pdf").toRealPath().toString(),
@@ -115,7 +109,7 @@ class WrapFileLinksTest {
 
     @Test
     void pathFallBackToGeneratedDir() throws IOException {
-        formatter = new WrapFileLinks(List.of(), Path.of("src/test/resources/pdfs/"));
+        formatter = new WrapFileLinks(List.of(Path.of("src/test/resources/pdfs/")));
         formatter.setArgument("\\p");
         assertEquals(
                 Path.of("src/test/resources/pdfs/encrypted.pdf").toRealPath().toString(),
@@ -124,7 +118,7 @@ class WrapFileLinksTest {
 
     @Test
     void pathReturnsRelativePathIfNotFound() {
-        formatter = new WrapFileLinks(List.of(Path.of("src/test/resources/pdfs/")), Path.of(""));
+        formatter = new WrapFileLinks(List.of(Path.of("src/test/resources/pdfs/")));
         formatter.setArgument("\\p");
         assertEquals("test.pdf", formatter.format("Preferences:test.pdf:PDF"));
     }

@@ -17,11 +17,6 @@ class RisAuthorsTest {
     }
 
     @Test
-    void nullReturnsEmptyString() {
-        assertEquals("", formatter.format(null));
-    }
-
-    @Test
     void singlePerson() {
         assertEquals("AU  - Smith, John", formatter.format("John Smith"));
     }

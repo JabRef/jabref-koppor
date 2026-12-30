@@ -1,6 +1,5 @@
 package org.jabref.gui.preferences;
 
-import com.airhacks.afterburner.injection.Injector;
 import java.util.List;
 import java.util.Optional;
 import javafx.scene.Node;
@@ -33,11 +32,17 @@ public abstract class AbstractPreferenceTabView<T extends PreferenceTabViewModel
 
     private @Nullable Node content;
 
-    protected AbstractPreferenceTabView() {
-        this.preferences = Injector.instantiateModelOrService(GuiPreferences.class);
-        this.dialogService = Injector.instantiateModelOrService(DialogService.class);
-        this.taskExecutor = Injector.instantiateModelOrService(TaskExecutor.class);
-        this.nativeDesktop = Injector.instantiateModelOrService(NativeDesktop.class);
+    /// The services are handed in by [PreferencesTabFactory], which creates the tabs: a tab is
+    /// no FXML view, so constructor injection applies (ADR 0055).
+    protected AbstractPreferenceTabView(
+            GuiPreferences preferences,
+            DialogService dialogService,
+            TaskExecutor taskExecutor,
+            NativeDesktop nativeDesktop) {
+        this.preferences = preferences;
+        this.dialogService = dialogService;
+        this.taskExecutor = taskExecutor;
+        this.nativeDesktop = nativeDesktop;
     }
 
     /// Creates the tab's builder, pre-wired with the services needed for section help buttons. A tab

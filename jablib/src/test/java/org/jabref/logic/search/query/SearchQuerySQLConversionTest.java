@@ -29,12 +29,12 @@ class SearchQuerySQLConversionTest {
     private static EmbeddedPostgres pg;
 
     @BeforeAll
-    public static void setup() throws IOException {
+    static void setup() throws IOException {
         pg = EmbeddedPostgres.builder().start();
     }
 
     @AfterAll
-    public static void teardown() throws IOException {
+    static void teardown() throws IOException {
         pg.close();
     }
 

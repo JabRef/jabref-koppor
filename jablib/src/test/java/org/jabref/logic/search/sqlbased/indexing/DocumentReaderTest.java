@@ -14,7 +14,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
-public class DocumentReaderTest {
+class DocumentReaderTest {
 
     private static Stream<Arguments> getLinesToMerge() {
         return Stream.of(
@@ -26,7 +26,7 @@ public class DocumentReaderTest {
 
     @ParameterizedTest
     @MethodSource("getLinesToMerge")
-    public void mergeLinesTest(String expected, String linesToMerge) {
+    void mergeLinesTest(String expected, String linesToMerge) {
         String result = DocumentReader.mergeLines(linesToMerge);
         assertEquals(expected, result);
     }

@@ -44,7 +44,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.mockito.Answers;
 
 @ExtendWith(JavaFxExtension.class)
-public class OpenDatabaseActionTest {
+class OpenDatabaseActionTest {
     DialogService dialogService;
     GuiPreferences guiPreferences;
     OpenDatabaseAction openDatabaseAction;

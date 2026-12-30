@@ -17,7 +17,6 @@ import org.jabref.model.ai.summarization.AiSummary;
 import org.jabref.model.database.BibDatabaseContext;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.LinkedFile;
-import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 
 public class BibEntrySummarizator {
@@ -29,7 +28,7 @@ public class BibEntrySummarizator {
     private final Summarizator summarizator;
     private final UniversalContentParser universalFileParser = new UniversalContentParser();
 
-    public BibEntrySummarizator(@NonNull FilePreferences filePreferences, @NonNull Summarizator summarizator) {
+    public BibEntrySummarizator(FilePreferences filePreferences, Summarizator summarizator) {
         this.filePreferences = filePreferences;
         this.summarizator = summarizator;
     }

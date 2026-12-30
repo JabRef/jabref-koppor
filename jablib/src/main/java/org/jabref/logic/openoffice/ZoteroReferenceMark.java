@@ -73,7 +73,7 @@ public record ZoteroReferenceMark(String name, List<String> citationKeys, String
             ZoteroCitationData.ItemData itemData = GSON.fromJson(
                     itemDataProvider.toJson(entries.get(i), bibDatabaseContext, entryTypesManager),
                     ZoteroCitationData.ItemData.class);
-            ZoteroCitationData.IssuedData issued = itemData.issued;
+            ZoteroCitationData.DateData issued = itemData.issued;
             if (issued != null && ((issued.dateParts == null) || issued.dateParts.isEmpty())) {
                 String rawDate = issued.raw;
                 if (rawDate != null && !StringUtil.isBlank(rawDate)) {

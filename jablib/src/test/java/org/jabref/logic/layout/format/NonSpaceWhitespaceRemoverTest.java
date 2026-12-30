@@ -1,9 +1,7 @@
 package org.jabref.logic.layout.format;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
 
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
@@ -20,10 +18,5 @@ class NonSpaceWhitespaceRemoverTest {
     })
     void format(String input, String expected) {
         assertEquals(expected, nonSpaceWhitespaceRemover.format(input));
-    }
-
-    @Test
-    void nullInput() {
-        assertNull(nonSpaceWhitespaceRemover.format(null));
     }
 }

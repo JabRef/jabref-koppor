@@ -31,8 +31,6 @@ import org.jabref.model.database.BibDatabaseContext;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.LinkedFile;
 import org.jabref.model.entry.field.StandardField;
-import org.jspecify.annotations.NonNull;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -183,10 +181,6 @@ public class PdfMergeMetadataImporter extends PdfImporter {
     }
 
     private static boolean isTitleLikelyFilename(String title) {
-        if ((title == null) || title.isBlank()) {
-            return false;
-        }
-
         return FILENAME_TITLE_PATTERN.matcher(title.trim()).matches();
     }
 
@@ -194,9 +188,9 @@ public class PdfMergeMetadataImporter extends PdfImporter {
     /// against the PDF text, and retains only online file links.
     ///
     /// @param candidates       candidate entries ordered by descending priority
-    /// @param leadingPagesText text of the PDF's leading pages; `null` or empty leaves the author unchanged
+    /// @param leadingPagesText text of the PDF's leading pages; empty leaves the author unchanged
     @VisibleForTesting
-    static BibEntry mergeCandidates(List<BibEntry> candidates, @Nullable String leadingPagesText) {
+    static BibEntry mergeCandidates(List<BibEntry> candidates, String leadingPagesText) {
         final BibEntry entry = new BibEntry();
         candidates.forEach(entry::mergeWith);
 
@@ -223,8 +217,7 @@ public class PdfMergeMetadataImporter extends PdfImporter {
 
     /// Imports the BibTeX data from the given PDF file and relativized the paths of each linked file based on the
     /// context and the file preferences.
-    public ParserResult importDatabase(
-            Path filePath, @NonNull BibDatabaseContext context, @NonNull FilePreferences filePreferences)
+    public ParserResult importDatabase(Path filePath, BibDatabaseContext context, FilePreferences filePreferences)
             throws IOException {
         ParserResult parserResult = importDatabase(filePath);
 
@@ -266,7 +259,7 @@ public class PdfMergeMetadataImporter extends PdfImporter {
         }
 
         @Override
-        public List<BibEntry> performSearch(@NonNull BibEntry entry) throws FetcherException {
+        public List<BibEntry> performSearch(BibEntry entry) throws FetcherException {
             for (LinkedFile file : entry.getFiles()) {
                 Optional<Path> filePath = file.findIn(databaseContext, filePreferences);
                 if (filePath.isPresent()) {

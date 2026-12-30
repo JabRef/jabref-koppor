@@ -101,6 +101,7 @@ public final class MetadataChangeDetailsView extends DatabaseChangeDetailsView {
             case GROUPS -> Localization.lang("Modified groups tree");
             case ENCODING -> Localization.lang("Library encoding");
             case SAVE_SORT_ORDER -> Localization.lang("Save sort order");
+            case FORMATTING -> Localization.lang("Formatting rules");
             case KEY_PATTERNS -> Localization.lang("Key patterns");
             case USER_FILE_DIRECTORY -> Localization.lang("User-specific file directory");
             case LATEX_FILE_DIRECTORY -> Localization.lang("LaTeX file directory");

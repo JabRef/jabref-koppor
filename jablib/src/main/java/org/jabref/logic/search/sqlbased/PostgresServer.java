@@ -16,8 +16,8 @@ import org.slf4j.LoggerFactory;
 @NullMarked
 public class PostgresServer implements AutoCloseable {
     private static final Logger LOGGER = LoggerFactory.getLogger(PostgresServer.class);
-    private final EmbeddedPostgres embeddedPostgres;
-    private final DataSource dataSource;
+    private final @Nullable EmbeddedPostgres embeddedPostgres;
+    private final @Nullable DataSource dataSource;
 
     public PostgresServer() {
         EmbeddedPostgres embeddedPostgres;

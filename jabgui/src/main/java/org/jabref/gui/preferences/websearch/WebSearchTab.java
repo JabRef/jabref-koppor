@@ -20,14 +20,18 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import org.jabref.gui.DialogService;
+import org.jabref.gui.desktop.os.NativeDesktop;
 import org.jabref.gui.icon.IconTheme;
 import org.jabref.gui.preferences.AbstractPreferenceTabView;
+import org.jabref.gui.preferences.GuiPreferences;
 import org.jabref.gui.preferences.forms.PreferencesFormBuilder;
 import org.jabref.gui.util.component.HelpButton;
 import org.jabref.logic.ai.preferences.AiPreferences;
 import org.jabref.logic.help.HelpFile;
 import org.jabref.logic.importer.plaincitation.PlainCitationParserChoice;
 import org.jabref.logic.l10n.Localization;
+import org.jabref.logic.util.TaskExecutor;
 import org.jabref.logic.util.strings.StringUtil;
 
 public class WebSearchTab extends AbstractPreferenceTabView<WebSearchTabViewModel> {
@@ -50,7 +54,14 @@ public class WebSearchTab extends AbstractPreferenceTabView<WebSearchTabViewMode
 
     /// @param workingAiPreferences the dialog-scoped working copy edited by the AI tab; this tab observes its master
     /// switch to offer or hide the LLM citation parser
-    public WebSearchTab(AiPreferences workingAiPreferences, ReadOnlyBooleanProperty keyringAvailable) {
+    public WebSearchTab(
+            GuiPreferences preferences,
+            DialogService dialogService,
+            TaskExecutor taskExecutor,
+            NativeDesktop nativeDesktop,
+            AiPreferences workingAiPreferences,
+            ReadOnlyBooleanProperty keyringAvailable) {
+        super(preferences, dialogService, taskExecutor, nativeDesktop);
         this.viewModel = new WebSearchTabViewModel(
                 preferences,
                 preferences.getGrobidPreferences(),
@@ -83,20 +94,17 @@ public class WebSearchTab extends AbstractPreferenceTabView<WebSearchTabViewMode
     private void buildView() {
         setContent(form().section(
                         Localization.lang("General"),
-                        general -> general.flow(
-                                        toggles -> toggles.checkbox(
-                                                        Localization.lang("Enable web search"),
-                                                        viewModel.enableWebSearchProperty())
-                                                .checkbox(
-                                                        Localization.lang("Warn about duplicates on import"),
-                                                        viewModel.warnAboutDuplicatesOnImportProperty())
-                                                .checkbox(
-                                                        Localization.lang("Download referenced files (PDFs, ...)"),
-                                                        viewModel.shouldDownloadLinkedOnlineFiles())
-                                                .checkbox(
-                                                        Localization.lang("Store url for downloaded file"),
-                                                        viewModel.shouldKeepDownloadUrl()),
-                                        toggleRow -> toggleRow.styleClass("gap-4"))
+                        general -> general.checkbox(
+                                        Localization.lang("Enable web search"), viewModel.enableWebSearchProperty())
+                                .checkbox(
+                                        Localization.lang("Warn about duplicates on import"),
+                                        viewModel.warnAboutDuplicatesOnImportProperty())
+                                .checkbox(
+                                        Localization.lang("Download referenced files (PDFs, ...)"),
+                                        viewModel.shouldDownloadLinkedOnlineFiles())
+                                .checkbox(
+                                        Localization.lang("Store url for downloaded file"),
+                                        viewModel.shouldKeepDownloadUrl())
                                 .checkWithField(
                                         Localization.lang("Add imported entries to group"),
                                         viewModel.getAddImportedEntries(),
@@ -120,17 +128,12 @@ public class WebSearchTab extends AbstractPreferenceTabView<WebSearchTabViewMode
                 .section(
                         Localization.lang("Remote services"),
                         remote -> remote.checkbox(
-                                        Localization.lang(
-                                                "Allow sending PDF files and raw citation strings to a JabRef online"
-                                                        + " service (Grobid) to determine Metadata. This produces"
-                                                        + " better results."),
-                                        viewModel.grobidEnabledProperty())
-                                .stringField(
-                                        Localization.lang("Grobid URL"),
-                                        viewModel.grobidURLProperty(),
-                                        url -> url.disableWhen(viewModel
-                                                .grobidEnabledProperty()
-                                                .not())))
+                                Localization.lang(
+                                        "Allow sending PDF files and raw citation strings to a JabRef online service"
+                                                + " (Grobid) to determine Metadata. This produces better results."),
+                                viewModel.grobidEnabledProperty(),
+                                grobid -> grobid.dependents(service -> service.stringField(
+                                        Localization.lang("Grobid URL"), viewModel.grobidURLProperty()))))
                 .section(
                         Localization.lang("Search Engine URL Templates"),
                         searchEngines -> searchEngines.custom(tableNote).custom(buildSearchEngineTable()))

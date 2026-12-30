@@ -10,7 +10,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 @ResourceLock("Localization.lang")
-public class NoURLCheckerTest {
+class NoURLCheckerTest {
 
     private final NoURLChecker checker = new NoURLChecker();
 

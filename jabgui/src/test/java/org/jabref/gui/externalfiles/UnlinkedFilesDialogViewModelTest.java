@@ -30,7 +30,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 
-public class UnlinkedFilesDialogViewModelTest {
+class UnlinkedFilesDialogViewModelTest {
     @TempDir
     Path tempDir;
 
@@ -58,7 +58,7 @@ public class UnlinkedFilesDialogViewModelTest {
     private UnlinkedFilesDialogViewModel viewModel;
 
     @BeforeEach
-    public void setUp() {
+    void setUp() {
         MockitoAnnotations.openMocks(this);
 
         // Mock a base directory
@@ -92,7 +92,7 @@ public class UnlinkedFilesDialogViewModelTest {
     }
 
     @Test
-    public void startImportWithValidFilesTest() throws IOException {
+    void startImportWithValidFilesTest() throws IOException {
         // Create temporary test files
         tempDir = Files.createTempDirectory("testDir");
         subDir = tempDir.resolve("subdir");

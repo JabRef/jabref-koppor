@@ -127,8 +127,8 @@ public class DefaultLatexParser implements LatexParser {
         while (bibliographyMatch.find()) {
             for (String bibString : bibliographyMatch.group(BIBLIOGRAPHY_GROUP).split(",")) {
                 bibString = bibString.trim();
-                Path bibFile = file.getParent()
-                        .resolve(bibString.endsWith(BIB_EXT) ? bibString : "%s%s".formatted(bibString, BIB_EXT))
+                Path bibFile = file.resolveSibling(
+                                bibString.endsWith(BIB_EXT) ? bibString : "%s%s".formatted(bibString, BIB_EXT))
                         .normalize();
 
                 if (Files.exists(bibFile)) {
@@ -147,7 +147,7 @@ public class DefaultLatexParser implements LatexParser {
             String texFileName = filenamePassedToInclude.endsWith(TEX_EXT)
                     ? filenamePassedToInclude
                     : "%s%s".formatted(filenamePassedToInclude, TEX_EXT);
-            Path nestedFile = texFile.getParent().resolve(texFileName).normalize();
+            Path nestedFile = texFile.resolveSibling(texFileName).normalize();
             if (Files.exists(nestedFile)) {
                 latexParserResult.addNestedFile(nestedFile);
             }

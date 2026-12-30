@@ -150,7 +150,7 @@ public class ImportCommand extends SimpleCommand {
                     })
                     .onFailure(ex -> {
                         LOGGER.error("Error importing", ex);
-                        dialogService.notify(Localization.lang("Error importing. See the error log for details."));
+                        dialogService.notify(Localization.lang("Error from import: %0", ex.getLocalizedMessage()));
                     })
                     .executeWith(taskExecutor);
         } else {
@@ -209,9 +209,13 @@ public class ImportCommand extends SimpleCommand {
                     });
                     // Specific importer
                     ParserResult pr = importer.get().importDatabase(filename);
+                    if (pr.isInvalid()) {
+                        throw new ImportException(filename.getFileName() + ": " + pr.getErrorMessage());
+                    }
                     imports.add(new ImportResult(importer.get().getName(), pr));
                 }
             } catch (ImportException ex) {
+                LOGGER.warn("Could not import file {}", filename, ex);
                 // Keep warning numbers aligned with the original file selection.
                 imports.add(null);
                 UiTaskExecutor.runAndWaitInJavaFXThread(() -> dialogService.showWarningDialogAndWait(
@@ -223,11 +227,8 @@ public class ImportCommand extends SimpleCommand {
         }
 
         if (imports.stream().allMatch(Objects::isNull)) {
-            UiTaskExecutor.runAndWaitInJavaFXThread(() -> dialogService.showWarningDialogAndWait(
-                    Localization.lang("Import error"),
-                    Localization.lang("No entries found. Please make sure you are using the correct import filter.")));
-
-            return new ParserResult();
+            throw new IOException(
+                    Localization.lang("No entries found. Please make sure you are using the correct import filter."));
         }
 
         return ImportResultsMerger.mergeImportResults(

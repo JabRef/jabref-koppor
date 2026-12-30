@@ -12,8 +12,8 @@ import org.jabref.logic.layout.AbstractParamLayoutFormatter;
 /// (\,).
 public class WrapContent extends AbstractParamLayoutFormatter {
 
-    private String before;
-    private String after;
+    private String before = "";
+    private String after = "";
 
     @Override
     public void setArgument(String arg) {
@@ -27,12 +27,6 @@ public class WrapContent extends AbstractParamLayoutFormatter {
 
     @Override
     public String format(String fieldText) {
-        if (fieldText == null) {
-            return null;
-        }
-        if (before == null) {
-            return fieldText;
-        }
         if (fieldText.isEmpty()) {
             return "";
         } else {

@@ -29,7 +29,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
-public class CopyToTest {
+class CopyToTest {
 
     private final DialogService dialogService = spy(DialogService.class);
     private final StateManager stateManager = mock(StateManager.class);

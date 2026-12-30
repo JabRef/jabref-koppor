@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-public class StandardFileTypeTest {
+class StandardFileTypeTest {
     @Test
     void recognizeBlgFileType() {
         FileType detected = StandardFileType.fromExtensions("blg");

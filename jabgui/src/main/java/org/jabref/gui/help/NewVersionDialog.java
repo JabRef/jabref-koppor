@@ -19,18 +19,18 @@ public class NewVersionDialog extends BaseDialog<Boolean> {
         this.setTitle(Localization.lang("New version available"));
 
         ButtonType btnIgnoreUpdate =
-                new ButtonType(Localization.lang("Ignore this update"), ButtonBar.ButtonData.CANCEL_CLOSE);
+                new ButtonType(Localization.lang("Ignore this update"), ButtonBar.ButtonData.OTHER);
         ButtonType btnDownloadUpdate = new ButtonType(Localization.lang("Download update"), ButtonBar.ButtonData.APPLY);
         ButtonType btnRemindMeLater =
                 new ButtonType(Localization.lang("Remind me later"), ButtonBar.ButtonData.CANCEL_CLOSE);
         this.getDialogPane().getButtonTypes().addAll(btnIgnoreUpdate, btnDownloadUpdate, btnRemindMeLater);
         this.setResultConverter(button -> {
             if (button == btnIgnoreUpdate) {
-                return false;
+                return true;
             } else if (button == btnDownloadUpdate) {
                 nativeDesktop.openBrowserShowPopup(Version.JABREF_DOWNLOAD_URL, dialogService);
             }
-            return true;
+            return false;
         });
         Button defaultButton = (Button) this.getDialogPane().lookupButton(btnDownloadUpdate);
         defaultButton.setDefaultButton(true);
