@@ -72,6 +72,7 @@ Note that this project **does not** adhere to [Semantic Versioning](https://semv
 - We fixed an issue where clicking "Ignore this update" in the new version dialog did not ignore the update. [#9095](https://github.com/JabRef/jabref/issues/9095)
 - We fixed an issue where JabRef could not be quit anymore after an error occurred while quitting. [#17365](https://github.com/JabRef/jabref/pull/17365)
 - We fixed an issue where entries imported from BIBFRAME were missing when written as BibTeX. [#18275](https://github.com/JabRef/jabref/pull/18275)
+- We fixed stale union counts and kept the interface responsive when moving or sorting subgroups or saving search groups. [#10245](https://github.com/JabRef/jabref/issues/10245)
 - We fixed the hint in the "Jump to field" dialog being covered, misleading, and pushing the buttons out of view. [#17060](https://github.com/JabRef/jabref/issues/17060)
 - We fixed the regular expression file search ignoring BibTeX strings, such as months, and inherited fields. [#18267](https://github.com/JabRef/jabref/issues/18267)
 - We fixed the regular expression file search missing files when a field contains characters not allowed in file names. [#18269](https://github.com/JabRef/jabref/pull/18269)
