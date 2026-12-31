@@ -14,6 +14,7 @@ import org.jabref.logic.git.model.MergePlan;
 import org.jabref.model.database.BibDatabaseContext;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.field.Field;
+import org.jspecify.annotations.Nullable;
 
 /// Single-pass, three-way semantic merge planner:
 ///
@@ -26,7 +27,7 @@ public final class SemanticMergeAnalyzer {
         // 1) union of all citationKeys that were changed (on either side)
         EntryTriples triples = EntryTriples.from(base, local, remote);
 
-        Map<String, Map<Field, String>> fieldPatches = new LinkedHashMap<>();
+        Map<String, Map<Field, @Nullable String>> fieldPatches = new LinkedHashMap<>();
         List<BibEntry> newEntries = new ArrayList<>();
         List<String> deletedEntryKeys = new ArrayList<>();
         List<ThreeWayEntryConflict> conflicts = new ArrayList<>();

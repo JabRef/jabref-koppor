@@ -36,7 +36,6 @@ import org.jabref.logic.JabRefException;
 import org.jabref.logic.l10n.Localization;
 import org.jabref.logic.net.CiteDrivePreferences;
 import org.jabref.logic.remote.RemotePreferences;
-import org.jspecify.annotations.NullMarked;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -44,7 +43,6 @@ import org.slf4j.LoggerFactory;
 ///
 /// The browser redirects back to JabRef's HTTP server ([org.jabref.logic.citedrive.OAuthSessionRegistry] receives the
 /// code).
-@NullMarked
 public class CiteDriveOAuthService {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(CiteDriveOAuthService.class);
@@ -320,16 +318,13 @@ public class CiteDriveOAuthService {
     }
 
     /// An access token can only be uploaded to the address captured with its authentication operation.
-    @NullMarked
     public record AuthorizedSession(AccessToken accessToken, URI pushEndpoint, URI importPage) {}
 
     @FunctionalInterface
-    @NullMarked
     interface TokenRequestSender {
         HTTPResponse send(HTTPRequest request) throws IOException;
     }
 
-    @NullMarked
     private record ServerConfiguration(
             long revision, URI authEndpoint, URI tokenEndpoint, URI callbackUri, URI pushEndpoint, URI importPage) {
         boolean isSecure() {

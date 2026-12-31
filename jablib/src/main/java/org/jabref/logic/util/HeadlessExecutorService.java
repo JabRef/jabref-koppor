@@ -11,7 +11,6 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
-import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -49,11 +48,11 @@ public class HeadlessExecutorService implements Executor {
 
     private HeadlessExecutorService() {}
 
-    public void execute(@NonNull Runnable command) {
+    public void execute(Runnable command) {
         executorService.execute(command);
     }
 
-    public void executeAndWait(@NonNull Runnable command) {
+    public void executeAndWait(Runnable command) {
         Future<?> future = executorService.submit(command);
         try {
             future.get();
@@ -68,7 +67,7 @@ public class HeadlessExecutorService implements Executor {
     ///
     /// @param command The task to execute.
     /// @return A Future object that provides the returning value.
-    public <T> Future<T> execute(@NonNull Callable<T> command) {
+    public <T> Future<T> execute(Callable<T> command) {
         return executorService.submit(command);
     }
 
@@ -77,7 +76,7 @@ public class HeadlessExecutorService implements Executor {
     ///
     /// @param tasks The tasks to execute
     /// @return A List of Future objects that provide the returning values.
-    public <T> List<Future<T>> executeAll(@NonNull Collection<Callable<T>> tasks) {
+    public <T> List<Future<T>> executeAll(Collection<Callable<T>> tasks) {
         try {
             return executorService.invokeAll(tasks);
         } catch (InterruptedException _) {
@@ -86,7 +85,7 @@ public class HeadlessExecutorService implements Executor {
         }
     }
 
-    public <T> List<Future<T>> executeAll(@NonNull Collection<Callable<T>> tasks, int timeout, TimeUnit timeUnit) {
+    public <T> List<Future<T>> executeAll(Collection<Callable<T>> tasks, int timeout, TimeUnit timeUnit) {
         try {
             return executorService.invokeAll(tasks, timeout, timeUnit);
         } catch (InterruptedException _) {
@@ -99,7 +98,7 @@ public class HeadlessExecutorService implements Executor {
         return this.lowPriorityExecutorService.submit(new NamedRunnable(taskName, runnable));
     }
 
-    public void executeInterruptibleTaskAndWait(@NonNull Runnable runnable) {
+    public void executeInterruptibleTaskAndWait(Runnable runnable) {
         Future<?> future = lowPriorityExecutorService.submit(runnable);
         try {
             future.get();

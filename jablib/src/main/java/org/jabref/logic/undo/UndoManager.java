@@ -4,7 +4,6 @@ import java.util.function.Consumer;
 import org.jabref.model.undo.ApplyResult;
 import org.jabref.model.undo.BibChange;
 import org.jabref.model.undo.CompoundEdit;
-import org.jspecify.annotations.NullMarked;
 
 /// Puts changes on the undo journal. What almost every client of undo actually needs.
 ///
@@ -17,7 +16,6 @@ import org.jspecify.annotations.NullMarked;
 ///
 /// Those classes depend on this type; the few that drive the stacks depend on
 /// [JabRefUndoManager]. What a class asks for therefore says what it does with it.
-@NullMarked
 public interface UndoManager {
 
     /// Records a change the caller has already made.

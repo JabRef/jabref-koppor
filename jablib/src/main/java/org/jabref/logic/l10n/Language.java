@@ -7,7 +7,6 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
-import org.jspecify.annotations.NonNull;
 
 /// Contains all supported languages.
 public enum Language {
@@ -48,7 +47,7 @@ public enum Language {
         this.id = id;
     }
 
-    public static Optional<Locale> convertToSupportedLocale(@NonNull Language language) {
+    public static Optional<Locale> convertToSupportedLocale(Language language) {
         // Very important to split languages like pt_BR into two parts, because otherwise the country would be treated
         // lowercase and create problems in loading
         String[] languageParts = language.getId().split("_");

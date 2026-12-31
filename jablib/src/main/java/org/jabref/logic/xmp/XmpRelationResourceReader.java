@@ -8,7 +8,6 @@ import javax.xml.parsers.ParserConfigurationException;
 import org.apache.xmpbox.XmpConstants;
 import org.apache.xmpbox.schema.DublinCoreSchema;
 import org.jabref.logic.util.io.XMLUtil;
-import org.jspecify.annotations.NullMarked;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.w3c.dom.Document;
@@ -22,7 +21,6 @@ import org.xml.sax.SAXException;
 /// see <https://www.w3.org/TR/rdf-syntax-grammar/#section-Syntax-list-elements>.
 /// The [org.apache.xmpbox.xml.DomXmpParser] drops `rdf:` attributes of `rdf:li` elements,
 /// therefore the raw XML is read here.
-@NullMarked
 public class XmpRelationResourceReader {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(XmpRelationResourceReader.class);

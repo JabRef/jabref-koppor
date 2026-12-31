@@ -10,13 +10,14 @@ import org.jabref.logic.util.BackgroundTask;
 import org.jabref.logic.util.HeadlessExecutorService;
 import org.jabref.model.database.BibDatabaseContext;
 import org.jabref.model.entry.BibEntry;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 public class ReadOnlyLinkedFilesIndexer implements LuceneIndexer {
     private static final Logger LOGGER = LoggerFactory.getLogger(ReadOnlyLinkedFilesIndexer.class);
-    private Directory indexDirectory;
-    private SearcherManager searcherManager;
+    private @Nullable Directory indexDirectory;
+    private @Nullable SearcherManager searcherManager;
 
     public ReadOnlyLinkedFilesIndexer(BibDatabaseContext databaseContext) {
         try {
@@ -46,7 +47,7 @@ public class ReadOnlyLinkedFilesIndexer implements LuceneIndexer {
     public void rebuildIndex(BackgroundTask<?> task) {}
 
     @Override
-    public SearcherManager getSearcherManager() {
+    public @Nullable SearcherManager getSearcherManager() {
         return searcherManager;
     }
 

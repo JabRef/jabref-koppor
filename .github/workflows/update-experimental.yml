@@ -416,3 +416,25 @@ jobs:
             merge "$ref" "$label" "$suffix"
           done 3< "$RUNNER_TEMP/clean.tsv"
           recap "Merged one by one"
+
+      # The fork's main is upstream's main plus this file. Last and independent of the steps above: neither blocks the other.
+      # Built without a checkout, because the working tree holds experimental.
+      - name: Merge origin/main into the fork's main
+        if: ${{ !cancelled() }}
+        run: |
+          eval "$HELPERS"
+          SECTION="Fork main"
+          # The run can take long; main may have moved since the first fetch.
+          git fetch --quiet --no-tags koppor main
+          if git merge-base --is-ancestor origin/main koppor/main; then
+            ok "main: already contains origin/main"
+          elif tree="$(git merge-tree --write-tree --name-only koppor/main origin/main)"; then
+            git push --quiet koppor "$(git commit-tree "$tree" -p koppor/main -p origin/main -m "Merge origin/main into main"):refs/heads/main"
+            ok "origin/main merged into main"
+            summary "- :white_check_mark: \`origin/main\` merged into \`main\`"
+          else
+            bad "origin/main into main: merge conflict"
+            echo "$tree"
+            echo "::warning title=Merge conflict::origin/main into the fork's main - skipped"
+            summary "- :x: \`origin/main\` into \`main\` - merge conflict, skipped"
+          fi

@@ -12,7 +12,6 @@ import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamReader;
 import javax.xml.transform.TransformerConfigurationException;
 import javax.xml.transform.TransformerFactory;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -20,7 +19,6 @@ import org.xml.sax.SAXException;
 
 /// Shared XML security settings. Callers select whether DOCTYPE declarations are accepted
 /// and create a fresh reader or builder for each input.
-@NullMarked
 public final class XmlParserFactory {
     private static final Logger LOGGER = LoggerFactory.getLogger(XmlParserFactory.class);
 

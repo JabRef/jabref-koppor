@@ -73,7 +73,7 @@ public class BibEntryWriter {
     public void write(BibEntry entry, BibWriter out, BibDatabaseMode bibDatabaseMode, boolean reformat)
             throws IOException {
         // if the entry has not been modified, write it as it was
-        if (!reformat && !entry.hasChanged()) {
+        if (!reformat && entry.hasReusableSource()) {
             out.write(entry.getParsedSerialization());
             out.finishBlock();
             return;

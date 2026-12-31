@@ -8,7 +8,6 @@ import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.jabref.logic.l10n.Localization;
-import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -56,8 +55,7 @@ public class FileNameUniqueness {
     /// @return true when the content of the newly downloaded file is same as the file with "similar" name,
     /// false when there is no "similar" file name or the content is different from that of files with "similar" name
     /// @throws IOException Fail when the file is not exist or something wrong when reading the file
-    public static boolean isDuplicatedFile(
-            @NonNull Path directory, @NonNull Path fileName, @NonNull Consumer<String> messageOnDeletion)
+    public static boolean isDuplicatedFile(Path directory, Path fileName, Consumer<String> messageOnDeletion)
             throws IOException {
         return deleteDuplicateAndGetOriginal(directory, fileName, messageOnDeletion)
                 .isPresent();

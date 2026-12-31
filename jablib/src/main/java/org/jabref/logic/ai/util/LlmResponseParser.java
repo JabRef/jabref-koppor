@@ -86,6 +86,6 @@ public final class LlmResponseParser {
     }
 
     private static boolean isValidItem(String item) {
-        return item != null && !item.isBlank();
+        return !item.isBlank();
     }
 }

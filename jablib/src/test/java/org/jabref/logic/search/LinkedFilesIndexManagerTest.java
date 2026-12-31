@@ -23,7 +23,6 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
-import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
@@ -318,10 +317,12 @@ class LinkedFilesIndexManagerTest {
         DelayTaskThrottler throttler = mock(DelayTaskThrottler.class);
         when(executor.createThrottler(anyInt())).thenReturn(throttler);
         List<Runnable> callbacks = new CopyOnWriteArrayList<>();
-        when(throttler.schedule(any())).thenAnswer(invocation -> {
-            callbacks.add(invocation.getArgument(0));
-            return mock(ScheduledFuture.class);
-        });
+        doAnswer(invocation -> {
+                    callbacks.add(invocation.getArgument(0));
+                    return null;
+                })
+                .when(throttler)
+                .schedule(any());
         List<BackgroundTask<?>> tasks = new CopyOnWriteArrayList<>();
         when(executor.execute(any())).thenAnswer(invocation -> {
             tasks.add(invocation.getArgument(0));
@@ -368,10 +369,12 @@ class LinkedFilesIndexManagerTest {
         DelayTaskThrottler throttler = mock(DelayTaskThrottler.class);
         when(executor.createThrottler(anyInt())).thenReturn(throttler);
         AtomicReference<@Nullable Runnable> scheduled = new AtomicReference<>();
-        when(throttler.schedule(any())).thenAnswer(invocation -> {
-            scheduled.set(invocation.getArgument(0));
-            return mock(ScheduledFuture.class);
-        });
+        doAnswer(invocation -> {
+                    scheduled.set(invocation.getArgument(0));
+                    return null;
+                })
+                .when(throttler)
+                .schedule(any());
         List<BackgroundTask<?>> tasks = new CopyOnWriteArrayList<>();
         when(executor.execute(any())).thenAnswer(invocation -> {
             tasks.add(invocation.getArgument(0));

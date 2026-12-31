@@ -59,8 +59,8 @@ public final class DatabaseChangeList {
 
         differences
                 .getEntryDifferences()
-                .forEach(diff -> createBibEntryDiff(originalDatabase, databaseChangeResolverFactory, diff)
-                        .ifPresent(changes::add));
+                .forEach(
+                        diff -> changes.add(createBibEntryDiff(originalDatabase, databaseChangeResolverFactory, diff)));
 
         return Collections.unmodifiableList(changes);
     }
@@ -101,23 +101,18 @@ public final class DatabaseChangeList {
                 databaseChangeResolverFactory));
     }
 
-    private static Optional<DatabaseChange> createBibEntryDiff(
+    private static DatabaseChange createBibEntryDiff(
             BibDatabaseContext originalDatabase,
             DatabaseChangeResolverFactory databaseChangeResolverFactory,
             BibEntryDiff diff) {
-        if (diff.originalEntry() == null && diff.newEntry() == null) {
-            return Optional.empty();
-        }
-
-        if (diff.originalEntry() == null) {
-            return Optional.of(new EntryAdd(diff.newEntry(), originalDatabase, databaseChangeResolverFactory));
-        }
-
-        if (diff.newEntry() == null) {
-            return Optional.of(new EntryDelete(diff.originalEntry(), originalDatabase, databaseChangeResolverFactory));
-        }
-
-        return Optional.of(new EntryChange(
-                diff.originalEntry(), diff.newEntry(), originalDatabase, databaseChangeResolverFactory));
+        return switch (diff) {
+            case BibEntryDiff.Added added ->
+                new EntryAdd(added.newEntry(), originalDatabase, databaseChangeResolverFactory);
+            case BibEntryDiff.Deleted deleted ->
+                new EntryDelete(deleted.originalEntry(), originalDatabase, databaseChangeResolverFactory);
+            case BibEntryDiff.Modified modified ->
+                new EntryChange(
+                        modified.originalEntry(), modified.newEntry(), originalDatabase, databaseChangeResolverFactory);
+        };
     }
 }

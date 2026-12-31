@@ -7,7 +7,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
-import org.jspecify.annotations.NullMarked;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -21,7 +20,6 @@ import org.slf4j.LoggerFactory;
 ///   any other suffix could be an unrelated library)
 ///
 /// Google Drive's `library (1).bib` is not recognized, because that name is too common for ordinary copies.
-@NullMarked
 public final class ConflictedCopies {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(ConflictedCopies.class);

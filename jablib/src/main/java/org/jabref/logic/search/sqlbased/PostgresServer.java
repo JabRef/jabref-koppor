@@ -8,12 +8,10 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import javax.sql.DataSource;
 import org.jabref.model.search.PostgresConstants;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-@NullMarked
 public class PostgresServer implements AutoCloseable {
     private static final Logger LOGGER = LoggerFactory.getLogger(PostgresServer.class);
     private final @Nullable EmbeddedPostgres embeddedPostgres;
@@ -26,7 +24,8 @@ public class PostgresServer implements AutoCloseable {
                     .setOutputRedirector(ProcessBuilder.Redirect.DISCARD)
                     .start();
             LOGGER.debug("Postgres server started, connection port: {}", embeddedPostgres.getPort());
-        } catch (IOException e) {
+        } catch (IOException | IllegalStateException e) {
+            // The library reports missing binaries and a failing initdb as IllegalStateException
             LOGGER.error("Could not start Postgres server", e);
             this.embeddedPostgres = null;
             this.dataSource = null;
@@ -42,11 +41,9 @@ public class PostgresServer implements AutoCloseable {
 
     private void createScheme() {
         try (Connection connection = getConnection()) {
-            if (connection != null) {
-                LOGGER.debug("Creating scheme for bib fields");
-                connection.createStatement().execute("DROP SCHEMA IF EXISTS " + BIB_FIELDS_SCHEME);
-                connection.createStatement().execute("CREATE SCHEMA " + BIB_FIELDS_SCHEME);
-            }
+            LOGGER.debug("Creating scheme for bib fields");
+            connection.createStatement().execute("DROP SCHEMA IF EXISTS " + BIB_FIELDS_SCHEME);
+            connection.createStatement().execute("CREATE SCHEMA " + BIB_FIELDS_SCHEME);
         } catch (SQLException e) {
             LOGGER.error("Could not create scheme for bib fields", e);
         }
@@ -54,10 +51,8 @@ public class PostgresServer implements AutoCloseable {
 
     private void addTrigramExtension() {
         try (Connection connection = getConnection()) {
-            if (connection != null) {
-                LOGGER.debug("Adding trigram extension to Postgres server");
-                connection.createStatement().execute("CREATE EXTENSION IF NOT EXISTS pg_trgm");
-            }
+            LOGGER.debug("Adding trigram extension to Postgres server");
+            connection.createStatement().execute("CREATE EXTENSION IF NOT EXISTS pg_trgm");
         } catch (SQLException e) {
             LOGGER.error("Could not add trigram extension to Postgres server", e);
         }
@@ -65,26 +60,25 @@ public class PostgresServer implements AutoCloseable {
 
     private void addFunctions() {
         try (Connection connection = getConnection()) {
-            if (connection != null) {
-                LOGGER.debug("Adding functions to Postgres server");
-                for (String function : PostgresConstants.POSTGRES_FUNCTIONS) {
-                    connection.createStatement().execute(function);
-                }
+            LOGGER.debug("Adding functions to Postgres server");
+            for (String function : PostgresConstants.POSTGRES_FUNCTIONS) {
+                connection.createStatement().execute(function);
             }
         } catch (SQLException e) {
             LOGGER.error("Could not add functions to Postgres server", e);
         }
     }
 
-    public @Nullable Connection getConnection() {
-        if (dataSource != null) {
-            try {
-                return dataSource.getConnection();
-            } catch (SQLException e) {
-                LOGGER.error("Could not get connection to Postgres server", e);
-            }
+    public boolean isRunning() {
+        return dataSource != null;
+    }
+
+    /// @throws SQLException if the server could not be started or does not accept the connection
+    public Connection getConnection() throws SQLException {
+        if (dataSource == null) {
+            throw new SQLException("Postgres server is not running");
         }
-        return null;
+        return dataSource.getConnection();
     }
 
     @Override

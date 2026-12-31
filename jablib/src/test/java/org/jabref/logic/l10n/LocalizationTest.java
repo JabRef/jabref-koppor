@@ -2,6 +2,8 @@ package org.jabref.logic.l10n;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.net.URL;
+import java.net.URLClassLoader;
 import java.util.Locale;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -20,8 +22,8 @@ class LocalizationTest {
 
     @AfterEach
     void restoreDefaultLocale() {
-        Locale.setDefault(locale);
         Localization.setLanguage(Language.ENGLISH);
+        Locale.setDefault(locale);
     }
 
     @Test
@@ -71,8 +73,33 @@ class LocalizationTest {
     }
 
     @Test
-    void unsetLanguageTranslation() {
-        assertEquals("Groups", Localization.lang("Groups"));
+    void firstLookupUsesEnglishWithoutChangingJvmLocale() throws Exception {
+        Locale.setDefault(Locale.GERMAN);
+        String localizationClassName = Localization.class.getName();
+        URL classes = Localization.class.getProtectionDomain().getCodeSource().getLocation();
+        // Load a fresh copy of the localization state without depending on test order.
+        try (URLClassLoader loader = new URLClassLoader(new URL[] {classes}, Localization.class.getClassLoader()) {
+            @Override
+            protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
+                if (!name.equals(localizationClassName) && !name.startsWith(localizationClassName + "$")) {
+                    return super.loadClass(name, resolve);
+                }
+                Class<?> type = findLoadedClass(name);
+                if (type == null) {
+                    type = findClass(name);
+                }
+                if (resolve) {
+                    resolveClass(type);
+                }
+                return type;
+            }
+        }) {
+            Class<?> localization = loader.loadClass(localizationClassName);
+            assertEquals(
+                    "Groups",
+                    localization.getMethod("lang", String.class, Object[].class).invoke(null, "Groups", new Object[0]));
+            assertEquals(Locale.GERMAN, Locale.getDefault());
+        }
     }
 
     @Test

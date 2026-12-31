@@ -5,8 +5,8 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.when;
 
-import java.io.IOException;
 import java.nio.file.Path;
+import java.sql.SQLException;
 import java.util.List;
 import java.util.Set;
 import javafx.beans.property.BooleanProperty;
@@ -63,7 +63,7 @@ class SqlBasedLibrarySearcherTest {
     @ParameterizedTest
     @MethodSource("org.jabref.logic.search.LibrarySearcherTestCases#commonSearchCases")
     void commonSearchCases(List<BibEntry> expectedMatches, SearchQuery query, List<BibEntry> entries)
-            throws IOException {
+            throws SQLException {
         for (BibEntry entry : entries) {
             databaseContext.getDatabase().insertEntry(entry);
         }

@@ -7,12 +7,10 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 import org.jabref.logic.net.CiteDrivePreferences;
-import org.jspecify.annotations.NullMarked;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /// Pending OAuth logins, keyed by the OAuth `state` parameter
-@NullMarked
 public class OAuthSessionRegistry {
 
     /// Time the user has to finish logging in in the browser
@@ -47,7 +45,6 @@ public class OAuthSessionRegistry {
         return shared.copy();
     }
 
-    @NullMarked
     private record TokenRequestKey(CiteDrivePreferences preferences, long revision) {}
 
     /// @return the authorization code; fails with a `TimeoutException` if no callback arrives in time

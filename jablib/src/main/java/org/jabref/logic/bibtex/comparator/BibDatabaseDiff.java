@@ -20,7 +20,6 @@ import org.jabref.model.entry.BibEntryTypesManager;
 import org.jabref.model.entry.field.Field;
 import org.jabref.model.entry.field.StandardField;
 import org.jabref.model.entry.types.EntryType;
-import org.jspecify.annotations.NullMarked;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -94,12 +93,12 @@ public class BibDatabaseDiff {
         // Without new entries, every original entry was deleted
         // Returning immediately also prevent IndexOutOfBoundException
         if (newEntries.isEmpty()) {
-            originalEntries.forEach(originalEntry -> differences.add(new BibEntryDiff(originalEntry, null)));
+            originalEntries.forEach(originalEntry -> differences.add(new BibEntryDiff.Deleted(originalEntry)));
             return differences;
         }
 
         if (originalEntries.isEmpty()) {
-            newEntries.forEach(newEntry -> differences.add(new BibEntryDiff(null, newEntry)));
+            newEntries.forEach(newEntry -> differences.add(new BibEntryDiff.Added(newEntry)));
             return differences;
         }
 
@@ -128,15 +127,15 @@ public class BibDatabaseDiff {
                     .ifPresentOrElse(
                             index -> {
                                 matchedEntries.set(index);
-                                differences.add(new BibEntryDiff(originalEntry, newEntries.get(index)));
+                                differences.add(new BibEntryDiff.Modified(originalEntry, newEntries.get(index)));
                             },
-                            () -> differences.add(new BibEntryDiff(originalEntry, null)));
+                            () -> differences.add(new BibEntryDiff.Deleted(originalEntry)));
         }
 
         // Finally, look if there are still untouched entries in the new database. These may have been added.
         for (int i = 0; i < newEntries.size(); i++) {
             if (!matchedEntries.get(i)) {
-                differences.add(new BibEntryDiff(null, newEntries.get(i)));
+                differences.add(new BibEntryDiff.Added(newEntries.get(i)));
             }
         }
 
@@ -173,10 +172,8 @@ public class BibDatabaseDiff {
                 .map(Candidate::index);
     }
 
-    @NullMarked
     private record Candidate(int index, double score) {}
 
-    @NullMarked
     private record ExactEntry(EntryType type, Map<Field, String> fields, String comments) {
         private static ExactEntry of(BibEntry entry) {
             Map<Field, String> fields = entry.getFieldMap().entrySet().stream()

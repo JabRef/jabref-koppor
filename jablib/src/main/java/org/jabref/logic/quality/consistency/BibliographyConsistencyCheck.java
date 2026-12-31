@@ -10,6 +10,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -42,7 +43,6 @@ import org.jabref.model.entry.field.SpecialField;
 import org.jabref.model.entry.field.StandardField;
 import org.jabref.model.entry.field.UserSpecificCommentField;
 import org.jabref.model.entry.types.EntryType;
-import org.jspecify.annotations.NullMarked;
 
 public class BibliographyConsistencyCheck {
 
@@ -142,15 +142,7 @@ public class BibliographyConsistencyCheck {
             BibDatabaseMode mode,
             BibEntryTypesManager bibEntryTypesManager,
             BiConsumer<Integer, Integer> entriesGroupingProgress) {
-        // collects fields existing in any entry, scoped by entry type
-        Map<EntryType, Set<Field>> entryTypeToFieldsInAnyEntryMap = new HashMap<>();
-        // collects fields existing in all entries, scoped by entry type
-        Map<EntryType, Set<Field>> entryTypeToFieldsInAllEntriesMap = new HashMap<>();
-        // collects entries of the same type
-        Map<EntryType, Set<BibEntry>> entryTypeToEntriesMap = new HashMap<>();
-
-        collectEntriesIntoMaps(
-                sourceEntries, entryTypeToFieldsInAnyEntryMap, entryTypeToFieldsInAllEntriesMap, entryTypeToEntriesMap);
+        Map<EntryType, EntriesOfType> entriesByType = groupByType(sourceEntries);
 
         List<BibEntryType> entryTypeDefinitions =
                 bibEntryTypesManager.getAllTypes(mode).stream().toList();
@@ -159,15 +151,13 @@ public class BibliographyConsistencyCheck {
         Map<EntryType, EntryTypeResult> resultMap = new LinkedHashMap<>();
 
         int counter = 0;
-        for (Map.Entry<EntryType, Set<Field>> mapEntry : entryTypeToFieldsInAnyEntryMap.entrySet()) {
-            entriesGroupingProgress.accept(counter++, entryTypeToFieldsInAnyEntryMap.size());
+        for (Map.Entry<EntryType, EntriesOfType> mapEntry : entriesByType.entrySet()) {
+            entriesGroupingProgress.accept(counter++, entriesByType.size());
             EntryType entryType = mapEntry.getKey();
-            Set<Field> fieldsInAnyEntry = mapEntry.getValue();
-            Set<Field> fieldsInAllEntries = entryTypeToFieldsInAllEntriesMap.get(entryType);
-            Set<Field> filteredFieldsInAnyEntry = filterExcludedFields(fieldsInAnyEntry);
+            EntriesOfType entriesOfType = mapEntry.getValue();
 
-            Set<Field> differingFields = new HashSet<>(filteredFieldsInAnyEntry);
-            differingFields.removeAll(fieldsInAllEntries);
+            Set<Field> differingFields = new HashSet<>(entriesOfType.fieldsInAnyEntry());
+            differingFields.removeAll(entriesOfType.fieldsInAllEntries());
 
             Optional<BibEntryType> typeDefOpt = entryTypeDefinitions.stream()
                     .filter(def -> def.getType().equals(entryType))
@@ -177,11 +167,8 @@ public class BibliographyConsistencyCheck {
                     .map(typeDef -> new HashSet<>(typeDef.getRequiredFields()))
                     .orElse(new HashSet<>());
 
-            Set<BibEntry> entries = entryTypeToEntriesMap.get(entryType);
-            assert entries != null;
-
             List<BibEntry> sortedEntries =
-                    filterAndSortEntriesWithFieldDifferences(entries, differingFields, requiredFields);
+                    filterAndSortEntriesWithFieldDifferences(entriesOfType.entries(), differingFields, requiredFields);
             if (!sortedEntries.isEmpty()) {
                 resultMap.put(entryType, new EntryTypeResult(differingFields, sortedEntries));
             }
@@ -190,29 +177,22 @@ public class BibliographyConsistencyCheck {
         return new Result(resultMap);
     }
 
-    private static void collectEntriesIntoMaps(
-            List<BibEntry> entries,
-            Map<EntryType, Set<Field>> entryTypeToFieldsInAnyEntryMap,
-            Map<EntryType, Set<Field>> entryTypeToFieldsInAllEntriesMap,
-            Map<EntryType, Set<BibEntry>> entryTypeToEntriesMap) {
+    private static Map<EntryType, EntriesOfType> groupByType(List<BibEntry> entries) {
+        Map<EntryType, EntriesOfType> entriesByType = new HashMap<>();
         for (BibEntry entry : entries) {
-            EntryType entryType = entry.getType();
-
             Set<Field> filteredFields = filterExcludedFields(entry.getFields());
-
-            entryTypeToFieldsInAllEntriesMap
-                    .computeIfAbsent(entryType, _ -> new HashSet<>(filteredFields))
-                    .retainAll(filteredFields);
-
-            entryTypeToFieldsInAnyEntryMap
-                    .computeIfAbsent(entryType, _ -> new HashSet<>())
-                    .addAll(filteredFields);
-
-            entryTypeToEntriesMap
-                    .computeIfAbsent(entryType, _ -> new HashSet<>())
-                    .add(entry);
+            EntriesOfType entriesOfType = entriesByType.computeIfAbsent(
+                    entry.getType(),
+                    _ -> new EntriesOfType(new HashSet<>(), new HashSet<>(filteredFields), new HashSet<>()));
+            entriesOfType.fieldsInAnyEntry().addAll(filteredFields);
+            entriesOfType.fieldsInAllEntries().retainAll(filteredFields);
+            entriesOfType.entries().add(entry);
         }
+        return entriesByType;
     }
+
+    /// The entries of one type, along with the fields set in at least one of them and the fields set in each of them.
+    private record EntriesOfType(Set<Field> fieldsInAnyEntry, Set<Field> fieldsInAllEntries, Set<BibEntry> entries) {}
 
     /// Captures field presence and ordering without copying entry models or retaining raw field values.
     // [impl->adr~compact-consistency-snapshots~1]
@@ -232,9 +212,6 @@ public class BibliographyConsistencyCheck {
             }
             EntryType capturedType = entry.getType();
             Set<Field> capturedFields = Set.copyOf(entry.getFields());
-            for (Field field : capturedFields) {
-                indexes.computeIfAbsent(field, _ -> indexes.size());
-            }
             TypeFields type =
                     typeFields.computeIfAbsent(capturedType, entryType -> {
                         List<Set<Field>> checkedRequired = definitions.stream()
@@ -256,7 +233,7 @@ public class BibliographyConsistencyCheck {
                         Set<Field> required = new HashSet<>();
                         checkedRequired.forEach(required::addAll);
                         reportedRequired.forEach(required::addAll);
-                        required.forEach(field -> indexes.computeIfAbsent(field, _ -> indexes.size()));
+                        required.forEach(field -> indexOf(field, indexes));
                         return new TypeFields(
                                 entryType.getName(),
                                 entryType.getDisplayName(),
@@ -272,7 +249,7 @@ public class BibliographyConsistencyCheck {
             List<String> sortFields = new ArrayList<>(capturedFields.size());
             for (Field capturedField : capturedFields) {
                 checkCancelled(cancelled);
-                int fieldIndex = indexes.get(capturedField);
+                int fieldIndex = indexOf(capturedField, indexes);
                 listed.set(fieldIndex);
                 sortFields.add(capturedField.getName());
                 entry.getField(capturedField).ifPresent(_ -> direct.set(fieldIndex));
@@ -283,12 +260,12 @@ public class BibliographyConsistencyCheck {
             });
             for (Field field : type.requiredFields()) {
                 checkCancelled(cancelled);
-                entry.getFieldOrAlias(field).ifPresent(_ -> aliases.set(indexes.get(field)));
+                entry.getFieldOrAlias(field).ifPresent(_ -> aliases.set(indexOf(field, indexes)));
             }
             Optional<String> key = entry.getCitationKey();
             String capturedKey = key.orElse("");
             captures.add(new EntryCapture(
-                    capturedType,
+                    type,
                     capturedKey,
                     normalize(capturedKey),
                     key.isPresent(),
@@ -319,19 +296,16 @@ public class BibliographyConsistencyCheck {
         checkCancelled(cancelled);
         List<Field> fields = new ArrayList<>(Collections.nCopies(indexes.size(), StandardField.TITLE));
         indexes.forEach((field, index) -> fields.set(index, field));
-        Map<EntryType, TypePresence> presenceByType = new HashMap<>();
-        typeFields.forEach((type, definition) -> {
-            checkCancelled(cancelled);
-            presenceByType.put(type, new TypePresence(definition, indexes));
-        });
         BitSet eligible = new BitSet();
-        filterExcludedFields(fields).forEach(field -> eligible.set(indexes.get(field)));
+        filterExcludedFields(fields).forEach(field -> eligible.set(indexOf(field, indexes)));
+        // There is one instance per entry type, thus no need to compare the contents
+        Map<TypeFields, TypePresence> presenceByType = new IdentityHashMap<>();
         List<EntryPresence> captured = new ArrayList<>(captures.size());
         for (EntryCapture capture : captures) {
             checkCancelled(cancelled);
             capture.listed().and(eligible);
             captured.add(new EntryPresence(
-                    presenceByType.get(capture.type()),
+                    presenceByType.computeIfAbsent(capture.type(), type -> new TypePresence(type, indexes)),
                     capture.key(),
                     capture.normalizedKey(),
                     capture.hasKey(),
@@ -341,6 +315,11 @@ public class BibliographyConsistencyCheck {
                     capture.original()));
         }
         return new Snapshot(List.copyOf(fields), List.copyOf(captured));
+    }
+
+    /// Returns the index of the field. A field without an index gets the next free one.
+    private static int indexOf(Field field, Map<Field, Integer> indexes) {
+        return indexes.computeIfAbsent(field, _ -> indexes.size());
     }
 
     private static String normalize(String text) {
@@ -353,7 +332,6 @@ public class BibliographyConsistencyCheck {
         }
     }
 
-    @NullMarked
     private record TypeFields(
             String name,
             String displayName,
@@ -363,9 +341,8 @@ public class BibliographyConsistencyCheck {
             Set<Field> optional,
             Set<Field> requiredFields) {}
 
-    @NullMarked
     private record EntryCapture(
-            EntryType type,
+            TypeFields type,
             String key,
             String normalizedKey,
             boolean hasKey,
@@ -375,7 +352,6 @@ public class BibliographyConsistencyCheck {
             BibEntry original,
             List<String> sortFields) {}
 
-    @NullMarked
     private record EntryPresence(
             TypePresence type,
             String key,
@@ -386,7 +362,6 @@ public class BibliographyConsistencyCheck {
             BitSet aliases,
             BibEntry original) {}
 
-    @NullMarked
     private static final class TypePresence {
         private final TypeFields fields;
         private final List<BitSet> checkedRequired;
@@ -419,7 +394,6 @@ public class BibliographyConsistencyCheck {
     }
 
     /// Reusable immutable presence data for checks of cited-entry subsets.
-    @NullMarked
     public static final class Snapshot {
         private final List<Field> fields;
         private final List<EntryPresence> entries;
@@ -502,7 +476,6 @@ public class BibliographyConsistencyCheck {
     }
 
     /// Report cells are derived on demand, without retaining a row-by-column matrix.
-    @NullMarked
     public static final class Report {
         private final List<Field> fields;
         private final List<Integer> columns;
@@ -605,7 +578,6 @@ public class BibliographyConsistencyCheck {
             writer.write(output.toString());
         }
 
-        @NullMarked
         private final class Cells extends AbstractList<String> implements RandomAccess {
             private final EntryPresence entry;
             private final boolean normalize;

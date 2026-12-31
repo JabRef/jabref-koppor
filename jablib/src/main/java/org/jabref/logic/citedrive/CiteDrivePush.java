@@ -19,11 +19,9 @@ import org.jabref.logic.preferences.CliPreferences;
 import org.jabref.logic.util.NotificationService;
 import org.jabref.model.database.BibDatabaseContext;
 import org.jabref.model.entry.BibEntry;
-import org.jspecify.annotations.NullMarked;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-@NullMarked
 public class CiteDrivePush {
     private static final Logger LOGGER = LoggerFactory.getLogger(CiteDrivePush.class);
 

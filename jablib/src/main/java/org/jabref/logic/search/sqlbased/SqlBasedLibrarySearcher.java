@@ -1,6 +1,6 @@
 package org.jabref.logic.search.sqlbased;
 
-import java.io.IOException;
+import java.sql.SQLException;
 import java.util.List;
 import java.util.Optional;
 import org.jabref.logic.preferences.CliPreferences;
@@ -26,7 +26,7 @@ public class SqlBasedLibrarySearcher implements LibrarySearcher {
             TaskExecutor taskExecutor,
             CliPreferences preferences,
             PostgresServer postgresServer)
-            throws IOException {
+            throws SQLException {
         this.databaseContext = databaseContext;
         this.indexManager = new IndexManager(databaseContext, taskExecutor, preferences, postgresServer);
     }

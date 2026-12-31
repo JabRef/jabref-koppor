@@ -22,6 +22,7 @@ import org.apache.xmpbox.XMPMetadata;
 import org.apache.xmpbox.schema.DublinCoreSchema;
 import org.jabref.logic.importer.ImportFormatPreferences;
 import org.jabref.logic.importer.fileformat.BibtexImporter;
+import org.jabref.model.database.BibDatabase;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.LinkedFile;
 import org.jabref.model.entry.field.StandardField;
@@ -198,7 +199,7 @@ class XmpUtilReaderTest {
                 .writeXmp(
                         dublinCorePdf,
                         new BibEntry(StandardEntryType.Article).withField(StandardField.TITLE, "{A}"),
-                        null);
+                        new BibDatabase());
         // Document information without explicit type: LaTeX title "{A}" and an additional author
         try (PDDocument document = Loader.loadPDF(dublinCorePdf.toFile())) {
             PDDocumentInformation documentInformation = document.getDocumentInformation();

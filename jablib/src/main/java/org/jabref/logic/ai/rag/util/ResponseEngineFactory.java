@@ -9,9 +9,7 @@ import org.jabref.logic.ai.rag.logic.EmbeddingsSearchResponseEngine;
 import org.jabref.logic.ai.rag.logic.FullDocumentResponseEngine;
 import org.jabref.logic.ai.rag.logic.ResponseEngine;
 import org.jabref.model.ai.pipeline.ResponseEngineKind;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 public final class ResponseEngineFactory {
     private ResponseEngineFactory() {}
 

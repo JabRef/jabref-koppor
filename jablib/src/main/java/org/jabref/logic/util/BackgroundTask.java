@@ -14,7 +14,6 @@ import javafx.beans.property.SimpleDoubleProperty;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.StringProperty;
-import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -45,11 +44,13 @@ import org.slf4j.LoggerFactory;
 public abstract class BackgroundTask<V> {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(BackgroundTask.class);
+    private static final Consumer<Exception> DEFAULT_FAILURE_HANDLER =
+            exception -> LOGGER.error("Unhandled exception", exception);
 
-    private Runnable onRunning;
-    private Consumer<V> onSuccess;
-    private Consumer<Exception> onException;
-    private Runnable onFinished;
+    private Runnable onRunning = () -> {};
+    private Consumer<V> onSuccess = _ -> {};
+    private Consumer<Exception> onException = DEFAULT_FAILURE_HANDLER;
+    private Runnable onFinished = () -> {};
     private final BooleanProperty isCancelled = new SimpleBooleanProperty(false);
     private final BooleanProperty mayInterruptIfRunning = new SimpleBooleanProperty(true);
     private final ObjectProperty<BackgroundProgress> progress =
@@ -86,18 +87,10 @@ public abstract class BackgroundTask<V> {
     }
 
     private static <T> Consumer<T> chain(Runnable first, Consumer<T> second) {
-        if (first != null) {
-            if (second != null) {
-                return result -> {
-                    first.run();
-                    second.accept(result);
-                };
-            } else {
-                return _ -> first.run();
-            }
-        } else {
-            return second;
-        }
+        return result -> {
+            first.run();
+            second.accept(result);
+        };
     }
 
     public boolean isCancelled() {
@@ -205,7 +198,7 @@ public abstract class BackgroundTask<V> {
     }
 
     /// Carry a consumer to a running runnable and invoke it after the task is started.
-    public @NonNull BackgroundTask<V> consumeOnRunning(@NonNull Consumer<BackgroundTask<V>> onRunningConsumer) {
+    public BackgroundTask<V> consumeOnRunning(Consumer<BackgroundTask<V>> onRunningConsumer) {
         return this.onRunning(() -> onRunningConsumer.accept(this));
     }
 
@@ -228,6 +221,10 @@ public abstract class BackgroundTask<V> {
 
     public Consumer<Exception> getOnException() {
         return chain(onFinished, onException);
+    }
+
+    public boolean hasCustomFailureHandler() {
+        return onException != DEFAULT_FAILURE_HANDLER;
     }
 
     /// Sets the [Consumer] that is invoked after the task has failed with an exception.

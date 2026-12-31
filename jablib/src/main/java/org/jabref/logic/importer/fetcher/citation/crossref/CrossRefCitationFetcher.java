@@ -113,8 +113,7 @@ public class CrossRefCitationFetcher implements CitationFetcher {
                                 return new BibEntry()
                                         .withField(
                                                 StandardField.NOTE,
-                                                "Could not retrieve reference information from CrossRef")
-                                        .withChanged(true);
+                                                "Could not retrieve reference information from CrossRef");
                             }
                             return getBibEntryFromText(parser, unstructured.asString());
                         } else {
@@ -143,7 +142,6 @@ public class CrossRefCitationFetcher implements CitationFetcher {
             bibEntry.setType(StandardEntryType.Article);
         }
 
-        bibEntry.setChanged(true);
         return bibEntry;
     }
 
@@ -163,12 +161,10 @@ public class CrossRefCitationFetcher implements CitationFetcher {
     private BibEntry getBibEntryFromText(PlainCitationParser parser, String unstructured) {
         try {
             return parser.parsePlainCitation(unstructured)
-                    .orElseGet(() -> new BibEntry()
-                            .withField(StandardField.NOTE, unstructured)
-                            .withChanged(true));
+                    .orElseGet(() -> new BibEntry().withField(StandardField.NOTE, unstructured));
         } catch (FetcherException e) {
             LOGGER.warn("Could not get bib entry from text {}", unstructured, e);
-            return new BibEntry().withField(StandardField.NOTE, unstructured).withChanged(true);
+            return new BibEntry().withField(StandardField.NOTE, unstructured);
         }
     }
 
@@ -176,8 +172,7 @@ public class CrossRefCitationFetcher implements CitationFetcher {
         // Determine the doi using CrossRef
         // In case no BibEntry found for the doi, just return a BibEntry using the doi
         return crossRefForDoi.performSearchById(referenceDoi).orElseGet(() -> {
-            BibEntry bibEntry =
-                    new BibEntry().withField(StandardField.DOI, referenceDoi).withChanged(true);
+            BibEntry bibEntry = new BibEntry().withField(StandardField.DOI, referenceDoi);
             if (!unstructured.isMissingNode()) {
                 bibEntry.setField(StandardField.NOTE, unstructured.asText());
             }

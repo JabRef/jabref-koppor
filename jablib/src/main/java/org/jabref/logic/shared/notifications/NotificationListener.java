@@ -5,9 +5,9 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonSyntaxException;
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.util.Optional;
 import org.jabref.logic.shared.DBMSSynchronizer;
 import org.jabref.logic.shared.DatabaseConnection;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.postgresql.PGConnection;
 import org.postgresql.PGNotification;
@@ -20,7 +20,6 @@ import org.slf4j.LoggerFactory;
 /// notifications blocks the connection it runs on. Reconnecting is retried for as long as the
 /// library is open: every successful reconnect is followed by a full pull, so an outage costs
 /// nothing but delay.
-@NullMarked
 public class NotificationListener implements Runnable {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(NotificationListener.class);
@@ -65,7 +64,7 @@ public class NotificationListener implements Runnable {
                 }
                 while (!stop && !Thread.currentThread().isInterrupted()) {
                     // Wait for 12 seconds for notifications. Result will be null if no notifications arrive
-                    PGNotification @Nullable [] notifications = currentPgConnection.getNotifications(12_000);
+                    PGNotification[] notifications = currentPgConnection.getNotifications(12_000);
                     consecutiveFailures = 0;
                     if (notifications != null) {
                         for (PGNotification notification : notifications) {
@@ -127,18 +126,21 @@ public class NotificationListener implements Runnable {
             dbmsSynchronizer.handleRemoteMetaDataChange();
             return;
         }
-        String payload = notification.getParameter();
-        @Nullable FieldChange fieldChange;
+        parseFieldChange(notification.getParameter())
+                .ifPresentOrElse(this::handleFieldChange, dbmsSynchronizer::handleRemoteDatabaseChange);
+    }
+
+    private Optional<FieldChange> parseFieldChange(String payload) {
         try {
-            fieldChange = gson.fromJson(payload, FieldChange.class);
+            // Gson returns null for an empty payload
+            return Optional.ofNullable(gson.fromJson(payload, FieldChange.class));
         } catch (JsonSyntaxException e) {
             LOGGER.warn("Could not parse notification payload, pulling changes instead: {}", payload, e);
-            fieldChange = null;
+            return Optional.empty();
         }
-        if (fieldChange == null) {
-            dbmsSynchronizer.handleRemoteDatabaseChange();
-            return;
-        }
+    }
+
+    private void handleFieldChange(FieldChange fieldChange) {
         if (processorId.equals(fieldChange.sourceProcessorId())) {
             // Own notification
             return;

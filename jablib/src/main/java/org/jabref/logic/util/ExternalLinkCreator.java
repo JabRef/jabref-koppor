@@ -13,7 +13,6 @@ import org.jabref.model.entry.AuthorList;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.field.StandardField;
 import org.jabref.model.strings.LatexToUnicodeAdapter;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -42,7 +41,7 @@ public class ExternalLinkCreator {
             String baseUrl = importerPreferences
                     .getSearchEngineUrlTemplates()
                     .getOrDefault("Google Scholar", DEFAULT_GOOGLE_SCHOLAR_SEARCH_URL);
-            String author = entry.getField(StandardField.AUTHOR).orElse(null);
+            String author = entry.getField(StandardField.AUTHOR).orElse("");
             return buildSearchUrl(baseUrl, DEFAULT_GOOGLE_SCHOLAR_SEARCH_URL, title, author, "Google Scholar", false);
         });
     }
@@ -56,7 +55,7 @@ public class ExternalLinkCreator {
             String baseUrl = importerPreferences
                     .getSearchEngineUrlTemplates()
                     .getOrDefault("Semantic Scholar", DEFAULT_SEMANTIC_SCHOLAR_SEARCH_URL);
-            String author = entry.getField(StandardField.AUTHOR).orElse(null);
+            String author = entry.getField(StandardField.AUTHOR).orElse("");
             return buildSearchUrl(
                     baseUrl, DEFAULT_SEMANTIC_SCHOLAR_SEARCH_URL, title, author, "Semantic Scholar", true);
         });
@@ -71,7 +70,7 @@ public class ExternalLinkCreator {
             String baseUrl = importerPreferences
                     .getSearchEngineUrlTemplates()
                     .getOrDefault("Short Science", DEFAULT_SHORTSCIENCE_SEARCH_URL);
-            String author = entry.getField(StandardField.AUTHOR).orElse(null);
+            String author = entry.getField(StandardField.AUTHOR).orElse("");
             return buildSearchUrl(baseUrl, DEFAULT_SHORTSCIENCE_SEARCH_URL, title, author, "ShortScience", false);
         });
     }
@@ -81,7 +80,7 @@ public class ExternalLinkCreator {
     /// @param baseUrl        The custom or default base URL
     /// @param defaultUrl     The fallback default URL
     /// @param title          The title to search for
-    /// @param author         Optional author to include in search (null if not present)
+    /// @param author         Author to include in search (empty if not present)
     /// @param serviceName    Name of the service for logging
     /// @param addAuthorIndex formats all authors as separate keys with indexing ("author[0]", "author[1]", etc.)
     /// @return Optional containing the constructed URL, or empty if construction failed
@@ -89,7 +88,7 @@ public class ExternalLinkCreator {
             String baseUrl,
             String defaultUrl,
             String title,
-            @Nullable String author,
+            String author,
             String serviceName,
             boolean addAuthorIndex) {
         // Converting LaTeX-formatted titles (e.g., containing braces) to plain Unicode to ensure compatibility with
@@ -119,15 +118,8 @@ public class ExternalLinkCreator {
         try {
             String encodedTitle = URLEncoder.encode(filteredTitle.trim(), StandardCharsets.UTF_8);
             String urlWithTitle = baseUrl.replace("{title}", encodedTitle);
-            String finalUrl;
-
-            if (author != null) {
-                String encodedAuthor = URLEncoder.encode(author.trim(), StandardCharsets.UTF_8);
-                finalUrl = urlWithTitle.replace("{author}", encodedAuthor);
-            } else {
-                // Remove the {author} placeholder if no author is present
-                finalUrl = urlWithTitle.replace("{author}", "");
-            }
+            String encodedAuthor = URLEncoder.encode(author.trim(), StandardCharsets.UTF_8);
+            String finalUrl = urlWithTitle.replace("{author}", encodedAuthor);
 
             // Validate the final constructed URL
             if (URLUtil.isValidHttpUrl(finalUrl)) {
@@ -147,12 +139,12 @@ public class ExternalLinkCreator {
     /// The parameter addAuthorIndex is used for Semantic Scholar service because it does not understand "author=XYZ",
     /// but it uses "author[0]=XYZ&author[1]=ABC".
     private Optional<String> buildUrlWithQueryParams(
-            String baseUrl, String title, @Nullable String author, String serviceName, boolean addAuthorIndex) {
+            String baseUrl, String title, String author, String serviceName, boolean addAuthorIndex) {
         try {
             URIBuilder uriBuilder = new URIBuilder(baseUrl);
             // Title is already converted to Unicode by buildSearchUrl before reaching here
             uriBuilder.addParameter("q", title.trim());
-            if (author != null) {
+            if (!author.isBlank()) {
                 if (addAuthorIndex) {
                     AuthorListParser authorListParser = new AuthorListParser();
                     AuthorList authors = authorListParser.parse(author);

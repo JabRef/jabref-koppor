@@ -3,7 +3,6 @@ package org.jabref.logic.undo;
 import java.util.Optional;
 import org.jabref.model.undo.BibChange;
 import org.jabref.model.undo.UndoableFieldChange;
-import org.jspecify.annotations.NullMarked;
 
 /// Decides whether a change continues the step on top of the undo stack instead of starting a new
 /// one.
@@ -23,7 +22,6 @@ import org.jspecify.annotations.NullMarked;
 /// [UndoManager#endStep]. A command that writes the field the user was typing in is therefore its
 /// own step, however well it would have fitted the rule below.
 @FunctionalInterface
-@NullMarked
 public interface CoalescingPolicy {
 
     /// Every change is its own step.

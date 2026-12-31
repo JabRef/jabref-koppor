@@ -23,15 +23,12 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Optional;
-import javax.net.ssl.HttpsURLConnection;
-import javax.net.ssl.SSLContext;
 import kong.unirest.core.HttpResponse;
 import kong.unirest.core.Unirest;
 import kong.unirest.core.UnirestException;
@@ -44,7 +41,6 @@ import org.jabref.logic.util.URLUtil;
 import org.jabref.logic.util.io.FileUtil;
 import org.jabref.logic.util.strings.StringUtil;
 import org.jabref.model.http.SimpleHttpResponse;
-import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -83,8 +79,6 @@ public class URLDownload {
 
     private String postData = "";
     private Duration connectTimeout = DEFAULT_CONNECT_TIMEOUT;
-    // Can be null if SSL is not supported. If null, then ignore.
-    private @Nullable SSLContext sslContext;
     private boolean logResponseBody = true;
 
     /// @param source the URL to download from
@@ -97,20 +91,9 @@ public class URLDownload {
     public URLDownload(URL source) {
         this.source = source;
         this.addHeader("User-Agent", URLDownload.USER_AGENT);
-
-        try {
-            // Use the JVM-wide default context, which reflects the merged JRE + JabRef
-            // trust managers installed by TrustStoreManager#configureTrustStore(Path).
-            // Building a fresh context with init(null, null, ...) here would silently
-            // fall back to the plain JRE cacerts and ignore that configuration.
-            sslContext = SSLContext.getDefault();
-        } catch (NoSuchAlgorithmException e) {
-            LOGGER.error("Could not initialize SSL context", e);
-            sslContext = null;
-        }
     }
 
-    public URLDownload(@NonNull ImporterPreferences importerPreferences, @NonNull URL citationsUrl) {
+    public URLDownload(ImporterPreferences importerPreferences, URL citationsUrl) {
         this(citationsUrl);
         this.importerPreferences = importerPreferences;
     }
@@ -375,7 +358,8 @@ public class URLDownload {
                     || (status == HttpURLConnection.HTTP_MOVED_PERM)
                     || (status == HttpURLConnection.HTTP_SEE_OTHER)) {
                 // get redirect url from "location" header field
-                String newUrl = connection.getHeaderField("location");
+                String newUrl = Optional.ofNullable(connection.getHeaderField("location"))
+                        .orElseThrow(() -> new FetcherException("Redirect without target location"));
 
                 if (newUrl.startsWith("https://api.unpaywall.org/")) {
                     if (importerPreferences == null) {
@@ -429,10 +413,6 @@ public class URLDownload {
             httpConnection.setInstanceFollowRedirects(true);
         }
 
-        if ((sslContext != null) && (connection instanceof HttpsURLConnection httpsConnection)) {
-            httpsConnection.setSSLSocketFactory(sslContext.getSocketFactory());
-        }
-
         connection.setConnectTimeout((int) connectTimeout.toMillis());
         for (Entry<String, String> entry : this.parameters.entrySet()) {
             connection.setRequestProperty(entry.getKey(), entry.getValue());
@@ -447,9 +427,7 @@ public class URLDownload {
     }
 
     public void setConnectTimeout(Duration connectTimeout) {
-        if (connectTimeout != null) {
-            this.connectTimeout = connectTimeout;
-        }
+        this.connectTimeout = connectTimeout;
     }
 
     public Duration getConnectTimeout() {

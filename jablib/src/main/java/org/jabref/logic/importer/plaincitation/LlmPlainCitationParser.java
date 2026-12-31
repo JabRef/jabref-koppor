@@ -18,9 +18,7 @@ import org.jabref.logic.importer.fileformat.BibtexParser;
 import org.jabref.logic.importer.fileformat.pdf.PdfImporterWithPlainCitationParser;
 import org.jabref.logic.l10n.Localization;
 import org.jabref.model.entry.BibEntry;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 public class LlmPlainCitationParser extends PdfImporterWithPlainCitationParser implements PlainCitationParser {
 
     private final ImportFormatPreferences importFormatPreferences;

@@ -34,6 +34,8 @@ public class DiffHighlightingEllipsingTextFlow extends TextFlow {
         allChildren.addListener(listChangeListener);
         widthProperty().addListener(sizeChangeListener);
         heightProperty().addListener(sizeChangeListener);
+        maxWidthProperty().addListener(sizeChangeListener);
+        maxHeightProperty().addListener(sizeChangeListener);
 
         this.comparisonString = comparisonString;
         this.diffMode = diffMode;
@@ -61,6 +63,8 @@ public class DiffHighlightingEllipsingTextFlow extends TextFlow {
         // remove listeners
         widthProperty().removeListener(sizeChangeListener);
         heightProperty().removeListener(sizeChangeListener);
+        maxWidthProperty().removeListener(sizeChangeListener);
+        maxHeightProperty().removeListener(sizeChangeListener);
 
         if (removeUntilTextFits() && fillUntilOverflowing()) {
             ellipseUntilTextFits();
@@ -68,6 +72,8 @@ public class DiffHighlightingEllipsingTextFlow extends TextFlow {
 
         widthProperty().addListener(sizeChangeListener);
         heightProperty().addListener(sizeChangeListener);
+        maxWidthProperty().addListener(sizeChangeListener);
+        maxHeightProperty().addListener(sizeChangeListener);
     }
 
     private boolean removeUntilTextFits() {

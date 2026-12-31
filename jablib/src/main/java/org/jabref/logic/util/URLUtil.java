@@ -9,7 +9,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.regex.Pattern;
 import org.apache.hc.core5.net.URIBuilder;
 import org.jabref.logic.util.strings.StringUtil;
-import org.jspecify.annotations.NonNull;
 
 /// URL utilities for URLs in the JabRef logic.
 ///
@@ -34,7 +33,7 @@ public class URLUtil {
     ///
     /// @param url the URL string
     /// @return the URL without query and fragment
-    public static String removeQueryAndFragment(@NonNull String url) {
+    public static String removeQueryAndFragment(String url) {
         return QUERY_AND_FRAGMENT.matcher(url).replaceFirst("");
     }
 
@@ -47,7 +46,7 @@ public class URLUtil {
     ///
     /// @param url the Google search URL string
     /// @return the cleaned Google URL or `url` if no search URL was detected
-    public static String cleanGoogleSearchURL(@NonNull String url) {
+    public static String cleanGoogleSearchURL(String url) {
         if (!url.matches(GOOGLE_SEARCH_EXP)) {
             return url;
         }
@@ -88,7 +87,7 @@ public class URLUtil {
     /// @param url the String to check for a URL
     /// @return true if `url` contains a valid URL
     public static boolean isURL(String url) {
-        if (url == null || url.isBlank()) {
+        if (url.isBlank()) {
             return false;
         }
 
@@ -110,7 +109,7 @@ public class URLUtil {
     /// @param url the URL string to be converted into a [URL].
     /// @return the [URL] object created from the string URL.
     /// @throws MalformedURLException if the URL is malformed and cannot be converted to a [URL].
-    public static @NonNull URL create(@NonNull String url) throws MalformedURLException {
+    public static URL create(String url) throws MalformedURLException {
         String trimmedUrl = url.trim();
         if (trimmedUrl.isEmpty()) {
             throw new MalformedURLException("URL must not be empty.");

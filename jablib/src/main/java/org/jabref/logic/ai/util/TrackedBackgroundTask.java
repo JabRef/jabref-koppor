@@ -5,6 +5,7 @@ import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.SimpleObjectProperty;
 import org.jabref.logic.util.BackgroundTask;
 import org.jabref.logic.util.ProgressCounter;
+import org.jspecify.annotations.Nullable;
 
 /// An extension to the [BackgroundTask] that stores the result (or exception) of the task inside.
 ///
@@ -27,8 +28,8 @@ public abstract class TrackedBackgroundTask<V> extends BackgroundTask<V> {
     protected final ProgressCounter progressCounter = new ProgressCounter();
 
     private final ObjectProperty<Status> status = new SimpleObjectProperty<>(Status.PENDING);
-    private final ObjectProperty<V> result = new SimpleObjectProperty<>();
-    private final ObjectProperty<Exception> exception = new SimpleObjectProperty<>();
+    private final ObjectProperty<@Nullable V> result = new SimpleObjectProperty<>();
+    private final ObjectProperty<@Nullable Exception> exception = new SimpleObjectProperty<>();
 
     public TrackedBackgroundTask() {
         super();
@@ -41,12 +42,10 @@ public abstract class TrackedBackgroundTask<V> extends BackgroundTask<V> {
 
             V output = perform();
 
-            if (status.get() == Status.CANCELLED) {
-                return null;
+            if (status.get() != Status.CANCELLED) {
+                result.set(output);
+                status.set(Status.SUCCESS);
             }
-
-            result.set(output);
-            status.set(Status.SUCCESS);
 
             return output;
         } catch (Exception e) {
@@ -64,19 +63,19 @@ public abstract class TrackedBackgroundTask<V> extends BackgroundTask<V> {
         return status.get();
     }
 
-    public ReadOnlyObjectProperty<V> resultProperty() {
+    public ReadOnlyObjectProperty<@Nullable V> resultProperty() {
         return result;
     }
 
-    public V getResult() {
+    public @Nullable V getResult() {
         return result.get();
     }
 
-    public ReadOnlyObjectProperty<Exception> exceptionProperty() {
+    public ReadOnlyObjectProperty<@Nullable Exception> exceptionProperty() {
         return exception;
     }
 
-    public Exception getException() {
+    public @Nullable Exception getException() {
         return exception.get();
     }
 
