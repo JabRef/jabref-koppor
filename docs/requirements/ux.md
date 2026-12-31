@@ -554,6 +554,14 @@ The stack trace must be available in the event log even when the custom handler 
 
 Needs: impl, utest
 
+## Running background tasks can be viewed at any time
+
+`req~ux.background-tasks.viewer~1`
+
+The Help menu offers a dialog listing the currently running background tasks, so they can be inspected and cancelled without quitting JabRef.
+
+Needs: impl
+
 ## macOS text inputs must provide native Control-key editing shortcuts by default
 `req~macos.text-editing-shortcuts~1`
 
