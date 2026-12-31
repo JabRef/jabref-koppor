@@ -8,9 +8,6 @@ import org.jabref.logic.importer.fetcher.DoiFetcher;
 import org.jabref.logic.importer.fileformat.pdf.RuleBasedBibliographyPdfImporter;
 import org.jabref.logic.importer.util.GrobidPreferences;
 
-import org.jspecify.annotations.NullMarked;
-
-@NullMarked
 public class PlainCitationParserFactory {
 
     /// Every parser returned here resolves DOIs found in the citation text, see [DoiFirstPlainCitationParser].
