@@ -1,7 +1,9 @@
 package org.jabref.logic.bibtex.comparator;
 
+import java.util.List;
 import java.util.Optional;
 
+import org.jabref.logic.exporter.GroupSerializer;
 import org.jabref.model.groups.GroupTreeNode;
 import org.jabref.model.metadata.MetaData;
 
@@ -19,14 +21,20 @@ public record GroupDiff(Optional<GroupTreeNode> originalGroupRoot, Optional<Grou
         // special case: the data model may contain the single "All Entries" group without any children
         boolean bothGroupsAreEmpty = groupsAreEmpty(originalGroups) && groupsAreEmpty(newGroups);
 
-        if (!originalGroups.equals(newGroups) && !bothGroupsAreEmpty) {
-            return Optional.of(new GroupDiff(originalGroups, newGroups));
-        } else {
+        if (bothGroupsAreEmpty
+                || (originalGroups.equals(newGroups) && serializedGroups(originalMetaData).equals(serializedGroups(newMetaData)))) {
             return Optional.empty();
+        } else {
+            return Optional.of(new GroupDiff(originalGroups, newGroups));
         }
     }
 
     private static boolean groupsAreEmpty(Optional<GroupTreeNode> groups) {
         return groups.map(g -> g.getChildren().isEmpty()).orElse(true);
+    }
+
+    /// Equality leaves out details such as the color for some types of groups, but the library file holds them.
+    private static List<String> serializedGroups(MetaData metaData) {
+        return metaData.getGroups().map(new GroupSerializer()::serializeTree).orElse(List.of());
     }
 }
