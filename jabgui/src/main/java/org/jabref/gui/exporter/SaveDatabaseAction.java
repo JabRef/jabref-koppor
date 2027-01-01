@@ -146,6 +146,9 @@ public class SaveDatabaseAction {
 
     /// Asks the user for the path and saves afterward
     public void saveAs() {
+        if (isStillLoading()) {
+            return;
+        }
         askForSavePath().ifPresent(this::saveAs);
     }
 
@@ -286,7 +289,19 @@ public class SaveDatabaseAction {
         return files.stream().map(Path::toString).collect(Collectors.joining("\n"));
     }
 
+    /// Until loading has finished, the tab holds an empty placeholder. Saving it would write an empty library.
+    private boolean isStillLoading() {
+        if (!libraryTab.isLoading()) {
+            return false;
+        }
+        dialogService.notify(Localization.lang("The library is still being loaded. Please try again."));
+        return true;
+    }
+
     private SaveResult save(BibDatabaseContext bibDatabaseContext, SaveDatabaseMode mode, boolean mayAutoCommit) {
+        if (isStillLoading()) {
+            return SaveResult.FAILURE;
+        }
         if (bibDatabaseContext.getLocation() == DatabaseLocation.DIRECTORY) {
             // A directory library persists into its sidecar files; saving means flushing the
             // debounced writes, never writing a .bib ("Save as" remains the explicit snapshot)

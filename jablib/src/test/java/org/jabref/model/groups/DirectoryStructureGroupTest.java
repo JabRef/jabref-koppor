@@ -78,7 +78,7 @@ class DirectoryStructureGroupTest {
         root.addSubgroup(group);
 
         List<String> serialized = new GroupSerializer().serializeTree(root);
-        GroupTreeNode parsed = GroupsParser.importGroups(serialized, ',', new DummyFileUpdateMonitor(), new MetaData(), "user-host");
+        GroupTreeNode parsed = GroupsParser.importGroups(serialized, ',', new DummyFileUpdateMonitor(), new MetaData(), "user-host").orElseThrow();
 
         DirectoryStructureGroup parsedGroup = assertInstanceOf(DirectoryStructureGroup.class, parsed.getChildren().getFirst().getGroup());
         assertEquals(group, parsedGroup);

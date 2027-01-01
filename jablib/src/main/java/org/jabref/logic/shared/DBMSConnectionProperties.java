@@ -123,7 +123,9 @@ public class DBMSConnectionProperties implements DatabaseConnectionProperties {
     /// @return Properties with values for user, password and ssl
     public Properties asProperties() {
         Properties props = new Properties();
-        props.setProperty("user", user);
+        if (!user.isBlank()) {
+            props.setProperty("user", user);
+        }
         props.setProperty("password", password);
         // Without keepalives, NAT/firewall timeouts silently kill idle connections
         // (issue #11211: connection lost after ~2h)
@@ -161,7 +163,7 @@ public class DBMSConnectionProperties implements DatabaseConnectionProperties {
         }
         return Objects.equals(type, properties.type)
                 && typeSupported == properties.typeSupported
-                && host.equalsIgnoreCase(properties.getHost())
+                && host.toLowerCase(Locale.ROOT).equals(properties.getHost().toLowerCase(Locale.ROOT))
                 && Objects.equals(port, properties.getPort())
                 && Objects.equals(database, properties.getDatabase())
                 && Objects.equals(user, properties.getUser())

@@ -12,11 +12,21 @@ import org.junit.jupiter.params.provider.CsvSource;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 class DBMSConnectionPropertiesTest {
+
+    @Test
+    void jdbcPropertiesOmitBlankUsername() {
+        DBMSConnectionProperties properties = new DBMSConnectionPropertiesBuilder()
+                .setUser(" ")
+                .createDBMSConnectionProperties();
+
+        assertNull(properties.asProperties().getProperty("user"));
+    }
 
     @Test
     void connectionsAreKeptAlive() {
@@ -123,6 +133,24 @@ class DBMSConnectionPropertiesTest {
                 List.of("", "", "", "", ""),
                 List.of(properties.getHost(), properties.getDatabase(), properties.getUser(), properties.getPassword(), properties.getJdbcUrl()));
         assertFalse(properties.isValid());
+    }
+
+    @Test
+    void hostsDifferingInCaseAreEqualAndHashAlike() {
+        DBMSConnectionProperties properties = new DBMSConnectionPropertiesBuilder().setHost("Db.Example.org").createDBMSConnectionProperties();
+        DBMSConnectionProperties otherProperties = new DBMSConnectionPropertiesBuilder().setHost("db.example.org").createDBMSConnectionProperties();
+
+        assertEquals(properties, otherProperties);
+        assertEquals(properties.hashCode(), otherProperties.hashCode());
+    }
+
+    /// `equalsIgnoreCase` would treat both hosts as equal, although their lower case forms used for the hash differ
+    @Test
+    void hostsWithDifferentLowerCaseFormsAreNotEqual() {
+        DBMSConnectionProperties properties = new DBMSConnectionPropertiesBuilder().setHost("\u0131").createDBMSConnectionProperties();
+        DBMSConnectionProperties otherProperties = new DBMSConnectionPropertiesBuilder().setHost("I").createDBMSConnectionProperties();
+
+        assertNotEquals(properties, otherProperties);
     }
 
     @Test

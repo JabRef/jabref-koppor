@@ -60,6 +60,7 @@ import org.jabref.logic.formatter.casechanger.LowerCaseFormatter;
 import org.jabref.logic.git.util.GitHandlerRegistry;
 import org.jabref.logic.importer.ParserResult;
 import org.jabref.logic.journals.JournalAbbreviationRepository;
+import org.jabref.logic.l10n.Localization;
 import org.jabref.logic.search.sqlbased.PostgresServer;
 import org.jabref.logic.shared.DBMSConnectionPropertiesBuilder;
 import org.jabref.logic.shared.DatabaseLocation;
@@ -594,7 +595,7 @@ class LibraryTabRetentionTest {
 
         LibraryTab tab = openConnectingTab(BibDatabaseContext::new);
 
-        assertEquals("literature [shared]", tab.getText());
+        assertEquals("literature [" + Localization.lang("shared") + "]", tab.getText());
         assertEquals(DatabaseLocation.LOCAL, tab.getBibDatabaseContext().getLocation());
         closeTab(tab);
     }
@@ -608,13 +609,16 @@ class LibraryTabRetentionTest {
         AtomicReference<LibraryTab> connectingTab = new AtomicReference<>();
         LibraryTab tab = openConnectingTab(() -> {
             // The user closes the tab while the connection attempt is still running
-            assertTrue(connectingTab.get().requestClose());
+            LibraryTab closingTab = connectingTab.get();
+            assertTrue(closingTab.requestClose());
+            tabPane.getTabs().remove(closingTab);
+            Event.fireEvent(closingTab, new Event(tabPane, closingTab, Tab.CLOSED_EVENT));
             return connectedContext;
         });
         connectingTab.set(tab);
 
         JavaFxExtension.invokeAndWait(tab::startDataLoadingTask);
-        closeTab(tab);
+        JavaFxExtension.awaitEvents();
 
         assertNotSame(connectedContext, tab.getBibDatabaseContext());
         Mockito.verify(synchronizer).closeSharedDatabase();
@@ -636,7 +640,7 @@ class LibraryTabRetentionTest {
 
         assertSame(connectedContext, tab.getBibDatabaseContext());
         assertFalse(tab.isLoading());
-        assertEquals("literature [shared]", tab.getText());
+        assertEquals("literature [" + Localization.lang("shared") + "]", tab.getText());
 
         closeTab(tab);
         Mockito.verify(synchronizer).finishClose();
