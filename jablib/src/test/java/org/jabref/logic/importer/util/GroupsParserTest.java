@@ -1,8 +1,6 @@
 package org.jabref.logic.importer.util;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -12,6 +10,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Optional;
 import javafx.scene.paint.Color;
 import org.jabref.logic.auxparser.DefaultAuxParser;
 import org.jabref.logic.exporter.GroupSerializer;
@@ -51,28 +50,28 @@ class GroupsParserTest {
     @Test
     void fromStringParsesExplicitGroupWithEscapedCharacterInName() throws ParseException {
         ExplicitGroup expected = new ExplicitGroup("B{\\\"{o}}hmer", GroupHierarchyType.INDEPENDENT, ',');
-        AbstractGroup parsed =
+        Optional<AbstractGroup> parsed =
                 GroupsParser.fromString("ExplicitGroup:B{\\\\\"{o}}hmer;0;", ',', fileMonitor, metaData, "userAndHost");
 
-        assertEquals(expected, parsed);
+        assertEquals(Optional.of(expected), parsed);
     }
 
     @Test
     void keywordDelimiterThatNeedsToBeEscaped() throws ParseException {
         AutomaticGroup expected =
                 new AutomaticKeywordGroup("group1", GroupHierarchyType.INDEPENDENT, StandardField.KEYWORDS, ';', '>');
-        AbstractGroup parsed = GroupsParser.fromString(
+        Optional<AbstractGroup> parsed = GroupsParser.fromString(
                 "AutomaticKeywordGroup:group1;0;keywords;\\;;>;1;;;;;", ';', fileMonitor, metaData, "userAndHost");
-        assertEquals(expected, parsed);
+        assertEquals(Optional.of(expected), parsed);
     }
 
     @Test
     void hierarchicalDelimiterThatNeedsToBeEscaped() throws ParseException {
         AutomaticGroup expected =
                 new AutomaticKeywordGroup("group1", GroupHierarchyType.INDEPENDENT, StandardField.KEYWORDS, ',', ';');
-        AbstractGroup parsed = GroupsParser.fromString(
+        Optional<AbstractGroup> parsed = GroupsParser.fromString(
                 "AutomaticKeywordGroup:group1;0;keywords;,;\\;;1;;;;;", ';', fileMonitor, metaData, "userAndHost");
-        assertEquals(expected, parsed);
+        assertEquals(Optional.of(expected), parsed);
     }
 
     @Test
@@ -110,7 +109,8 @@ class GroupsParserTest {
         AbstractGroup thirdSubGrpLvl1 = new ExplicitGroup("3", GroupHierarchyType.INDEPENDENT, ',');
         rootNode.addSubgroup(thirdSubGrpLvl1);
 
-        GroupTreeNode parsedNode = GroupsParser.importGroups(orderedData, ',', fileMonitor, metaData, "userAndHost");
+        GroupTreeNode parsedNode = GroupsParser.importGroups(orderedData, ',', fileMonitor, metaData, "userAndHost")
+                .orElseThrow();
         assertEquals(rootNode.getChildren(), parsedNode.getChildren());
     }
 
@@ -121,49 +121,49 @@ class GroupsParserTest {
         expected.setExpanded(true);
         expected.setColor(Color.ALICEBLUE.toString());
         expected.setDescription("test description");
-        AbstractGroup parsed = GroupsParser.fromString(
+        Optional<AbstractGroup> parsed = GroupsParser.fromString(
                 "StaticGroup:myExplicitGroup;0;1;0xf0f8ffff;test icon;test description;",
                 ',',
                 fileMonitor,
                 metaData,
                 "userAndHost");
 
-        assertEquals(expected, parsed);
+        assertEquals(Optional.of(expected), parsed);
     }
 
     @Test
     void fromStringParsesAutomaticKeywordGroup() throws ParseException {
         AutomaticGroup expected = new AutomaticKeywordGroup(
                 "myAutomaticGroup", GroupHierarchyType.INDEPENDENT, StandardField.KEYWORDS, ',', '>');
-        AbstractGroup parsed = GroupsParser.fromString(
+        Optional<AbstractGroup> parsed = GroupsParser.fromString(
                 "AutomaticKeywordGroup:myAutomaticGroup;0;keywords;,;>;1;;;;",
                 ',',
                 fileMonitor,
                 metaData,
                 "userAndHost");
-        assertEquals(expected, parsed);
+        assertEquals(Optional.of(expected), parsed);
     }
 
     @Test
     void fromStringParsesAutomaticPersonGroup() throws ParseException {
         AutomaticPersonsGroup expected =
                 new AutomaticPersonsGroup("myAutomaticGroup", GroupHierarchyType.INDEPENDENT, StandardField.AUTHOR);
-        AbstractGroup parsed = GroupsParser.fromString(
+        Optional<AbstractGroup> parsed = GroupsParser.fromString(
                 "AutomaticPersonsGroup:myAutomaticGroup;0;author;1;;;;", ',', fileMonitor, metaData, "userAndHost");
-        assertEquals(expected, parsed);
+        assertEquals(Optional.of(expected), parsed);
     }
 
     @Test
     void fromStringParsesAutomaticEntryTypeGroupWithDescription() throws ParseException {
         AutomaticEntryTypeGroup expected = new AutomaticEntryTypeGroup("Entry types", GroupHierarchyType.INDEPENDENT);
         expected.setDescription("Group by entry type");
-        AbstractGroup parsed = GroupsParser.fromString(
+        Optional<AbstractGroup> parsed = GroupsParser.fromString(
                 "AutomaticEntryTypeGroup:Entry types;0;1;;;Group by entry type;",
                 ',',
                 fileMonitor,
                 metaData,
                 "userAndHost");
-        assertEquals(expected, parsed);
+        assertEquals(Optional.of(expected), parsed);
     }
 
     @Test
@@ -175,16 +175,16 @@ class GroupsParserTest {
                 new DefaultAuxParser(new BibDatabase()),
                 metaData,
                 "userAndHost");
-        AbstractGroup parsed = GroupsParser.fromString(
+        Optional<AbstractGroup> parsed = GroupsParser.fromString(
                 "TexGroup:myTexGroup;0;path/To/File;1;;;;", ',', fileMonitor, metaData, "userAndHost");
-        assertEquals(expected, parsed);
+        assertEquals(Optional.of(expected), parsed);
     }
 
     @Test
-    void fromStringReturnsNullForUnknownGroup() throws ParseException {
-        AbstractGroup result = GroupsParser.fromString(
+    void fromStringReturnsEmptyForUnknownGroup() throws ParseException {
+        Optional<AbstractGroup> result = GroupsParser.fromString(
                 "UnknownGroup:myUnknownGroup;0;;1;;;;", ',', fileMonitor, metaData, "userAndHost");
-        assertNull(result);
+        assertEquals(Optional.empty(), result);
     }
 
     @Test
@@ -194,9 +194,9 @@ class GroupsParserTest {
                 GroupHierarchyType.INCLUDING,
                 "project=data|number|quant*",
                 EnumSet.of(SearchFlags.REGULAR_EXPRESSION));
-        AbstractGroup parsed = GroupsParser.fromString(
+        Optional<AbstractGroup> parsed = GroupsParser.fromString(
                 "SearchGroup:Data;2;project=data|number|quant*;0;1;1;;;;;", ',', fileMonitor, metaData, "userAndHost");
-        assertEquals(expected, parsed);
+        assertEquals(Optional.of(expected), parsed);
     }
 
     @Test
@@ -213,27 +213,27 @@ class GroupsParserTest {
     void fromStringParsesAutomaticDateGroupWithYearGranularity() throws ParseException {
         AutomaticDateGroup expected = new AutomaticDateGroup(
                 "By Year", GroupHierarchyType.INDEPENDENT, StandardField.DATE, DateGranularity.YEAR);
-        AbstractGroup parsed = GroupsParser.fromString(
+        Optional<AbstractGroup> parsed = GroupsParser.fromString(
                 "AutomaticDateGroup:By Year;0;date;YEAR;1;;;;", ',', fileMonitor, metaData, "userAndHost");
-        assertEquals(expected, parsed);
+        assertEquals(Optional.of(expected), parsed);
     }
 
     @Test
     void fromStringParsesAutomaticDateGroupWithMonthGranularity() throws ParseException {
         AutomaticDateGroup expected = new AutomaticDateGroup(
                 "By Month", GroupHierarchyType.INCLUDING, StandardField.YEAR, DateGranularity.MONTH);
-        AbstractGroup parsed = GroupsParser.fromString(
+        Optional<AbstractGroup> parsed = GroupsParser.fromString(
                 "AutomaticDateGroup:By Month;2;year;MONTH;1;;;;", ',', fileMonitor, metaData, "userAndHost");
-        assertEquals(expected, parsed);
+        assertEquals(Optional.of(expected), parsed);
     }
 
     @Test
     void fromStringParsesAutomaticDateGroupWithFullDateGranularity() throws ParseException {
         AutomaticDateGroup expected = new AutomaticDateGroup(
                 "By Date", GroupHierarchyType.REFINING, StandardField.DATE, DateGranularity.FULL_DATE);
-        AbstractGroup parsed = GroupsParser.fromString(
+        Optional<AbstractGroup> parsed = GroupsParser.fromString(
                 "AutomaticDateGroup:By Date;1;date;FULL_DATE;1;;;;", ',', fileMonitor, metaData, "userAndHost");
-        assertEquals(expected, parsed);
+        assertEquals(Optional.of(expected), parsed);
     }
 
     @Test
@@ -243,32 +243,30 @@ class GroupsParserTest {
         expected.setColor(Color.BLUE.toString());
         expected.setIconName("calendar");
         expected.setDescription("Group by publication year");
-        AbstractGroup parsed = GroupsParser.fromString(
+        Optional<AbstractGroup> parsed = GroupsParser.fromString(
                 "AutomaticDateGroup:Publications;0;year;YEAR;1;0x0000ffff;calendar;Group by publication year;",
                 ',',
                 fileMonitor,
                 metaData,
                 "userAndHost");
-        assertEquals(expected, parsed);
+        assertEquals(Optional.of(expected), parsed);
     }
 
     @Test
     void fromStringParsesSmartGroupAndMigratesToExplicitGroup() throws ParseException {
         ExplicitGroup expected = new ExplicitGroup("MySmartGroup", GroupHierarchyType.INDEPENDENT, ',');
-        AbstractGroup parsed =
+        Optional<AbstractGroup> parsed =
                 GroupsParser.fromString("SmartGroup:MySmartGroup;0;", ',', fileMonitor, metaData, "userAndHost");
 
-        assertNotNull(parsed);
-        assertEquals(ExplicitGroup.class, parsed.getClass());
-        assertEquals(expected, parsed);
+        assertEquals(Optional.of(expected), parsed);
     }
 
     @Test
     void roundtripSmartGroupToExplicitGroup() throws ParseException {
         // Read old SmartGroup format
         String smartGroupString = "SmartGroup:MyGroup;0;1;0xf0f8ffff;icon-name;Group description;";
-        AbstractGroup parsed = GroupsParser.fromString(smartGroupString, ',', fileMonitor, metaData, "userAndHost");
-        assertNotNull(parsed);
+        AbstractGroup parsed = GroupsParser.fromString(smartGroupString, ',', fileMonitor, metaData, "userAndHost")
+                .orElseThrow();
         assertEquals(ExplicitGroup.class, parsed.getClass());
 
         // Store in new format (serialize)
@@ -280,11 +278,10 @@ class GroupsParserTest {
         assertTrue(serializedString.startsWith("StaticGroup:"));
 
         // Read the new format
-        AbstractGroup roundtripParsed =
-                GroupsParser.fromString(serializedString, ',', fileMonitor, metaData, "userAndHost");
+        AbstractGroup roundtripParsed = GroupsParser.fromString(
+                        serializedString, ',', fileMonitor, metaData, "userAndHost")
+                .orElseThrow();
 
-        assertNotNull(parsed);
-        assertNotNull(roundtripParsed);
         assertEquals(ExplicitGroup.class, roundtripParsed.getClass());
         assertEquals(parsed, roundtripParsed);
     }
@@ -296,10 +293,17 @@ class GroupsParserTest {
                 "1 StaticGroup:Known;0;1;;;;;;",
                 "1 DirectoryGroup:fs-mirror;0;C:/TEMP/jabref/fs-mirror;1;;;;");
 
-        GroupTreeNode root = GroupsParser.importGroups(groupData, ',', fileMonitor, metaData, "userAndHost");
+        GroupTreeNode root = GroupsParser.importGroups(groupData, ',', fileMonitor, metaData, "userAndHost")
+                .orElseThrow();
 
-        assertNotNull(root);
         List<GroupTreeNode> children = new ArrayList<>(root.getChildren());
         assertEquals(1, children.size());
+    }
+
+    @Test
+    void importGroupsReturnsEmptyIfAllGroupTypesAreUnknown() throws ParseException {
+        List<String> groupData = List.of("0 DirectoryGroup:fs-mirror;0;C:/TEMP/jabref/fs-mirror;1;;;;");
+
+        assertEquals(Optional.empty(), GroupsParser.importGroups(groupData, ',', fileMonitor, metaData, "userAndHost"));
     }
 }

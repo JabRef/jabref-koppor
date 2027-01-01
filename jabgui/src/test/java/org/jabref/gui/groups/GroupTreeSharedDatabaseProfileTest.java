@@ -88,12 +88,12 @@ class GroupTreeSharedDatabaseProfileTest {
                     parsedLibrary.getMetaData(), GlobalCitationKeyPatterns.fromPattern("[auth][year]")));
 
             BibDatabaseContext targetContext = new BibDatabaseContext();
-            DBMSSynchronizer targetSynchronizer = newSynchronizer(targetContext);
+            DBMSSynchronizer targetSynchronizer = newSynchronizer(targetContext, targetConnection);
             targetContext.convertToSharedDatabase(targetSynchronizer);
 
             try {
                 long synchronizationStarted = System.nanoTime();
-                targetSynchronizer.openSharedDatabase(targetConnection);
+                targetSynchronizer.openSharedDatabase();
                 long synchronizationDuration = System.nanoTime() - synchronizationStarted;
 
                 long treeCreationStarted = System.nanoTime();
@@ -158,11 +158,12 @@ class GroupTreeSharedDatabaseProfileTest {
         }
     }
 
-    private DBMSSynchronizer newSynchronizer(BibDatabaseContext context) {
+    private DBMSSynchronizer newSynchronizer(BibDatabaseContext context, DatabaseConnection connection) {
         FieldPreferences fieldPreferences = mock(FieldPreferences.class);
         when(fieldPreferences.getNonWrappableFields()).thenReturn(FXCollections.observableArrayList());
         return new DBMSSynchronizer(
                 context,
+                connection,
                 ',',
                 fieldPreferences,
                 GlobalCitationKeyPatterns.fromPattern("[auth][year]"),

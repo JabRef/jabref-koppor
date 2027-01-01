@@ -117,8 +117,10 @@ class MSBibEntry {
             }
         }
 
-        getXmlElementTextContent("Pages", entry).ifPresent(text -> pages = new PageNumbers(text));
-
+        // The export uses the LaTeX-free field content, which writes "--" as en dash and "---" as em dash
+        getXmlElementTextContent("Pages", entry)
+                .ifPresent(text ->
+                        pages = new PageNumbers(text.replace("\u2014", "---").replace("\u2013", "--")));
         standardNumber = getXmlElementTextContent("StandardNumber", entry).orElse("");
         conferenceName = getXmlElementTextContent("ConferenceName", entry).orElse("");
 
@@ -133,7 +135,10 @@ class MSBibEntry {
 
         if ("Patent".equalsIgnoreCase(getType())) {
             number = getXmlElementTextContent("PatentNumber", entry).orElse("");
+        } else {
+            number = getXmlElementTextContent("Number", entry).orElse("");
         }
+        thesisType = getXmlElementTextContent("ThesisType", entry).orElse("");
         journalName = getXmlElementTextContent("JournalName", entry).orElse("");
         month = getXmlElementTextContent("Month", entry).orElse("");
         internetSiteTitle = getXmlElementTextContent("InternetSiteTitle", entry).orElse("");

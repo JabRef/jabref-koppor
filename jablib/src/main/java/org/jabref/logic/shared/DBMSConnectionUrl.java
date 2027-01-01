@@ -14,7 +14,6 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.jabref.logic.util.strings.StringUtil;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
 /// A PostgreSQL connection URL as handed out by hosting providers or used with JDBC, e.g.
@@ -24,7 +23,6 @@ import org.jspecify.annotations.Nullable;
 ///
 /// @param query the query part without `user`, `password`, `ssl`, and `sslmode=require`, which map to dedicated
 /// settings; empty if none
-@NullMarked
 public record DBMSConnectionUrl(
         DBMSType type,
         String host,

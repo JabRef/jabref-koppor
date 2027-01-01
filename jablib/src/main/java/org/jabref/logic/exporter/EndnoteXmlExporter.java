@@ -31,7 +31,6 @@ import org.jabref.model.entry.field.UnknownField;
 import org.jabref.model.entry.types.EntryType;
 import org.jabref.model.entry.types.IEEETranEntryType;
 import org.jabref.model.entry.types.StandardEntryType;
-import org.jspecify.annotations.NonNull;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 
@@ -101,7 +100,7 @@ public class EndnoteXmlExporter extends Exporter {
     }
 
     @Override
-    public void export(@NonNull BibDatabaseContext databaseContext, @NonNull Path file, @NonNull List<BibEntry> entries)
+    public void export(BibDatabaseContext databaseContext, Path file, List<BibEntry> entries)
             throws ParserConfigurationException, TransformerException {
         if (entries.isEmpty()) {
             return;

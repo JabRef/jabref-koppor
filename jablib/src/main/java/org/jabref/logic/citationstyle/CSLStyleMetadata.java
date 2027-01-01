@@ -7,14 +7,12 @@ import javax.xml.stream.XMLStreamConstants;
 import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamReader;
 import org.jabref.logic.util.io.XmlParserFactory;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /// CSL metadata shared by the runtime loader and the standalone catalog generator, without
 /// depending on the desktop style hierarchy or its formatting engines.
-@NullMarked
 public record CSLStyleMetadata(
         String styleId,
         String styleClass,

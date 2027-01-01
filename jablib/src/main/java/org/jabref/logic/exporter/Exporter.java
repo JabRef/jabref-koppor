@@ -13,7 +13,6 @@ import org.jabref.logic.util.FileType;
 import org.jabref.model.database.BibDatabaseContext;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.LinkedFile;
-import org.jspecify.annotations.NonNull;
 
 public abstract class Exporter {
 
@@ -52,7 +51,7 @@ public abstract class Exporter {
     /// @param databaseContext the database to export from
     /// @param file            the file to write to
     /// @param entries         a list containing all entries that should be exported
-    public abstract void export(@NonNull BibDatabaseContext databaseContext, Path file, @NonNull List<BibEntry> entries)
+    public abstract void export(BibDatabaseContext databaseContext, Path file, List<BibEntry> entries)
             throws IOException, TransformerException, ParserConfigurationException, SaveException;
 
     public void export(

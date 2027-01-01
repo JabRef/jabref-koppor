@@ -34,10 +34,8 @@ import org.jabref.model.entry.Month;
 import org.jabref.model.entry.field.StandardField;
 import org.jabref.model.entry.identifier.DOI;
 import org.jabref.model.groups.GroupTreeNode;
-import org.jspecify.annotations.NullMarked;
 
 // [impl->feat~export.markdown-publications~1]
-@NullMarked
 public class MarkdownPublicationExporter extends Exporter {
 
     private static final Pattern DAY = Pattern.compile("[0-9]+");
@@ -165,8 +163,7 @@ public class MarkdownPublicationExporter extends Exporter {
 
         try (Reader reader = new InputStreamReader(resource, StandardCharsets.UTF_8)) {
             LayoutHelper helper = new LayoutHelper(reader, fileDirectories, layoutPreferences, abbreviationRepository);
-            return Optional.ofNullable(helper.getLayoutFromText())
-                    .orElseThrow(() -> new IOException(Localization.lang("Cannot load Markdown publication layout.")));
+            return helper.getLayoutFromText();
         }
     }
 

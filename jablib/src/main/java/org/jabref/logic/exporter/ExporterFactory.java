@@ -12,13 +12,12 @@ import org.jabref.logic.util.StandardFileType;
 import org.jabref.logic.xmp.XmpPreferences;
 import org.jabref.model.database.BibDatabaseMode;
 import org.jabref.model.metadata.SelfContainedSaveOrder;
-import org.jspecify.annotations.NonNull;
 
 public class ExporterFactory {
 
     private final List<Exporter> exporters;
 
-    private ExporterFactory(@NonNull List<Exporter> exporters) {
+    private ExporterFactory(List<Exporter> exporters) {
         this.exporters = exporters;
     }
 

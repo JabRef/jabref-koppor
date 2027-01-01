@@ -16,7 +16,6 @@ import org.jabref.logic.xmp.XmpPreferences;
 import org.jabref.logic.xmp.XmpUtilWriter;
 import org.jabref.model.database.BibDatabaseContext;
 import org.jabref.model.entry.BibEntry;
-import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -33,8 +32,7 @@ public class XmpPdfExporter extends Exporter {
     }
 
     @Override
-    public void export(
-            @NonNull BibDatabaseContext databaseContext, @NonNull Path pdfFile, @NonNull List<BibEntry> entries)
+    public void export(BibDatabaseContext databaseContext, Path pdfFile, List<BibEntry> entries)
             throws IOException, TransformerException {
         Path filePath = pdfFile.toAbsolutePath();
 

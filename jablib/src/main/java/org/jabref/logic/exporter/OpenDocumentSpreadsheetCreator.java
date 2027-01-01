@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.zip.CRC32;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
+import javax.xml.parsers.ParserConfigurationException;
 import javax.xml.transform.OutputKeys;
 import javax.xml.transform.Transformer;
 import javax.xml.transform.TransformerException;
@@ -25,7 +26,6 @@ import org.jabref.logic.util.StandardFileType;
 import org.jabref.model.database.BibDatabase;
 import org.jabref.model.database.BibDatabaseContext;
 import org.jabref.model.entry.BibEntry;
-import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -73,7 +73,7 @@ public class OpenDocumentSpreadsheetCreator extends Exporter {
     }
 
     private static void exportOpenDocumentSpreadsheet(Path file, BibDatabase database, List<BibEntry> entries)
-            throws IOException {
+            throws IOException, ParserConfigurationException, TransformerException {
 
         // First store the xml formatted content to a temporary file.
         Path tmpFile = Files.createTempFile("opendocument", null);
@@ -92,15 +92,15 @@ public class OpenDocumentSpreadsheetCreator extends Exporter {
     }
 
     @Override
-    public void export(
-            @NonNull final BibDatabaseContext databaseContext, final Path file, @NonNull List<BibEntry> entries)
-            throws IOException {
+    public void export(final BibDatabaseContext databaseContext, final Path file, List<BibEntry> entries)
+            throws IOException, ParserConfigurationException, TransformerException {
         if (!entries.isEmpty()) { // Only export if entries exists
             OpenDocumentSpreadsheetCreator.exportOpenDocumentSpreadsheet(file, databaseContext.getDatabase(), entries);
         }
     }
 
-    private static void exportOpenDocumentSpreadsheetXML(Path tmpFile, BibDatabase database, List<BibEntry> entries) {
+    private static void exportOpenDocumentSpreadsheetXML(Path tmpFile, BibDatabase database, List<BibEntry> entries)
+            throws IOException, ParserConfigurationException, TransformerException {
         OpenDocumentRepresentation od = new OpenDocumentRepresentation(database, entries);
 
         try (Writer ps = new OutputStreamWriter(Files.newOutputStream(tmpFile), StandardCharsets.UTF_8)) {
@@ -109,8 +109,6 @@ public class OpenDocumentSpreadsheetCreator extends Exporter {
             Transformer trans = TransformerFactory.newInstance().newTransformer();
             trans.setOutputProperty(OutputKeys.INDENT, "yes");
             trans.transform(source, result);
-        } catch (TransformerException | IOException e) {
-            throw new Error(e);
         }
     }
 

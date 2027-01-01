@@ -33,7 +33,6 @@ import org.jabref.model.entry.field.StandardField;
 import org.jabref.model.entry.field.UnknownField;
 import org.jabref.model.entry.types.EntryType;
 import org.jabref.model.entry.types.IEEETranEntryType;
-import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -70,8 +69,7 @@ class ModsExporter extends Exporter {
     }
 
     @Override
-    public void export(
-            @NonNull final BibDatabaseContext databaseContext, final Path file, @NonNull List<BibEntry> entries)
+    public void export(final BibDatabaseContext databaseContext, final Path file, List<BibEntry> entries)
             throws SaveException {
         if (entries.isEmpty()) { // Only export if entries exist
             return;

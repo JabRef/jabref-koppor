@@ -16,11 +16,9 @@ import org.jabref.logic.importer.fetcher.citation.CitationFetcher;
 import org.jabref.logic.l10n.Localization;
 import org.jabref.logic.net.URLDownload;
 import org.jabref.model.entry.BibEntry;
-import org.jspecify.annotations.NullMarked;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-@NullMarked
 public class SemanticScholarCitationFetcher implements CitationFetcher, CustomizableKeyFetcher {
     public static final String FETCHER_NAME = "Semantic Scholar";
 
@@ -79,8 +77,9 @@ public class SemanticScholarCitationFetcher implements CitationFetcher, Customiz
         CitationsResponse citationsResponse = GSON.fromJson(urlDownload.asString(), CitationsResponse.class);
 
         return citationsResponse.getData().stream()
-                .filter(citationDataItem -> citationDataItem.getCitingPaper() != null)
-                .map(citationDataItem -> citationDataItem.getCitingPaper().toBibEntry())
+                .map(CitationDataItem::getCitingPaper)
+                .flatMap(Optional::stream)
+                .map(PaperDetails::toBibEntry)
                 .toList();
     }
 
@@ -106,7 +105,7 @@ public class SemanticScholarCitationFetcher implements CitationFetcher, Customiz
         String response = urlDownload.asString();
         ReferencesResponse referencesResponse = GSON.fromJson(response, ReferencesResponse.class);
 
-        if (referencesResponse.getData() == null) {
+        if (referencesResponse.getData().isEmpty()) {
             JSONObject responseObject = new JSONObject(response);
             String disclaimer = Optional.ofNullable(responseObject.optJSONObject("citingPaperInfo"))
                     .flatMap(citingPaperInfo -> Optional.ofNullable(citingPaperInfo.optJSONObject("openAccessPdf")))
@@ -127,8 +126,10 @@ public class SemanticScholarCitationFetcher implements CitationFetcher, Customiz
         }
 
         return referencesResponse.getData().stream()
-                .filter(citationDataItem -> citationDataItem.getCitedPaper() != null)
-                .map(referenceDataItem -> referenceDataItem.getCitedPaper().toBibEntry())
+                .flatMap(List::stream)
+                .map(ReferenceDataItem::getCitedPaper)
+                .flatMap(Optional::stream)
+                .map(PaperDetails::toBibEntry)
                 .toList();
     }
 

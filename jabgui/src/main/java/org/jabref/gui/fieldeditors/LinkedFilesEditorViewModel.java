@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
 import javafx.beans.property.BooleanProperty;
@@ -84,7 +85,11 @@ public class LinkedFilesEditorViewModel extends AbstractEditorViewModel {
         this.nativeDesktop = nativeDesktop;
 
         BindingsHelper.bindContentBidirectional(
-                files, text, LinkedFilesEditorViewModel::getStringRepresentation, this::parseToFileViewModel);
+                files,
+                text,
+                LinkedFilesEditorViewModel::getStringRepresentation,
+                // The text is null while the bound entry does not have the field
+                newText -> parseToFileViewModel(Objects.toString(newText, "")));
         wireAggregateDownloadBindings();
     }
 

@@ -6,10 +6,8 @@ import java.util.function.Function;
 import org.jabref.logic.preferences.LastFilesOpenedPreferences;
 import org.jabref.logic.shared.prefs.SharedDatabasePreferences;
 import org.jabref.model.database.BibDatabaseContext;
-import org.jspecify.annotations.NullMarked;
 
 /// Manages the persisted state of shared databases between application sessions.
-@NullMarked
 public class SharedDatabaseSessionService {
 
     private final SharedDatabasePreferences sharedDatabasePreferences;

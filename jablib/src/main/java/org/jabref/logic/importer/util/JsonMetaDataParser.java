@@ -11,7 +11,6 @@ import org.jabref.model.metadata.MetaData;
 import org.jabref.model.metadata.RuleMode;
 import org.jabref.model.metadata.RuleSelector;
 import org.jabref.model.metadata.RuleSettings;
-import org.jspecify.annotations.NullMarked;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -22,7 +21,6 @@ import tools.jackson.databind.node.ObjectNode;
 ///
 /// One parser reads the comments of one file, since a file may hold more than one, and they are
 /// read before the metadata they go into exists.
-@NullMarked
 public class JsonMetaDataParser {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();

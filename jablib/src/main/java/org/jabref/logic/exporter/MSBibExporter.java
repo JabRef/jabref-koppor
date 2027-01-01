@@ -16,7 +16,6 @@ import org.jabref.logic.msbib.MSBibDatabase;
 import org.jabref.logic.util.StandardFileType;
 import org.jabref.model.database.BibDatabaseContext;
 import org.jabref.model.entry.BibEntry;
-import org.jspecify.annotations.NonNull;
 import org.w3c.dom.Document;
 
 /// TemplateExporter for exporting in MSBIB XML format.
@@ -30,8 +29,7 @@ class MSBibExporter extends Exporter {
     }
 
     @Override
-    public void export(@NonNull BibDatabaseContext databaseContext, @NonNull Path file, @NonNull List<BibEntry> entries)
-            throws SaveException {
+    public void export(BibDatabaseContext databaseContext, Path file, List<BibEntry> entries) throws SaveException {
         if (entries.isEmpty()) {
             return;
         }

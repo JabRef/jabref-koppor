@@ -34,9 +34,6 @@ class FileFieldParserTest {
 
     private static Stream<Arguments> stringsToParseTest() throws MalformedURLException {
         return Stream.of(
-                // null string
-                Arguments.of(List.of(), null),
-
                 // empty string
                 Arguments.of(List.of(), ""),
 

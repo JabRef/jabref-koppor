@@ -24,7 +24,6 @@ import org.jabref.model.entry.field.StandardField;
 import org.jabref.model.entry.field.UnknownField;
 import org.jabref.model.entry.types.EntryType;
 import org.jabref.model.entry.types.StandardEntryType;
-import org.jspecify.annotations.NonNull;
 import org.yaml.snakeyaml.DumperOptions;
 import org.yaml.snakeyaml.Yaml;
 
@@ -109,8 +108,7 @@ public class CffExporter extends Exporter {
     }
 
     @Override
-    public void export(@NonNull BibDatabaseContext databaseContext, @NonNull Path file, @NonNull List<BibEntry> entries)
-            throws SaveException {
+    public void export(BibDatabaseContext databaseContext, Path file, List<BibEntry> entries) throws SaveException {
         // Do not export if no entries to export -- avoids exports with only template text
         if (entries.isEmpty()) {
             return;
@@ -217,17 +215,11 @@ public class CffExporter extends Exporter {
         }
 
         // Keywords
-        String keywords = fields.getOrDefault(StandardField.KEYWORDS, null);
-        if (keywords != null) {
-            cffData.put("keywords", keywords.split(",\\s*"));
-        }
+        entry.getField(StandardField.KEYWORDS).ifPresent(keywords -> cffData.put("keywords", keywords.split(",\\s*")));
         fields.remove(StandardField.KEYWORDS);
 
         // Date
-        String date = fields.getOrDefault(StandardField.DATE, null);
-        if (date != null) {
-            parseDate(cffData, date);
-        }
+        entry.getField(StandardField.DATE).ifPresent(date -> parseDate(cffData, date));
         fields.remove(StandardField.DATE);
 
         // Remaining fields not handled above

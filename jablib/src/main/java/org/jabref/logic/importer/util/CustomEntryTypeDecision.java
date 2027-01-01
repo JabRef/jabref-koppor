@@ -13,12 +13,10 @@ import org.jabref.model.entry.field.BibField;
 import org.jabref.model.entry.field.Field;
 import org.jabref.model.entry.field.FieldFactory;
 import org.jabref.model.entry.field.OrFields;
-import org.jspecify.annotations.NullMarked;
 
 /// Identifies the question JabRef asks when a library brings a custom entry type: store the definition from the file,
 /// replacing the one stored at that time. A declined question is not asked again - unless one of the definitions
 /// changes.
-@NullMarked
 public class CustomEntryTypeDecision {
 
     private CustomEntryTypeDecision() {}
