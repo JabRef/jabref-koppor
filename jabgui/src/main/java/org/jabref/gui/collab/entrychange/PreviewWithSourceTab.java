@@ -9,6 +9,7 @@ import javafx.scene.control.TabPane;
 import org.jabref.gui.bibtexhighlighter.BibTeXCodeArea;
 import org.jabref.gui.preferences.GuiPreferences;
 import org.jabref.gui.preview.PreviewViewer;
+import org.jabref.injection.Injector;
 import org.jabref.logic.bibtex.BibEntryWriter;
 import org.jabref.logic.bibtex.FieldPreferences;
 import org.jabref.logic.bibtex.FieldWriter;
@@ -21,7 +22,6 @@ import org.jabref.model.database.BibDatabaseMode;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.BibEntryTypesManager;
 
-import com.airhacks.afterburner.injection.Injector;
 import io.github.kusoroadeolu.veneer.BibTeXSyntaxHighlighter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

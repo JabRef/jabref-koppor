@@ -44,6 +44,7 @@ import org.jabref.gui.undo.HeadlessGuiUndoManager;
 import org.jabref.gui.util.DialogButtonAssertions;
 import org.jabref.gui.util.FieldsUtil;
 import org.jabref.htmltonode.rich.RichHtmlView;
+import org.jabref.injection.Injector;
 import org.jabref.logic.journals.JournalAbbreviationRepository;
 import org.jabref.logic.l10n.Language;
 import org.jabref.logic.l10n.Localization;
@@ -69,7 +70,6 @@ import org.jabref.model.entry.types.StandardEntryType;
 import org.jabref.model.util.DummyFileUpdateMonitor;
 import org.jabref.model.util.FileUpdateMonitor;
 
-import com.airhacks.afterburner.injection.Injector;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterAll;

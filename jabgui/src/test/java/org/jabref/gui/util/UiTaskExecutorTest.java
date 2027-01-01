@@ -19,10 +19,10 @@ import javafx.concurrent.Worker;
 
 import org.jabref.gui.StateManager;
 import org.jabref.gui.testutils.JavaFxExtension;
+import org.jabref.injection.Injector;
 import org.jabref.logic.util.BackgroundTask;
 import org.jabref.logic.util.SerialBackgroundTaskGroup;
 
-import com.airhacks.afterburner.injection.Injector;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
