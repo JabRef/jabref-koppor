@@ -18,11 +18,19 @@ public record GroupDiff(Optional<GroupTreeNode> originalGroupRoot, Optional<Grou
         final Optional<GroupTreeNode> originalGroups = originalMetaData.getGroups();
         final Optional<GroupTreeNode> newGroups = newMetaData.getGroups();
 
-        if (originalGroups.equals(newGroups) && serializedGroups(originalMetaData).equals(serializedGroups(newMetaData))) {
+        // special case: the data model may contain the single "All Entries" group without any children
+        boolean bothGroupsAreEmpty = groupsAreEmpty(originalGroups) && groupsAreEmpty(newGroups);
+
+        if (bothGroupsAreEmpty
+                || (originalGroups.equals(newGroups) && serializedGroups(originalMetaData).equals(serializedGroups(newMetaData)))) {
             return Optional.empty();
         } else {
             return Optional.of(new GroupDiff(originalGroups, newGroups));
         }
+    }
+
+    private static boolean groupsAreEmpty(Optional<GroupTreeNode> groups) {
+        return groups.map(g -> g.getChildren().isEmpty()).orElse(true);
     }
 
     /// Equality leaves out details such as the color for some types of groups, but the library file holds them.
