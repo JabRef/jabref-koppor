@@ -8,7 +8,6 @@ import org.jabref.model.entry.BibEntry;
 import org.jabref.model.search.query.BaseQueryNode;
 import org.jabref.model.search.query.SearchQuery;
 import org.jabref.model.search.query.SearchQueryNode;
-import org.jspecify.annotations.NullMarked;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -17,7 +16,6 @@ import org.slf4j.LoggerFactory;
 ///
 /// This interface is used for web resources which directly return BibTeX data ([BibEntry])
 ///
-@NullMarked
 public interface SearchBasedFetcher extends WebFetcher {
     /// This method is used to send complex queries using fielded search.
     ///

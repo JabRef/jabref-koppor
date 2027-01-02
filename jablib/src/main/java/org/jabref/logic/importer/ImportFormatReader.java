@@ -43,11 +43,9 @@ import org.jabref.logic.util.io.FileUtil;
 import org.jabref.model.database.BibDatabases;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.util.FileUpdateMonitor;
-import org.jspecify.annotations.NullMarked;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-@NullMarked
 public class ImportFormatReader {
     public static final String BIBTEX_FORMAT = "BibTeX";
 
@@ -118,7 +116,7 @@ public class ImportFormatReader {
     /// format that matches the given ID.
     ///
     /// @param cliId CLI-Id
-    /// @return Import Format or `null` if none matches
+    /// @return Import Format, empty if none matches
     private Optional<Importer> getByCliId(String cliId) {
         for (Importer format : importers) {
             if (format.getId().equals(cliId)) {
@@ -228,9 +226,9 @@ public class ImportFormatReader {
             CheckedSupplier<ParserResult> importUsingBibtex)
             throws ImportException {
         // stores ref to best result, gets updated at the next loop
-        List<BibEntry> bestResult = null;
+        List<BibEntry> bestResult = List.of();
         int bestResultFieldCount = 0;
-        String bestFormatName = null;
+        String bestFormatName = "";
 
         // Cycle through all importers:
         for (Importer importer : importers) {
@@ -272,7 +270,7 @@ public class ImportFormatReader {
             }
         }
 
-        if (bestResult != null && bestFormatName != null) {
+        if (!bestResult.isEmpty()) {
             // we found something
             ParserResult parserResult = new ParserResult(bestResult);
             return new ImportResult(bestFormatName, parserResult);

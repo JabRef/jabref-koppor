@@ -14,11 +14,8 @@ import org.jabref.model.entry.BibEntryPreferences;
 import org.jabref.model.entry.Keyword;
 import org.jabref.model.entry.KeywordList;
 import org.jabref.model.entry.field.StandardField;
-import org.jspecify.annotations.NonNull;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@NullMarked
 public final class KeywordImportNormalizer {
 
     private static final List<Character> DEFAULT_IMPORT_KEYWORD_DELIMITERS = List.of(';', ',');
@@ -31,7 +28,7 @@ public final class KeywordImportNormalizer {
     }
 
     public static void normalizeKeywords(
-            Iterable<BibEntry> entries, BibEntryPreferences preferences, @Nullable Character separator) {
+            Iterable<BibEntry> entries, BibEntryPreferences preferences, Character separator) {
         entries.forEach(entry -> normalizeKeywords(entry, preferences, separator));
     }
 
@@ -68,7 +65,7 @@ public final class KeywordImportNormalizer {
     /// Applies [NormalizeKeywordDelimitersFormatter] to the entry, i.e. the same cleanup that is available as a save
     /// action.
     public static void normalizeKeywords(
-            BibEntry entry, BibEntryPreferences preferences, @Nullable Character requestedSeparator) {
+            BibEntry entry, BibEntryPreferences preferences, Character requestedSeparator) {
         Formatter formatter = new NormalizeKeywordDelimitersFormatter(preferences, requestedSeparator);
         new FieldFormatterCleanup(StandardField.KEYWORDS, formatter).cleanup(entry);
     }
@@ -81,7 +78,7 @@ public final class KeywordImportNormalizer {
                 .orElse(DEFAULT_IMPORT_KEYWORD_DELIMITERS);
     }
 
-    private static List<Character> splitDelimiters(@NonNull String configuredDelimiters) {
+    private static List<Character> splitDelimiters(String configuredDelimiters) {
         SequencedSet<Character> delimiters = new LinkedHashSet<>();
         configuredDelimiters
                 .chars()
