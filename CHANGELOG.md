@@ -28,11 +28,13 @@ Note that this project **does not** adhere to [Semantic Versioning](https://semv
 - We changed the BibTeX source tab to highlight search matches faster in large libraries. [#18068](https://github.com/JabRef/jabref/pull/18068)
 - We changed the preferences dialog to list its pages in collapsible groups. [#18239](https://github.com/JabRef/jabref/pull/18239)
 - We changed regular expression file search to match expanded values, such as `July.pdf` when `[month]` refers to `jul`. [#18267](https://github.com/JabRef/jabref/issues/18267)
+- We changed saving an unchanged library to not rewrite the file and show "No changes to save" instead. [#8316](https://github.com/JabRef/jabref/issues/8316)
 
 ### Fixed
 
 - We fixed an issue where JabRef accessed the AI API key in the system keyring on startup even when AI features were not used. [#18296](https://github.com/JabRef/jabref/pull/18296)
 - We fixed the display of the license and privacy policy in macOS installers. [#18250](https://github.com/JabRef/jabref/pull/18250)
+- We fixed the default redo shortcut on macOS to use <kbd>Cmd</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd>. [#18313](https://github.com/JabRef/jabref/issues/18313)
 - We fixed Ed25519 SSH authentication; pure and hybrid ML-DSA SSH keys remain unsupported. [#18134](https://github.com/JabRef/jabref/issues/18134). [apache/mina-sshd#928](https://github.com/apache/mina-sshd/issues/928)
 - We fixed an issue where clicking the current star rating of an entry did not clear its rank. [#9031](https://github.com/JabRef/jabref/issues/9031)
 - We fixed an issue where autosave could overwrite external edits before JabRef reviewed them. [#18210](https://github.com/JabRef/jabref/pull/18210)
@@ -78,6 +80,7 @@ Note that this project **does not** adhere to [Semantic Versioning](https://semv
 - We fixed the hint in the "Jump to field" dialog being covered, misleading, and pushing the buttons out of view. [#17060](https://github.com/JabRef/jabref/issues/17060)
 - We fixed the regular expression file search ignoring BibTeX strings, such as months, and inherited fields. [#18267](https://github.com/JabRef/jabref/issues/18267)
 - We fixed the regular expression file search missing files when a field contains characters not allowed in file names. [#18269](https://github.com/JabRef/jabref/pull/18269)
+- We fixed looked-up DOIs, citation counts, and ICORE ranks not marking the library as changed and not being undoable. [#18187](https://github.com/JabRef/jabref/pull/18187)
 - We fixed the MS Office 2007 export writing the editors of an entry as its translators. [#18294](https://github.com/JabRef/jabref/pull/18294)
 - We fixed a crash when importing an MS Office 2007 bibliography with a source that has no type. [#18294](https://github.com/JabRef/jabref/pull/18294)
 - We fixed a crash when importing an MS Office 2007 bibliography with a language tag such as `de-DE`. [#18294](https://github.com/JabRef/jabref/pull/18294)
