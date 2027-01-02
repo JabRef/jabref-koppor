@@ -28,12 +28,14 @@ Note that this project **does not** adhere to [Semantic Versioning](https://semv
 - We changed the BibTeX source tab to highlight search matches faster in large libraries. [#18068](https://github.com/JabRef/jabref/pull/18068)
 - We changed the preferences dialog to list its pages in collapsible groups. [#18239](https://github.com/JabRef/jabref/pull/18239)
 - We changed regular expression file search to match expanded values, such as `July.pdf` when `[month]` refers to `jul`. [#18267](https://github.com/JabRef/jabref/issues/18267)
+- We changed saving an unchanged library to not rewrite the file and show "No changes to save" instead. [#8316](https://github.com/JabRef/jabref/issues/8316)
 - We changed choices between options in the preferences to show their options below the caption of a single setting. [#18278](https://github.com/JabRef/jabref/pull/18278)
 
 ### Fixed
 
 - We fixed an issue where JabRef accessed the AI API key in the system keyring on startup even when AI features were not used. [#18296](https://github.com/JabRef/jabref/pull/18296)
 - We fixed the display of the license and privacy policy in macOS installers. [#18250](https://github.com/JabRef/jabref/pull/18250)
+- We fixed the default redo shortcut on macOS to use <kbd>Cmd</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd>. [#18313](https://github.com/JabRef/jabref/issues/18313)
 - We fixed Ed25519 SSH authentication; pure and hybrid ML-DSA SSH keys remain unsupported. [#18134](https://github.com/JabRef/jabref/issues/18134). [apache/mina-sshd#928](https://github.com/apache/mina-sshd/issues/928)
 - We fixed an issue where clicking the current star rating of an entry did not clear its rank. [#9031](https://github.com/JabRef/jabref/issues/9031)
 - We fixed an issue where autosave could overwrite external edits before JabRef reviewed them. [#18210](https://github.com/JabRef/jabref/pull/18210)
@@ -55,6 +57,7 @@ Note that this project **does not** adhere to [Semantic Versioning](https://semv
 - We fixed an issue where changing an existing group to a date group could create a group without a date field. [#18188](https://github.com/JabRef/jabref/pull/18188)
 - We fixed an issue where accepting an external change to an entry did not update the open entry editor. [#8901](https://github.com/JabRef/jabref/issues/8901)
 - We fixed missing warnings and incomplete error messages when importing multiple files. [#18160](https://github.com/JabRef/jabref/issues/18160)
+- We fixed an issue where some errors when opening or importing files were shown as "null". [#18321](https://github.com/JabRef/jabref/pull/18321)
 - We fixed silent failures and partial updates when leaving the Source tab with invalid or empty Bib(La)TeX. [#14806](https://github.com/JabRef/jabref/issues/14806)
 - We fixed an issue where JabRef could freeze when closing a library or using "Save as" during an autosave. [#18208](https://github.com/JabRef/jabref/issues/18208)
 - We fixed an issue where accepting an external change to an entry lost its table position, selection, and open entry editor. [#16813](https://github.com/JabRef/jabref/pull/16813)
@@ -78,6 +81,7 @@ Note that this project **does not** adhere to [Semantic Versioning](https://semv
 - We fixed the hint in the "Jump to field" dialog being covered, misleading, and pushing the buttons out of view. [#17060](https://github.com/JabRef/jabref/issues/17060)
 - We fixed the regular expression file search ignoring BibTeX strings, such as months, and inherited fields. [#18267](https://github.com/JabRef/jabref/issues/18267)
 - We fixed the regular expression file search missing files when a field contains characters not allowed in file names. [#18269](https://github.com/JabRef/jabref/pull/18269)
+- We fixed looked-up DOIs, citation counts, and ICORE ranks not marking the library as changed and not being undoable. [#18187](https://github.com/JabRef/jabref/pull/18187)
 - We fixed the MS Office 2007 export writing the editors of an entry as its translators. [#18294](https://github.com/JabRef/jabref/pull/18294)
 - We fixed a crash when importing an MS Office 2007 bibliography with a source that has no type. [#18294](https://github.com/JabRef/jabref/pull/18294)
 - We fixed a crash when importing an MS Office 2007 bibliography with a language tag such as `de-DE`. [#18294](https://github.com/JabRef/jabref/pull/18294)
