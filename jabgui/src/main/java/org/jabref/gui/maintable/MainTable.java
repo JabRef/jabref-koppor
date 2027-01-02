@@ -88,6 +88,7 @@ import org.jabref.model.entry.event.FieldChangedEvent;
 import org.jabref.model.entry.field.StandardField;
 import org.jabref.model.entry.identifier.DOI;
 import org.jabref.model.entry.types.StandardEntryType;
+import org.jabref.model.undo.UndoableInsertEntries;
 
 import com.airhacks.afterburner.injection.Injector;
 import com.google.common.eventbus.Subscribe;
@@ -758,6 +759,7 @@ public class MainTable extends TableView<BibEntryTableViewModel> {
                 .withField(StandardField.YEAR, "2023");
 
         database.getDatabase().insertEntry(exampleEntry);
+        libraryTab.getUndoManager().addEdit(new UndoableInsertEntries(database.getDatabase(), exampleEntry));
         return exampleEntry;
     }
 
