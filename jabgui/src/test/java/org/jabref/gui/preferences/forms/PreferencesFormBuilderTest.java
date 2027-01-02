@@ -1,7 +1,14 @@
 package org.jabref.gui.preferences.forms;
 
-import java.util.List;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
 
+import com.dlsc.unitfx.IntegerInputField;
+import java.util.List;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.scene.Node;
@@ -14,31 +21,22 @@ import javafx.scene.control.TextField;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
-
+import org.controlsfx.control.ToggleSwitch;
 import org.jabref.gui.DialogService;
 import org.jabref.gui.desktop.os.NativeDesktop;
 import org.jabref.gui.preferences.GuiPreferences;
 import org.jabref.gui.preferences.SearchableElement;
 import org.jabref.gui.testutils.JavaFxExtension;
-
-import com.dlsc.unitfx.IntegerInputField;
-import org.controlsfx.control.ToggleSwitch;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.Mockito.mock;
 
 @ExtendWith(JavaFxExtension.class)
 class PreferencesFormBuilderTest {
 
     /// The builder only needs its services for help buttons, which these forms do not use.
     private PreferencesFormBuilder form() {
-        return new PreferencesFormBuilder(mock(DialogService.class), mock(GuiPreferences.class), mock(NativeDesktop.class));
+        return new PreferencesFormBuilder(
+                mock(DialogService.class), mock(GuiPreferences.class), mock(NativeDesktop.class));
     }
 
     private static List<Node> childrenOf(Node node) {
@@ -57,13 +55,9 @@ class PreferencesFormBuilderTest {
 
     @Test
     void columnsOfGroupsKeepEveryCell() {
-        VBox root = form()
-                .columns(columns -> columns
-                        .group(left -> left
-                                .stackedField("Left one", new TextField())
+        VBox root = form().columns(columns -> columns.group(left -> left.stackedField("Left one", new TextField())
                                 .stackedField("Left two", new TextField()))
-                        .group(right -> right
-                                .stackedField("Right one", new TextField())))
+                        .group(right -> right.stackedField("Right one", new TextField())))
                 .build();
 
         Node columns = root.getChildren().getFirst();
@@ -80,18 +74,19 @@ class PreferencesFormBuilderTest {
         JavaFxExtension.invokeAndWait(() -> {
             IntegerInputField integerField = new IntegerInputField();
             TextField textField = new TextField();
-            VBox root = form()
-                    .group(expert -> expert
-                            .columns(columns -> columns
-                                    .group(left -> left.stackedField("Context window size", integerField))
+            VBox root = form().group(expert -> expert.columns(
+                            columns -> columns.group(left -> left.stackedField("Context window size", integerField))
                                     .group(right -> right.stackedField("Temperature", textField))))
                     .build();
             new Scene(root, 800, 600);
             root.applyCss();
             root.layout();
-            assertTrue(integerField.getWidth() > 0 && integerField.getHeight() > 0,
-                    "the integer field is laid out, but was " + integerField.getWidth() + "x" + integerField.getHeight());
-            assertTrue(textField.getWidth() > 0 && textField.getHeight() > 0,
+            assertTrue(
+                    integerField.getWidth() > 0 && integerField.getHeight() > 0,
+                    "the integer field is laid out, but was " + integerField.getWidth() + "x"
+                            + integerField.getHeight());
+            assertTrue(
+                    textField.getWidth() > 0 && textField.getHeight() > 0,
                     "the text field is laid out, but was " + textField.getWidth() + "x" + textField.getHeight());
         });
     }
@@ -101,9 +96,8 @@ class PreferencesFormBuilderTest {
     @Test
     void columnsAreEquallyWideRegardlessOfContent() {
         JavaFxExtension.invokeAndWait(() -> {
-            VBox root = form()
-                    .columns(row -> row
-                            .group(left -> left.stackedField("A very much longer caption than the other", new TextField()))
+            VBox root = form().columns(row -> row.group(left ->
+                                    left.stackedField("A very much longer caption than the other", new TextField()))
                             .group(right -> right.stackedField("Short", new TextField())))
                     .build();
             new Scene(root, 900, 700);
@@ -113,7 +107,9 @@ class PreferencesFormBuilderTest {
             HBox columnsRow = (HBox) root.getChildren().getFirst();
             VBox leftColumn = (VBox) columnsRow.getChildren().getFirst();
             VBox rightColumn = (VBox) columnsRow.getChildren().get(1);
-            assertEquals(leftColumn.getWidth(), rightColumn.getWidth(),
+            assertEquals(
+                    leftColumn.getWidth(),
+                    rightColumn.getWidth(),
                     "columns are equally wide, but were " + leftColumn.getWidth() + " and " + rightColumn.getWidth());
         });
     }
@@ -122,19 +118,17 @@ class PreferencesFormBuilderTest {
     /// two-column block of stacked fields.
     @Test
     void columnsInsideAGroupKeepTheirCells() {
-        VBox root = form()
-                .group(expert -> expert
-                        .stringField("API base URL", new SimpleStringProperty(""))
-                        .columns(columns -> columns
-                                .group(left -> left.stackedField("Context window size", new TextField()))
+        VBox root = form().group(expert -> expert.stringField("API base URL", new SimpleStringProperty(""))
+                        .columns(columns -> columns.group(
+                                        left -> left.stackedField("Context window size", new TextField()))
                                 .group(right -> right.stackedField("Temperature", new TextField()))))
                 .build();
 
         Node group = root.getChildren().getFirst();
         Node columns = childrenOf(group).stream()
-                                        .filter(node -> node instanceof HBox && !(node instanceof SettingTile))
-                                        .findFirst()
-                                        .orElseThrow(() -> new AssertionError("the columns block is missing from the group"));
+                .filter(node -> node instanceof HBox && !(node instanceof SettingTile))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("the columns block is missing from the group"));
         assertEquals(2, childrenOf(columns).size(), "both column groups are present");
         assertEquals(1, childrenOf(childrenOf(columns).getFirst()).size());
     }
@@ -193,9 +187,9 @@ class PreferencesFormBuilderTest {
     /// The tiles among the children of `container`, without the dividers between them.
     private static List<SettingTile> tilesIn(Node container) {
         return childrenOf(container).stream()
-                                    .filter(SettingTile.class::isInstance)
-                                    .map(SettingTile.class::cast)
-                                    .toList();
+                .filter(SettingTile.class::isInstance)
+                .map(SettingTile.class::cast)
+                .toList();
     }
 
     private static SettingTile onlyTileIn(Node container) {
@@ -207,8 +201,7 @@ class PreferencesFormBuilderTest {
     @Test
     void checkboxInSectionIsTileWithSwitch() {
         SimpleBooleanProperty enabled = new SimpleBooleanProperty(true);
-        VBox root = form()
-                .section("Section", section -> section.checkbox("Autosave", enabled))
+        VBox root = form().section("Section", section -> section.checkbox("Autosave", enabled))
                 .build();
 
         SettingTile tile = onlyTileIn(sectionGroup(root));
@@ -221,9 +214,10 @@ class PreferencesFormBuilderTest {
     @Test
     void attachedFieldStartsTheControlsAndFollowsTheSwitch() {
         SimpleBooleanProperty enabled = new SimpleBooleanProperty(false);
-        VBox root = form()
-                .section("Section", section -> section
-                        .checkWithField("Enable server on port", enabled, new SimpleStringProperty("6050")))
+        VBox root = form().section(
+                        "Section",
+                        section -> section.checkWithField(
+                                "Enable server on port", enabled, new SimpleStringProperty("6050")))
                 .build();
 
         SettingTile tile = onlyTileIn(sectionGroup(root));
@@ -238,9 +232,11 @@ class PreferencesFormBuilderTest {
     void attachmentsFollowInTheOrderTheyWereAttached() {
         Label first = new Label("first");
         Label second = new Label("second");
-        VBox root = form()
-                .section("Section", section -> section
-                        .stringField("Engine path", new SimpleStringProperty(""),
+        VBox root = form().section(
+                        "Section",
+                        section -> section.stringField(
+                                "Engine path",
+                                new SimpleStringProperty(""),
                                 path -> path.attach(first).attach(second)))
                 .build();
 
@@ -250,12 +246,13 @@ class PreferencesFormBuilderTest {
 
     @Test
     void grownFieldOfSwitchFillsTheRowBeforeItsBrowseButton() {
-        VBox root = form()
-                .section("Section", section -> section
-                        .checkWithField("Custom theme", new SimpleBooleanProperty(true), new SimpleStringProperty(""),
-                                path -> path.browse(() -> {
-                                            })
-                                            .grow()))
+        VBox root = form().section(
+                        "Section",
+                        section -> section.checkWithField(
+                                "Custom theme",
+                                new SimpleBooleanProperty(true),
+                                new SimpleStringProperty(""),
+                                path -> path.browse(() -> {}).grow()))
                 .build();
 
         SettingTile tile = onlyTileIn(sectionGroup(root));
@@ -267,11 +264,13 @@ class PreferencesFormBuilderTest {
     @Test
     void dependentsStayInSightButAreDisabledWhileSwitchIsOff() {
         SimpleBooleanProperty overwrite = new SimpleBooleanProperty(false);
-        VBox root = form()
-                .section("Section", section -> section
-                        .checkbox("Overwrite existing keys", overwrite,
-                                keys -> keys.dependents(dependent -> dependent
-                                        .checkbox("Warn before overwriting", new SimpleBooleanProperty()))))
+        VBox root = form().section(
+                        "Section",
+                        section -> section.checkbox(
+                                "Overwrite existing keys",
+                                overwrite,
+                                keys -> keys.dependents(dependent ->
+                                        dependent.checkbox("Warn before overwriting", new SimpleBooleanProperty()))))
                 .build();
 
         SettingTile tile = onlyTileIn(sectionGroup(root));
@@ -284,12 +283,14 @@ class PreferencesFormBuilderTest {
     @Test
     void dependentSettingsAreDisabledWhileTheirSwitchIsDisabled() {
         SimpleBooleanProperty aiDisabled = new SimpleBooleanProperty(true);
-        VBox root = form()
-                .section("Section", section -> section
-                        .checkbox("Generate follow-up questions", new SimpleBooleanProperty(true),
+        VBox root = form().section(
+                        "Section",
+                        section -> section.checkbox(
+                                "Generate follow-up questions",
+                                new SimpleBooleanProperty(true),
                                 followUp -> followUp.disableWhen(aiDisabled)
-                                                    .dependents(questions -> questions
-                                                            .stringField("Number of follow-up questions", new SimpleStringProperty("3")))))
+                                        .dependents(questions -> questions.stringField(
+                                                "Number of follow-up questions", new SimpleStringProperty("3")))))
                 .build();
 
         SettingTile tile = onlyTileIn(sectionGroup(root));
@@ -301,9 +302,8 @@ class PreferencesFormBuilderTest {
     @Test
     void expanderBuildsItsContentIntoTheOpenDetails() {
         Label summary = new Label("Light");
-        VBox root = form()
-                .section("Section", section -> section
-                        .expander("Theme", summary, theme -> theme.label("Gallery")))
+        VBox root = form().section(
+                        "Section", section -> section.expander("Theme", summary, theme -> theme.label("Gallery")))
                 .build();
 
         SettingTile tile = onlyTileIn(sectionGroup(root));
@@ -316,9 +316,10 @@ class PreferencesFormBuilderTest {
     /// at their preferred widths: a tile has to shrink rather than make the tab scroll sideways.
     @Test
     void labelledTileShrinksBelowItsPreferredWidth() {
-        VBox root = form()
-                .section("Section", section -> section
-                        .stringField("Name", new SimpleStringProperty(""), name -> name.attach(new Button("Reset"))))
+        VBox root = form().section(
+                        "Section",
+                        section -> section.stringField(
+                                "Name", new SimpleStringProperty(""), name -> name.attach(new Button("Reset"))))
                 .build();
 
         SettingTile tile = onlyTileIn(sectionGroup(root));
@@ -328,9 +329,9 @@ class PreferencesFormBuilderTest {
     @Test
     void revealOpensTheClosedExpanderOfAMatch() {
         Label gallery = new Label("Custom theme");
-        VBox root = form()
-                .section("Section", section -> section
-                        .expander("Theme", new Label("Light"), theme -> theme.custom(gallery)))
+        VBox root = form().section(
+                        "Section",
+                        section -> section.expander("Theme", new Label("Light"), theme -> theme.custom(gallery)))
                 .build();
 
         SettingTile tile = onlyTileIn(sectionGroup(root));
@@ -342,10 +343,13 @@ class PreferencesFormBuilderTest {
     @Test
     void revealLeavesTheExpanderClosedForAMatchHiddenOtherwise() {
         Label path = new Label("Custom theme");
-        VBox root = form()
-                .section("Section", section -> section
-                        .expander("Theme", new Label("Light"), theme -> theme
-                                .group(custom -> custom.custom(path),
+        VBox root = form().section(
+                        "Section",
+                        section -> section.expander(
+                                "Theme",
+                                new Label("Light"),
+                                theme -> theme.group(
+                                        custom -> custom.custom(path),
                                         custom -> custom.visibleWhen(new SimpleBooleanProperty(false)))))
                 .build();
 
@@ -358,9 +362,11 @@ class PreferencesFormBuilderTest {
     @Test
     void disableWithReasonShowsTheReasonOnlyWhileDisabled() {
         SimpleBooleanProperty unavailable = new SimpleBooleanProperty(true);
-        VBox root = form()
-                .section("Section", section -> section
-                        .checkbox("Persist password", new SimpleBooleanProperty(),
+        VBox root = form().section(
+                        "Section",
+                        section -> section.checkbox(
+                                "Persist password",
+                                new SimpleBooleanProperty(),
                                 persist -> persist.disableWhen(unavailable, "Credential store not available.")))
                 .build();
 
@@ -379,8 +385,11 @@ class PreferencesFormBuilderTest {
     @Test
     void descriptionAddsALineBelowTheCaption() {
         PreferencesFormBuilder form = form();
-        form.section("Section", section -> section
-                .checkbox("Enable AI functionality", new SimpleBooleanProperty(),
+        form.section(
+                "Section",
+                section -> section.checkbox(
+                        "Enable AI functionality",
+                        new SimpleBooleanProperty(),
                         ai -> ai.description("Chatting with entries.")));
         VBox root = form.build();
 
@@ -392,13 +401,12 @@ class PreferencesFormBuilderTest {
 
     @Test
     void consecutiveNonTileElementsInSectionShareOneCard() {
-        VBox root = form()
-                .section("Section", section -> section
-                        .label("Order")
-                        .radioGroup(order -> order
-                                .radio("Ascending", new SimpleBooleanProperty(true))
-                                .radio("Descending", new SimpleBooleanProperty(false)))
-                        .checkbox("Autosave", new SimpleBooleanProperty()))
+        VBox root = form().section(
+                        "Section",
+                        section -> section.label("Order")
+                                .radioGroup(order -> order.radio("Ascending", new SimpleBooleanProperty(true))
+                                        .radio("Descending", new SimpleBooleanProperty(false)))
+                                .checkbox("Autosave", new SimpleBooleanProperty()))
                 .build();
 
         List<Node> contents = childrenOf(sectionGroup(root));
@@ -410,10 +418,10 @@ class PreferencesFormBuilderTest {
 
     @Test
     void neighboringRowsAreDividedByALine() {
-        VBox root = form()
-                .section("Section", section -> section
-                        .checkbox("Autosave", new SimpleBooleanProperty())
-                        .checkbox("Backup", new SimpleBooleanProperty()))
+        VBox root = form().section(
+                        "Section",
+                        section -> section.checkbox("Autosave", new SimpleBooleanProperty())
+                                .checkbox("Backup", new SimpleBooleanProperty()))
                 .build();
 
         List<Node> contents = childrenOf(sectionGroup(root));
@@ -423,8 +431,7 @@ class PreferencesFormBuilderTest {
 
     @Test
     void consecutiveTilesOutsideASectionShareOneBlock() {
-        VBox root = form()
-                .checkbox("Open editor", new SimpleBooleanProperty())
+        VBox root = form().checkbox("Open editor", new SimpleBooleanProperty())
                 .checkbox("Show validation messages", new SimpleBooleanProperty())
                 .label("Interruption")
                 .checkbox("Show source", new SimpleBooleanProperty())
@@ -438,9 +445,10 @@ class PreferencesFormBuilderTest {
     @Test
     void hidingCheckboxHidesItsWholeTile() {
         SimpleBooleanProperty supported = new SimpleBooleanProperty(false);
-        VBox root = form()
-                .section("Section", section -> section
-                        .checkbox("Move to trash", new SimpleBooleanProperty(), trash -> trash.visibleWhen(supported)))
+        VBox root = form().section(
+                        "Section",
+                        section -> section.checkbox(
+                                "Move to trash", new SimpleBooleanProperty(), trash -> trash.visibleWhen(supported)))
                 .build();
 
         SettingTile tile = onlyTileIn(sectionGroup(root));
@@ -450,10 +458,9 @@ class PreferencesFormBuilderTest {
 
     @Test
     void groupInSectionKeepsItsTilesOutOfCards() {
-        VBox root = form()
-                .section("Section", section -> section
-                        .group(group -> group
-                                .checkbox("Autosave", new SimpleBooleanProperty())
+        VBox root = form().section(
+                        "Section",
+                        section -> section.group(group -> group.checkbox("Autosave", new SimpleBooleanProperty())
                                 .stringField("Name", new SimpleStringProperty(""))))
                 .build();
 
@@ -485,6 +492,8 @@ class PreferencesFormBuilderTest {
     }
 
     private static List<String> textsOf(PreferencesFormBuilder form) {
-        return form.getSearchableElements().stream().map(SearchableElement::text).toList();
+        return form.getSearchableElements().stream()
+                .map(SearchableElement::text)
+                .toList();
     }
 }

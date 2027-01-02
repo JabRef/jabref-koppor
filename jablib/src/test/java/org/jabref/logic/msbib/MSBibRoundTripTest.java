@@ -1,21 +1,18 @@
 package org.jabref.logic.msbib;
 
-import java.util.Optional;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.util.Optional;
 import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.parsers.ParserConfigurationException;
-
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.field.StandardField;
 import org.jabref.model.entry.types.StandardEntryType;
-
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /// Converts an entry to the MSBib XML element and back, as an export followed by an import does
 class MSBibRoundTripTest {
@@ -42,8 +39,7 @@ class MSBibRoundTripTest {
 
     @Test
     void defaultThesisTypeDoesNotBecomeAField() throws ParserConfigurationException {
-        BibEntry entry = new BibEntry(StandardEntryType.MastersThesis)
-                .withField(StandardField.TITLE, "A Thesis");
+        BibEntry entry = new BibEntry(StandardEntryType.MastersThesis).withField(StandardField.TITLE, "A Thesis");
 
         assertEquals(Optional.empty(), roundTrip(entry).getField(StandardField.TYPE));
     }
@@ -59,8 +55,7 @@ class MSBibRoundTripTest {
 
     @Test
     void inCollectionKeepsEntryType() throws ParserConfigurationException {
-        BibEntry entry = new BibEntry(StandardEntryType.InCollection)
-                .withField(StandardField.TITLE, "A Chapter");
+        BibEntry entry = new BibEntry(StandardEntryType.InCollection).withField(StandardField.TITLE, "A Chapter");
 
         assertEquals(StandardEntryType.InCollection, roundTrip(entry).getType());
     }

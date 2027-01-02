@@ -1,9 +1,9 @@
 package org.jabref.gui.externalfiles;
 
+import com.google.common.eventbus.Subscribe;
 import java.io.IOException;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-
 import org.jabref.logic.FilePreferences;
 import org.jabref.logic.cleanup.RenamePdfCleanup;
 import org.jabref.logic.externalfiles.LinkedFileHandler;
@@ -12,8 +12,6 @@ import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.LinkedFile;
 import org.jabref.model.entry.event.FieldChangedEvent;
 import org.jabref.model.entry.field.StandardField;
-
-import com.google.common.eventbus.Subscribe;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -43,7 +41,8 @@ public class AutoRenameFileOnEntryChange {
         PENDING_TRANSFER_EDITS.replace(entryId, false);
     }
 
-    static boolean reconcileTransferredFile(BibEntry entry, LinkedFile file, BibDatabaseContext context, FilePreferences preferences) {
+    static boolean reconcileTransferredFile(
+            BibEntry entry, LinkedFile file, BibDatabaseContext context, FilePreferences preferences) {
         if (!Boolean.TRUE.equals(PENDING_TRANSFER_EDITS.get(entry.getId())) || !isAutoRenameEnabled(preferences)) {
             return false;
         }
@@ -79,7 +78,10 @@ public class AutoRenameFileOnEntryChange {
             return;
         }
 
-        LOGGER.debug("Field changed for entry {}: {}", entry.getCitationKey().orElse("defaultCitationKey"), event.getField().getName());
+        LOGGER.debug(
+                "Field changed for entry {}: {}",
+                entry.getCitationKey().orElse("defaultCitationKey"),
+                event.getField().getName());
         if (entry.getFiles().isEmpty()) {
             return;
         }

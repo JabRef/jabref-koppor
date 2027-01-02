@@ -17,7 +17,8 @@ import org.jabref.model.metadata.event.MetaDataChangeSource;
 /// lazily and which keys the stored chat history, and the `.blg` paths, which the integrity
 /// check writes. Both are copied from the live instance before the snapshot is installed, so
 /// undoing the properties dialog after opening the chat does not orphan the chats.
-public record UndoableMetaDataChange(BibDatabaseContext databaseContext, MetaData before, MetaData after) implements BibChange {
+public record UndoableMetaDataChange(BibDatabaseContext databaseContext, MetaData before, MetaData after)
+        implements BibChange {
 
     public UndoableMetaDataChange {
         before = MetaData.copyOf(before);

@@ -1,8 +1,14 @@
 package org.jabref.gui.mergeentries.multiwaymerge;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+
 import java.util.List;
 import java.util.Optional;
-
 import javafx.css.PseudoClass;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
@@ -18,7 +24,6 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import javafx.scene.text.Text;
 import javafx.stage.Stage;
-
 import org.jabref.gui.mergeentries.DiffMode;
 import org.jabref.gui.preferences.GuiPreferences;
 import org.jabref.gui.testutils.JavaFxTest;
@@ -27,18 +32,10 @@ import org.jabref.logic.l10n.Localization;
 import org.jabref.logic.util.CurrentThreadTaskExecutor;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.field.StandardField;
-
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.Answers;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.Mockito.mock;
 
 class MultiMergeEntriesViewTest extends JavaFxTest {
 
@@ -49,8 +46,12 @@ class MultiMergeEntriesViewTest extends JavaFxTest {
         Localization.setLanguage(Language.ENGLISH);
         GuiPreferences preferences = mock(GuiPreferences.class, Answers.RETURNS_DEEP_STUBS);
         dialog = new MultiMergeEntriesView(preferences, new CurrentThreadTaskExecutor());
-        dialog.getDialogPane().getScene().getStylesheets().add(
-                MultiMergeEntriesView.class.getResource("/org/jabref/gui/theme/internal/jabref-base.css").toExternalForm());
+        dialog.getDialogPane()
+                .getScene()
+                .getStylesheets()
+                .add(MultiMergeEntriesView.class
+                        .getResource("/org/jabref/gui/theme/internal/jabref-base.css")
+                        .toExternalForm());
         dialog.show();
     }
 
@@ -58,7 +59,8 @@ class MultiMergeEntriesViewTest extends JavaFxTest {
     void emptyCellOfEarlierSourceDoesNotClearFieldFromLaterSource() {
         interact(() -> {
             dialog.addSource("A", new BibEntry().withField(StandardField.TITLE, "Title"));
-            dialog.addSource("B", new BibEntry().withField(StandardField.TITLE, "Title").withField(StandardField.YEAR, "2026"));
+            dialog.addSource(
+                    "B", new BibEntry().withField(StandardField.TITLE, "Title").withField(StandardField.YEAR, "2026"));
         });
 
         BibEntry merged = dialog.getResultConverter().call(ButtonType.OK);
@@ -79,12 +81,12 @@ class MultiMergeEntriesViewTest extends JavaFxTest {
     @Test
     void appliesUnifiedMergeStyleClassesAndRowParity() {
         interact(() -> {
-            dialog.addSource("A", new BibEntry()
-                    .withField(StandardField.TITLE, "Title A")
-                    .withField(StandardField.YEAR, "2026"));
-            dialog.addSource("B", new BibEntry()
-                    .withField(StandardField.TITLE, "Title B")
-                    .withField(StandardField.YEAR, "2025"));
+            dialog.addSource(
+                    "A",
+                    new BibEntry().withField(StandardField.TITLE, "Title A").withField(StandardField.YEAR, "2026"));
+            dialog.addSource(
+                    "B",
+                    new BibEntry().withField(StandardField.TITLE, "Title B").withField(StandardField.YEAR, "2025"));
         });
 
         Node toolbar = dialog.getDialogPane().lookup(".merge-toolbox");
@@ -117,12 +119,12 @@ class MultiMergeEntriesViewTest extends JavaFxTest {
         }
 
         // Wait for Cell's runInJavaFXThread initialization before inspecting cell nodes
-        interact(() -> {
-        });
+        interact(() -> {});
 
         VBox fieldHeader = (VBox) ((ScrollPane) leftColumn.getChildren().get(1)).getContent();
         VBox fieldEditor = (VBox) ((ScrollPane) rightColumn.getChildren().get(1)).getContent();
-        GridPane optionsGrid = (GridPane) ((ScrollPane) centerColumn.getChildren().get(1)).getContent();
+        GridPane optionsGrid =
+                (GridPane) ((ScrollPane) centerColumn.getChildren().get(1)).getContent();
         PseudoClass odd = PseudoClass.getPseudoClass("odd");
         PseudoClass even = PseudoClass.getPseudoClass("even");
 
@@ -140,12 +142,13 @@ class MultiMergeEntriesViewTest extends JavaFxTest {
         assertTrue(editorRows.get(1).getPseudoClassStates().contains(odd));
 
         Node firstCell = optionsGrid.getChildren().stream()
-                                    .filter(HBox.class::isInstance)
-                                    .findFirst()
-                                    .orElse(null);
+                .filter(HBox.class::isInstance)
+                .findFirst()
+                .orElse(null);
         assertNotNull(firstCell);
         assertTrue(firstCell.getStyleClass().containsAll(List.of("field-cell", "merge-field-value")));
-        ToggleButton selectionButton = (ToggleButton) ((HBox) firstCell).getChildren().getFirst();
+        ToggleButton selectionButton =
+                (ToggleButton) ((HBox) firstCell).getChildren().getFirst();
         assertTrue(selectionButton.getStyleClass().contains("selection-box"));
         assertFalse(selectionButton.getStyleClass().contains("toggle-button"));
         assertEquals(Pos.TOP_LEFT, ((HBox) headerRows.getFirst()).getAlignment());
@@ -159,11 +162,13 @@ class MultiMergeEntriesViewTest extends JavaFxTest {
             dialog.getDialogPane().applyCss();
             dialog.getDialogPane().layout();
 
-            DiffHighlightingEllipsingTextFlow btnText = (DiffHighlightingEllipsingTextFlow) selectionButton.getUserData();
+            DiffHighlightingEllipsingTextFlow btnText =
+                    (DiffHighlightingEllipsingTextFlow) selectionButton.getUserData();
             assertTrue(btnText.getLayoutBounds().getHeight() > 0, "Source text must have positive height");
             assertTrue(btnText.getLayoutBounds().getWidth() > 0, "Source text must have positive width");
             assertFalse(btnText.getChildrenUnmodifiable().isEmpty(), "Source text must render text nodes");
-            double expectedCenterY = (textWrapper.getHeight() - btnText.getLayoutBounds().getHeight()) / 2.0;
+            double expectedCenterY =
+                    (textWrapper.getHeight() - btnText.getLayoutBounds().getHeight()) / 2.0;
             assertEquals(expectedCenterY, btnText.getLayoutY(), 1.0);
 
             ToggleButton hdr = (ToggleButton) supplierHeader.getChildren().getFirst();
@@ -178,19 +183,21 @@ class MultiMergeEntriesViewTest extends JavaFxTest {
     }
 
     @ParameterizedTest
-    @EnumSource(value = DiffMode.class, names = {"PLAIN", "WORD", "CHARACTER"})
+    @EnumSource(
+            value = DiffMode.class,
+            names = {"PLAIN", "WORD", "CHARACTER"})
     @SuppressWarnings("unchecked")
     void sourceValuesAreVisibleOnOpenInAllDiffModes(DiffMode mode) {
         interact(() -> {
-            ComboBox<DiffMode> diffModeCombo = (ComboBox<DiffMode>) dialog.getDialogPane().lookup("#diffMode");
+            ComboBox<DiffMode> diffModeCombo =
+                    (ComboBox<DiffMode>) dialog.getDialogPane().lookup("#diffMode");
             diffModeCombo.setValue(mode);
             dialog.addSource("A", new BibEntry().withField(StandardField.TITLE, "Title A"));
             dialog.addSource("B", new BibEntry().withField(StandardField.TITLE, "Title B"));
         });
 
         // Wait for Cell's runInJavaFXThread initialization before laying out
-        interact(() -> {
-        });
+        interact(() -> {});
 
         interact(() -> {
             dialog.getDialogPane().applyCss();
@@ -198,20 +205,22 @@ class MultiMergeEntriesViewTest extends JavaFxTest {
 
             SplitPane splitPane = (SplitPane) dialog.getDialogPane().lookup(".split-pane");
             VBox centerColumn = (VBox) splitPane.getItems().get(1);
-            GridPane optionsGrid = (GridPane) ((ScrollPane) centerColumn.getChildren().get(1)).getContent();
+            GridPane optionsGrid =
+                    (GridPane) ((ScrollPane) centerColumn.getChildren().get(1)).getContent();
             List<ToggleButton> buttons = optionsGrid.getChildren().stream()
-                                                    .filter(HBox.class::isInstance)
-                                                    .map(cell -> (ToggleButton) ((HBox) cell).getChildren().getFirst())
-                                                    .toList();
+                    .filter(HBox.class::isInstance)
+                    .map(cell -> (ToggleButton) ((HBox) cell).getChildren().getFirst())
+                    .toList();
             assertEquals(2, buttons.size());
             for (ToggleButton button : buttons) {
-                DiffHighlightingEllipsingTextFlow flow = assertInstanceOf(DiffHighlightingEllipsingTextFlow.class, button.getUserData());
+                DiffHighlightingEllipsingTextFlow flow =
+                        assertInstanceOf(DiffHighlightingEllipsingTextFlow.class, button.getUserData());
                 assertTrue(flow.getLayoutBounds().getHeight() > 0, "Expected visible text height for mode " + mode);
                 assertTrue(flow.getLayoutBounds().getWidth() > 0, "Expected visible text width for mode " + mode);
                 String rendered = flow.getChildrenUnmodifiable().stream()
-                                      .filter(Text.class::isInstance)
-                                      .map(node -> ((Text) node).getText())
-                                      .reduce("", String::concat);
+                        .filter(Text.class::isInstance)
+                        .map(node -> ((Text) node).getText())
+                        .reduce("", String::concat);
                 assertFalse(rendered.isEmpty(), "Expected rendered text content for mode " + mode);
             }
         });

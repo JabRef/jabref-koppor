@@ -1,10 +1,11 @@
 package org.jabref.logic.openoffice;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
-
 import org.jabref.logic.openoffice.ZoteroCitationLinker.LinkPlan;
 import org.jabref.model.database.BibDatabase;
 import org.jabref.model.database.BibDatabaseContext;
@@ -13,54 +14,53 @@ import org.jabref.model.entry.BibEntryTypesManager;
 import org.jabref.model.entry.field.StandardField;
 import org.jabref.model.entry.types.StandardEntryType;
 import org.jabref.model.openoffice.style.CitationType;
-
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
 
 // [utest->feat~import.libreoffice.cited-entries~1]
 @NullMarked
 class CitedEntryCollectorTest {
 
     private static final String ZOTERO_ONLY_CITATION_JSON = """
+        {
+          "citationID": "a1b2c3d4",
+          "properties": {
+            "formattedCitation": "(Smith, 2024)",
+            "plainCitation": "(Smith, 2024)",
+            "noteIndex": 0
+          },
+          "citationItems": [
             {
-              "citationID": "a1b2c3d4",
-              "properties": {
-                "formattedCitation": "(Smith, 2024)",
-                "plainCitation": "(Smith, 2024)",
-                "noteIndex": 0
+              "id": 587,
+              "uris": ["http://zotero.org/users/123/items/ABCD1234"],
+              "itemData": {
+                "id": 587,
+                "type": "article-journal",
+                "title": "Native Zotero article",
+                "container-title": "Journal of reference management",
+                "volume": "12",
+                "issue": "3",
+                "page": "45-67",
+                "DOI": "10.1234/native.2024",
+                "author": [{"family": "Smith", "given": "Jane"}],
+                "issued": {"date-parts": [[2024, 3, 15]]}
               },
-              "citationItems": [
-                {
-                  "id": 587,
-                  "uris": ["http://zotero.org/users/123/items/ABCD1234"],
-                  "itemData": {
-                    "id": 587,
-                    "type": "article-journal",
-                    "title": "Native Zotero article",
-                    "container-title": "Journal of reference management",
-                    "volume": "12",
-                    "issue": "3",
-                    "page": "45-67",
-                    "DOI": "10.1234/native.2024",
-                    "author": [{"family": "Smith", "given": "Jane"}],
-                    "issued": {"date-parts": [[2024, 3, 15]]}
-                  },
-                  "locator": "46",
-                  "label": "page"
-                }
-              ],
-              "schema": "https://github.com/citation-style-language/schema/raw/master/csl-citation.json"
+              "locator": "46",
+              "label": "page"
             }
-            """;
+          ],
+          "schema": "https://github.com/citation-style-language/schema/raw/master/csl-citation.json"
+        }
+        """;
 
     @Test
     void ignoresNonZoteroReferenceMarks() {
-        List<BibEntry> citedEntries = CitedEntryCollector.collectCitedEntries(
-                List.of("JABREF_Smith2020 CID_1 abcd1234 NORMAL", "JR_cite1_1_Smith2020", "CSL_CITATION " + ZOTERO_ONLY_CITATION_JSON + " RNDabcdefghij"));
+        List<BibEntry> citedEntries = CitedEntryCollector.collectCitedEntries(List.of(
+                "JABREF_Smith2020 CID_1 abcd1234 NORMAL",
+                "JR_cite1_1_Smith2020",
+                "CSL_CITATION " + ZOTERO_ONLY_CITATION_JSON + " RNDabcdefghij"));
 
         assertEquals(List.of(), citedEntries);
     }
@@ -97,61 +97,76 @@ class CitedEntryCollectorTest {
     void keepsNativeKeylessZoteroItemAlongsideExplicitSmith2024Item() {
         BibEntry explicitKeyEntry = smithEntry().withCitationKey("Smith2024");
 
-        List<BibEntry> citedEntries = CitedEntryCollector.collectCitedEntries(
-                List.of(ZoteroReferenceMark.PREFIX + ZOTERO_ONLY_CITATION_JSON + " RNDabcdefghij",
-                        citeWithJabRef(explicitKeyEntry)));
+        List<BibEntry> citedEntries = CitedEntryCollector.collectCitedEntries(List.of(
+                ZoteroReferenceMark.PREFIX + ZOTERO_ONLY_CITATION_JSON + " RNDabcdefghij",
+                citeWithJabRef(explicitKeyEntry)));
 
         assertEquals(List.of(Optional.empty(), Optional.of("Smith2024")), citationKeysOf(citedEntries));
-        assertEquals(List.of(Optional.of("Native Zotero article"), Optional.of("Reference mark compatibility")), titlesOf(citedEntries));
+        assertEquals(
+                List.of(Optional.of("Native Zotero article"), Optional.of("Reference mark compatibility")),
+                titlesOf(citedEntries));
     }
 
     @Test
     void collectsEveryEntryOfCitationGroup() {
-        List<BibEntry> citedEntries = CitedEntryCollector.collectCitedEntries(List.of(citeWithJabRef(smithEntry(), jonesEntry())));
+        List<BibEntry> citedEntries =
+                CitedEntryCollector.collectCitedEntries(List.of(citeWithJabRef(smithEntry(), jonesEntry())));
 
         assertEquals(List.of(Optional.of("Smith2020"), Optional.of("Jones2021")), citationKeysOf(citedEntries));
     }
 
     @Test
     void collectsEntryCitedTwiceOnce() {
-        // The entry was edited between the two citations, so both reference marks name "Smith2020", but carry different data
-        BibEntry editedSmithEntry = smithEntry().withField(StandardField.TITLE, "Reference mark compatibility, revised");
+        // The entry was edited between the two citations, so both reference marks name "Smith2020", but carry different
+        // data
+        BibEntry editedSmithEntry =
+                smithEntry().withField(StandardField.TITLE, "Reference mark compatibility, revised");
 
-        List<BibEntry> citedEntries = CitedEntryCollector.collectCitedEntries(
-                List.of(citeWithJabRef(1, smithEntry()), citeWithJabRef(2, jonesEntry()), citeWithJabRef(3, editedSmithEntry)));
+        List<BibEntry> citedEntries = CitedEntryCollector.collectCitedEntries(List.of(
+                citeWithJabRef(1, smithEntry()), citeWithJabRef(2, jonesEntry()), citeWithJabRef(3, editedSmithEntry)));
 
-        assertEquals(List.of(Optional.of("Reference mark compatibility"), Optional.of("Citations in word processors")), titlesOf(citedEntries));
+        assertEquals(
+                List.of(Optional.of("Reference mark compatibility"), Optional.of("Citations in word processors")),
+                titlesOf(citedEntries));
     }
 
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
     void keepsJabRefOnlyAndNativeLinkedCitationsSeparateRegardlessOfOrder(boolean nativeCitationFirst) {
         String zoteroUri = "http://zotero.org/users/123/items/ABCD1234";
-        BibEntry entry = smithEntry()
-                .withCitationKey("Smith2024")
-                .withField(StandardField.DOI, "10.1234/native.2024");
+        BibEntry entry = smithEntry().withCitationKey("Smith2024").withField(StandardField.DOI, "10.1234/native.2024");
         String jabRefOnlyMark = citeWithJabRef(1, entry);
         String nativeMark = ZoteroReferenceMark.PREFIX + ZOTERO_ONLY_CITATION_JSON + " RNDabcdefghij";
-        LinkPlan links = ZoteroCitationLinker.planLinks(List.of(jabRefOnlyMark, nativeMark),
-                new BibDatabaseContext(new BibDatabase(List.of(entry))), new BibEntryTypesManager());
+        LinkPlan links = ZoteroCitationLinker.planLinks(
+                List.of(jabRefOnlyMark, nativeMark),
+                new BibDatabaseContext(new BibDatabase(List.of(entry))),
+                new BibEntryTypesManager());
         String linkedNativeMark = links.updatedName(nativeMark);
         int nextItemId = ZoteroReferenceMark.getMaxItemId(linkedNativeMark) + 1;
         String jonesMark = citeWithJabRef(nextItemId, jonesEntry());
-        String laterMark = citeWithJabRef(nextItemId + 1, links.zoteroUriByCitationKey(),
+        String laterMark = citeWithJabRef(
+                nextItemId + 1,
+                links.zoteroUriByCitationKey(),
                 entry.withField(StandardField.TITLE, "Updated JabRef title"));
         List<String> referenceMarkNames = nativeCitationFirst
-                                          ? List.of(linkedNativeMark, jonesMark, jabRefOnlyMark, laterMark)
-                                          : List.of(jabRefOnlyMark, jonesMark, linkedNativeMark, laterMark);
+                ? List.of(linkedNativeMark, jonesMark, jabRefOnlyMark, laterMark)
+                : List.of(jabRefOnlyMark, jonesMark, linkedNativeMark, laterMark);
 
         List<BibEntry> citedEntries = CitedEntryCollector.collectCitedEntries(referenceMarkNames);
 
         assertEquals(Map.of("Smith2024", zoteroUri), links.zoteroUriByCitationKey());
         assertEquals(jabRefOnlyMark, links.updatedName(jabRefOnlyMark));
-        assertEquals(List.of(Optional.of("Smith2024"), Optional.of("Jones2021"), Optional.of("Smith2024")), citationKeysOf(citedEntries));
-        assertEquals(List.of(Optional.of(nativeCitationFirst ? "Native Zotero article" : "Reference mark compatibility"),
-                Optional.of("Citations in word processors"),
-                Optional.of(nativeCitationFirst ? "Reference mark compatibility" : "Native Zotero article")), titlesOf(citedEntries));
-        assertEquals(nativeCitationFirst ? Optional.of("Journal of reference management") : Optional.empty(),
+        assertEquals(
+                List.of(Optional.of("Smith2024"), Optional.of("Jones2021"), Optional.of("Smith2024")),
+                citationKeysOf(citedEntries));
+        assertEquals(
+                List.of(
+                        Optional.of(nativeCitationFirst ? "Native Zotero article" : "Reference mark compatibility"),
+                        Optional.of("Citations in word processors"),
+                        Optional.of(nativeCitationFirst ? "Reference mark compatibility" : "Native Zotero article")),
+                titlesOf(citedEntries));
+        assertEquals(
+                nativeCitationFirst ? Optional.of("Journal of reference management") : Optional.empty(),
                 citedEntries.getFirst().getField(StandardField.JOURNALTITLE));
     }
 
@@ -165,65 +180,85 @@ class CitedEntryCollectorTest {
                 .withField(StandardField.TITLE, "Unrelated native publication")
                 .withField(StandardField.DOI, "10.1234/zotero");
         String jabRefOnlyMark = citeWithJabRef(1, jabRefEntry);
-        String nativeLinkedMark = citeWithJabRef(2, Map.of("Smith2020", "http://zotero.org/users/123/items/ABCD1234"), nativeEntry);
+        String nativeLinkedMark =
+                citeWithJabRef(2, Map.of("Smith2020", "http://zotero.org/users/123/items/ABCD1234"), nativeEntry);
         List<String> referenceMarkNames = nativeCitationFirst
-                                          ? List.of(nativeLinkedMark, jabRefOnlyMark)
-                                          : List.of(jabRefOnlyMark, nativeLinkedMark);
-        List<BibEntry> expectedEntries = nativeCitationFirst ? List.of(nativeEntry, jabRefEntry) : List.of(jabRefEntry, nativeEntry);
+                ? List.of(nativeLinkedMark, jabRefOnlyMark)
+                : List.of(jabRefOnlyMark, nativeLinkedMark);
+        List<BibEntry> expectedEntries =
+                nativeCitationFirst ? List.of(nativeEntry, jabRefEntry) : List.of(jabRefEntry, nativeEntry);
 
         List<BibEntry> citedEntries = CitedEntryCollector.collectCitedEntries(referenceMarkNames);
 
         assertEquals(List.of(Optional.of("Smith2020"), Optional.of("Smith2020")), citationKeysOf(citedEntries));
         assertEquals(titlesOf(expectedEntries), titlesOf(citedEntries));
-        assertEquals(expectedEntries.stream().map(entry -> entry.getField(StandardField.DOI)).toList(),
-                citedEntries.stream().map(entry -> entry.getField(StandardField.DOI)).toList());
+        assertEquals(
+                expectedEntries.stream()
+                        .map(entry -> entry.getField(StandardField.DOI))
+                        .toList(),
+                citedEntries.stream()
+                        .map(entry -> entry.getField(StandardField.DOI))
+                        .toList());
     }
 
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
     void keepsJabRefOnlyCitationSeparateWhenExplicitKeyNamesDistinctNativeUris(boolean nativeCitationsFirst) {
         String jabRefOnlyMark = citeWithJabRef(1, smithEntry());
-        String firstNativeMark = citeWithJabRef(2, Map.of("Smith2020", "http://zotero.org/users/123/items/ABCD1234"),
+        String firstNativeMark = citeWithJabRef(
+                2,
+                Map.of("Smith2020", "http://zotero.org/users/123/items/ABCD1234"),
                 smithEntry().withField(StandardField.TITLE, "First linked source"));
-        String secondNativeMark = citeWithJabRef(3, Map.of("Smith2020", "http://zotero.org/users/456/items/WXYZ9876"),
+        String secondNativeMark = citeWithJabRef(
+                3,
+                Map.of("Smith2020", "http://zotero.org/users/456/items/WXYZ9876"),
                 smithEntry().withField(StandardField.TITLE, "Second linked source"));
-        String laterJabRefOnlyMark = citeWithJabRef(4, smithEntry().withField(StandardField.TITLE, "Updated JabRef title"));
+        String laterJabRefOnlyMark =
+                citeWithJabRef(4, smithEntry().withField(StandardField.TITLE, "Updated JabRef title"));
         List<String> referenceMarkNames = nativeCitationsFirst
-                                          ? List.of(firstNativeMark, secondNativeMark, jabRefOnlyMark, laterJabRefOnlyMark)
-                                          : List.of(jabRefOnlyMark, firstNativeMark, secondNativeMark, laterJabRefOnlyMark);
+                ? List.of(firstNativeMark, secondNativeMark, jabRefOnlyMark, laterJabRefOnlyMark)
+                : List.of(jabRefOnlyMark, firstNativeMark, secondNativeMark, laterJabRefOnlyMark);
 
         List<BibEntry> citedEntries = CitedEntryCollector.collectCitedEntries(referenceMarkNames);
 
         List<Optional<String>> expectedTitles = nativeCitationsFirst
-                                                ? List.of(Optional.of("First linked source"), Optional.of("Second linked source"), Optional.of("Reference mark compatibility"))
-                                                : List.of(Optional.of("Reference mark compatibility"), Optional.of("First linked source"), Optional.of("Second linked source"));
+                ? List.of(
+                        Optional.of("First linked source"),
+                        Optional.of("Second linked source"),
+                        Optional.of("Reference mark compatibility"))
+                : List.of(
+                        Optional.of("Reference mark compatibility"),
+                        Optional.of("First linked source"),
+                        Optional.of("Second linked source"));
         assertEquals(expectedTitles, titlesOf(citedEntries));
-        assertEquals(List.of(Optional.of("Smith2020"), Optional.of("Smith2020"), Optional.of("Smith2020")), citationKeysOf(citedEntries));
+        assertEquals(
+                List.of(Optional.of("Smith2020"), Optional.of("Smith2020"), Optional.of("Smith2020")),
+                citationKeysOf(citedEntries));
     }
 
     @Test
     void collectsZoteroOnlyEntryCitedTwiceOnce() {
-        List<BibEntry> citedEntries = CitedEntryCollector.collectCitedEntries(
-                List.of(citeWithZotero("587", "Cited from Zotero", "RNDabcdefghij"),
-                        citeWithZotero("587", "Cited from Zotero", "RNDklmnopqrst")));
+        List<BibEntry> citedEntries = CitedEntryCollector.collectCitedEntries(List.of(
+                citeWithZotero("587", "Cited from Zotero", "RNDabcdefghij"),
+                citeWithZotero("587", "Cited from Zotero", "RNDklmnopqrst")));
 
         assertEquals(List.of(Optional.of("Cited from Zotero")), titlesOf(citedEntries));
     }
 
     @Test
     void keepsFirstDataWhenKeylessZoteroItemMetadataChanges() {
-        List<BibEntry> citedEntries = CitedEntryCollector.collectCitedEntries(
-                List.of(citeWithZotero("587", "Original title", "RNDabcdefghij"),
-                        citeWithZotero("587", "Updated title", "RNDklmnopqrst")));
+        List<BibEntry> citedEntries = CitedEntryCollector.collectCitedEntries(List.of(
+                citeWithZotero("587", "Original title", "RNDabcdefghij"),
+                citeWithZotero("587", "Updated title", "RNDklmnopqrst")));
 
         assertEquals(List.of(Optional.of("Original title")), titlesOf(citedEntries));
     }
 
     @Test
     void keepsDistinctKeylessZoteroItemsWithIdenticalMetadata() {
-        List<BibEntry> citedEntries = CitedEntryCollector.collectCitedEntries(
-                List.of(citeWithZotero("587", "Same title", "RNDabcdefghij"),
-                        citeWithZotero("588", "Same title", "RNDklmnopqrst")));
+        List<BibEntry> citedEntries = CitedEntryCollector.collectCitedEntries(List.of(
+                citeWithZotero("587", "Same title", "RNDabcdefghij"),
+                citeWithZotero("588", "Same title", "RNDklmnopqrst")));
 
         assertEquals(List.of(Optional.of("Same title"), Optional.of("Same title")), titlesOf(citedEntries));
         assertEquals(List.of(Optional.empty(), Optional.empty()), citationKeysOf(citedEntries));
@@ -232,27 +267,53 @@ class CitedEntryCollectorTest {
     @Test
     void keepsKeylessZoteroItemsWithSameItemIdFromDifferentLibraries() {
         // Two co-authors cite from their own Zotero libraries, where the item ids are only unique per library
-        List<BibEntry> citedEntries = CitedEntryCollector.collectCitedEntries(
-                List.of(citeWithZotero("587", List.of("http://zotero.org/users/123/items/ABCD1234"), "From library of user 123", "RNDabcdefghij"),
-                        citeWithZotero("587", List.of("http://zotero.org/users/456/items/WXYZ9876"), "From library of user 456", "RNDklmnopqrst")));
+        List<BibEntry> citedEntries = CitedEntryCollector.collectCitedEntries(List.of(
+                citeWithZotero(
+                        "587",
+                        List.of("http://zotero.org/users/123/items/ABCD1234"),
+                        "From library of user 123",
+                        "RNDabcdefghij"),
+                citeWithZotero(
+                        "587",
+                        List.of("http://zotero.org/users/456/items/WXYZ9876"),
+                        "From library of user 456",
+                        "RNDklmnopqrst")));
 
-        assertEquals(List.of(Optional.of("From library of user 123"), Optional.of("From library of user 456")), titlesOf(citedEntries));
+        assertEquals(
+                List.of(Optional.of("From library of user 123"), Optional.of("From library of user 456")),
+                titlesOf(citedEntries));
     }
 
     @Test
     void collectsKeylessZoteroItemWithSameUriOnceEvenIfItemIdsDiffer() {
-        List<BibEntry> citedEntries = CitedEntryCollector.collectCitedEntries(
-                List.of(citeWithZotero("587", List.of("http://zotero.org/users/123/items/ABCD1234"), "Cited from Zotero", "RNDabcdefghij"),
-                        citeWithZotero("601", List.of("http://zotero.org/users/123/items/ABCD1234"), "Cited from Zotero", "RNDklmnopqrst")));
+        List<BibEntry> citedEntries = CitedEntryCollector.collectCitedEntries(List.of(
+                citeWithZotero(
+                        "587",
+                        List.of("http://zotero.org/users/123/items/ABCD1234"),
+                        "Cited from Zotero",
+                        "RNDabcdefghij"),
+                citeWithZotero(
+                        "601",
+                        List.of("http://zotero.org/users/123/items/ABCD1234"),
+                        "Cited from Zotero",
+                        "RNDklmnopqrst")));
 
         assertEquals(List.of(Optional.of("Cited from Zotero")), titlesOf(citedEntries));
     }
 
     @Test
     void keepsDistinctZoteroUrisWithSameExplicitCitationKey() {
-        List<BibEntry> citedEntries = CitedEntryCollector.collectCitedEntries(
-                List.of(citeWithZotero("587", List.of("http://zotero.org/users/123/items/ABCD1234", "http://www.jabref.org/Smith2024"), "First source", "RNDabcdefghij"),
-                        citeWithZotero("587", List.of("http://zotero.org/users/456/items/WXYZ9876", "http://www.jabref.org/Smith2024"), "Unrelated source", "RNDklmnopqrst")));
+        List<BibEntry> citedEntries = CitedEntryCollector.collectCitedEntries(List.of(
+                citeWithZotero(
+                        "587",
+                        List.of("http://zotero.org/users/123/items/ABCD1234", "http://www.jabref.org/Smith2024"),
+                        "First source",
+                        "RNDabcdefghij"),
+                citeWithZotero(
+                        "587",
+                        List.of("http://zotero.org/users/456/items/WXYZ9876", "http://www.jabref.org/Smith2024"),
+                        "Unrelated source",
+                        "RNDklmnopqrst")));
 
         assertEquals(List.of(Optional.of("Smith2024"), Optional.of("Smith2024")), citationKeysOf(citedEntries));
         assertEquals(List.of(Optional.of("First source"), Optional.of("Unrelated source")), titlesOf(citedEntries));
@@ -260,9 +321,17 @@ class CitedEntryCollectorTest {
 
     @Test
     void collectsZoteroItemWithSameUriOnceEvenIfIdsAndExplicitKeysDiffer() {
-        List<BibEntry> citedEntries = CitedEntryCollector.collectCitedEntries(
-                List.of(citeWithZotero("587", List.of("http://zotero.org/users/123/items/ABCD1234", "http://www.jabref.org/Smith2024"), "Original title", "RNDabcdefghij"),
-                        citeWithZotero("601", List.of("http://zotero.org/users/123/items/ABCD1234", "http://www.jabref.org/Smith2024Revised"), "Updated title", "RNDklmnopqrst")));
+        List<BibEntry> citedEntries = CitedEntryCollector.collectCitedEntries(List.of(
+                citeWithZotero(
+                        "587",
+                        List.of("http://zotero.org/users/123/items/ABCD1234", "http://www.jabref.org/Smith2024"),
+                        "Original title",
+                        "RNDabcdefghij"),
+                citeWithZotero(
+                        "601",
+                        List.of("http://zotero.org/users/123/items/ABCD1234", "http://www.jabref.org/Smith2024Revised"),
+                        "Updated title",
+                        "RNDklmnopqrst")));
 
         assertEquals(List.of(Optional.of("Smith2024")), citationKeysOf(citedEntries));
         assertEquals(List.of(Optional.of("Original title")), titlesOf(citedEntries));
@@ -270,22 +339,32 @@ class CitedEntryCollectorTest {
 
     @Test
     void keepsLaterJabRefCitationKeyForInitiallyKeylessZoteroItem() {
-        List<BibEntry> citedEntries = CitedEntryCollector.collectCitedEntries(
-                List.of(ZoteroReferenceMark.PREFIX + ZOTERO_ONLY_CITATION_JSON + " RNDabcdefghij",
-                        citeWithJabRef(2, jonesEntry()),
-                        citeWithZotero("601", List.of("http://zotero.org/users/123/items/ABCD1234", "http://www.jabref.org/Smith2024"), "Updated title", "RNDklmnopqrst")));
+        List<BibEntry> citedEntries = CitedEntryCollector.collectCitedEntries(List.of(
+                ZoteroReferenceMark.PREFIX + ZOTERO_ONLY_CITATION_JSON + " RNDabcdefghij",
+                citeWithJabRef(2, jonesEntry()),
+                citeWithZotero(
+                        "601",
+                        List.of("http://zotero.org/users/123/items/ABCD1234", "http://www.jabref.org/Smith2024"),
+                        "Updated title",
+                        "RNDklmnopqrst")));
 
         assertEquals(List.of(Optional.of("Smith2024"), Optional.of("Jones2021")), citationKeysOf(citedEntries));
-        assertEquals(List.of(Optional.of("Native Zotero article"), Optional.of("Citations in word processors")), titlesOf(citedEntries));
+        assertEquals(
+                List.of(Optional.of("Native Zotero article"), Optional.of("Citations in word processors")),
+                titlesOf(citedEntries));
         assertEquals(Optional.of("Smith, Jane"), citedEntries.getFirst().getField(StandardField.AUTHOR));
         assertEquals(Optional.of("10.1234/native.2024"), citedEntries.getFirst().getField(StandardField.DOI));
     }
 
     @Test
     void keepsFirstExplicitCitationKeyWhenLaterRepresentationIsKeyless() {
-        List<BibEntry> citedEntries = CitedEntryCollector.collectCitedEntries(
-                List.of(citeWithZotero("601", List.of("http://zotero.org/users/123/items/ABCD1234", "http://www.jabref.org/Smith2024"), "First title", "RNDabcdefghij"),
-                        ZoteroReferenceMark.PREFIX + ZOTERO_ONLY_CITATION_JSON + " RNDklmnopqrst"));
+        List<BibEntry> citedEntries = CitedEntryCollector.collectCitedEntries(List.of(
+                citeWithZotero(
+                        "601",
+                        List.of("http://zotero.org/users/123/items/ABCD1234", "http://www.jabref.org/Smith2024"),
+                        "First title",
+                        "RNDabcdefghij"),
+                ZoteroReferenceMark.PREFIX + ZOTERO_ONLY_CITATION_JSON + " RNDklmnopqrst"));
 
         assertEquals(List.of(Optional.of("Smith2024")), citationKeysOf(citedEntries));
         assertEquals(List.of(Optional.of("First title")), titlesOf(citedEntries));
@@ -294,19 +373,19 @@ class CitedEntryCollectorTest {
     @Test
     void keepsLaterItemDataCitationKeyForInitiallyKeylessZoteroItem() {
         String explicitKeyMark = ZoteroReferenceMark.PREFIX + """
-                {
-                  "citationItems": [{
-                    "id": 601,
-                    "uris": ["http://zotero.org/users/123/items/ABCD1234"],
-                    "itemData": {
-                      "id": 601,
-                      "type": "article-journal",
-                      "citation-key": "Smith2024",
-                      "title": "Updated title"
-                    }
-                  }]
+            {
+              "citationItems": [{
+                "id": 601,
+                "uris": ["http://zotero.org/users/123/items/ABCD1234"],
+                "itemData": {
+                  "id": 601,
+                  "type": "article-journal",
+                  "citation-key": "Smith2024",
+                  "title": "Updated title"
                 }
-                """ + " RNDklmnopqrst";
+              }]
+            }
+            """ + " RNDklmnopqrst";
 
         List<BibEntry> citedEntries = CitedEntryCollector.collectCitedEntries(
                 List.of(ZoteroReferenceMark.PREFIX + ZOTERO_ONLY_CITATION_JSON + " RNDabcdefghij", explicitKeyMark));
@@ -317,9 +396,9 @@ class CitedEntryCollectorTest {
 
     @Test
     void collectsKeylessZoteroItemWithoutUriOnceByItemId() {
-        List<BibEntry> citedEntries = CitedEntryCollector.collectCitedEntries(
-                List.of(citeWithZotero("587", List.of(), "Original title", "RNDabcdefghij"),
-                        citeWithZotero("587", List.of(), "Updated title", "RNDklmnopqrst")));
+        List<BibEntry> citedEntries = CitedEntryCollector.collectCitedEntries(List.of(
+                citeWithZotero("587", List.of(), "Original title", "RNDabcdefghij"),
+                citeWithZotero("587", List.of(), "Updated title", "RNDklmnopqrst")));
 
         assertEquals(List.of(Optional.of("Original title")), titlesOf(citedEntries));
     }
@@ -327,27 +406,27 @@ class CitedEntryCollectorTest {
     @Test
     void collectsZoteroItemWithoutUriOnceByNormalizedItemId() {
         String referenceMark = ZoteroReferenceMark.PREFIX + """
+            {
+              "citationItems": [
                 {
-                  "citationItems": [
-                    {
-                      "id": 587,
-                      "itemData": {
-                        "id": 587,
-                        "type": "article-journal",
-                        "title": "Original title"
-                      }
-                    },
-                    {
-                      "id": "Zotero-587",
-                      "itemData": {
-                        "id": "Zotero-587",
-                        "type": "article-journal",
-                        "title": "Updated title"
-                      }
-                    }
-                  ]
+                  "id": 587,
+                  "itemData": {
+                    "id": 587,
+                    "type": "article-journal",
+                    "title": "Original title"
+                  }
+                },
+                {
+                  "id": "Zotero-587",
+                  "itemData": {
+                    "id": "Zotero-587",
+                    "type": "article-journal",
+                    "title": "Updated title"
+                  }
                 }
-                """ + " RNDabcdefghij";
+              ]
+            }
+            """ + " RNDabcdefghij";
 
         List<BibEntry> citedEntries = CitedEntryCollector.collectCitedEntries(List.of(referenceMark));
 
@@ -358,25 +437,25 @@ class CitedEntryCollectorTest {
     @Test
     void collectsEntryWithoutItemIdentityOnceByExplicitCitationKey() {
         String referenceMark = ZoteroReferenceMark.PREFIX + """
+            {
+              "citationItems": [
                 {
-                  "citationItems": [
-                    {
-                      "itemData": {
-                        "type": "article-journal",
-                        "citation-key": "Smith2024",
-                        "title": "Original title"
-                      }
-                    },
-                    {
-                      "itemData": {
-                        "type": "article-journal",
-                        "citation-key": "Smith2024",
-                        "title": "Updated title"
-                      }
-                    }
-                  ]
+                  "itemData": {
+                    "type": "article-journal",
+                    "citation-key": "Smith2024",
+                    "title": "Original title"
+                  }
+                },
+                {
+                  "itemData": {
+                    "type": "article-journal",
+                    "citation-key": "Smith2024",
+                    "title": "Updated title"
+                  }
                 }
-                """ + " RNDabcdefghij";
+              ]
+            }
+            """ + " RNDabcdefghij";
 
         List<BibEntry> citedEntries = CitedEntryCollector.collectCitedEntries(List.of(referenceMark));
 
@@ -387,23 +466,23 @@ class CitedEntryCollectorTest {
     @Test
     void keepsUnidentifiedEntriesWithIdenticalMetadata() {
         String referenceMark = ZoteroReferenceMark.PREFIX + """
+            {
+              "citationItems": [
                 {
-                  "citationItems": [
-                    {
-                      "itemData": {
-                        "type": "article-journal",
-                        "title": "Same title"
-                      }
-                    },
-                    {
-                      "itemData": {
-                        "type": "article-journal",
-                        "title": "Same title"
-                      }
-                    }
-                  ]
+                  "itemData": {
+                    "type": "article-journal",
+                    "title": "Same title"
+                  }
+                },
+                {
+                  "itemData": {
+                    "type": "article-journal",
+                    "title": "Same title"
+                  }
                 }
-                """ + " RNDabcdefghij";
+              ]
+            }
+            """ + " RNDabcdefghij";
 
         List<BibEntry> citedEntries = CitedEntryCollector.collectCitedEntries(List.of(referenceMark));
 
@@ -427,8 +506,9 @@ class CitedEntryCollectorTest {
 
     @Test
     void ignoresReferenceMarkWithMalformedJson() {
-        List<BibEntry> citedEntries = CitedEntryCollector.collectCitedEntries(
-                List.of(ZoteroReferenceMark.PREFIX + "{\"citationItems\": [ RNDabcdefghij", ZoteroReferenceMark.PREFIX + "{this is not json} RNDabcdefghij"));
+        List<BibEntry> citedEntries = CitedEntryCollector.collectCitedEntries(List.of(
+                ZoteroReferenceMark.PREFIX + "{\"citationItems\": [ RNDabcdefghij",
+                ZoteroReferenceMark.PREFIX + "{this is not json} RNDabcdefghij"));
 
         assertEquals(List.of(), citedEntries);
     }
@@ -436,28 +516,29 @@ class CitedEntryCollectorTest {
     @Test
     void continuesCollectingAfterCitationMarkWithNullStructuralValues() {
         String markWithNullValues = ZoteroReferenceMark.PREFIX + """
+            {
+              "citationItems": [
+                null,
                 {
-                  "citationItems": [
-                    null,
-                    {
-                      "id": 900,
-                      "uris": [null],
-                      "itemData": null
-                    },
-                    {
-                      "id": 901,
-                      "uris": null,
-                      "itemData": {
-                        "id": 901,
-                        "type": "article-journal",
-                        "title": "Null URIs"
-                      }
-                    }
-                  ]
+                  "id": 900,
+                  "uris": [null],
+                  "itemData": null
+                },
+                {
+                  "id": 901,
+                  "uris": null,
+                  "itemData": {
+                    "id": 901,
+                    "type": "article-journal",
+                    "title": "Null URIs"
+                  }
                 }
-                """ + " RNDabcdefghij";
+              ]
+            }
+            """ + " RNDabcdefghij";
 
-        List<BibEntry> citedEntries = CitedEntryCollector.collectCitedEntries(List.of(markWithNullValues, citeWithZotero("RNDklmnopqrst")));
+        List<BibEntry> citedEntries =
+                CitedEntryCollector.collectCitedEntries(List.of(markWithNullValues, citeWithZotero("RNDklmnopqrst")));
 
         assertEquals(List.of(Optional.of("Null URIs"), Optional.of("Cited from Zotero")), titlesOf(citedEntries));
     }
@@ -492,22 +573,25 @@ class CitedEntryCollectorTest {
         return citeWithJabRef(firstItemId, Map.of(), entries);
     }
 
-    private static String citeWithJabRef(int firstItemId, Map<String, String> zoteroUriByCitationKey, BibEntry... entries) {
+    private static String citeWithJabRef(
+            int firstItemId, Map<String, String> zoteroUriByCitationKey, BibEntry... entries) {
         List<BibEntry> citedEntries = List.of(entries);
         List<String> citationKeys = citedEntries.stream()
-                                                .map(entry -> entry.getCitationKey().orElseThrow())
-                                                .toList();
+                .map(entry -> entry.getCitationKey().orElseThrow())
+                .toList();
         return ZoteroReferenceMark.buildReferenceMark(
-                citedEntries,
-                citationKeys,
-                firstItemId,
-                CitationType.AUTHORYEAR_PAR,
-                new BibDatabaseContext(new BibDatabase(citedEntries)),
-                new BibEntryTypesManager(),
-                zoteroUriByCitationKey).name();
+                        citedEntries,
+                        citationKeys,
+                        firstItemId,
+                        CitationType.AUTHORYEAR_PAR,
+                        new BibDatabaseContext(new BibDatabase(citedEntries)),
+                        new BibEntryTypesManager(),
+                        zoteroUriByCitationKey)
+                .name();
     }
 
-    /// Builds the name of a reference mark as Zotero writes it: the item carries a Zotero URI, but no JabRef URI and no citation key.
+    /// Builds the name of a reference mark as Zotero writes it: the item carries a Zotero URI, but no JabRef URI and no
+    /// citation key.
     private static String citeWithZotero(String randomSuffix) {
         return citeWithZotero("587", "Cited from Zotero", randomSuffix);
     }
@@ -517,25 +601,21 @@ class CitedEntryCollectorTest {
     }
 
     private static String citeWithZotero(String itemId, List<String> uris, String title, String randomSuffix) {
-        String urisJson = uris.stream()
-                              .map(uri -> "\"" + uri + "\"")
-                              .collect(Collectors.joining(", ", "[", "]"));
+        String urisJson = uris.stream().map(uri -> "\"" + uri + "\"").collect(Collectors.joining(", ", "[", "]"));
         String citationJson = """
-                {"citationItems": [{"id": %s, "uris": %s,
-                "itemData": {"id": %s, "type": "article-journal", "title": "%s", "author": [{"family": "Doe", "given": "John"}]}}]}
-                """.formatted(itemId, urisJson, itemId, title);
+            {"citationItems": [{"id": %s, "uris": %s,
+            "itemData": {"id": %s, "type": "article-journal", "title": "%s", "author": [{"family": "Doe", "given": "John"}]}}]}
+            """.formatted(itemId, urisJson, itemId, title);
         return ZoteroReferenceMark.PREFIX + citationJson + " " + randomSuffix;
     }
 
     private static List<Optional<String>> citationKeysOf(List<BibEntry> entries) {
-        return entries.stream()
-                      .map(BibEntry::getCitationKey)
-                      .toList();
+        return entries.stream().map(BibEntry::getCitationKey).toList();
     }
 
     private static List<Optional<String>> titlesOf(List<BibEntry> entries) {
         return entries.stream()
-                      .map(entry -> entry.getField(StandardField.TITLE))
-                      .toList();
+                .map(entry -> entry.getField(StandardField.TITLE))
+                .toList();
     }
 }

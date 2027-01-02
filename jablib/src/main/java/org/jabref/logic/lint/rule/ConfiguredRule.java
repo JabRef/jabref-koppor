@@ -2,10 +2,8 @@ package org.jabref.logic.lint.rule;
 
 import java.util.List;
 import java.util.stream.Stream;
-
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.metadata.LintSettings;
-
 import org.jspecify.annotations.NullMarked;
 
 /// Another rule, as far as the library lets it go on each field.
@@ -38,14 +36,11 @@ record ConfiguredRule(Rule rule, LintSettings settings) implements Rule {
     @Override
     public List<Finding> scan(BibEntry entry) {
         return rule.scan(entry).stream()
-                   .flatMap(finding -> switch (settings.modeOf(rule.id(), finding.field())) {
-                       case OFF ->
-                               Stream.<Finding>empty();
-                       case CHECK ->
-                               Stream.of(finding.withoutFix());
-                       case FIX ->
-                               Stream.of(finding);
-                   })
-                   .toList();
+                .flatMap(finding -> switch (settings.modeOf(rule.id(), finding.field())) {
+                    case OFF -> Stream.<Finding>empty();
+                    case CHECK -> Stream.of(finding.withoutFix());
+                    case FIX -> Stream.of(finding);
+                })
+                .toList();
     }
 }

@@ -1,10 +1,18 @@
 package org.jabref.gui.preferences;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockConstruction;
+import static org.mockito.Mockito.when;
+
+import com.airhacks.afterburner.injection.Injector;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-
 import javafx.beans.property.ReadOnlyBooleanWrapper;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.collections.FXCollections;
@@ -25,7 +33,6 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
-
 import org.jabref.gui.DialogService;
 import org.jabref.gui.StateManager;
 import org.jabref.gui.desktop.os.NativeDesktop;
@@ -43,20 +50,10 @@ import org.jabref.logic.protectedterms.ProtectedTermsLoader;
 import org.jabref.logic.remote.server.RemoteListenerServerManager;
 import org.jabref.logic.util.TaskExecutor;
 import org.jabref.model.entry.BibEntryTypesManager;
-
-import com.airhacks.afterburner.injection.Injector;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedConstruction;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockConstruction;
-import static org.mockito.Mockito.when;
 
 @NullMarked
 class PreferencesDialogViewTest extends JavaFxTest {
@@ -71,10 +68,18 @@ class PreferencesDialogViewTest extends JavaFxTest {
         Injector.setModelOrService(KeyBindingRepository.class, new KeyBindingRepository());
         Injector.setModelOrService(TaskExecutor.class, mock(TaskExecutor.class));
         // The services the dialog hands to its tabs; the tabs are mocked here, so none is used.
-        for (Class<?> service : List.of(NativeDesktop.class, AiService.class, BibEntryTypesManager.class,
-                JournalAbbreviationRepository.class, ProtectedTermsLoader.class, StateManager.class,
-                HttpServerManager.class, LanguageServerController.class, UiMessageHandler.class,
-                OAuthSessionRegistry.class, RemoteListenerServerManager.class)) {
+        for (Class<?> service : List.of(
+                NativeDesktop.class,
+                AiService.class,
+                BibEntryTypesManager.class,
+                JournalAbbreviationRepository.class,
+                ProtectedTermsLoader.class,
+                StateManager.class,
+                HttpServerManager.class,
+                LanguageServerController.class,
+                UiMessageHandler.class,
+                OAuthSessionRegistry.class,
+                RemoteListenerServerManager.class)) {
             bindMock(service);
         }
 
@@ -87,13 +92,17 @@ class PreferencesDialogViewTest extends JavaFxTest {
 
         stage.setScene(new Scene(new StackPane(), 900, 600));
         stage.show();
-        try (MockedConstruction<PreferencesDialogViewModel> ignored = mockConstruction(PreferencesDialogViewModel.class,
-                (viewModel, _) -> {
-                    when(viewModel.getPreferenceTabs()).thenReturn(FXCollections.observableArrayList(firstTab, secondTab));
-                    when(viewModel.getGroupedTabs()).thenReturn(new LinkedHashMap<>(Map.of(PreferencesGroup.GENERAL, List.of(firstTab, secondTab))));
+        try (MockedConstruction<PreferencesDialogViewModel> ignored =
+                mockConstruction(PreferencesDialogViewModel.class, (viewModel, _) -> {
+                    when(viewModel.getPreferenceTabs())
+                            .thenReturn(FXCollections.observableArrayList(firstTab, secondTab));
+                    when(viewModel.getGroupedTabs())
+                            .thenReturn(new LinkedHashMap<>(
+                                    Map.of(PreferencesGroup.GENERAL, List.of(firstTab, secondTab))));
                     when(viewModel.getMemoryStickProperty()).thenReturn(new SimpleBooleanProperty());
                     when(viewModel.savingProperty()).thenReturn(new ReadOnlyBooleanWrapper().getReadOnlyProperty());
-                    when(viewModel.checkingKeyringProperty()).thenReturn(new ReadOnlyBooleanWrapper().getReadOnlyProperty());
+                    when(viewModel.checkingKeyringProperty())
+                            .thenReturn(new ReadOnlyBooleanWrapper().getReadOnlyProperty());
                 })) {
             dialog = new PreferencesDialogView(firstTab.getClass().asSubclass(PreferencesTab.class));
         }
@@ -169,10 +178,14 @@ class PreferencesDialogViewTest extends JavaFxTest {
             List<TreeItem<PreferencesNavigationItem>> topLevel = tabs.getRoot().getChildren();
 
             assertEquals(1, topLevel.size());
-            assertEquals(new PreferencesNavigationItem.Group(PreferencesGroup.GENERAL), topLevel.getFirst().getValue());
-            assertEquals(List.of("First", "Second"), topLevel.getFirst().getChildren().stream()
-                                                             .map(item -> item.getValue().displayName())
-                                                             .toList());
+            assertEquals(
+                    new PreferencesNavigationItem.Group(PreferencesGroup.GENERAL),
+                    topLevel.getFirst().getValue());
+            assertEquals(
+                    List.of("First", "Second"),
+                    topLevel.getFirst().getChildren().stream()
+                            .map(item -> item.getValue().displayName())
+                            .toList());
         });
     }
 
@@ -181,7 +194,8 @@ class PreferencesDialogViewTest extends JavaFxTest {
     void closedGroupKeepsItsTabShownAndOpensForASearch() {
         interact(() -> {
             TreeView<PreferencesNavigationItem> tabs = tree();
-            TreeItem<PreferencesNavigationItem> heading = tabs.getRoot().getChildren().getFirst();
+            TreeItem<PreferencesNavigationItem> heading =
+                    tabs.getRoot().getChildren().getFirst();
             heading.setExpanded(false);
 
             assertFalse(heading.isExpanded());
@@ -196,7 +210,8 @@ class PreferencesDialogViewTest extends JavaFxTest {
     @Test
     void clickOnHeadingClosesAndOpensItsGroup() {
         interact(() -> {
-            TreeItem<PreferencesNavigationItem> heading = tree().getRoot().getChildren().getFirst();
+            TreeItem<PreferencesNavigationItem> heading =
+                    tree().getRoot().getChildren().getFirst();
 
             headingCell().fireEvent(primaryPress());
             assertFalse(heading.isExpanded());
@@ -209,10 +224,29 @@ class PreferencesDialogViewTest extends JavaFxTest {
     @Test
     void rightClickOnHeadingLeavesItsGroupOpen() {
         interact(() -> {
-            TreeItem<PreferencesNavigationItem> heading = tree().getRoot().getChildren().getFirst();
+            TreeItem<PreferencesNavigationItem> heading =
+                    tree().getRoot().getChildren().getFirst();
 
-            headingCell().fireEvent(new MouseEvent(MouseEvent.MOUSE_PRESSED, 0, 0, 0, 0, MouseButton.SECONDARY, 1,
-                    false, false, false, false, false, false, true, false, false, true, null));
+            headingCell()
+                    .fireEvent(new MouseEvent(
+                            MouseEvent.MOUSE_PRESSED,
+                            0,
+                            0,
+                            0,
+                            0,
+                            MouseButton.SECONDARY,
+                            1,
+                            false,
+                            false,
+                            false,
+                            false,
+                            false,
+                            false,
+                            true,
+                            false,
+                            false,
+                            true,
+                            null));
 
             assertTrue(heading.isExpanded());
         });
@@ -222,7 +256,8 @@ class PreferencesDialogViewTest extends JavaFxTest {
     @Test
     void enterOnSelectedHeadingClosesAndOpensItsGroupAndKeepsTheTabShown() {
         interact(() -> {
-            TreeItem<PreferencesNavigationItem> heading = tree().getRoot().getChildren().getFirst();
+            TreeItem<PreferencesNavigationItem> heading =
+                    tree().getRoot().getChildren().getFirst();
             tree().getSelectionModel().select(heading);
             assertEquals("First", ((Label) dialog.getDialogPane().lookup("#tabTitle")).getText());
 
@@ -240,7 +275,8 @@ class PreferencesDialogViewTest extends JavaFxTest {
     @Test
     void leftArrowOnTabClosesItsGroupAndSelectsItsHeading() {
         interact(() -> {
-            TreeItem<PreferencesNavigationItem> heading = tree().getRoot().getChildren().getFirst();
+            TreeItem<PreferencesNavigationItem> heading =
+                    tree().getRoot().getChildren().getFirst();
             tree().getSelectionModel().select(heading.getChildren().getFirst());
 
             tree().fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.LEFT, false, false, false, false));
@@ -258,11 +294,14 @@ class PreferencesDialogViewTest extends JavaFxTest {
             searchBox().setText("setting");
             searchBox().clear();
 
-            TreeItem<PreferencesNavigationItem> heading = tree().getRoot().getChildren().getFirst();
+            TreeItem<PreferencesNavigationItem> heading =
+                    tree().getRoot().getChildren().getFirst();
             assertFalse(heading.isExpanded());
             assertEquals(heading, tree().getSelectionModel().getSelectedItem());
             // The tab shown before stays shown, though only its heading is listed.
-            assertFalse(((Label) dialog.getDialogPane().lookup("#tabTitle")).getText().isEmpty());
+            assertFalse(((Label) dialog.getDialogPane().lookup("#tabTitle"))
+                    .getText()
+                    .isEmpty());
             assertNotNull(scrollPane().getContent());
         });
     }
@@ -276,15 +315,32 @@ class PreferencesDialogViewTest extends JavaFxTest {
         tree().applyCss();
         tree().layout();
         return tree().lookupAll(".tree-cell").stream()
-                     .map(node -> (TreeCell<?>) node)
-                     .filter(cell -> cell.getItem() instanceof PreferencesNavigationItem.Group)
-                     .findFirst()
-                     .orElseThrow();
+                .map(node -> (TreeCell<?>) node)
+                .filter(cell -> cell.getItem() instanceof PreferencesNavigationItem.Group)
+                .findFirst()
+                .orElseThrow();
     }
 
     private static MouseEvent primaryPress() {
-        return new MouseEvent(MouseEvent.MOUSE_PRESSED, 0, 0, 0, 0, MouseButton.PRIMARY, 1,
-                false, false, false, false, true, false, false, false, false, true, null);
+        return new MouseEvent(
+                MouseEvent.MOUSE_PRESSED,
+                0,
+                0,
+                0,
+                0,
+                MouseButton.PRIMARY,
+                1,
+                false,
+                false,
+                false,
+                false,
+                true,
+                false,
+                false,
+                false,
+                false,
+                true,
+                null);
     }
 
     private TextField searchBox() {

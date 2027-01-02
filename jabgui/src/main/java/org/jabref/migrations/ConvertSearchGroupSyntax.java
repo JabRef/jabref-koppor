@@ -2,7 +2,7 @@ package org.jabref.migrations;
 
 import java.util.List;
 import java.util.Optional;
-
+import org.antlr.v4.runtime.misc.ParseCancellationException;
 import org.jabref.gui.DialogService;
 import org.jabref.gui.util.UiTaskExecutor;
 import org.jabref.logic.importer.ParserResult;
@@ -13,9 +13,8 @@ import org.jabref.model.entry.BibEntry;
 import org.jabref.model.groups.GroupTreeNode;
 import org.jabref.model.groups.SearchGroup;
 
-import org.antlr.v4.runtime.misc.ParseCancellationException;
-
-/// Converts search groups of JabRef 5 and older, which stored "regular expression" and "case sensitive" as flags next to
+/// Converts search groups of JabRef 5 and older, which stored "regular expression" and "case sensitive" as flags next
+/// to
 /// the query, to the current syntax, which expresses them as operators inside the query.
 public class ConvertSearchGroupSyntax implements PostOpenMigration {
 
@@ -43,7 +42,8 @@ public class ConvertSearchGroupSyntax implements PostOpenMigration {
 
     @Override
     public String getDescription() {
-        return Localization.lang("Search groups use the query syntax of JabRef 5 and older. Convert them to the current syntax.");
+        return Localization.lang(
+                "Search groups use the query syntax of JabRef 5 and older. Convert them to the current syntax.");
     }
 
     @Override
@@ -61,7 +61,8 @@ public class ConvertSearchGroupSyntax implements PostOpenMigration {
         if (node.getGroup() instanceof SearchGroup searchGroup) {
             try {
                 if (searchGroup.getSearchQuery().isValid()) {
-                    searchGroup.setSearchExpression(SearchQueryConversion.flagsToSearchExpression(searchGroup.getSearchQuery()));
+                    searchGroup.setSearchExpression(
+                            SearchQueryConversion.flagsToSearchExpression(searchGroup.getSearchQuery()));
                 } else {
                     askForNewSearchExpression(searchGroup);
                 }
@@ -77,7 +78,8 @@ public class ConvertSearchGroupSyntax implements PostOpenMigration {
     private void askForNewSearchExpression(SearchGroup searchGroup) {
         Optional.ofNullable(UiTaskExecutor.runInJavaFXThread(() -> dialogService.showInputDialogWithDefaultAndWait(
                         Localization.lang("Search group migration failed"),
-                        Localization.lang("The search group '%0' could not be migrated. Please enter the new search expression.",
+                        Localization.lang(
+                                "The search group '%0' could not be migrated. Please enter the new search expression.",
                                 searchGroup.getName()),
                         searchGroup.getSearchExpression())))
                 .flatMap(expression -> expression)

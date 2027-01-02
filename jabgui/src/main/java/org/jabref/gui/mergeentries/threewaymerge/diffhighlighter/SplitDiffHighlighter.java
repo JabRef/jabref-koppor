@@ -1,11 +1,9 @@
 package org.jabref.gui.mergeentries.threewaymerge.diffhighlighter;
 
-import java.util.List;
-
-import org.jabref.gui.mergeentries.threewaymerge.DiffMethod;
-
 import com.github.difflib.DiffUtils;
 import com.github.difflib.patch.AbstractDelta;
+import java.util.List;
+import org.jabref.gui.mergeentries.threewaymerge.DiffMethod;
 
 /// A diff highlighter in which changes are split between source and target text view.
 /// They are represented by an addition in the target text view and deletion in the source text view.
@@ -26,7 +24,8 @@ public final class SplitDiffHighlighter extends DiffHighlighter {
         List<String> sourceTokens = splitString(sourceContent);
         List<String> targetTokens = splitString(targetContent);
 
-        List<AbstractDelta<String>> deltaList = DiffUtils.diff(sourceTokens, targetTokens).getDeltas();
+        List<AbstractDelta<String>> deltaList =
+                DiffUtils.diff(sourceTokens, targetTokens).getDeltas();
 
         for (AbstractDelta<String> delta : deltaList) {
             int affectedSourceTokensPosition = delta.getSource().getPosition();
@@ -35,27 +34,39 @@ public final class SplitDiffHighlighter extends DiffHighlighter {
             List<String> affectedTokensInSource = delta.getSource().getLines();
             List<String> affectedTokensInTarget = delta.getTarget().getLines();
             int joinedSourceTokensLength = affectedTokensInSource.stream()
-                                                                 .map(String::length)
-                                                                 .reduce(Integer::sum)
-                                                                 .map(value -> value + (getSeparator().length() * (affectedTokensInSource.size() - 1)))
-                                                                 .orElse(0);
+                    .map(String::length)
+                    .reduce(Integer::sum)
+                    .map(value -> value + (getSeparator().length() * (affectedTokensInSource.size() - 1)))
+                    .orElse(0);
 
             int joinedTargetTokensLength = affectedTokensInTarget.stream()
-                                                                 .map(String::length)
-                                                                 .reduce(Integer::sum)
-                                                                 .map(value -> value + (getSeparator().length() * (affectedTokensInTarget.size() - 1)))
-                                                                 .orElse(0);
+                    .map(String::length)
+                    .reduce(Integer::sum)
+                    .map(value -> value + (getSeparator().length() * (affectedTokensInTarget.size() - 1)))
+                    .orElse(0);
             int affectedSourceTokensPositionInText = getPositionInText(affectedSourceTokensPosition, sourceTokens);
             int affectedTargetTokensPositionInText = getPositionInText(affectedTargetTokensPosition, targetTokens);
             switch (delta.getType()) {
                 case CHANGE -> {
-                    sourceTextview.highlight(affectedSourceTokensPositionInText, affectedSourceTokensPositionInText + joinedSourceTokensLength, DiffTextArea.DELETION);
-                    targetTextview.highlight(affectedTargetTokensPositionInText, affectedTargetTokensPositionInText + joinedTargetTokensLength, DiffTextArea.UPDATED);
+                    sourceTextview.highlight(
+                            affectedSourceTokensPositionInText,
+                            affectedSourceTokensPositionInText + joinedSourceTokensLength,
+                            DiffTextArea.DELETION);
+                    targetTextview.highlight(
+                            affectedTargetTokensPositionInText,
+                            affectedTargetTokensPositionInText + joinedTargetTokensLength,
+                            DiffTextArea.UPDATED);
                 }
                 case DELETE ->
-                        sourceTextview.highlight(affectedSourceTokensPositionInText, affectedSourceTokensPositionInText + joinedSourceTokensLength, DiffTextArea.DELETION);
+                    sourceTextview.highlight(
+                            affectedSourceTokensPositionInText,
+                            affectedSourceTokensPositionInText + joinedSourceTokensLength,
+                            DiffTextArea.DELETION);
                 case INSERT ->
-                        targetTextview.highlight(affectedTargetTokensPositionInText, affectedTargetTokensPositionInText + joinedTargetTokensLength, DiffTextArea.ADDITION);
+                    targetTextview.highlight(
+                            affectedTargetTokensPositionInText,
+                            affectedTargetTokensPositionInText + joinedTargetTokensLength,
+                            DiffTextArea.ADDITION);
             }
         }
     }
@@ -64,10 +75,12 @@ public final class SplitDiffHighlighter extends DiffHighlighter {
         if (positionInTokenList == 0) {
             return 0;
         } else {
-            return tokenList.stream().limit(positionInTokenList).map(String::length)
-                            .reduce(Integer::sum)
-                            .map(value -> value + (getSeparator().length() * positionInTokenList))
-                            .orElse(0);
+            return tokenList.stream()
+                    .limit(positionInTokenList)
+                    .map(String::length)
+                    .reduce(Integer::sum)
+                    .map(value -> value + (getSeparator().length() * positionInTokenList))
+                    .orElse(0);
         }
     }
 }

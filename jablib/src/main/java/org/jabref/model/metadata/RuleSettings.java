@@ -3,7 +3,6 @@ package org.jabref.model.metadata;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.SequencedMap;
-
 import org.jspecify.annotations.NullMarked;
 
 /// What one entry of a library's formatting configuration says about the rule it selects.

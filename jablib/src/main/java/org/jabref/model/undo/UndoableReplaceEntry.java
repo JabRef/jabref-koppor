@@ -2,11 +2,9 @@ package org.jabref.model.undo;
 
 import java.util.List;
 import java.util.Objects;
-
 import org.jabref.model.database.BibDatabase;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.event.EntriesEventSource;
-
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
@@ -21,11 +19,8 @@ import org.jspecify.annotations.Nullable;
 /// shared database would not notice that undoing the replacement discards the other client's edit.
 @NullMarked
 public record UndoableReplaceEntry(
-        BibDatabase database,
-        BibEntry before,
-        BibEntry after,
-        BibEntry beforeSnapshot,
-        BibEntry afterSnapshot) implements BibChange {
+        BibDatabase database, BibEntry before, BibEntry after, BibEntry beforeSnapshot, BibEntry afterSnapshot)
+        implements BibChange {
 
     public UndoableReplaceEntry(BibDatabase database, BibEntry before, BibEntry after) {
         this(database, before, after, new BibEntry(before), new BibEntry(after));
@@ -40,7 +35,9 @@ public record UndoableReplaceEntry(
     @Override
     public ApplyResult apply() {
         // Otherwise, an entry deleted meanwhile, for example by another client, would come back
-        if (database.getEntryById(before.getId()).filter(entry -> entry == before).isEmpty()) {
+        if (database.getEntryById(before.getId())
+                .filter(entry -> entry == before)
+                .isEmpty()) {
             return ApplyResult.of(this, "the entry to replace is no longer in the library");
         }
         boolean isShared = before.getSharedBibEntryData().getSharedIdAsInt() != -1;

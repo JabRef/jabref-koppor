@@ -11,20 +11,19 @@ public final class AccentFolding {
 
     // Include Arabic maddah and hamza explicitly alongside the combining diacritic blocks.
     private static final UnicodeSet ACCENTS = new UnicodeSet("""
-            [[[
-                [:block=Combining Diacritical Marks:]
-                [:block=Combining Diacritical Marks Extended:]
-                [:block=Combining Diacritical Marks Supplement:]
-                [:block=Combining Diacritical Marks for Symbols:]
-                [:block=Combining Half Marks:]
-                \u0653-\u0655
-            ]&[:Mn:]]-[:Default_Ignorable_Code_Point:]]
-            """).freeze();
+        [[[
+            [:block=Combining Diacritical Marks:]
+            [:block=Combining Diacritical Marks Extended:]
+            [:block=Combining Diacritical Marks Supplement:]
+            [:block=Combining Diacritical Marks for Symbols:]
+            [:block=Combining Half Marks:]
+            \u0653-\u0655
+        ]&[:Mn:]]-[:Default_Ignorable_Code_Point:]]
+        """).freeze();
     private static final Normalizer2 NFD = Normalizer2.getNFDInstance();
     private static final UnicodeSetSpanner ACCENT_REMOVER = new UnicodeSetSpanner(ACCENTS);
 
-    private AccentFolding() {
-    }
+    private AccentFolding() {}
 
     public static boolean isAscii(String text) {
         for (int i = 0; i < text.length(); i++) {
@@ -66,6 +65,8 @@ public final class AccentFolding {
             }
             start = end;
         }
-        return folded == null ? text : folded.append(text, unchangedStart, text.length()).toString();
+        return folded == null
+                ? text
+                : folded.append(text, unchangedStart, text.length()).toString();
     }
 }

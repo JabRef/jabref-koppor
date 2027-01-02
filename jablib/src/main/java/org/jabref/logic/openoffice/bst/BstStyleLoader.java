@@ -7,9 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
-
 import org.jabref.logic.openoffice.OpenOfficePreferences;
-
 import org.jspecify.annotations.NullMarked;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -23,11 +21,8 @@ public class BstStyleLoader {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(BstStyleLoader.class);
 
-    private static final List<String> INTERNAL_STYLE_PATHS = List.of(
-            BstStyle.INTERNAL_IEEETRAN_PATH,
-            BstStyle.INTERNAL_ABBRV_PATH,
-            BstStyle.INTERNAL_APA_PATH
-    );
+    private static final List<String> INTERNAL_STYLE_PATHS =
+            List.of(BstStyle.INTERNAL_IEEETRAN_PATH, BstStyle.INTERNAL_ABBRV_PATH, BstStyle.INTERNAL_APA_PATH);
 
     private final OpenOfficePreferences openOfficePreferences;
     private final List<BstStyle> internalStyles = new ArrayList<>();
@@ -60,7 +55,8 @@ public class BstStyleLoader {
 
     /// Adds a user-supplied `.bst` file
     public boolean addExternalStyle(BstStyle style) {
-        if (style.isInternalStyle() || getStyles().stream().anyMatch(existing -> existing.getName().equals(style.getName()))) {
+        if (style.isInternalStyle()
+                || getStyles().stream().anyMatch(existing -> existing.getName().equals(style.getName()))) {
             return false;
         }
         externalStyles.add(style);
@@ -107,9 +103,7 @@ public class BstStyleLoader {
     }
 
     private void storeExternalStyles() {
-        List<String> paths = externalStyles.stream()
-                                           .map(BstStyle::getPath)
-                                           .toList();
+        List<String> paths = externalStyles.stream().map(BstStyle::getPath).toList();
         openOfficePreferences.setExternalBstStyles(paths);
     }
 }

@@ -4,7 +4,6 @@ import javafx.application.Platform;
 import javafx.scene.control.Label;
 import javafx.scene.control.Tooltip;
 import javafx.util.Duration;
-
 import org.jabref.gui.DialogService;
 import org.jabref.gui.desktop.os.NativeDesktop;
 import org.jabref.gui.preferences.GuiPreferences;
@@ -21,7 +20,11 @@ public class MainTableTooltip extends Tooltip {
 
     private boolean resizeScheduled;
 
-    public MainTableTooltip(DialogService dialogService, GuiPreferences preferences, TaskExecutor taskExecutor, NativeDesktop nativeDesktop) {
+    public MainTableTooltip(
+            DialogService dialogService,
+            GuiPreferences preferences,
+            TaskExecutor taskExecutor,
+            NativeDesktop nativeDesktop) {
         this.preferences = preferences;
         this.preview = new PreviewViewer(dialogService, preferences, taskExecutor, nativeDesktop);
 

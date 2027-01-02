@@ -2,7 +2,6 @@ package org.jabref.logic.util.io;
 
 import java.io.Reader;
 import java.util.function.Consumer;
-
 import javax.xml.XMLConstants;
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
@@ -13,7 +12,6 @@ import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamReader;
 import javax.xml.transform.TransformerConfigurationException;
 import javax.xml.transform.TransformerFactory;
-
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -29,8 +27,7 @@ public final class XmlParserFactory {
         REJECT
     }
 
-    private XmlParserFactory() {
-    }
+    private XmlParserFactory() {}
 
     // [impl->req~import.xml-external-entities~1,req~import.xml-input-resources~1]
     public static @Nullable DocumentBuilderFactory createDocumentBuilderFactory(DoctypePolicy policy) {
@@ -46,13 +43,17 @@ public final class XmlParserFactory {
             factory.setXIncludeAware(false);
             factory.setExpandEntityReferences(false);
             return factory;
-        } catch (ParserConfigurationException | IllegalArgumentException | UnsupportedOperationException | FactoryConfigurationError e) {
+        } catch (ParserConfigurationException
+                | IllegalArgumentException
+                | UnsupportedOperationException
+                | FactoryConfigurationError e) {
             LOGGER.error("Could not configure XML parser with DOCTYPE policy {}", policy, e);
             return null;
         }
     }
 
-    public static DocumentBuilder createDocumentBuilder(@Nullable DocumentBuilderFactory factory) throws ParserConfigurationException {
+    public static DocumentBuilder createDocumentBuilder(@Nullable DocumentBuilderFactory factory)
+            throws ParserConfigurationException {
         if (factory == null) {
             throw new ParserConfigurationException("XML parser factory could not be configured");
         }
@@ -68,8 +69,7 @@ public final class XmlParserFactory {
 
     // [impl->req~import.xml-input-resources~1]
     public static XMLInputFactory createInputFactory() throws XMLStreamException {
-        return createInputFactory(_ -> {
-        });
+        return createInputFactory(_ -> {});
     }
 
     /// Apply parser-specific settings as part of the guarded StAX setup.
@@ -78,14 +78,15 @@ public final class XmlParserFactory {
             XMLInputFactory factory = hardenInputFactory(XMLInputFactory.newFactory());
             configure.accept(factory);
             return factory;
-        } catch (IllegalArgumentException | UnsupportedOperationException | javax.xml.stream.FactoryConfigurationError e) {
+        } catch (IllegalArgumentException
+                | UnsupportedOperationException
+                | javax.xml.stream.FactoryConfigurationError e) {
             throw new XMLStreamException("Could not configure XML parser", e);
         }
     }
 
     public static @Nullable XMLInputFactory tryCreateInputFactory() {
-        return tryCreateInputFactory(_ -> {
-        });
+        return tryCreateInputFactory(_ -> {});
     }
 
     /// Returns `null` on setup failure so importers can still be registered.
@@ -98,7 +99,8 @@ public final class XmlParserFactory {
         }
     }
 
-    public static XMLStreamReader createStreamReader(@Nullable XMLInputFactory factory, Reader input) throws XMLStreamException {
+    public static XMLStreamReader createStreamReader(@Nullable XMLInputFactory factory, Reader input)
+            throws XMLStreamException {
         if (factory == null) {
             throw new XMLStreamException("XML parser factory could not be configured");
         }

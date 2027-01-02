@@ -1,5 +1,7 @@
 package org.jabref.model.database;
 
+import com.google.common.eventbus.EventBus;
+import com.google.common.eventbus.Subscribe;
 import java.math.BigInteger;
 import java.security.SecureRandom;
 import java.util.ArrayList;
@@ -22,11 +24,9 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
-
 import javafx.beans.InvalidationListener;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
-
 import org.jabref.architecture.AllowedToUseLogic;
 import org.jabref.logic.bibtex.FieldWriter;
 import org.jabref.logic.util.strings.StringUtil;
@@ -42,9 +42,6 @@ import org.jabref.model.entry.field.Field;
 import org.jabref.model.entry.field.FieldFactory;
 import org.jabref.model.entry.field.FieldProperty;
 import org.jabref.model.entry.field.StandardField;
-
-import com.google.common.eventbus.EventBus;
-import com.google.common.eventbus.Subscribe;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -59,7 +56,8 @@ public class BibDatabase {
     private static final int BATCH_REPLACEMENT_THRESHOLD = 10;
 
     /// State attributes
-    private final ObservableList<BibEntry> entries = FXCollections.synchronizedObservableList(FXCollections.observableArrayList(BibEntry::getObservables));
+    private final ObservableList<BibEntry> entries =
+            FXCollections.synchronizedObservableList(FXCollections.observableArrayList(BibEntry::getObservables));
 
     // BibEntryId to BibEntry
     private final Map<String, BibEntry> entryIdToBibEntry = new HashMap<>();
@@ -81,7 +79,8 @@ public class BibDatabase {
     // All file contents below the last entry in the file
     private String epilog = "";
 
-    @Nullable private String sharedDatabaseID;
+    @Nullable
+    private String sharedDatabaseID;
 
     private String newLineSeparator = System.lineSeparator();
 
@@ -140,13 +139,16 @@ public class BibDatabase {
         for (BibEntry e : getEntries()) {
             allFields.addAll(e.getFields());
         }
-        return allFields.stream().filter(field -> !FieldFactory.isInternalField(field))
-                        .collect(Collectors.toSet());
+        return allFields.stream()
+                .filter(field -> !FieldFactory.isInternalField(field))
+                .collect(Collectors.toSet());
     }
 
     /// Returns the entry with the given citation key.
     public synchronized Optional<BibEntry> getEntryByCitationKey(String key) {
-        return entries.stream().filter(entry -> entry.getCitationKey().filter(key::equals).isPresent()).findFirst();
+        return entries.stream()
+                .filter(entry -> entry.getCitationKey().filter(key::equals).isPresent())
+                .findFirst();
     }
 
     /// Resolves an inheritance source, reusing lookups within a batch when available.
@@ -159,9 +161,12 @@ public class BibDatabase {
     public void withCachedCitationKeyLookups(Runnable refresh) {
         long revision = entryRevision.get();
         Map<String, Optional<BibEntry>> lookups = new HashMap<>();
-        ScopedValue.where(citationKeyLookup, key -> revision == entryRevision.get()
-                                                    ? lookups.computeIfAbsent(key, this::getEntryByCitationKey)
-                                                    : getEntryByCitationKey(key)).run(refresh);
+        ScopedValue.where(
+                        citationKeyLookup,
+                        key -> revision == entryRevision.get()
+                                ? lookups.computeIfAbsent(key, this::getEntryByCitationKey)
+                                : getEntryByCitationKey(key))
+                .run(refresh);
     }
 
     /// Collects entries having the specified citation key and returns these entries as list.
@@ -215,7 +220,11 @@ public class BibDatabase {
         // is only correct when every new id is higher than the last one in the list.
         // [impl->req~import.entries.sorted-by-id~1]
         List<BibEntry> sortedNewEntries = sortEntriesById(newEntries);
-        if (entries.isEmpty() || entries.getLast().getId().compareTo(sortedNewEntries.getFirst().getId()) < 0) {
+        if (entries.isEmpty()
+                || entries.getLast()
+                                .getId()
+                                .compareTo(sortedNewEntries.getFirst().getId())
+                        < 0) {
             entries.addAll(sortedNewEntries);
         } else if (sortedNewEntries.size() <= BATCH_REPLACEMENT_THRESHOLD) {
             insertSmallBatch(sortedNewEntries);
@@ -224,10 +233,9 @@ public class BibDatabase {
             entries.setAll(mergeSortedEntries(sortedNewEntries));
         }
         newEntries.forEach(entry -> {
-                    entryIdToBibEntry.put(entry.getId(), entry);
-                    indexEntry(entry);
-                }
-        );
+            entryIdToBibEntry.put(entry.getId(), entry);
+            indexEntry(entry);
+        });
     }
 
     private List<BibEntry> sortEntriesById(List<BibEntry> newEntries) {
@@ -334,8 +342,8 @@ public class BibDatabase {
 
         if (useBatchReplacement) {
             List<BibEntry> entriesAfterDeletion = entries.stream()
-                                                         .filter(entry -> !idsToBeDeleted.contains(entry.getId()))
-                                                         .toList();
+                    .filter(entry -> !idsToBeDeleted.contains(entry.getId()))
+                    .toList();
             if ((entries.size() - entriesAfterDeletion.size()) > BATCH_REPLACEMENT_THRESHOLD) {
                 entries.setAll(entriesAfterDeletion);
             } else {
@@ -349,7 +357,8 @@ public class BibDatabase {
 
     private void forEachCitationKey(BibEntry entry, Consumer<String> keyConsumer) {
         for (Field field : entry.getFields()) {
-            if (field.getProperties().contains(FieldProperty.SINGLE_ENTRY_LINK) || field.getProperties().contains(FieldProperty.MULTIPLE_ENTRY_LINK)) {
+            if (field.getProperties().contains(FieldProperty.SINGLE_ENTRY_LINK)
+                    || field.getProperties().contains(FieldProperty.MULTIPLE_ENTRY_LINK)) {
                 List<ParsedEntryLink> parsedLinks = entry.getEntryLinkList(field, this);
 
                 for (ParsedEntryLink link : parsedLinks) {
@@ -362,7 +371,8 @@ public class BibDatabase {
         }
     }
 
-    /// Returns a snapshot of all entries linking to the given citation key. Entries with identical content are all included.
+    /// Returns a snapshot of all entries linking to the given citation key. Entries with identical content are all
+    /// included.
     // [impl->req~ux.entry-links.follow-linked-entry~1]
     public List<BibEntry> getEntriesForCitationKey(String citationKey) {
         return List.copyOf(citationIndex.getOrDefault(citationKey, Map.of()).values());
@@ -378,7 +388,8 @@ public class BibDatabase {
         forEachCitationKey(entry, key -> addToIndex(key, entry));
     }
 
-    /// Adds inside `compute`, because a concurrent removal could otherwise drop the map between its lookup and the addition.
+    /// Adds inside `compute`, because a concurrent removal could otherwise drop the map between its lookup and the
+    /// addition.
     private void addToIndex(String key, BibEntry entry) {
         citationIndex.compute(key, (_, entriesForKey) -> {
             Map<String, BibEntry> updatedEntries = Objects.requireNonNullElseGet(entriesForKey, ConcurrentHashMap::new);
@@ -401,8 +412,7 @@ public class BibDatabase {
     /// Returns the database's preamble.
     /// If the preamble text consists only of whitespace, then also an empty optional is returned.
     public synchronized Optional<String> getPreamble() {
-        return Optional.of(preamble)
-                       .filter(StringUtil::isNotBlank);
+        return Optional.of(preamble).filter(StringUtil::isNotBlank);
     }
 
     /// Sets the database's preamble. An empty string means no preamble is set.
@@ -458,7 +468,9 @@ public class BibDatabase {
 
     /// Returns the string with the given name/label
     public Optional<BibtexString> getStringByName(String name) {
-        return getStringValues().stream().filter(string -> string.getName().equals(name)).findFirst();
+        return getStringValues().stream()
+                .filter(string -> string.getName().equals(name))
+                .findFirst();
     }
 
     /// Returns the number of strings.
@@ -480,7 +492,8 @@ public class BibDatabase {
 
     /// Returns true if a string with the given label already exists.
     public synchronized boolean hasStringByName(String label) {
-        return stringToBibtexString.values().stream().anyMatch(value -> value.getName().equals(label));
+        return stringToBibtexString.values().stream()
+                .anyMatch(value -> value.getName().equals(label));
     }
 
     /// Resolves any references to strings contained in this field content,
@@ -509,9 +522,12 @@ public class BibDatabase {
     /// Take the given collection of BibEntry and resolve any string
     /// references.
     ///
-    /// @param entriesToResolve A collection of BibtexEntries in which all strings of the form `#xxx#` will be resolved against the hash map of string references stored in the database.
-    /// @param inPlace          If inPlace is true then the given BibtexEntries will be modified, if false then copies of the BibtexEntries are made before resolving the strings.
-    /// @return a list of bibtexentries, with all strings resolved. It is dependent on the value of inPlace whether copies are made or the given BibtexEntries are modified.
+    /// @param entriesToResolve A collection of BibtexEntries in which all strings of the form `#xxx#` will be resolved
+    /// against the hash map of string references stored in the database.
+    /// @param inPlace          If inPlace is true then the given BibtexEntries will be modified, if false then copies
+    /// of the BibtexEntries are made before resolving the strings.
+    /// @return a list of bibtexentries, with all strings resolved. It is dependent on the value of inPlace whether
+    /// copies are made or the given BibtexEntries are modified.
     public List<BibEntry> resolveForStrings(Collection<BibEntry> entriesToResolve, boolean inPlace) {
         List<BibEntry> results = new ArrayList<>(entriesToResolve.size());
 
@@ -523,8 +539,10 @@ public class BibDatabase {
 
     /// Take the given BibEntry and resolve any string references.
     ///
-    /// @param entry   A BibEntry in which all strings of the form #xxx# will be resolved against the hash map of string references stored in the database.
-    /// @param inPlace If inPlace is true then the given BibEntry will be modified, if false then a copy is made using close made before  resolving the strings.
+    /// @param entry   A BibEntry in which all strings of the form #xxx# will be resolved against the hash map of string
+    /// references stored in the database.
+    /// @param inPlace If inPlace is true then the given BibEntry will be modified, if false then a copy is made using
+    /// close made before  resolving the strings.
     /// @return a BibEntry with all string references resolved. It is
     /// dependent on the value of inPlace whether a copy is made or the
     /// given BibtexEntries is modified.
@@ -604,7 +622,8 @@ public class BibDatabase {
                     expanded.append(content, copiedThrough, start).append(resolved.orElseThrow());
                     copiedThrough = end + 1;
                 }
-                if (resolved.isPresent() || STRING_REFERENCE_LABEL.matcher(label).matches()) {
+                if (resolved.isPresent()
+                        || STRING_REFERENCE_LABEL.matcher(label).matches()) {
                     // Preserve undefined references as a pair so their closing hash cannot start another reference.
                     start = content.indexOf(delimiter, end + 1);
                     continue;
@@ -655,8 +674,8 @@ public class BibDatabase {
     private void updateCitationIndexForFieldChange(FieldChangedEvent event) {
         Field field = event.getField();
         // check if field changed was single entry or multiple entry link
-        boolean isLinkedField = field.getProperties().contains(FieldProperty.SINGLE_ENTRY_LINK) ||
-                field.getProperties().contains(FieldProperty.MULTIPLE_ENTRY_LINK);
+        boolean isLinkedField = field.getProperties().contains(FieldProperty.SINGLE_ENTRY_LINK)
+                || field.getProperties().contains(FieldProperty.MULTIPLE_ENTRY_LINK);
 
         if (isLinkedField) {
             BibEntry entry = event.getBibEntry();
@@ -722,9 +741,9 @@ public class BibDatabase {
     /// Returns the number of occurrences of the given citation key in this database.
     public long getNumberOfCitationKeyOccurrences(String key) {
         return entries.stream()
-                      .flatMap(entry -> entry.getCitationKey().stream())
-                      .filter(key::equals)
-                      .count();
+                .flatMap(entry -> entry.getCitationKey().stream())
+                .filter(key::equals)
+                .count();
     }
 
     /// Checks if there is more than one occurrence of the citation key.

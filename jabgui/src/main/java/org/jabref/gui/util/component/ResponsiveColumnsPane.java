@@ -2,14 +2,12 @@ package org.jabref.gui.util.component;
 
 import java.util.ArrayList;
 import java.util.List;
-
 import javafx.beans.InvalidationListener;
 import javafx.scene.layout.ColumnConstraints;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.RowConstraints;
-
 import org.jspecify.annotations.NullMarked;
 
 /// Lays out its cells in four, two, or one equal-width columns, picking the widest layout the current width allows.
@@ -22,7 +20,8 @@ import org.jspecify.annotations.NullMarked;
 @NullMarked
 public class ResponsiveColumnsPane extends GridPane {
 
-    /// Column counts above one, widest first. Three is left out: with four cells it would leave a lone cell in the second row.
+    /// Column counts above one, widest first. Three is left out: with four cells it would leave a lone cell in the
+    /// second row.
     private static final List<Integer> WIDE_COLUMN_COUNTS = List.of(4, 2);
     private static final double UNCONSTRAINED_HEIGHT = -1;
     private static final String ROW_SPACER_STYLE_CLASS = "row-spacer";
@@ -46,8 +45,8 @@ public class ResponsiveColumnsPane extends GridPane {
     @Override
     protected double computeMaxHeight(double width) {
         double spacerGrowth = rowSpacers.stream()
-                                        .mapToDouble(spacer -> spacer.maxHeight(width) - spacer.prefHeight(width))
-                                        .sum();
+                .mapToDouble(spacer -> spacer.maxHeight(width) - spacer.prefHeight(width))
+                .sum();
         return computePrefHeight(width) + spacerGrowth;
     }
 
@@ -97,13 +96,16 @@ public class ResponsiveColumnsPane extends GridPane {
     }
 
     private int fittingColumnCount() {
-        double cellWidth = cells.stream().mapToDouble(cell -> cell.prefWidth(UNCONSTRAINED_HEIGHT)).max().orElse(0);
+        double cellWidth = cells.stream()
+                .mapToDouble(cell -> cell.prefWidth(UNCONSTRAINED_HEIGHT))
+                .max()
+                .orElse(0);
         double gap = getHgap();
         double contentWidth = getWidth() - snappedLeftInset() - snappedRightInset();
         return WIDE_COLUMN_COUNTS.stream()
-                                 .filter(count -> count <= cells.size())
-                                 .filter(count -> contentWidth >= count * cellWidth + (count - 1) * gap)
-                                 .findFirst()
-                                 .orElse(1);
+                .filter(count -> count <= cells.size())
+                .filter(count -> contentWidth >= count * cellWidth + (count - 1) * gap)
+                .findFirst()
+                .orElse(1);
     }
 }

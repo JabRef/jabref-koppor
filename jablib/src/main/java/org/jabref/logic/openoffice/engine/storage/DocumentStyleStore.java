@@ -1,13 +1,11 @@
 package org.jabref.logic.openoffice.engine.storage;
 
-import java.util.Optional;
-
-import org.jabref.logic.openoffice.uno.UnoUserDefinedProperty;
-
 import com.sun.star.beans.IllegalTypeException;
 import com.sun.star.beans.PropertyVetoException;
 import com.sun.star.lang.WrappedTargetException;
 import com.sun.star.text.XTextDocument;
+import java.util.Optional;
+import org.jabref.logic.openoffice.uno.UnoUserDefinedProperty;
 import org.jspecify.annotations.NullMarked;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -27,8 +25,7 @@ public final class DocumentStyleStore {
     }
 
     @NullMarked
-    public record State(Family family, String styleId) {
-    }
+    public record State(Family family, String styleId) {}
 
     public Optional<State> read(XTextDocument document) throws WrappedTargetException {
         return UnoUserDefinedProperty.getStringValue(document, PROPERTY_NAME).flatMap(value -> {
@@ -38,7 +35,8 @@ public final class DocumentStyleStore {
                 return Optional.empty();
             }
             try {
-                return Optional.of(new State(Family.valueOf(value.substring(0, separator)), value.substring(separator + 1)));
+                return Optional.of(
+                        new State(Family.valueOf(value.substring(0, separator)), value.substring(separator + 1)));
             } catch (IllegalArgumentException exception) {
                 LOGGER.debug("Ignoring unknown JabRef document style family", exception);
                 return Optional.empty();
@@ -46,7 +44,9 @@ public final class DocumentStyleStore {
         });
     }
 
-    public void store(XTextDocument document, State state) throws IllegalTypeException, PropertyVetoException, WrappedTargetException {
-        UnoUserDefinedProperty.setStringProperty(document, PROPERTY_NAME, state.family().name() + "\n" + state.styleId());
+    public void store(XTextDocument document, State state)
+            throws IllegalTypeException, PropertyVetoException, WrappedTargetException {
+        UnoUserDefinedProperty.setStringProperty(
+                document, PROPERTY_NAME, state.family().name() + "\n" + state.styleId());
     }
 }

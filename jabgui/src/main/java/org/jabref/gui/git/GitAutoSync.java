@@ -1,11 +1,14 @@
 package org.jabref.gui.git;
 
+import static org.jabref.logic.git.merge.execution.GitMergeApplier.applyAutoPlan;
+import static org.jabref.logic.git.merge.execution.GitMergeApplier.applyResolved;
+
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.BooleanSupplier;
-
+import org.eclipse.jgit.api.errors.GitAPIException;
 import org.jabref.gui.DialogService;
 import org.jabref.gui.StateManager;
 import org.jabref.gui.desktop.os.NativeDesktop;
@@ -25,14 +28,9 @@ import org.jabref.logic.util.BackgroundTask;
 import org.jabref.logic.util.TaskExecutor;
 import org.jabref.model.database.BibDatabaseContext;
 import org.jabref.model.entry.BibEntry;
-
-import org.eclipse.jgit.api.errors.GitAPIException;
 import org.jspecify.annotations.NullMarked;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-
-import static org.jabref.logic.git.merge.execution.GitMergeApplier.applyAutoPlan;
-import static org.jabref.logic.git.merge.execution.GitMergeApplier.applyResolved;
 
 /// Runs the Git operations configured in the library properties.
 ///
@@ -51,12 +49,13 @@ public class GitAutoSync {
     private final GuiPreferences guiPreferences;
     private final StateManager stateManager;
 
-    public GitAutoSync(DialogService dialogService,
-                       GitHandlerRegistry gitHandlerRegistry,
-                       TaskExecutor taskExecutor,
-                       GuiPreferences guiPreferences,
-                       StateManager stateManager,
-                       NativeDesktop nativeDesktop) {
+    public GitAutoSync(
+            DialogService dialogService,
+            GitHandlerRegistry gitHandlerRegistry,
+            TaskExecutor taskExecutor,
+            GuiPreferences guiPreferences,
+            StateManager stateManager,
+            NativeDesktop nativeDesktop) {
         this.dialogService = dialogService;
         this.nativeDesktop = nativeDesktop;
         this.gitHandlerRegistry = gitHandlerRegistry;
@@ -78,35 +77,38 @@ public class GitAutoSync {
     }
 
     private void commit(Path bibFilePath, BibDatabaseContext databaseContext, boolean pushAfterCommit) {
-        gitHandlerRegistry.fromAnyPath(bibFilePath).ifPresent(gitHandler ->
-                BackgroundTask.wrap(() -> doCommit(gitHandler, bibFilePath))
-                              .onSuccess(committed -> {
-                                  if (committed && pushAfterCommit) {
-                                      pullThenPush(bibFilePath, databaseContext);
-                                  }
-                              })
-                              .onFailure(this::showCommitError)
-                              .executeWith(taskExecutor));
+        gitHandlerRegistry
+                .fromAnyPath(bibFilePath)
+                .ifPresent(gitHandler -> BackgroundTask.wrap(() -> doCommit(gitHandler, bibFilePath))
+                        .onSuccess(committed -> {
+                            if (committed && pushAfterCommit) {
+                                pullThenPush(bibFilePath, databaseContext);
+                            }
+                        })
+                        .onFailure(this::showCommitError)
+                        .executeWith(taskExecutor));
     }
 
-    private boolean doCommit(GitHandler gitHandler, Path bibFilePath) throws JabRefException, GitAPIException, IOException {
+    private boolean doCommit(GitHandler gitHandler, Path bibFilePath)
+            throws JabRefException, GitAPIException, IOException {
         if (GitStatusChecker.checkStatus(gitHandler).conflict()) {
-            throw new JabRefException(Localization.lang("Commit aborted: Local repository has unresolved merge conflicts."));
+            throw new JabRefException(
+                    Localization.lang("Commit aborted: Local repository has unresolved merge conflicts."));
         }
         return gitHandler.createCommitForFileOnCurrentBranch(bibFilePath, Localization.lang("Update references"));
     }
 
     private void pullThenPush(Path bibFilePath, BibDatabaseContext databaseContext) {
         BackgroundTask.wrap(() -> syncService().prepareMerge(databaseContext, bibFilePath))
-                      .onSuccess(pullPlan -> {
-                          if (pullPlan.isEmpty()) {
-                              push(bibFilePath, databaseContext);
-                              return;
-                          }
-                          applyMerge(bibFilePath, databaseContext, pullPlan.get());
-                      })
-                      .onFailure(this::showPullError)
-                      .executeWith(taskExecutor);
+                .onSuccess(pullPlan -> {
+                    if (pullPlan.isEmpty()) {
+                        push(bibFilePath, databaseContext);
+                        return;
+                    }
+                    applyMerge(bibFilePath, databaseContext, pullPlan.get());
+                })
+                .onFailure(this::showPullError)
+                .executeWith(taskExecutor);
     }
 
     private void applyMerge(Path bibFilePath, BibDatabaseContext databaseContext, PullPlan pullPlan) {
@@ -121,7 +123,8 @@ public class GitAutoSync {
                 return;
             }
             List<BibEntry> resolved = new GuiGitConflictResolverStrategy(
-                    new GitConflictResolverDialog(dialogService, guiPreferences, stateManager, nativeDesktop)).resolveConflicts(conflicts);
+                            new GitConflictResolverDialog(dialogService, guiPreferences, stateManager, nativeDesktop))
+                    .resolveConflicts(conflicts);
             if (resolved.isEmpty()) {
                 dialogService.notify(Localization.lang("Pull canceled."));
                 return;
@@ -138,7 +141,8 @@ public class GitAutoSync {
                 .executeWith(taskExecutor);
     }
 
-    private BackgroundTask<BookkeepingResult> writeAndFinalize(Path bibFilePath, BibDatabaseContext databaseContext, PullPlan pullPlan) {
+    private BackgroundTask<BookkeepingResult> writeAndFinalize(
+            Path bibFilePath, BibDatabaseContext databaseContext, PullPlan pullPlan) {
         return BackgroundTask.wrap(() -> {
             GitFileWriter.write(bibFilePath, databaseContext, guiPreferences.getImportFormatPreferences());
             return syncService().finalizeMerge(bibFilePath, pullPlan);
@@ -148,11 +152,14 @@ public class GitAutoSync {
     /// Pulls remote changes if the library is inside a Git repository. Skips quietly when there are
     /// uncommitted changes or the merge has conflicts, because no user started this operation.
     public void pull(Path bibFilePath, BibDatabaseContext databaseContext, BooleanSupplier hasUnsavedChanges) {
-        gitHandlerRegistry.fromAnyPath(bibFilePath).ifPresent(gitHandler ->
-                BackgroundTask.wrap(() -> preparePull(gitHandler, databaseContext, bibFilePath))
-                              .onSuccess(pullPlan -> pullPlan.ifPresent(plan -> applyCleanMerge(bibFilePath, databaseContext, plan, hasUnsavedChanges)))
-                              .onFailure(this::showPullError)
-                              .executeWith(taskExecutor));
+        gitHandlerRegistry
+                .fromAnyPath(bibFilePath)
+                .ifPresent(gitHandler -> BackgroundTask.wrap(
+                                () -> preparePull(gitHandler, databaseContext, bibFilePath))
+                        .onSuccess(pullPlan -> pullPlan.ifPresent(
+                                plan -> applyCleanMerge(bibFilePath, databaseContext, plan, hasUnsavedChanges)))
+                        .onFailure(this::showPullError)
+                        .executeWith(taskExecutor));
     }
 
     private Optional<PullPlan> preparePull(GitHandler gitHandler, BibDatabaseContext databaseContext, Path bibFilePath)
@@ -163,7 +170,11 @@ public class GitAutoSync {
         return syncService().prepareMerge(databaseContext, bibFilePath);
     }
 
-    private void applyCleanMerge(Path bibFilePath, BibDatabaseContext databaseContext, PullPlan pullPlan, BooleanSupplier hasUnsavedChanges) {
+    private void applyCleanMerge(
+            Path bibFilePath,
+            BibDatabaseContext databaseContext,
+            PullPlan pullPlan,
+            BooleanSupplier hasUnsavedChanges) {
         if (!pullPlan.conflicts().isEmpty()) {
             dialogService.notify(Localization.lang("Detected conflicting changes during pull."));
             return;
@@ -185,7 +196,8 @@ public class GitAutoSync {
         if (bookkeepingResult.isFastForward()) {
             dialogService.notify(Localization.lang("Fast-forwarded to remote."));
         } else if (!autoPlan.isEmpty()) {
-            dialogService.notify(Localization.lang("Auto-applied changes: %0 new, %1 modified, %2 deleted.",
+            dialogService.notify(Localization.lang(
+                    "Auto-applied changes: %0 new, %1 modified, %2 deleted.",
                     autoPlan.newEntries().size(),
                     autoPlan.fieldPatches().size(),
                     autoPlan.deletedEntryKeys().size()));
@@ -198,8 +210,8 @@ public class GitAutoSync {
 
     private void push(Path bibFilePath, BibDatabaseContext databaseContext) {
         BackgroundTask.wrap(() -> syncService().push(databaseContext, bibFilePath))
-                      .onFailure(this::showPushError)
-                      .executeWith(taskExecutor);
+                .onFailure(this::showPushError)
+                .executeWith(taskExecutor);
     }
 
     private void showPullError(Exception exception) {

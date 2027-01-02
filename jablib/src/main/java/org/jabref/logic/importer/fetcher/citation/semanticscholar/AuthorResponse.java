@@ -1,7 +1,6 @@
 package org.jabref.logic.importer.fetcher.citation.semanticscholar;
 
 import java.util.Optional;
-
 import org.jspecify.annotations.Nullable;
 
 /// Used for GSON

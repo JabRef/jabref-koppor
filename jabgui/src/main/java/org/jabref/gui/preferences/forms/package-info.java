@@ -16,7 +16,8 @@
 ///   (`help(...)`, `browse(...)`, `attachField(...)`, `attach(...)`), which places it beside the
 ///   control (right after it; left of it for a switch; help at the end of the row) and couples its
 ///   state to it (help excepted, which stays available). The
-///   attachment's own config lambda makes it fully addressable. `checkWithField` remains as sugar over `checkbox` + `attachField` because the
+///   attachment's own config lambda makes it fully addressable. `checkWithField` remains as sugar over `checkbox` +
+/// `attachField` because the
 ///   "Enable X on port [..]" idiom reads better as one call.
 /// - **Regions nest via lambdas** (`section`, `group`, `columns`; likewise the contents of an
 ///   `expander` and a switch's `dependents`), so a region
@@ -27,7 +28,8 @@
 /// ## Texts and settings that depend on a switch
 ///
 /// - `label(...)` is a line of its own that introduces what follows; `description(...)` a line
-///   inside a setting tile, below its caption, that explains that one setting. Prefer `description` wherever the text belongs to a setting.
+///   inside a setting tile, below its caption, that explains that one setting. Prefer `description` wherever the text
+/// belongs to a setting.
 ///   Why a setting is unavailable goes into `disableWhen(condition, reason)`, which shows the
 ///   reason the same way while it applies; a tooltip would not show on a disabled control.
 /// - A setting that only applies while a switch is on goes into that switch's `dependents(...)`
@@ -67,5 +69,7 @@
 ///
 /// @see <a href="https://devdocs.jabref.org/architecture-and-components.html#preferences">Preferences component</a>
 /// @see <a href="https://devdocs.jabref.org/code-howtos/ui-recommendations.html#form-validation">Form validation</a>
-/// @see <a href="https://devdocs.jabref.org/decisions/0069-preferences-search-registration-vs-scene-graph-scan.html">ADR 0069: preferences search registration</a>
+/// @see <a
+/// href="https://devdocs.jabref.org/decisions/0069-preferences-search-registration-vs-scene-graph-scan.html">ADR 0069:
+/// preferences search registration</a>
 package org.jabref.gui.preferences.forms;

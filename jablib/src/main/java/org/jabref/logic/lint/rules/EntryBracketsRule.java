@@ -6,7 +6,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-
 import org.jabref.logic.bibtex.EntryBracket;
 import org.jabref.logic.l10n.Localization;
 import org.jabref.logic.lint.rule.Finding;
@@ -16,7 +15,6 @@ import org.jabref.model.FieldChange;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.metadata.LintSettings;
 import org.jabref.model.metadata.RuleMode;
-
 import org.jspecify.annotations.NullMarked;
 
 /// Encloses an entry in the [EntryBracket] the configuration names: braces, unless it names
@@ -77,8 +75,8 @@ public class EntryBracketsRule implements Rule {
         }
         return delimitedEntry(entry)
                 .flatMap(matcher -> Arrays.stream(EntryBracket.values())
-                                          .filter(bracket -> bracket.getOpening().equals(matcher.group(2)))
-                                          .findFirst())
+                        .filter(bracket -> bracket.getOpening().equals(matcher.group(2)))
+                        .findFirst())
                 .orElse(configured);
     }
 
@@ -116,10 +114,8 @@ public class EntryBracketsRule implements Rule {
 
     private String message() {
         return switch (bracket) {
-            case BRACES ->
-                    Localization.lang("entry is enclosed in parentheses instead of braces");
-            case PARENTHESES ->
-                    Localization.lang("entry is enclosed in braces instead of parentheses");
+            case BRACES -> Localization.lang("entry is enclosed in parentheses instead of braces");
+            case PARENTHESES -> Localization.lang("entry is enclosed in braces instead of parentheses");
         };
     }
 
@@ -138,8 +134,14 @@ public class EntryBracketsRule implements Rule {
     /// in it already, or where it was not read from a file at all.
     private Optional<String> enclosed(BibEntry entry) {
         return delimitedEntry(entry)
-                .filter(matcher -> !(bracket.getOpening().equals(matcher.group(2)) && bracket.getClosing().equals(matcher.group(4))))
-                .map(matcher -> entry.getUserComments() + matcher.group(1) + bracket.getOpening() + matcher.group(3) + bracket.getClosing() + matcher.group(5));
+                .filter(matcher -> !(bracket.getOpening().equals(matcher.group(2))
+                        && bracket.getClosing().equals(matcher.group(4))))
+                .map(matcher -> entry.getUserComments()
+                        + matcher.group(1)
+                        + bracket.getOpening()
+                        + matcher.group(3)
+                        + bracket.getClosing()
+                        + matcher.group(5));
     }
 
     /// The serialization `entry` was read from, past the comments above it, taken apart by

@@ -1,12 +1,18 @@
 package org.jabref.logic.shared;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
 import java.lang.reflect.Proxy;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
-
 import org.jabref.logic.bibtex.FieldPreferences;
 import org.jabref.logic.citationkeypattern.GlobalCitationKeyPatterns;
 import org.jabref.logic.util.CurrentThreadTaskExecutor;
@@ -15,17 +21,9 @@ import org.jabref.model.database.event.EntriesRemovedEvent;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.event.EntriesEventSource;
 import org.jabref.model.util.DummyFileUpdateMonitor;
-
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
 @NullMarked
 class DBMSSynchronizerOpeningTest {
@@ -43,16 +41,17 @@ class DBMSSynchronizerOpeningTest {
     void failedOpeningReleasesTheConnection() {
         AtomicBoolean closed = new AtomicBoolean();
         // Mockito cannot mock java.sql types on the module path
-        Connection connection = (Connection) Proxy.newProxyInstance(Connection.class.getClassLoader(), new Class<?>[] {Connection.class}, (_, method, _) -> switch (method.getName()) {
-            case "prepareStatement" ->
-                    throw new SQLException("permission denied");
-            case "close" -> {
-                closed.set(true);
-                yield null;
-            }
-            default ->
-                    null;
-        });
+        Connection connection = (Connection) Proxy.newProxyInstance(
+                Connection.class.getClassLoader(),
+                new Class<?>[] {Connection.class},
+                (_, method, _) -> switch (method.getName()) {
+                    case "prepareStatement" -> throw new SQLException("permission denied");
+                    case "close" -> {
+                        closed.set(true);
+                        yield null;
+                    }
+                    default -> null;
+                });
 
         DBMSSynchronizer synchronizer = createSynchronizer(connection);
 
@@ -73,12 +72,14 @@ class DBMSSynchronizerOpeningTest {
     void entryRemovedBeforeOpeningIsHandled() {
         DBMSSynchronizer synchronizer = createSynchronizer(mockConnection());
 
-        assertDoesNotThrow(() -> synchronizer.listen(new EntriesRemovedEvent(List.of(new BibEntry()), EntriesEventSource.ENTRY_REPLACEMENT)));
+        assertDoesNotThrow(() -> synchronizer.listen(
+                new EntriesRemovedEvent(List.of(new BibEntry()), EntriesEventSource.ENTRY_REPLACEMENT)));
     }
 
     // Mockito cannot mock java.sql types on the module path
     private static Connection mockConnection() {
-        return (Connection) Proxy.newProxyInstance(Connection.class.getClassLoader(), new Class<?>[] {Connection.class}, (_, _, _) -> null);
+        return (Connection) Proxy.newProxyInstance(
+                Connection.class.getClassLoader(), new Class<?>[] {Connection.class}, (_, _, _) -> null);
     }
 
     private DBMSSynchronizer createSynchronizer(Connection connection) {

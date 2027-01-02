@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
-
 import org.jabref.logic.bibtex.comparator.BibDatabaseDiff;
 import org.jabref.logic.bibtex.comparator.BibEntryDiff;
 import org.jabref.logic.util.strings.StringUtil;
@@ -21,8 +20,7 @@ import org.jabref.model.entry.field.InternalField;
 ///
 /// The message is always in English
 public final class GitCommitMessageGenerator {
-    private GitCommitMessageGenerator() {
-    }
+    private GitCommitMessageGenerator() {}
 
     // [impl->req~git.commit.generated-message~1]
     // [impl->adr~english-only-git-commit-messages~1]
@@ -31,18 +29,24 @@ public final class GitCommitMessageGenerator {
     /// If there is exactly one difference, try the specific bonus message
     /// Otherwise, do the count of added, deleted, modified entries
     /// If nothing changed, return empty.
-    public static Optional<String> generate(BibDatabaseContext headDatabase, BibDatabaseContext workingTreeDatabase, BibEntryTypesManager entryTypesManager) {
-        List<BibEntryDiff> entryDiffs = BibDatabaseDiff.compare(headDatabase, workingTreeDatabase, entryTypesManager).getEntryDifferences();
-        Optional<String> singleFieldMessage = entryDiffs.size() == 1
-                                              ? singleFieldMessage(entryDiffs.getFirst())
-                                              : Optional.empty();
+    public static Optional<String> generate(
+            BibDatabaseContext headDatabase,
+            BibDatabaseContext workingTreeDatabase,
+            BibEntryTypesManager entryTypesManager) {
+        List<BibEntryDiff> entryDiffs = BibDatabaseDiff.compare(headDatabase, workingTreeDatabase, entryTypesManager)
+                .getEntryDifferences();
+        Optional<String> singleFieldMessage =
+                entryDiffs.size() == 1 ? singleFieldMessage(entryDiffs.getFirst()) : Optional.empty();
         return singleFieldMessage.or(() -> countMessage(entryDiffs));
     }
 
     /// Check all changes entries to create message
     private static Optional<String> countMessage(List<BibEntryDiff> entryDiffs) {
-        long added = entryDiffs.stream().filter(BibEntryDiff.Added.class::isInstance).count();
-        long deleted = entryDiffs.stream().filter(BibEntryDiff.Deleted.class::isInstance).count();
+        long added =
+                entryDiffs.stream().filter(BibEntryDiff.Added.class::isInstance).count();
+        long deleted = entryDiffs.stream()
+                .filter(BibEntryDiff.Deleted.class::isInstance)
+                .count();
         long modified = entryDiffs.size() - added - deleted;
 
         List<String> parts = new ArrayList<>();
@@ -69,18 +73,15 @@ public final class GitCommitMessageGenerator {
     /// For example: Modify author of Smith2024
     private static Optional<String> singleFieldMessage(BibEntryDiff diff) {
         return switch (diff) {
-            case BibEntryDiff.Modified modified ->
-                    singleFieldMessage(modified.originalEntry(), modified.newEntry());
-            case BibEntryDiff.Added _,
-                 BibEntryDiff.Deleted _ ->
-                    Optional.empty();
+            case BibEntryDiff.Modified modified -> singleFieldMessage(modified.originalEntry(), modified.newEntry());
+            case BibEntryDiff.Added _, BibEntryDiff.Deleted _ -> Optional.empty();
         };
     }
 
     private static Optional<String> singleFieldMessage(BibEntry original, BibEntry changed) {
         LinkedHashSet<Field> changedFields = changedFields(original, changed);
-        boolean onlyOneFieldChanged = changedFields.size() == 1
-                && original.getType().equals(changed.getType());
+        boolean onlyOneFieldChanged =
+                changedFields.size() == 1 && original.getType().equals(changed.getType());
         if (!onlyOneFieldChanged) {
             return Optional.empty();
         }
@@ -88,14 +89,13 @@ public final class GitCommitMessageGenerator {
         if (InternalField.KEY_FIELD == field) {
             return citationKeyMessage(original, changed);
         }
-        return changed.getCitationKey()
-                      .map(citationKey -> "Modify " + field.getName() + " of " + citationKey);
+        return changed.getCitationKey().map(citationKey -> "Modify " + field.getName() + " of " + citationKey);
     }
 
     private static Optional<String> citationKeyMessage(BibEntry original, BibEntry changed) {
         return original.getCitationKey()
-                       .flatMap(oldKey -> changed.getCitationKey()
-                                                 .map(newKey -> "Rename citation key " + oldKey + " to " + newKey));
+                .flatMap(oldKey ->
+                        changed.getCitationKey().map(newKey -> "Rename citation key " + oldKey + " to " + newKey));
     }
 
     private static LinkedHashSet<Field> changedFields(BibEntry original, BibEntry changed) {

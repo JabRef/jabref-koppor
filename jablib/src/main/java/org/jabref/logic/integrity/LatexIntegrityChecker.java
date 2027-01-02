@@ -1,5 +1,13 @@
 package org.jabref.logic.integrity;
 
+import static uk.ac.ed.ph.snuggletex.definitions.Globals.ALL_MODES;
+import static uk.ac.ed.ph.snuggletex.definitions.Globals.MATH_MODE_ONLY;
+import static uk.ac.ed.ph.snuggletex.definitions.Globals.PARA_MODE_ONLY;
+import static uk.ac.ed.ph.snuggletex.definitions.Globals.TEXT_MODE_ONLY;
+import static uk.ac.ed.ph.snuggletex.definitions.LaTeXMode.LR;
+import static uk.ac.ed.ph.snuggletex.definitions.LaTeXMode.MATH;
+import static uk.ac.ed.ph.snuggletex.definitions.LaTeXMode.VERBATIM;
+
 import java.io.IOException;
 import java.text.MessageFormat;
 import java.util.HashSet;
@@ -8,13 +16,11 @@ import java.util.Optional;
 import java.util.ResourceBundle;
 import java.util.Set;
 import java.util.function.UnaryOperator;
-
 import org.jabref.logic.l10n.Localization;
 import org.jabref.logic.util.strings.LatexSpecialCharacters;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.field.Field;
 import org.jabref.model.entry.field.InternalField;
-
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import uk.ac.ed.ph.snuggletex.ErrorCode;
@@ -32,23 +38,18 @@ import uk.ac.ed.ph.snuggletex.dombuilding.VerbatimHandler;
 import uk.ac.ed.ph.snuggletex.internal.FrozenSlice;
 import uk.ac.ed.ph.snuggletex.semantics.Interpretation;
 
-import static uk.ac.ed.ph.snuggletex.definitions.Globals.ALL_MODES;
-import static uk.ac.ed.ph.snuggletex.definitions.Globals.MATH_MODE_ONLY;
-import static uk.ac.ed.ph.snuggletex.definitions.Globals.PARA_MODE_ONLY;
-import static uk.ac.ed.ph.snuggletex.definitions.Globals.TEXT_MODE_ONLY;
-import static uk.ac.ed.ph.snuggletex.definitions.LaTeXMode.LR;
-import static uk.ac.ed.ph.snuggletex.definitions.LaTeXMode.MATH;
-import static uk.ac.ed.ph.snuggletex.definitions.LaTeXMode.VERBATIM;
-
 /// Similar check to [HTMLCharacterChecker].
-/// Here, we use <a href="https://github.com/davemckain/snuggletex">SnuggleTeX</a>, in the [HTMLCharacterChecker], it is searched for HTML characters.
+/// Here, we use <a href="https://github.com/davemckain/snuggletex">SnuggleTeX</a>, in the [HTMLCharacterChecker], it is
+/// searched for HTML characters.
 ///
-/// Unescaped ampersands cannot be checked by SnuggleTeX, therefore the [LatexSpecialCharacterChecker] is available additionally.
+/// Unescaped ampersands cannot be checked by SnuggleTeX, therefore the [LatexSpecialCharacterChecker] is available
+/// additionally.
 public class LatexIntegrityChecker implements EntryChecker {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(LatexIntegrityChecker.class);
     private static final SnuggleEngine ENGINE = new SnuggleEngine();
-    private static final ResourceBundle ERROR_MESSAGES = ENGINE.getPackages().getFirst().getErrorMessageBundle();
+    private static final ResourceBundle ERROR_MESSAGES =
+            ENGINE.getPackages().getFirst().getErrorMessageBundle();
     private static final Set<ErrorCode> EXCLUDED_ERRORS = new HashSet<>();
 
     private final UnaryOperator<String> resolveStrings;
@@ -66,10 +67,14 @@ public class LatexIntegrityChecker implements EntryChecker {
         snugglePackage.addComplexCommandOneArg("ref", false, ALL_MODES, VERBATIM, null, null);
         snugglePackage.addComplexCommandOneArg("ref*", false, ALL_MODES, VERBATIM, null, null);
         snugglePackage.addComplexCommandOneArg("label", false, ALL_MODES, VERBATIM, null, null);
-        snugglePackage.addEnvironment("equation", TEXT_MODE_ONLY, MATH, (Interpretation) null, new MathEnvironmentHandler(), null);
-        snugglePackage.addEnvironment("equation*", TEXT_MODE_ONLY, MATH, (Interpretation) null, new MathEnvironmentHandler(), null);
-        snugglePackage.addEnvironment("smallmatrix", MATH_MODE_ONLY, MATH, Interpretation.TABULAR, new MatrixHandler(), null);
-        snugglePackage.addEnvironment("verbatim*", PARA_MODE_ONLY, VERBATIM, (Interpretation) null, new VerbatimHandler(true), null);
+        snugglePackage.addEnvironment(
+                "equation", TEXT_MODE_ONLY, MATH, (Interpretation) null, new MathEnvironmentHandler(), null);
+        snugglePackage.addEnvironment(
+                "equation*", TEXT_MODE_ONLY, MATH, (Interpretation) null, new MathEnvironmentHandler(), null);
+        snugglePackage.addEnvironment(
+                "smallmatrix", MATH_MODE_ONLY, MATH, Interpretation.TABULAR, new MatrixHandler(), null);
+        snugglePackage.addEnvironment(
+                "verbatim*", PARA_MODE_ONLY, VERBATIM, (Interpretation) null, new VerbatimHandler(true), null);
 
         // '#' only allowed inside and command/environment definitions.
         EXCLUDED_ERRORS.add(CoreErrorCode.TTEG04);
@@ -87,11 +92,14 @@ public class LatexIntegrityChecker implements EntryChecker {
     public List<IntegrityMessage> check(BibEntry entry) {
         SnuggleSession session = ENGINE.createSession();
         return entry.getFieldMap().entrySet().stream()
-                    .filter(field -> LatexSpecialCharacterChecker.isLatexTextField(field.getKey()))
-                    .flatMap(field -> findFirstReportableError(session, field.getKey(), field.getValue())
-                            .map(error -> new IntegrityMessage(errorMessageFormatHelper(error.getErrorCode(), error.getArguments()), entry, field.getKey()))
-                            .stream())
-                    .toList();
+                .filter(field -> LatexSpecialCharacterChecker.isLatexTextField(field.getKey()))
+                .flatMap(field -> findFirstReportableError(session, field.getKey(), field.getValue())
+                        .map(error -> new IntegrityMessage(
+                                errorMessageFormatHelper(error.getErrorCode(), error.getArguments()),
+                                entry,
+                                field.getKey()))
+                        .stream())
+                .toList();
     }
 
     private static boolean isReportable(Field field, InputError error, ReportedOffsets reported) {
@@ -114,7 +122,9 @@ public class LatexIntegrityChecker implements EntryChecker {
         }
         ReportedOffsets reported = new ReportedOffsets(input, new HashSet<>(), new HashSet<>());
         if (checkedByScanner) {
-            LatexSpecialCharacters.forEachUnescaped(input, reported.offsets()::add,
+            LatexSpecialCharacters.forEachUnescaped(
+                    input,
+                    reported.offsets()::add,
                     offset -> reported.unclosedDelimiters().add(input.startsWith("$$", offset) ? "$$" : "$"));
         }
         InputError first = errors.getFirst();
@@ -126,22 +136,18 @@ public class LatexIntegrityChecker implements EntryChecker {
         session.reset();
         session.getConfiguration().setFailingFast(false);
         return parse(session, input).stream()
-                                    .filter(error -> isReportable(field, error, reported))
-                                    .findFirst();
+                .filter(error -> isReportable(field, error, reported))
+                .findFirst();
     }
 
     private record ReportedOffsets(String input, Set<Integer> offsets, Set<String> unclosedDelimiters) {
         private boolean covers(InputError error) {
             return switch (error.getErrorCode()) {
-                case CoreErrorCode.TTEM01,
-                     CoreErrorCode.TTEM04 ->
-                        contains(error.getSlice());
+                case CoreErrorCode.TTEM01, CoreErrorCode.TTEM04 -> contains(error.getSlice());
                 case CoreErrorCode.TTEM03 ->
-                        "_".contentEquals(error.getSlice().extract()) && contains(error.getSlice());
-                case CoreErrorCode.TTEG00 ->
-                        coversUnclosedDelimiter(error);
-                default ->
-                        false;
+                    "_".contentEquals(error.getSlice().extract()) && contains(error.getSlice());
+                case CoreErrorCode.TTEG00 -> coversUnclosedDelimiter(error);
+                default -> false;
             };
         }
 

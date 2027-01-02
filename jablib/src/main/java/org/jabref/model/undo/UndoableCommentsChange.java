@@ -1,18 +1,18 @@
 package org.jabref.model.undo;
 
 import java.util.Objects;
-
 import org.jabref.model.database.BibDatabase;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.event.EntryChangedEvent;
-
 import org.jspecify.annotations.NullMarked;
 
 /// A change of the comments written before an entry in the library file.
 ///
-/// @param database told about the change, because the comments are not a field and the entry itself does not report them
+/// @param database told about the change, because the comments are not a field and the entry itself does not report
+/// them
 @NullMarked
-public record UndoableCommentsChange(BibDatabase database, BibEntry entry, String before, String after) implements BibChange {
+public record UndoableCommentsChange(BibDatabase database, BibEntry entry, String before, String after)
+        implements BibChange {
     @Override
     public UndoableCommentsChange inverted() {
         return new UndoableCommentsChange(database, entry, after, before);

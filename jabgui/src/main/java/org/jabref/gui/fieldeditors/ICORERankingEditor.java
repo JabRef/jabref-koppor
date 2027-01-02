@@ -1,13 +1,14 @@
 package org.jabref.gui.fieldeditors;
 
+import com.airhacks.afterburner.injection.Injector;
+import com.airhacks.afterburner.views.ViewLoader;
+import jakarta.inject.Inject;
 import java.util.Optional;
-
 import javafx.fxml.FXML;
 import javafx.scene.Parent;
 import javafx.scene.control.Button;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
-
 import org.jabref.gui.DialogService;
 import org.jabref.gui.autocompleter.SuggestionProvider;
 import org.jabref.gui.desktop.os.NativeDesktop;
@@ -19,33 +20,42 @@ import org.jabref.logic.undo.UndoManager;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.field.Field;
 
-import com.airhacks.afterburner.injection.Injector;
-import com.airhacks.afterburner.views.ViewLoader;
-import jakarta.inject.Inject;
-
 public class ICORERankingEditor extends HBox implements FieldEditorFX {
-    @FXML private ICORERankingEditorViewModel viewModel;
-    @FXML private EditorTextField textField;
-    @FXML private Button lookupICORERankButton;
-    @FXML private Button visitICOREConferencePageButton;
+    @FXML
+    private ICORERankingEditorViewModel viewModel;
 
-    @Inject private DialogService dialogService;
-    @Inject private GuiPreferences preferences;
-    @Inject private ConferenceRepository conferenceRepository;
-    @Inject private NativeDesktop nativeDesktop;
+    @FXML
+    private EditorTextField textField;
+
+    @FXML
+    private Button lookupICORERankButton;
+
+    @FXML
+    private Button visitICOREConferencePageButton;
+
+    @Inject
+    private DialogService dialogService;
+
+    @Inject
+    private GuiPreferences preferences;
+
+    @Inject
+    private ConferenceRepository conferenceRepository;
+
+    @Inject
+    private NativeDesktop nativeDesktop;
 
     private Optional<BibEntry> entry = Optional.empty();
 
-    public ICORERankingEditor(Field field,
-                              SuggestionProvider<?> suggestionProvider,
-                              FieldCheckers fieldCheckers,
-                              UndoManager undoManager) {
+    public ICORERankingEditor(
+            Field field,
+            SuggestionProvider<?> suggestionProvider,
+            FieldCheckers fieldCheckers,
+            UndoManager undoManager) {
 
         Injector.registerExistingAndInject(this);
 
-        ViewLoader.view(this)
-                  .root(this)
-                  .load();
+        ViewLoader.view(this).root(this).load();
 
         this.viewModel = new ICORERankingEditorViewModel(
                 field,
@@ -55,19 +65,16 @@ public class ICORERankingEditor extends HBox implements FieldEditorFX {
                 undoManager,
                 preferences,
                 conferenceRepository,
-                nativeDesktop
-        );
+                nativeDesktop);
 
         textField.setId(field.getName());
         textField.textProperty().bindBidirectional(viewModel.textProperty());
 
-        lookupICORERankButton.setTooltip(
-                new Tooltip(Localization.lang("Look up conference rank"))
-        );
-        visitICOREConferencePageButton.setTooltip(
-                new Tooltip(Localization.lang("Visit ICORE conference page"))
-        );
-        visitICOREConferencePageButton.disableProperty().bind(textField.textProperty().isEmpty());
+        lookupICORERankButton.setTooltip(new Tooltip(Localization.lang("Look up conference rank")));
+        visitICOREConferencePageButton.setTooltip(new Tooltip(Localization.lang("Visit ICORE conference page")));
+        visitICOREConferencePageButton
+                .disableProperty()
+                .bind(textField.textProperty().isEmpty());
     }
 
     @Override
@@ -91,4 +98,3 @@ public class ICORERankingEditor extends HBox implements FieldEditorFX {
         viewModel.openExternalLink();
     }
 }
-

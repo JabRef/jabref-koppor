@@ -1,11 +1,13 @@
 package org.jabref.gui.preferences.entry;
 
-import java.util.List;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
+import java.util.List;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
-
 import org.jabref.logic.bibtex.FieldPreferences;
 import org.jabref.logic.preferences.OwnerPreferences;
 import org.jabref.logic.preferences.TimestampPreferences;
@@ -13,22 +15,16 @@ import org.jabref.model.entry.BibEntryPreferences;
 import org.jabref.model.entry.field.Field;
 import org.jabref.model.entry.field.StandardField;
 import org.jabref.model.entry.field.UnknownField;
-
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
-
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 @NullMarked
 class EntryTabViewModelTest {
 
     @Test
     void storeSettingsKeepsResolvableAndNonWrappableFieldsSeparate() {
-        FieldPreferences fieldPreferences = mockFieldPreferences(
-                List.of(StandardField.AUTHOR),
-                List.of(StandardField.URL));
+        FieldPreferences fieldPreferences =
+                mockFieldPreferences(List.of(StandardField.AUTHOR), List.of(StandardField.URL));
         EntryTabViewModel viewModel = createViewModel(fieldPreferences);
         viewModel.setValues();
 
@@ -56,7 +52,8 @@ class EntryTabViewModelTest {
         when(bibEntryPreferences.keywordSeparatorProperty()).thenReturn(new SimpleObjectProperty<>(','));
         when(bibEntryPreferences.importKeywordDelimitersProperty()).thenReturn(new SimpleStringProperty(";,"));
         when(bibEntryPreferences.importDelimiterParsingStrategyProperty())
-                .thenReturn(new SimpleObjectProperty<>(BibEntryPreferences.ImportDelimiterParsingStrategy.SPLIT_ON_ALL_DELIMITERS));
+                .thenReturn(new SimpleObjectProperty<>(
+                        BibEntryPreferences.ImportDelimiterParsingStrategy.SPLIT_ON_ALL_DELIMITERS));
 
         OwnerPreferences ownerPreferences = mock(OwnerPreferences.class);
         TimestampPreferences timestampPreferences = mock(TimestampPreferences.class);

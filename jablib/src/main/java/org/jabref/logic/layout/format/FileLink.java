@@ -6,7 +6,6 @@ import java.util.Optional;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
-
 import org.jabref.logic.importer.util.FileFieldParser;
 import org.jabref.logic.layout.ParamLayoutFormatter;
 import org.jabref.logic.os.OS;
@@ -41,14 +40,16 @@ public class FileLink implements ParamLayoutFormatter {
 
     private Stream<String> formatLinks(String field, Optional<String> selectedType) {
         return FileFieldParser.parse(field).stream()
-                              .filter(link -> selectedType.map(type -> link.getFileType().equalsIgnoreCase(type)).orElse(true))
-                              .map(this::resolveLink);
+                .filter(link -> selectedType
+                        .map(type -> link.getFileType().equalsIgnoreCase(type))
+                        .orElse(true))
+                .map(this::resolveLink);
     }
 
     private String resolveLink(LinkedFile link) {
         return link.findIn(fileDirectories)
-                   .map(path -> path.normalize().toString())
-                   .orElse(link.getLink());
+                .map(path -> path.normalize().toString())
+                .orElse(link.getLink());
     }
 
     /// This method is called if the layout file specifies an argument for this

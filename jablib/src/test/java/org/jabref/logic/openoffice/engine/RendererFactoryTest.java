@@ -1,11 +1,17 @@
 package org.jabref.logic.openoffice.engine;
 
+import static org.jabref.logic.openoffice.engine.RendererTestData.SIMPLE_BST;
+import static org.jabref.logic.openoffice.engine.RendererTestData.numericStyle;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.mock;
+
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Set;
-
 import org.jabref.logic.citationstyle.CitationStyle;
 import org.jabref.logic.journals.JournalAbbreviationRepository;
 import org.jabref.logic.layout.LayoutFormatterPreferences;
@@ -15,7 +21,6 @@ import org.jabref.logic.openoffice.jstyle.JStyleLoader;
 import org.jabref.logic.openoffice.style.OOStyle;
 import org.jabref.model.entry.BibEntryTypesManager;
 import org.jabref.model.openoffice.style.CitationType;
-
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -23,26 +28,26 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.Answers;
 
-import static org.jabref.logic.openoffice.engine.RendererTestData.SIMPLE_BST;
-import static org.jabref.logic.openoffice.engine.RendererTestData.numericStyle;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.Mockito.mock;
-
 @NullMarked
 class RendererFactoryTest {
 
     @Test
-    void selectsConcreteRenderersWithExplicitDependencies(@TempDir Path temporaryDirectory) throws IOException, RenderException {
+    void selectsConcreteRenderersWithExplicitDependencies(@TempDir Path temporaryDirectory)
+            throws IOException, RenderException {
         RendererFactory factory = new RendererFactory(new BibEntryTypesManager(), "pandoc");
         Path bst = temporaryDirectory.resolve("test.bst");
         Files.writeString(bst, SIMPLE_BST);
-        JStyle jstyle = new JStyle(JStyleLoader.DEFAULT_AUTHORYEAR_STYLE_PATH,
-                mock(LayoutFormatterPreferences.class, Answers.RETURNS_DEEP_STUBS), mock(JournalAbbreviationRepository.class));
+        JStyle jstyle = new JStyle(
+                JStyleLoader.DEFAULT_AUTHORYEAR_STYLE_PATH,
+                mock(LayoutFormatterPreferences.class, Answers.RETURNS_DEEP_STUBS),
+                mock(JournalAbbreviationRepository.class));
 
-        assertEquals(List.of(JStyleRenderer.class, CslRenderer.class, BstRenderer.class),
-                List.of(factory.create(jstyle).getClass(), factory.create(numericStyle(false, false)).getClass(), factory.create(BstStyle.loadExternal(bst)).getClass()));
+        assertEquals(
+                List.of(JStyleRenderer.class, CslRenderer.class, BstRenderer.class),
+                List.of(
+                        factory.create(jstyle).getClass(),
+                        factory.create(numericStyle(false, false)).getClass(),
+                        factory.create(BstStyle.loadExternal(bst)).getClass()));
     }
 
     @ParameterizedTest
@@ -70,11 +75,16 @@ class RendererFactoryTest {
 
     @Test
     void styleHierarchyPermitsOnlyTheThreeRendererFamilies() {
-        assertEquals(Set.of(CitationStyle.class, JStyle.class, BstStyle.class), Set.of(OOStyle.class.getPermittedSubclasses()));
+        assertEquals(
+                Set.of(CitationStyle.class, JStyle.class, BstStyle.class),
+                Set.of(OOStyle.class.getPermittedSubclasses()));
     }
 
     @Test
     void cslConstructionNeedsNeitherWriterNorGlobalPreferences() throws RenderException {
-        assertInstanceOf(CslRenderer.class, new RendererFactory(new BibEntryTypesManager(), "unused-pandoc-path").create(numericStyle(false, false)));
+        assertInstanceOf(
+                CslRenderer.class,
+                new RendererFactory(new BibEntryTypesManager(), "unused-pandoc-path")
+                        .create(numericStyle(false, false)));
     }
 }

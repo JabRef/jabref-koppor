@@ -1,18 +1,17 @@
 package org.jabref.gui.keyboard;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
 import java.util.Arrays;
 import java.util.List;
-
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledOnOs;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-
 @NullMarked
-        // [utest->req~macos.text-editing-shortcuts~1]
+// [utest->req~macos.text-editing-shortcuts~1]
 class KeyBindingTest {
 
     @Test
@@ -82,12 +81,13 @@ class KeyBindingTest {
     @Test
     void macEditorDefaultsDoNotConflictWithOtherMacDefaults() {
         List<KeyBinding> conflicting = Arrays.stream(KeyBinding.values())
-                                             .filter(binding -> binding.getCategory() == KeyBindingCategory.EDITOR)
-                                             .filter(binding -> !binding.getDefaultMacKeyBinding().isEmpty())
-                                             .filter(editorBinding -> Arrays.stream(KeyBinding.values())
-                                                                            .filter(other -> other != editorBinding)
-                                                                            .anyMatch(other -> other.getDefaultMacKeyBinding().equalsIgnoreCase(editorBinding.getDefaultMacKeyBinding())))
-                                             .toList();
+                .filter(binding -> binding.getCategory() == KeyBindingCategory.EDITOR)
+                .filter(binding -> !binding.getDefaultMacKeyBinding().isEmpty())
+                .filter(editorBinding -> Arrays.stream(KeyBinding.values())
+                        .filter(other -> other != editorBinding)
+                        .anyMatch(other -> other.getDefaultMacKeyBinding()
+                                .equalsIgnoreCase(editorBinding.getDefaultMacKeyBinding())))
+                .toList();
 
         assertEquals(List.of(), conflicting);
     }

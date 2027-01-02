@@ -2,11 +2,9 @@ package org.jabref.logic.lint.rule;
 
 import java.util.ArrayList;
 import java.util.List;
-
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.field.Field;
 import org.jabref.model.entry.field.InternalField;
-
 import org.jspecify.annotations.NullMarked;
 
 /// Base class for the common kind of rule: one that judges a single field value at a time and can
@@ -33,7 +31,11 @@ public abstract class FieldValueRule implements Rule {
             entry.getField(field).ifPresent(value -> {
                 String normalized = normalize(value);
                 if (!normalized.equals(value)) {
-                    findings.add(Finding.of(this, entry, field, message(value, normalized),
+                    findings.add(Finding.of(
+                            this,
+                            entry,
+                            field,
+                            message(value, normalized),
                             target -> target.setField(field, normalized)));
                 }
             });

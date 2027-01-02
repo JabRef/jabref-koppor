@@ -3,7 +3,6 @@ package org.jabref.gui.frame;
 import java.io.IOException;
 import java.util.Optional;
 import java.util.function.Supplier;
-
 import org.jabref.gui.DialogService;
 import org.jabref.gui.StateManager;
 import org.jabref.gui.actions.ActionHelper;
@@ -12,7 +11,6 @@ import org.jabref.gui.desktop.os.NativeDesktop;
 import org.jabref.gui.preferences.GuiPreferences;
 import org.jabref.logic.l10n.Localization;
 import org.jabref.model.database.BibDatabaseContext;
-
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -32,7 +30,12 @@ public class OpenConsoleAction extends SimpleCommand {
     /// or defaults to the active database. Use
     /// [#OpenConsoleAction(StateManager, GuiPreferences, DialogService, NativeDesktop)] if not supplying
     /// another database.
-    public OpenConsoleAction(Supplier<@Nullable BibDatabaseContext> databaseContext, StateManager stateManager, GuiPreferences preferences, DialogService dialogService, NativeDesktop nativeDesktop) {
+    public OpenConsoleAction(
+            Supplier<@Nullable BibDatabaseContext> databaseContext,
+            StateManager stateManager,
+            GuiPreferences preferences,
+            DialogService dialogService,
+            NativeDesktop nativeDesktop) {
         this.databaseContext = databaseContext;
         this.stateManager = stateManager;
         this.preferences = preferences;
@@ -43,19 +46,29 @@ public class OpenConsoleAction extends SimpleCommand {
     }
 
     /// Using this constructor will result in executing the command on the active database.
-    public OpenConsoleAction(StateManager stateManager, GuiPreferences preferences, DialogService dialogService, NativeDesktop nativeDesktop) {
+    public OpenConsoleAction(
+            StateManager stateManager,
+            GuiPreferences preferences,
+            DialogService dialogService,
+            NativeDesktop nativeDesktop) {
         this(() -> null, stateManager, preferences, dialogService, nativeDesktop);
     }
 
     @Override
     public void execute() {
-        Optional.ofNullable(databaseContext.get()).or(stateManager::getActiveDatabase).flatMap(BibDatabaseContext::getDatabasePath).ifPresent(path -> {
-            try {
-                nativeDesktop.openConsole(path, dialogService);
-            } catch (IOException e) {
-                LOGGER.info("Could not open console", e);
-                dialogService.showErrorDialogAndWait(Localization.lang("Open terminal here"), Optional.ofNullable(e.getMessage()).orElse(""), e);
-            }
-        });
+        Optional.ofNullable(databaseContext.get())
+                .or(stateManager::getActiveDatabase)
+                .flatMap(BibDatabaseContext::getDatabasePath)
+                .ifPresent(path -> {
+                    try {
+                        nativeDesktop.openConsole(path, dialogService);
+                    } catch (IOException e) {
+                        LOGGER.info("Could not open console", e);
+                        dialogService.showErrorDialogAndWait(
+                                Localization.lang("Open terminal here"),
+                                Optional.ofNullable(e.getMessage()).orElse(""),
+                                e);
+                    }
+                });
     }
 }

@@ -9,7 +9,6 @@ import java.util.regex.MatchResult;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
-
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.Month;
 import org.jabref.model.entry.field.Field;
@@ -23,7 +22,8 @@ public class BibTeXConverter {
     private static final String MSBIB_PREFIX = "msbib-";
     private static final String BIBTEX_ENTRY = "BIBTEX_Entry";
 
-    private static final Pattern STANDARD_NUMBER_KEY = Pattern.compile("(ISBN|ISSN|LCCN|MRN|DOI)\\s*:", Pattern.CASE_INSENSITIVE);
+    private static final Pattern STANDARD_NUMBER_KEY =
+            Pattern.compile("(ISBN|ISSN|LCCN|MRN|DOI)\\s*:", Pattern.CASE_INSENSITIVE);
     private static final Map<String, Field> STANDARD_NUMBER_FIELDS = Map.of(
             "ISBN", StandardField.ISBN,
             "ISSN", StandardField.ISSN,
@@ -31,8 +31,7 @@ public class BibTeXConverter {
             "MRN", StandardField.MR_NUMBER,
             "DOI", StandardField.DOI);
 
-    private BibTeXConverter() {
-    }
+    private BibTeXConverter() {}
 
     /// Converts an [MSBibEntry] to a [BibEntry] for import
     public static BibEntry convert(MSBibEntry entry) {
@@ -41,10 +40,10 @@ public class BibTeXConverter {
 
         // The export memorizes the original entry type, because several types share one SourceType
         EntryType bibTexEntryType = Optional.ofNullable(entry.fields.get(BIBTEX_ENTRY))
-                                            .map(String::trim)
-                                            .filter(type -> !type.isEmpty())
-                                            .map(EntryTypeFactory::parse)
-                                            .orElseGet(() -> MSBibMapping.getBiblatexEntryType(entry.getType()));
+                .map(String::trim)
+                .filter(type -> !type.isEmpty())
+                .map(EntryTypeFactory::parse)
+                .orElseGet(() -> MSBibMapping.getBiblatexEntryType(entry.getType()));
         result = new BibEntry(bibTexEntryType);
 
         // add String fields
@@ -80,7 +79,8 @@ public class BibTeXConverter {
         if (!entry.address.isEmpty()) {
             fieldValues.put(StandardField.LOCATION, entry.address);
         }
-        // The export writes booktitle also as ConferenceName, so only a different ConferenceName carries extra information
+        // The export writes booktitle also as ConferenceName, so only a different ConferenceName carries extra
+        // information
         if (!entry.conferenceName.isEmpty() && !entry.conferenceName.equals(entry.fields.get("BookTitle"))) {
             fieldValues.put(StandardField.ORGANIZATION, entry.conferenceName);
         }

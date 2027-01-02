@@ -1,8 +1,10 @@
 package org.jabref.gui.autocompleter;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.mock;
+
 import java.util.Set;
 import java.util.stream.Stream;
-
 import org.jabref.logic.journals.AbbreviationPreferences;
 import org.jabref.logic.journals.JournalAbbreviationLoader;
 import org.jabref.logic.journals.JournalAbbreviationRepository;
@@ -13,15 +15,11 @@ import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.field.Field;
 import org.jabref.model.entry.field.SpecialField;
 import org.jabref.model.entry.field.StandardField;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.mockito.Mockito.mock;
 
 class SuggestionProvidersTest {
 
@@ -31,12 +29,15 @@ class SuggestionProvidersTest {
     void initializeSuggestionProviders() {
         BibDatabase database = new BibDatabase();
         JournalAbbreviationRepository abbreviationRepository = mock(JournalAbbreviationRepository.class);
-        Set<Field> completeFields = Set.of(StandardField.AUTHOR, StandardField.XREF, StandardField.XDATA, StandardField.JOURNAL, StandardField.PUBLISHER, SpecialField.PRINTED);
+        Set<Field> completeFields = Set.of(
+                StandardField.AUTHOR,
+                StandardField.XREF,
+                StandardField.XDATA,
+                StandardField.JOURNAL,
+                StandardField.PUBLISHER,
+                SpecialField.PRINTED);
         AutoCompletePreferences autoCompletePreferences = new AutoCompletePreferences(
-                true,
-                AutoCompleteFirstNameMode.BOTH,
-                AutoCompletePreferences.NameFormat.BOTH,
-                completeFields);
+                true, AutoCompleteFirstNameMode.BOTH, AutoCompletePreferences.NameFormat.BOTH, completeFields);
         this.suggestionProviders = new SuggestionProviders(database, abbreviationRepository, autoCompletePreferences);
     }
 
@@ -55,8 +56,7 @@ class SuggestionProvidersTest {
                 Arguments.of(JournalsSuggestionProvider.class, StandardField.PUBLISHER),
 
                 // TODO: Auto completion should be aware of possible values of special fields
-                Arguments.of(WordSuggestionProvider.class, SpecialField.PRINTED)
-        );
+                Arguments.of(WordSuggestionProvider.class, SpecialField.PRINTED));
     }
 
     @ParameterizedTest
@@ -69,7 +69,8 @@ class SuggestionProvidersTest {
     void existingJournalSuggestionsObserveSavedToggle() {
         AbbreviationPreferences preferences = AbbreviationPreferences.getDefault();
         JournalAbbreviationRepository repository = JournalAbbreviationLoader.loadRepository(preferences);
-        JournalsSuggestionProvider provider = new JournalsSuggestionProvider(StandardField.JOURNAL, new BibDatabase(), repository);
+        JournalsSuggestionProvider provider =
+                new JournalsSuggestionProvider(StandardField.JOURNAL, new BibDatabase(), repository);
         assertEquals(1, provider.getSource().filter("2D Materials"::equals).count());
         preferences.setUseBuiltInJournalList(false);
         repository.reload(preferences, new CurrentThreadTaskExecutor());
@@ -82,6 +83,8 @@ class SuggestionProvidersTest {
     @Test
     void emptySuggestionProviderReturnedForEmptySuggestionProviderList() {
         SuggestionProviders empty = new SuggestionProviders();
-        assertEquals(EmptySuggestionProvider.class, empty.getForField(StandardField.AUTHOR).getClass());
+        assertEquals(
+                EmptySuggestionProvider.class,
+                empty.getForField(StandardField.AUTHOR).getClass());
     }
 }

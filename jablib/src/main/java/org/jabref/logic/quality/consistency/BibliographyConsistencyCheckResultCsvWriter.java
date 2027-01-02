@@ -3,23 +3,27 @@ package org.jabref.logic.quality.consistency;
 import java.io.IOException;
 import java.io.Writer;
 import java.util.List;
-
+import org.apache.commons.csv.CSVFormat;
 import org.jabref.model.database.BibDatabaseMode;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.BibEntryTypesManager;
-
-import org.apache.commons.csv.CSVFormat;
 
 /// Outputs the findings as CSV.
 ///
 /// The symbols from [BibliographyConsistencyCheckResultWriter] are used.
 public class BibliographyConsistencyCheckResultCsvWriter extends BibliographyConsistencyCheckResultWriter {
 
-    public BibliographyConsistencyCheckResultCsvWriter(BibliographyConsistencyCheck.Result result, Writer writer, boolean isPorcelain) {
+    public BibliographyConsistencyCheckResultCsvWriter(
+            BibliographyConsistencyCheck.Result result, Writer writer, boolean isPorcelain) {
         super(result, writer, isPorcelain);
     }
 
-    public BibliographyConsistencyCheckResultCsvWriter(BibliographyConsistencyCheck.Result result, Writer writer, boolean isPorcelain, BibEntryTypesManager entryTypesManager, BibDatabaseMode bibDatabaseMode) {
+    public BibliographyConsistencyCheckResultCsvWriter(
+            BibliographyConsistencyCheck.Result result,
+            Writer writer,
+            boolean isPorcelain,
+            BibEntryTypesManager entryTypesManager,
+            BibDatabaseMode bibDatabaseMode) {
         super(result, writer, isPorcelain, entryTypesManager, bibDatabaseMode);
     }
 

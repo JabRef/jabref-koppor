@@ -3,7 +3,6 @@ package org.jabref.gui.preferences.preview;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-
 import javafx.beans.property.ListProperty;
 import javafx.event.EventHandler;
 import javafx.geometry.Pos;
@@ -28,7 +27,7 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
-
+import org.controlsfx.control.textfield.CustomTextField;
 import org.jabref.gui.DialogService;
 import org.jabref.gui.icon.IconTheme;
 import org.jabref.gui.keyboard.KeyBindingRepository;
@@ -41,8 +40,6 @@ import org.jabref.logic.preview.BstPreviewLayout;
 import org.jabref.logic.preview.PreviewLayout;
 import org.jabref.logic.preview.TextBasedPreviewLayout;
 import org.jabref.logic.util.StandardFileType;
-
-import org.controlsfx.control.textfield.CustomTextField;
 import org.jspecify.annotations.Nullable;
 
 /// Picks the preview styles that the entry preview cycles through: the available styles on the
@@ -55,8 +52,7 @@ import org.jspecify.annotations.Nullable;
 final class PreviewStyleSelector extends HBox {
 
     /// One tab of the 'Available' panel: the list view showing the layouts of one type.
-    private record AvailableList(Tab tab, ListView<PreviewLayout> listView, ListProperty<PreviewLayout> layouts) {
-    }
+    private record AvailableList(Tab tab, ListView<PreviewLayout> listView, ListProperty<PreviewLayout> layouts) {}
 
     private final PreviewTabViewModel viewModel;
     private final DialogService dialogService;
@@ -78,10 +74,11 @@ final class PreviewStyleSelector extends HBox {
     private long lastKeyPressTime = System.currentTimeMillis();
     private String listSearchTerm = "";
 
-    PreviewStyleSelector(PreviewTabViewModel viewModel,
-                         DialogService dialogService,
-                         FilePreferences filePreferences,
-                         KeyBindingRepository keyBindingRepository) {
+    PreviewStyleSelector(
+            PreviewTabViewModel viewModel,
+            DialogService dialogService,
+            FilePreferences filePreferences,
+            KeyBindingRepository keyBindingRepository) {
         super(4.0);
         this.viewModel = viewModel;
         this.dialogService = dialogService;
@@ -94,20 +91,32 @@ final class PreviewStyleSelector extends HBox {
 
         addCustomizedStyleNameField.setPromptText(Localization.lang("Type new preview style name..."));
         addCustomizedStyleNameField.setOnAction(_ -> addCustomizedStyleFromField());
-        Button addCustomizedStyleButton = addButton(Localization.lang("Add a new preview style"), this::addCustomizedStyleFromField);
+        Button addCustomizedStyleButton =
+                addButton(Localization.lang("Add a new preview style"), this::addCustomizedStyleFromField);
         HBox addCustomizedStyleRow = new HBox(5, addCustomizedStyleNameField, addCustomizedStyleButton);
         HBox.setHgrow(addCustomizedStyleNameField, Priority.ALWAYS);
 
         Region addBstStyleSpacer = new Region();
         HBox.setHgrow(addBstStyleSpacer, Priority.ALWAYS);
-        HBox addBstStyleRow = new HBox(5, addBstStyleSpacer, addButton(Localization.lang("Add BST file"), this::selectBstFile));
+        HBox addBstStyleRow =
+                new HBox(5, addBstStyleSpacer, addButton(Localization.lang("Add BST file"), this::selectBstFile));
 
         // [impl->feat~entry-preview.tabs~1]
         availableLists = List.of(
-                new AvailableList(new Tab(Localization.lang("CSL"), cslListView), cslListView, viewModel.cslListProperty()),
-                new AvailableList(new Tab(Localization.lang("Customized"), listWithActions(customizedListView, addCustomizedStyleRow)), customizedListView, viewModel.customizedListProperty()),
-                new AvailableList(new Tab(Localization.lang("BST"), listWithActions(bstListView, addBstStyleRow)), bstListView, viewModel.bstListProperty()));
-        availableTabPane = new TabPane(availableLists.stream().map(AvailableList::tab).toArray(Tab[]::new));
+                new AvailableList(
+                        new Tab(Localization.lang("CSL"), cslListView), cslListView, viewModel.cslListProperty()),
+                new AvailableList(
+                        new Tab(
+                                Localization.lang("Customized"),
+                                listWithActions(customizedListView, addCustomizedStyleRow)),
+                        customizedListView,
+                        viewModel.customizedListProperty()),
+                new AvailableList(
+                        new Tab(Localization.lang("BST"), listWithActions(bstListView, addBstStyleRow)),
+                        bstListView,
+                        viewModel.bstListProperty()));
+        availableTabPane =
+                new TabPane(availableLists.stream().map(AvailableList::tab).toArray(Tab[]::new));
         availableTabPane.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
 
         VBox.setVgrow(availableTabPane, Priority.ALWAYS);
@@ -143,17 +152,18 @@ final class PreviewStyleSelector extends HBox {
         bstListView.setItems(viewModel.getFilteredBstLayouts());
 
         viewModel.availableSelectionModelProperty().setValue(cslListView.getSelectionModel());
-        availableTabPane.getSelectionModel()
-                        .selectedItemProperty()
-                        .addListener((_, _, newTab) -> availableLists.stream()
-                                                                     .filter(available -> available.tab() == newTab)
-                                                                     .findFirst()
-                                                                     .ifPresent(available -> {
-                                                                         ListView<PreviewLayout> activeListView = available.listView();
-                                                                         viewModel.availableSelectionModelProperty().setValue(activeListView.getSelectionModel());
-                                                                         showSelectedLayoutOf(activeListView);
-                                                                         focusRightButtonBinding();
-                                                                     }));
+        availableTabPane
+                .getSelectionModel()
+                .selectedItemProperty()
+                .addListener((_, _, newTab) -> availableLists.stream()
+                        .filter(available -> available.tab() == newTab)
+                        .findFirst()
+                        .ifPresent(available -> {
+                            ListView<PreviewLayout> activeListView = available.listView();
+                            viewModel.availableSelectionModelProperty().setValue(activeListView.getSelectionModel());
+                            showSelectedLayoutOf(activeListView);
+                            focusRightButtonBinding();
+                        }));
         new ViewModelListCellFactory<PreviewLayout>()
                 .withText(PreviewLayout::getDisplayName)
                 .install(cslListView);
@@ -174,10 +184,34 @@ final class PreviewStyleSelector extends HBox {
 
         // [impl->feat~entry-preview.create-custom-style~1]
         viewModel.newCustomizedStyleNameProperty().bindBidirectional(addCustomizedStyleNameField.textProperty());
-        toRightButton.disableProperty().bind(viewModel.availableSelectionModelProperty().getValue().selectedItemProperty().isNull());
-        toLeftButton.disableProperty().bind(viewModel.chosenSelectionModelProperty().getValue().selectedItemProperty().isNull());
-        sortUpButton.disableProperty().bind(viewModel.chosenSelectionModelProperty().getValue().selectedItemProperty().isNull());
-        sortDownButton.disableProperty().bind(viewModel.chosenSelectionModelProperty().getValue().selectedItemProperty().isNull());
+        toRightButton
+                .disableProperty()
+                .bind(viewModel
+                        .availableSelectionModelProperty()
+                        .getValue()
+                        .selectedItemProperty()
+                        .isNull());
+        toLeftButton
+                .disableProperty()
+                .bind(viewModel
+                        .chosenSelectionModelProperty()
+                        .getValue()
+                        .selectedItemProperty()
+                        .isNull());
+        sortUpButton
+                .disableProperty()
+                .bind(viewModel
+                        .chosenSelectionModelProperty()
+                        .getValue()
+                        .selectedItemProperty()
+                        .isNull());
+        sortDownButton
+                .disableProperty()
+                .bind(viewModel
+                        .chosenSelectionModelProperty()
+                        .getValue()
+                        .selectedItemProperty()
+                        .isNull());
 
         searchBox.textProperty().addListener((_, _, searchTerm) -> viewModel.setAvailableFilter(searchTerm));
     }
@@ -192,13 +226,18 @@ final class PreviewStyleSelector extends HBox {
 
     /// Wires what all four list views share: drag and drop, jumping by typed keys, multiple selection, and
     /// showing the selected layout in the editor.
-    private void wireListView(ListView<PreviewLayout> listView, ListProperty<PreviewLayout> listProperty, EventHandler<MouseEvent> onDragDetected) {
+    private void wireListView(
+            ListView<PreviewLayout> listView,
+            ListProperty<PreviewLayout> listProperty,
+            EventHandler<MouseEvent> onDragDetected) {
         listView.setOnDragOver(event -> viewModel.dragOver(listProperty, event));
         listView.setOnDragDetected(onDragDetected);
         listView.setOnDragDropped(event -> dragDropped(listProperty, event));
         listView.setOnKeyTyped(event -> jumpToSearchKey(listView, event));
         listView.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
-        listView.getSelectionModel().selectedItemProperty().addListener((_, _, newValue) -> viewModel.setPreviewLayout(newValue));
+        listView.getSelectionModel()
+                .selectedItemProperty()
+                .addListener((_, _, newValue) -> viewModel.setPreviewLayout(newValue));
         // Each list keeps its own selection and the editor only follows selection changes. Re-entering a list whose
         // item is still selected changes nothing, so the editor would stay bound to the layout picked in another list.
         listView.focusedProperty().addListener((_, _, focused) -> {
@@ -226,24 +265,34 @@ final class PreviewStyleSelector extends HBox {
 
         lastKeyPressTime = System.currentTimeMillis();
 
-        list.getItems().stream().filter(item -> item.getDisplayName().toLowerCase(Locale.ROOT).startsWith(listSearchTerm))
-            .findFirst().ifPresent(list::scrollTo);
+        list.getItems().stream()
+                .filter(item -> item.getDisplayName().toLowerCase(Locale.ROOT).startsWith(listSearchTerm))
+                .findFirst()
+                .ifPresent(list::scrollTo);
     }
 
-    private void dragDetectedInAvailable(ListView<PreviewLayout> sourceListView, ListProperty<PreviewLayout> sourceListProperty, MouseEvent event) {
-        List<PreviewLayout> selectedLayouts = new ArrayList<>(viewModel.availableSelectionModelProperty().getValue().getSelectedItems());
+    private void dragDetectedInAvailable(
+            ListView<PreviewLayout> sourceListView, ListProperty<PreviewLayout> sourceListProperty, MouseEvent event) {
+        List<PreviewLayout> selectedLayouts = new ArrayList<>(
+                viewModel.availableSelectionModelProperty().getValue().getSelectedItems());
         if (!selectedLayouts.isEmpty()) {
             Dragboard dragboard = sourceListView.startDragAndDrop(TransferMode.MOVE);
-            viewModel.dragDetected(sourceListProperty, viewModel.availableSelectionModelProperty(), selectedLayouts, dragboard);
+            viewModel.dragDetected(
+                    sourceListProperty, viewModel.availableSelectionModelProperty(), selectedLayouts, dragboard);
         }
         event.consume();
     }
 
     private void dragDetectedInChosen(MouseEvent event) {
-        List<PreviewLayout> selectedLayouts = new ArrayList<>(viewModel.chosenSelectionModelProperty().getValue().getSelectedItems());
+        List<PreviewLayout> selectedLayouts = new ArrayList<>(
+                viewModel.chosenSelectionModelProperty().getValue().getSelectedItems());
         if (!selectedLayouts.isEmpty()) {
             Dragboard dragboard = chosenListView.startDragAndDrop(TransferMode.MOVE);
-            viewModel.dragDetected(viewModel.chosenListProperty(), viewModel.chosenSelectionModelProperty(), selectedLayouts, dragboard);
+            viewModel.dragDetected(
+                    viewModel.chosenListProperty(),
+                    viewModel.chosenSelectionModelProperty(),
+                    selectedLayouts,
+                    dragboard);
         }
         event.consume();
     }
@@ -301,7 +350,9 @@ final class PreviewStyleSelector extends HBox {
                 .withInitialDirectory(filePreferences.getWorkingDirectory())
                 .build();
 
-        dialogService.showFileOpenDialog(fileDialogConfiguration, getScene().getWindow()).ifPresent(viewModel::addBstStyle);
+        dialogService
+                .showFileOpenDialog(fileDialogConfiguration, getScene().getWindow())
+                .ifPresent(viewModel::addBstStyle);
     }
 
     private void mouseClickedAvailable(MouseEvent event) {
@@ -340,10 +391,13 @@ final class PreviewStyleSelector extends HBox {
 
     private void focusRightButtonBinding() {
         toRightButton.disableProperty().unbind();
-        toRightButton.disableProperty().bind(viewModel.availableSelectionModelProperty()
-                                                      .getValue()
-                                                      .selectedItemProperty()
-                                                      .isNull());
+        toRightButton
+                .disableProperty()
+                .bind(viewModel
+                        .availableSelectionModelProperty()
+                        .getValue()
+                        .selectedItemProperty()
+                        .isNull());
     }
 
     private void focusAvailableOnLastRoutedLayout() {
@@ -351,17 +405,17 @@ final class PreviewStyleSelector extends HBox {
         if (lastLayout != null) {
             ListProperty<PreviewLayout> destination = viewModel.destinationFor(lastLayout);
             availableLists.stream()
-                          .filter(available -> available.layouts() == destination)
-                          .findFirst()
-                          .ifPresent(available -> {
-                              availableTabPane.getSelectionModel().select(available.tab());
+                    .filter(available -> available.layouts() == destination)
+                    .findFirst()
+                    .ifPresent(available -> {
+                        availableTabPane.getSelectionModel().select(available.tab());
 
-                              viewModel.availableSelectionModelProperty().getValue().clearSelection();
-                              viewModel.availableSelectionModelProperty().getValue().select(lastLayout);
+                        viewModel.availableSelectionModelProperty().getValue().clearSelection();
+                        viewModel.availableSelectionModelProperty().getValue().select(lastLayout);
 
-                              available.listView().scrollTo(lastLayout);
-                              available.listView().requestFocus();
-                          });
+                        available.listView().scrollTo(lastLayout);
+                        available.listView().requestFocus();
+                    });
         }
     }
 
@@ -382,7 +436,8 @@ final class PreviewStyleSelector extends HBox {
             private final TextField editField = new TextField();
             private final Button editButton = rowActionButton(IconTheme.JabRefIcons.EDIT, Localization.lang("Rename"));
 
-            private final Button deleteButton = rowActionButton(IconTheme.JabRefIcons.DELETE_ENTRY, Localization.lang("Remove"));
+            private final Button deleteButton =
+                    rowActionButton(IconTheme.JabRefIcons.DELETE_ENTRY, Localization.lang("Remove"));
             private final HBox actions = new HBox(2, editButton, deleteButton);
             private final HBox content;
             private boolean renaming = false;
@@ -393,7 +448,8 @@ final class PreviewStyleSelector extends HBox {
                 content = new HBox(5, nameLabel, spacer, actions);
                 content.setAlignment(Pos.CENTER_LEFT);
 
-                actions.visibleProperty().bind(hoverProperty().and(emptyProperty().not()));
+                actions.visibleProperty()
+                        .bind(hoverProperty().and(emptyProperty().not()));
                 actions.managedProperty().bind(actions.visibleProperty());
 
                 editButton.setOnAction(_ -> startRename());

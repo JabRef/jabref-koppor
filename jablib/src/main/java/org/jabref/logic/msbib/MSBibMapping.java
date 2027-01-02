@@ -1,10 +1,11 @@
 package org.jabref.logic.msbib;
 
+import com.google.common.collect.BiMap;
+import com.google.common.collect.HashBiMap;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
-
 import org.jabref.model.entry.field.Field;
 import org.jabref.model.entry.field.InternalField;
 import org.jabref.model.entry.field.StandardField;
@@ -12,13 +13,11 @@ import org.jabref.model.entry.field.UnknownField;
 import org.jabref.model.entry.types.EntryType;
 import org.jabref.model.entry.types.IEEETranEntryType;
 import org.jabref.model.entry.types.StandardEntryType;
-
-import com.google.common.collect.BiMap;
-import com.google.common.collect.HashBiMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/// Mapping between Msbib and biblatex All Fields: <a href = "https://msdn.microsoft.com/de-de/library/office/documentformat.openxml.bibliography">List
+/// Mapping between Msbib and biblatex All Fields: <a href =
+/// "https://msdn.microsoft.com/de-de/library/office/documentformat.openxml.bibliography">List
 /// of all MSBib fields</a>
 public class MSBibMapping {
     /// Marks that the export wrote a default thesis type because the entry has no `type` field
@@ -39,7 +38,8 @@ public class MSBibMapping {
     private static final Map<EntryType, MSBibEntryType> BIB_ENTRYTYPE_MAPPING = new HashMap<>();
 
     static {
-        // see https://learn.microsoft.com/en-us/openspecs/office_standards/ms-oe376/6c085406-a698-4e12-9d4d-c3b0ee3dbc4a
+        // see
+        // https://learn.microsoft.com/en-us/openspecs/office_standards/ms-oe376/6c085406-a698-4e12-9d4d-c3b0ee3dbc4a
         LANG_TO_LCID.put("basque", 1609);
         LANG_TO_LCID.put("bulgarian", 1026);
         LANG_TO_LCID.put("catalan", 1027);
@@ -167,8 +167,7 @@ public class MSBibMapping {
         BIB_ENTRYTYPE_MAPPING.put(StandardEntryType.Online, MSBibEntryType.InternetSite);
     }
 
-    private MSBibMapping() {
-    }
+    private MSBibMapping() {}
 
     /// The thesis type the export writes if an entry has no `type` field
     public static Optional<String> getDefaultThesisType(EntryType entryType) {
@@ -209,7 +208,9 @@ public class MSBibMapping {
         } catch (NumberFormatException e) {
             LOGGER.debug("LCID '{}' is not a number, reading it as language tag", lcid, e);
         }
-        String language = Locale.forLanguageTag(lcid.trim()).getDisplayLanguage(Locale.ENGLISH).toLowerCase(Locale.ROOT);
+        String language = Locale.forLanguageTag(lcid.trim())
+                .getDisplayLanguage(Locale.ENGLISH)
+                .toLowerCase(Locale.ROOT);
         return LANG_TO_LCID.containsKey(language) ? language : "english";
     }
 

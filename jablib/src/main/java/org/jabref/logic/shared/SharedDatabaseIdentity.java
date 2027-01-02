@@ -7,13 +7,18 @@ public record SharedDatabaseIdentity(DBMSType type, String host, int port, Strin
     public static SharedDatabaseIdentity from(DatabaseConnectionProperties properties) {
         if (properties.isUseExpertMode()) {
             return DBMSConnectionUrl.parse(properties.getJdbcUrl())
-                                    .map(url -> new SharedDatabaseIdentity(url.type(), url.host().toLowerCase(Locale.ROOT), url.port(), url.database()))
-                                    .orElseGet(() -> fromFields(properties));
+                    .map(url -> new SharedDatabaseIdentity(
+                            url.type(), url.host().toLowerCase(Locale.ROOT), url.port(), url.database()))
+                    .orElseGet(() -> fromFields(properties));
         }
         return fromFields(properties);
     }
 
     private static SharedDatabaseIdentity fromFields(DatabaseConnectionProperties properties) {
-        return new SharedDatabaseIdentity(properties.getType(), properties.getHost().toLowerCase(Locale.ROOT), properties.getPort(), properties.getDatabase());
+        return new SharedDatabaseIdentity(
+                properties.getType(),
+                properties.getHost().toLowerCase(Locale.ROOT),
+                properties.getPort(),
+                properties.getDatabase());
     }
 }

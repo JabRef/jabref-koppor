@@ -6,18 +6,15 @@ import java.util.Optional;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
-
 import javafx.application.Platform;
-
 import org.jabref.logic.git.conflicts.GitConflictResolverStrategy;
 import org.jabref.logic.git.conflicts.ThreeWayEntryConflict;
 import org.jabref.model.entry.BibEntry;
-
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 public class GuiGitConflictResolverStrategy implements GitConflictResolverStrategy {
-    private final static Logger LOGGER = LoggerFactory.getLogger(GuiGitConflictResolverStrategy.class);
+    private static final Logger LOGGER = LoggerFactory.getLogger(GuiGitConflictResolverStrategy.class);
     private final GitConflictResolverDialog dialog;
 
     public GuiGitConflictResolverStrategy(GitConflictResolverDialog dialog) {

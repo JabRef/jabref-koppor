@@ -1,20 +1,18 @@
 package org.jabref.logic.exporter;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.SequencedMap;
-
 import org.jabref.model.entry.field.StandardField;
 import org.jabref.model.metadata.LintSettings;
 import org.jabref.model.metadata.MetaData;
 import org.jabref.model.metadata.RuleMode;
 import org.jabref.model.metadata.RuleSelector;
 import org.jabref.model.metadata.RuleSettings;
-
 import org.junit.jupiter.api.Test;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class JsonMetaDataSerializerTest {
 
@@ -30,11 +28,12 @@ class JsonMetaDataSerializerTest {
         metaData.putUnknownJsonMetaDataItem("somethingElse", "{\"a\":[1,2]}");
 
         assertEquals(Optional.of("""
-                {
-                  "somethingElse" : {
-                    "a" : [ 1, 2 ]
-                  }
-                }"""), JsonMetaDataSerializer.serialize(metaData));
+            {
+              "somethingElse" : {
+                "a" : [ 1, 2 ]
+              }
+            }\
+            """), JsonMetaDataSerializer.serialize(metaData));
     }
 
     /// Among themselves, the keys of a newer JabRef keep the order the file had.
@@ -45,10 +44,11 @@ class JsonMetaDataSerializerTest {
         metaData.putUnknownJsonMetaDataItem("alpha", "2");
 
         assertEquals(Optional.of("""
-                {
-                  "zeta" : 1,
-                  "alpha" : 2
-                }"""), JsonMetaDataSerializer.serialize(metaData));
+            {
+              "zeta" : 1,
+              "alpha" : 2
+            }\
+            """), JsonMetaDataSerializer.serialize(metaData));
     }
 
     /// The keys this JabRef knows come first, so that what it writes is written the same each time.
@@ -59,21 +59,24 @@ class JsonMetaDataSerializerTest {
         metaData.setFormatting(LintSettings.of(RuleSelector.of("surrounding-whitespace"), RuleMode.FIX));
 
         assertEquals(Optional.of("""
-                {
-                  "formatting" : {
-                    "rules" : {
-                      "surrounding-whitespace" : "fix"
-                    }
-                  },
-                  "somethingElse" : 1
-                }"""), JsonMetaDataSerializer.serialize(metaData));
+            {
+              "formatting" : {
+                "rules" : {
+                  "surrounding-whitespace" : "fix"
+                }
+              },
+              "somethingElse" : 1
+            }\
+            """), JsonMetaDataSerializer.serialize(metaData));
     }
 
     @Test
     void theModeIsWrittenBeforeTheRules() {
-        LintSettings settings = LintSettings.of(RuleSelector.of("surrounding-whitespace"), RuleMode.OFF).withMode("whitespace");
+        LintSettings settings = LintSettings.of(RuleSelector.of("surrounding-whitespace"), RuleMode.OFF)
+                .withMode("whitespace");
 
-        assertEquals("{\"mode\":\"whitespace\",\"rules\":{\"surrounding-whitespace\":\"off\"}}",
+        assertEquals(
+                "{\"mode\":\"whitespace\",\"rules\":{\"surrounding-whitespace\":\"off\"}}",
                 JsonMetaDataSerializer.formatting(settings).toString());
     }
 
@@ -86,17 +89,23 @@ class JsonMetaDataSerializerTest {
         SequencedMap<String, String> unreadRules = new LinkedHashMap<>();
         unreadRules.put("title:lower-case", "\"warn\"");
 
-        assertEquals("{\"rules\":{\"title:lower-case\":\"fix\"}}",
-                JsonMetaDataSerializer.formatting(new LintSettings(Optional.empty(), rules, unreadRules, new LinkedHashMap<>())).toString());
+        assertEquals(
+                "{\"rules\":{\"title:lower-case\":\"fix\"}}",
+                JsonMetaDataSerializer.formatting(
+                                new LintSettings(Optional.empty(), rules, unreadRules, new LinkedHashMap<>()))
+                        .toString());
     }
 
     /// An entry only opens into an object where the rule is given values, and its mode comes first.
     @Test
     void aRuleGivenValuesIsWrittenAsAnObject() {
         LintSettings settings = LintSettings.of(RuleSelector.of("surrounding-whitespace"), RuleMode.FIX)
-                                            .and(RuleSelector.of("entry-brackets"), new RuleSettings(RuleMode.CHECK, new LinkedHashMap<>(Map.of("bracket", "parentheses"))));
+                .and(
+                        RuleSelector.of("entry-brackets"),
+                        new RuleSettings(RuleMode.CHECK, new LinkedHashMap<>(Map.of("bracket", "parentheses"))));
 
-        assertEquals("{\"rules\":{\"surrounding-whitespace\":\"fix\",\"entry-brackets\":{\"mode\":\"check\",\"bracket\":\"parentheses\"}}}",
+        assertEquals(
+                "{\"rules\":{\"surrounding-whitespace\":\"fix\",\"entry-brackets\":{\"mode\":\"check\",\"bracket\":\"parentheses\"}}}",
                 JsonMetaDataSerializer.formatting(settings).toString());
     }
 
@@ -106,11 +115,13 @@ class JsonMetaDataSerializerTest {
         unreadKeys.put(MetaData.FORMATTING_RULES, "\"recommended\"");
         LintSettings settings = new LintSettings(
                 Optional.empty(),
-                LintSettings.of(RuleSelector.of("surrounding-whitespace"), RuleMode.FIX).rules(),
+                LintSettings.of(RuleSelector.of("surrounding-whitespace"), RuleMode.FIX)
+                        .rules(),
                 new LinkedHashMap<>(),
                 unreadKeys);
 
-        assertEquals("{\"rules\":{\"surrounding-whitespace\":\"fix\"}}",
+        assertEquals(
+                "{\"rules\":{\"surrounding-whitespace\":\"fix\"}}",
                 JsonMetaDataSerializer.formatting(settings).toString());
     }
 
@@ -121,13 +132,14 @@ class JsonMetaDataSerializerTest {
         metaData.setFormatting(LintSettings.of(RuleSelector.of("surrounding-whitespace"), RuleMode.FIX));
 
         assertEquals(Optional.of("""
-                {
-                  "formatting" : {
-                    "rules" : {
-                      "surrounding-whitespace" : "fix"
-                    }
-                  }
-                }"""), JsonMetaDataSerializer.serialize(metaData));
+            {
+              "formatting" : {
+                "rules" : {
+                  "surrounding-whitespace" : "fix"
+                }
+              }
+            }\
+            """), JsonMetaDataSerializer.serialize(metaData));
     }
 
     /// The comment holding the object ends where its braces balance, so none may stand in a string.
@@ -137,8 +149,9 @@ class JsonMetaDataSerializerTest {
         metaData.putUnknownJsonMetaDataItem("pattern{", "\"}\"");
 
         assertEquals(Optional.of("""
-                {
-                  "pattern\\u007B" : "\\u007D"
-                }"""), JsonMetaDataSerializer.serialize(metaData));
+            {
+              "pattern\\u007B" : "\\u007D"
+            }\
+            """), JsonMetaDataSerializer.serialize(metaData));
     }
 }

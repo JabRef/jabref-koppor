@@ -7,13 +7,11 @@ import java.util.Optional;
 import java.util.SequencedSet;
 import java.util.SortedMap;
 import java.util.TreeMap;
-
 import org.jabref.logic.cleanup.FieldFormatterCleanup;
 import org.jabref.logic.formatter.Formatter;
 import org.jabref.logic.formatter.Formatters;
 import org.jabref.logic.formatter.IdentityFormatter;
 import org.jabref.model.metadata.RuleSelector;
-
 import org.jspecify.annotations.NullMarked;
 
 /// The rule id of a Save Action, and the formatter behind such an id.
@@ -28,8 +26,7 @@ public final class SaveActionIds {
 
     private static final SortedMap<String, Formatter> BY_ID = byId();
 
-    private SaveActionIds() {
-    }
+    private SaveActionIds() {}
 
     /// The id the rule of a Save Action using this formatter is known by.
     public static String idOf(Formatter formatter) {

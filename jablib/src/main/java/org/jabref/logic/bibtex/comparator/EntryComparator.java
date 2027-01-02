@@ -4,7 +4,6 @@ import java.util.Comparator;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
-
 import org.jabref.model.entry.AuthorList;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.field.Field;
@@ -14,7 +13,8 @@ import org.jabref.model.entry.field.InternalField;
 /// This implementation of Comparator takes care of most of the details of sorting BibTeX entries in JabRef. It is
 /// structured as a node in a linked list of comparators, where each node can contain a link to a new comparator that
 /// decides the ordering (by recursion) if this one can't find a difference. The next node, if any, is given at
-/// construction time, and an arbitrary number of nodes can be included. If the entries are equal by this comparator, and
+/// construction time, and an arbitrary number of nodes can be included. If the entries are equal by this comparator,
+/// and
 /// there is no next entry, the entries' unique IDs will decide the ordering.
 public class EntryComparator implements Comparator<BibEntry> {
 
@@ -54,7 +54,8 @@ public class EntryComparator implements Comparator<BibEntry> {
 
     /// Entries with the field set come first.
     private int comparePresence(BibEntry e1, BibEntry e2) {
-        return Boolean.compare(e2.getField(sortField).isPresent(), e1.getField(sortField).isPresent());
+        return Boolean.compare(
+                e2.getField(sortField).isPresent(), e1.getField(sortField).isPresent());
     }
 
     /// Entries without a value come first, also if the order is descending.
@@ -62,7 +63,7 @@ public class EntryComparator implements Comparator<BibEntry> {
         Optional<String> value1 = getSortValue(e1);
         Optional<String> value2 = getSortValue(e2);
         return value1.map(one -> value2.map(two -> compareValues(one, two)).orElse(1))
-                     .orElseGet(() -> value2.isPresent() ? -1 : 0);
+                .orElseGet(() -> value2.isPresent() ? -1 : 0);
     }
 
     private int compareValues(String one, String two) {

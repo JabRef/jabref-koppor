@@ -4,7 +4,6 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Properties;
-
 import org.jabref.logic.shared.prefs.SharedDatabasePreferences;
 
 /// Keeps all essential data for establishing a new connection to a DBMS using [DBMSConnection].
@@ -42,9 +41,17 @@ public class DBMSConnectionProperties implements DatabaseConnectionProperties {
         this.password = prefs.getPassword().orElse("");
     }
 
-    DBMSConnectionProperties(DBMSType type, String host, int port, String database, String user,
-                             String password, boolean useSSL, boolean allowPublicKeyRetrieval,
-                             String jdbcUrl, boolean expertMode) {
+    DBMSConnectionProperties(
+            DBMSType type,
+            String host,
+            int port,
+            String database,
+            String user,
+            String password,
+            boolean useSSL,
+            boolean allowPublicKeyRetrieval,
+            String jdbcUrl,
+            boolean expertMode) {
         this.type = type;
         this.typeSupported = true;
         this.host = host;
@@ -113,7 +120,8 @@ public class DBMSConnectionProperties implements DatabaseConnectionProperties {
     }
 
     /// Whether both point at the same data: same DBMS, server, and database - regardless of whether the connection
-    /// was entered as form fields or as a JDBC URL, and of password or SSL settings. [#equals(Object)] tells those apart.
+    /// was entered as form fields or as a JDBC URL, and of password or SSL settings. [#equals(Object)] tells those
+    /// apart.
     public static boolean isSameDatabase(DatabaseConnectionProperties first, DatabaseConnectionProperties second) {
         return SharedDatabaseIdentity.from(first).equals(SharedDatabaseIdentity.from(second));
     }
@@ -175,14 +183,22 @@ public class DBMSConnectionProperties implements DatabaseConnectionProperties {
 
     @Override
     public int hashCode() {
-        return Objects.hash(type, typeSupported, host.toLowerCase(Locale.ROOT), port, database, user, useSSL, allowPublicKeyRetrieval, jdbcUrl, expertMode);
+        return Objects.hash(
+                type,
+                typeSupported,
+                host.toLowerCase(Locale.ROOT),
+                port,
+                database,
+                user,
+                useSSL,
+                allowPublicKeyRetrieval,
+                jdbcUrl,
+                expertMode);
     }
 
     /// Database and user may be empty: a connection URL can leave them to the driver's defaults.
     @Override
     public boolean isValid() {
-        return typeSupported
-                && port > 0
-                && !(expertMode ? jdbcUrl : host).isBlank();
+        return typeSupported && port > 0 && !(expertMode ? jdbcUrl : host).isBlank();
     }
 }

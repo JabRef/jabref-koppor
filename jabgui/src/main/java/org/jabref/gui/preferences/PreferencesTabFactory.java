@@ -4,9 +4,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.SequencedMap;
-
 import javafx.beans.property.ReadOnlyBooleanProperty;
-
 import org.jabref.gui.DialogService;
 import org.jabref.gui.StateManager;
 import org.jabref.gui.desktop.os.NativeDesktop;
@@ -49,7 +47,6 @@ import org.jabref.logic.protectedterms.ProtectedTermsLoader;
 import org.jabref.logic.remote.server.RemoteListenerServerManager;
 import org.jabref.logic.util.TaskExecutor;
 import org.jabref.model.entry.BibEntryTypesManager;
-
 import org.jspecify.annotations.NullMarked;
 
 /// Creates the tabs of the preferences dialog, grouped as the side pane lists them, and hands each
@@ -73,20 +70,21 @@ final class PreferencesTabFactory {
     private final OAuthSessionRegistry oAuthSessionRegistry;
     private final RemoteListenerServerManager remoteListenerServerManager;
 
-    PreferencesTabFactory(GuiPreferences preferences,
-                          DialogService dialogService,
-                          TaskExecutor taskExecutor,
-                          NativeDesktop nativeDesktop,
-                          AiService aiService,
-                          BibEntryTypesManager entryTypesManager,
-                          JournalAbbreviationRepository abbreviationRepository,
-                          ProtectedTermsLoader protectedTermsLoader,
-                          StateManager stateManager,
-                          HttpServerManager httpServerManager,
-                          LanguageServerController languageServerController,
-                          UiMessageHandler uiMessageHandler,
-                          OAuthSessionRegistry oAuthSessionRegistry,
-                          RemoteListenerServerManager remoteListenerServerManager) {
+    PreferencesTabFactory(
+            GuiPreferences preferences,
+            DialogService dialogService,
+            TaskExecutor taskExecutor,
+            NativeDesktop nativeDesktop,
+            AiService aiService,
+            BibEntryTypesManager entryTypesManager,
+            JournalAbbreviationRepository abbreviationRepository,
+            ProtectedTermsLoader protectedTermsLoader,
+            StateManager stateManager,
+            HttpServerManager httpServerManager,
+            LanguageServerController languageServerController,
+            UiMessageHandler uiMessageHandler,
+            OAuthSessionRegistry oAuthSessionRegistry,
+            RemoteListenerServerManager remoteListenerServerManager) {
         this.preferences = preferences;
         this.dialogService = dialogService;
         this.taskExecutor = taskExecutor;
@@ -108,13 +106,20 @@ final class PreferencesTabFactory {
     /// store credentials whether they can.
     ///
     /// @return the groups in the order of the side pane, each with its tabs in their order
-    SequencedMap<PreferencesGroup, List<PreferencesTab>> createTabs(AiPreferences workingAiPreferences, ReadOnlyBooleanProperty keyringAvailable) {
+    SequencedMap<PreferencesGroup, List<PreferencesTab>> createTabs(
+            AiPreferences workingAiPreferences, ReadOnlyBooleanProperty keyringAvailable) {
         SequencedMap<PreferencesGroup, List<PreferencesTab>> groupedTabs = new LinkedHashMap<>();
         // The order of the side pane: the groups as listed here, each with its tabs in this order.
-        group(groupedTabs, PreferencesGroup.GENERAL,
+        group(
+                groupedTabs,
+                PreferencesGroup.GENERAL,
                 new AppearanceTab(preferences, dialogService, taskExecutor, nativeDesktop),
                 new KeyBindingsTab(preferences, dialogService, taskExecutor, nativeDesktop),
-                new NetworkTab(preferences, dialogService, taskExecutor, nativeDesktop,
+                new NetworkTab(
+                        preferences,
+                        dialogService,
+                        taskExecutor,
+                        nativeDesktop,
                         keyringAvailable,
                         httpServerManager,
                         languageServerController,
@@ -122,40 +127,67 @@ final class PreferencesTabFactory {
                         oAuthSessionRegistry,
                         remoteListenerServerManager,
                         stateManager));
-        group(groupedTabs, PreferencesGroup.ENTRIES,
+        group(
+                groupedTabs,
+                PreferencesGroup.ENTRIES,
                 new LibrariesTab(preferences, dialogService, taskExecutor, nativeDesktop),
                 new EntryTab(preferences, dialogService, taskExecutor, nativeDesktop),
                 new CustomEntryTypesTab(preferences, dialogService, taskExecutor, nativeDesktop, stateManager),
                 new CitationKeyPatternTab(preferences, dialogService, taskExecutor, nativeDesktop, entryTypesManager),
                 new NameFormatterTab(preferences, dialogService, taskExecutor, nativeDesktop),
                 new ProtectedTermsTab(preferences, dialogService, taskExecutor, nativeDesktop, protectedTermsLoader),
-                new JournalAbbreviationsTab(preferences, dialogService, taskExecutor, nativeDesktop, abbreviationRepository),
+                new JournalAbbreviationsTab(
+                        preferences, dialogService, taskExecutor, nativeDesktop, abbreviationRepository),
                 new AiTab(preferences, dialogService, taskExecutor, nativeDesktop, aiService, workingAiPreferences));
-        group(groupedTabs, PreferencesGroup.MAIN_WINDOW,
+        group(
+                groupedTabs,
+                PreferencesGroup.MAIN_WINDOW,
                 new TableTab(preferences, dialogService, taskExecutor, nativeDesktop),
                 new EntryEditorTab(preferences, dialogService, taskExecutor, nativeDesktop, stateManager),
-                new PreviewTab(preferences, dialogService, taskExecutor, nativeDesktop, stateManager, abbreviationRepository, entryTypesManager),
+                new PreviewTab(
+                        preferences,
+                        dialogService,
+                        taskExecutor,
+                        nativeDesktop,
+                        stateManager,
+                        abbreviationRepository,
+                        entryTypesManager),
                 new GroupsTab(preferences, dialogService, taskExecutor, nativeDesktop),
                 new AutoCompletionTab(preferences, dialogService, taskExecutor, nativeDesktop));
-        group(groupedTabs, PreferencesGroup.FILES,
+        group(
+                groupedTabs,
+                PreferencesGroup.FILES,
                 new LinkedFilesTab(preferences, dialogService, taskExecutor, nativeDesktop),
                 new ExternalFileTypesTab(preferences, dialogService, taskExecutor, nativeDesktop),
                 new ExternalTab(preferences, dialogService, taskExecutor, nativeDesktop),
                 new XmpPrivacyTab(preferences, dialogService, taskExecutor, nativeDesktop),
                 new OcrTab(preferences, dialogService, taskExecutor, nativeDesktop));
-        group(groupedTabs, PreferencesGroup.IMPORT_AND_EXPORT,
+        group(
+                groupedTabs,
+                PreferencesGroup.IMPORT_AND_EXPORT,
                 new ExportTab(preferences, dialogService, taskExecutor, nativeDesktop),
                 new CustomImporterTab(preferences, dialogService, taskExecutor, nativeDesktop),
                 new CustomExporterTab(preferences, dialogService, taskExecutor, nativeDesktop),
-                new WebSearchTab(preferences, dialogService, taskExecutor, nativeDesktop, workingAiPreferences, keyringAvailable),
+                new WebSearchTab(
+                        preferences,
+                        dialogService,
+                        taskExecutor,
+                        nativeDesktop,
+                        workingAiPreferences,
+                        keyringAvailable),
                 new OpenOfficeTab(preferences, dialogService, taskExecutor, nativeDesktop, abbreviationRepository));
-        group(groupedTabs, PreferencesGroup.SYNC_AND_STORAGE,
+        group(
+                groupedTabs,
+                PreferencesGroup.SYNC_AND_STORAGE,
                 new GitTab(preferences, dialogService, taskExecutor, nativeDesktop, keyringAvailable),
                 new ExternalStoragesTab(preferences, dialogService, taskExecutor, nativeDesktop));
         return Collections.unmodifiableSequencedMap(groupedTabs);
     }
 
-    private static void group(SequencedMap<PreferencesGroup, List<PreferencesTab>> groupedTabs, PreferencesGroup group, PreferencesTab... tabs) {
+    private static void group(
+            SequencedMap<PreferencesGroup, List<PreferencesTab>> groupedTabs,
+            PreferencesGroup group,
+            PreferencesTab... tabs) {
         groupedTabs.put(group, List.of(tabs));
     }
 }

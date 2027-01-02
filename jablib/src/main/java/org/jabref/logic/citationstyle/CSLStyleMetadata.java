@@ -2,28 +2,26 @@ package org.jabref.logic.citationstyle;
 
 import java.io.Reader;
 import java.util.Optional;
-
 import javax.xml.stream.XMLInputFactory;
 import javax.xml.stream.XMLStreamConstants;
 import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamReader;
-
 import org.jabref.logic.util.io.XmlParserFactory;
-
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /// CSL metadata shared by the runtime loader and the standalone catalog generator, without
 /// depending on the desktop style hierarchy or its formatting engines.
-public record CSLStyleMetadata(String styleId,
-                               String styleClass,
-                               String title,
-                               String shortTitle,
-                               boolean isNumericStyle,
-                               boolean hasBibliography,
-                               boolean hasBibliographySortOrder,
-                               boolean usesHangingIndent) {
+public record CSLStyleMetadata(
+        String styleId,
+        String styleClass,
+        String title,
+        String shortTitle,
+        boolean isNumericStyle,
+        boolean hasBibliography,
+        boolean hasBibliographySortOrder,
+        boolean usesHangingIndent) {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(CSLStyleMetadata.class);
     private static @Nullable XMLInputFactory xmlInputFactory;
@@ -32,7 +30,8 @@ public record CSLStyleMetadata(String styleId,
     private static synchronized XMLStreamReader openReader(String content) throws XMLStreamException {
         XMLInputFactory factory = xmlInputFactory;
         if (factory == null) {
-            factory = XmlParserFactory.createInputFactory(inputFactory -> inputFactory.setProperty(XMLInputFactory.IS_COALESCING, true));
+            factory = XmlParserFactory.createInputFactory(
+                    inputFactory -> inputFactory.setProperty(XMLInputFactory.IS_COALESCING, true));
             xmlInputFactory = factory;
         }
         return factory.createXMLStreamReader(Reader.of(content));
@@ -63,7 +62,8 @@ public record CSLStyleMetadata(String styleId,
                 if (event == XMLStreamConstants.START_ELEMENT) {
                     switch (reader.getLocalName()) {
                         case "style" ->
-                                styleClass = Optional.ofNullable(reader.getAttributeValue("", "class")).orElse("");
+                            styleClass = Optional.ofNullable(reader.getAttributeValue("", "class"))
+                                    .orElse("");
                         case "bibliography" -> {
                             hasBibliography = true;
                             inBibliography = true;
@@ -74,10 +74,8 @@ public record CSLStyleMetadata(String styleId,
                                 hasBibliographySortOrder = true;
                             }
                         }
-                        case "citation" ->
-                                hasCitation = true;
-                        case "info" ->
-                                inInfo = true;
+                        case "citation" -> hasCitation = true;
+                        case "info" -> inInfo = true;
                         case "id" -> {
                             if (inInfo) {
                                 styleId = reader.getElementText();
@@ -94,8 +92,9 @@ public record CSLStyleMetadata(String styleId,
                             }
                         }
                         case "category" ->
-                                isNumericStyle = Optional.ofNullable(reader.getAttributeValue("", "citation-format"))
-                                                         .map("numeric"::equals).orElse(isNumericStyle);
+                            isNumericStyle = Optional.ofNullable(reader.getAttributeValue("", "citation-format"))
+                                    .map("numeric"::equals)
+                                    .orElse(isNumericStyle);
                     }
                 } else if (event == XMLStreamConstants.END_ELEMENT) {
                     if ("info".equals(reader.getLocalName())) {
@@ -106,8 +105,15 @@ public record CSLStyleMetadata(String styleId,
                 }
             }
             if (hasCitation) {
-                return Optional.of(new CSLStyleMetadata(styleId, styleClass, title, shortTitle, isNumericStyle,
-                        hasBibliography, hasBibliographySortOrder, usesHangingIndent));
+                return Optional.of(new CSLStyleMetadata(
+                        styleId,
+                        styleClass,
+                        title,
+                        shortTitle,
+                        isNumericStyle,
+                        hasBibliography,
+                        hasBibliographySortOrder,
+                        usesHangingIndent));
             }
             LOGGER.debug("No citation found for file {}", filename);
             return Optional.empty();

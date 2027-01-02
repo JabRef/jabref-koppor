@@ -3,13 +3,11 @@ package org.jabref.logic.bibtex;
 import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
-
 import org.jabref.model.entry.LinkedFile;
 
 public class FileFieldWriter {
 
-    private FileFieldWriter() {
-    }
+    private FileFieldWriter() {}
 
     public static String getStringRepresentation(List<LinkedFile> fields) {
         String[][] array = new String[fields.size()][];
@@ -18,7 +16,9 @@ public class FileFieldWriter {
             if (entry.getSourceUrl().isEmpty()) {
                 array[i] = new String[] {entry.getDescription(), entry.getLink(), entry.getFileType()};
             } else {
-                array[i] = new String[] {entry.getDescription(), entry.getLink(), entry.getFileType(), entry.getSourceUrl()};
+                array[i] =
+                        new String[] {entry.getDescription(), entry.getLink(), entry.getFileType(), entry.getSourceUrl()
+                        };
             }
             i++;
         }
@@ -35,9 +35,7 @@ public class FileFieldWriter {
     /// @param values The String array.
     /// @return The encoded String.
     public static String encodeStringArray(String[][] values) {
-        return Arrays.stream(values)
-                     .map(FileFieldWriter::encodeStringArray)
-                     .collect(Collectors.joining(";"));
+        return Arrays.stream(values).map(FileFieldWriter::encodeStringArray).collect(Collectors.joining(";"));
     }
 
     /// Encodes a String array into a single string, using ':' as separator.
@@ -46,9 +44,7 @@ public class FileFieldWriter {
     /// @param entry The String array.
     /// @return The encoded String.
     private static String encodeStringArray(String[] entry) {
-        return Arrays.stream(entry)
-                     .map(FileFieldWriter::quote)
-                     .collect(Collectors.joining(":"));
+        return Arrays.stream(entry).map(FileFieldWriter::quote).collect(Collectors.joining(":"));
     }
 
     public static String quote(String s) {

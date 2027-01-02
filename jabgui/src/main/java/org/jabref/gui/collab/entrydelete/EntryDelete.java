@@ -12,13 +12,17 @@ public final class EntryDelete extends DatabaseChange {
     private final BibEntry deletedEntry;
     private final BibEntry deletedEntrySnapshot;
 
-    public EntryDelete(BibEntry deletedEntry, BibDatabaseContext databaseContext, DatabaseChangeResolverFactory databaseChangeResolverFactory) {
+    public EntryDelete(
+            BibEntry deletedEntry,
+            BibDatabaseContext databaseContext,
+            DatabaseChangeResolverFactory databaseChangeResolverFactory) {
         super(databaseContext, databaseChangeResolverFactory);
         this.deletedEntry = deletedEntry;
         this.deletedEntrySnapshot = new BibEntry(deletedEntry);
-        setChangeName(deletedEntry.getCitationKey()
-                                  .map(key -> Localization.lang("Deleted entry '%0'", key))
-                                  .orElse(Localization.lang("Deleted entry")));
+        setChangeName(deletedEntry
+                .getCitationKey()
+                .map(key -> Localization.lang("Deleted entry '%0'", key))
+                .orElse(Localization.lang("Deleted entry")));
     }
 
     // [impl->req~ux.external-library-changes.refused-changes~1]

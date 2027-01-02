@@ -1,5 +1,12 @@
 package org.jabref.logic.git;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -8,7 +15,6 @@ import java.security.KeyPairGenerator;
 import java.security.Signature;
 import java.util.HexFormat;
 import java.util.stream.Stream;
-
 import org.apache.sshd.common.NamedResource;
 import org.apache.sshd.common.config.keys.FilePasswordProvider;
 import org.apache.sshd.common.config.keys.KeyUtils;
@@ -25,27 +31,21 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import static org.junit.jupiter.api.Assertions.assertArrayEquals;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.Mockito.mock;
-
 /// Guards the module-system wiring: jgit discovers its SSH backend via `ServiceLoader`, which silently yields nothing
 /// (or a `ServiceConfigurationError`) if the synthesized module descriptors lack the `uses`/`provides` directives.
 class SshSessionFactoryTest {
 
-    private static final byte[] ED25519_PUBLIC_KEY = HexFormat.of().parseHex("d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a");
+    private static final byte[] ED25519_PUBLIC_KEY =
+            HexFormat.of().parseHex("d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a");
     private static final String ED25519_PRIVATE_KEY = """
-            -----BEGIN OPENSSH PRIVATE KEY-----
-            b3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQAAAAAAAAABAAAAMwAAAAtzc2gtZW
-            QyNTUxOQAAACDXWpgBgrEKt9VL/tPJZAc6DuFy89qmIyWvAhpo9wdRGgAAAIgSNFZ4EjRW
-            eAAAAAtzc2gtZWQyNTUxOQAAACDXWpgBgrEKt9VL/tPJZAc6DuFy89qmIyWvAhpo9wdRGg
-            AAAECdYbGd7/1aYLqESvSS7CzEREnFaXsyaRlwO6wDHK5/YNdamAGCsQq31Uv+08lkBzoO
-            4XLz2qYjJa8CGmj3B1EaAAAAAAECAwQF
-            -----END OPENSSH PRIVATE KEY-----
-            """;
+        -----BEGIN OPENSSH PRIVATE KEY-----
+        b3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQAAAAAAAAABAAAAMwAAAAtzc2gtZW
+        QyNTUxOQAAACDXWpgBgrEKt9VL/tPJZAc6DuFy89qmIyWvAhpo9wdRGgAAAIgSNFZ4EjRW
+        eAAAAAtzc2gtZWQyNTUxOQAAACDXWpgBgrEKt9VL/tPJZAc6DuFy89qmIyWvAhpo9wdRGg
+        AAAECdYbGd7/1aYLqESvSS7CzEREnFaXsyaRlwO6wDHK5/YNdamAGCsQq31Uv+08lkBzoO
+        4XLz2qYjJa8CGmj3B1EaAAAAAAECAwQF
+        -----END OPENSSH PRIVATE KEY-----
+        """;
 
     @Test
     void ed25519AgentPublicKeyCanBeDecoded() throws IOException {
@@ -65,7 +65,10 @@ class SshSessionFactoryTest {
     @Test
     void ed25519OpenSshPrivateKeyCanBeLoaded() throws IOException, GeneralSecurityException {
         var keyPairs = OpenSSHKeyPairResourceParser.INSTANCE.loadKeyPairs(
-                mock(SessionContext.class), NamedResource.ofName("id_ed25519"), FilePasswordProvider.EMPTY, ED25519_PRIVATE_KEY);
+                mock(SessionContext.class),
+                NamedResource.ofName("id_ed25519"),
+                FilePasswordProvider.EMPTY,
+                ED25519_PRIVATE_KEY);
 
         assertEquals(1, keyPairs.size());
         var keyPair = keyPairs.iterator().next();
@@ -86,7 +89,8 @@ class SshSessionFactoryTest {
 
     @ParameterizedTest
     @MethodSource("rsaAndEcdsaKeys")
-    void rsaAndEcdsaKeysCanBeDecodedAndLoaded(String algorithm, int keySize, String keyType, String signatureAlgorithm) throws IOException, GeneralSecurityException {
+    void rsaAndEcdsaKeysCanBeDecodedAndLoaded(String algorithm, int keySize, String keyType, String signatureAlgorithm)
+            throws IOException, GeneralSecurityException {
         KeyPairGenerator generator = KeyPairGenerator.getInstance(algorithm);
         generator.initialize(keySize);
         var original = generator.generateKeyPair();
@@ -99,9 +103,13 @@ class SshSessionFactoryTest {
         assertArrayEquals(original.getPublic().getEncoded(), decoded.getEncoded());
 
         ByteArrayOutputStream output = new ByteArrayOutputStream();
-        OpenSSHKeyPairResourceWriter.INSTANCE.writePrivateKey(original, "test", new OpenSSHKeyEncryptionContext(), output);
+        OpenSSHKeyPairResourceWriter.INSTANCE.writePrivateKey(
+                original, "test", new OpenSSHKeyEncryptionContext(), output);
         var loaded = OpenSSHKeyPairResourceParser.INSTANCE.loadKeyPairs(
-                mock(SessionContext.class), NamedResource.ofName("test-key"), FilePasswordProvider.EMPTY, output.toString(StandardCharsets.UTF_8));
+                mock(SessionContext.class),
+                NamedResource.ofName("test-key"),
+                FilePasswordProvider.EMPTY,
+                output.toString(StandardCharsets.UTF_8));
 
         assertEquals(1, loaded.size());
         var keyPair = loaded.iterator().next();

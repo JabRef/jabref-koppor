@@ -4,18 +4,16 @@ import java.util.EnumSet;
 import java.util.Objects;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
-
+import org.antlr.v4.runtime.BailErrorStrategy;
+import org.antlr.v4.runtime.CharStreams;
+import org.antlr.v4.runtime.CommonTokenStream;
+import org.antlr.v4.runtime.misc.ParseCancellationException;
 import org.jabref.model.entry.identifier.DOI;
 import org.jabref.model.search.SearchFlags;
 import org.jabref.model.search.ThrowingErrorListener;
 import org.jabref.search.SearchBaseVisitor;
 import org.jabref.search.SearchLexer;
 import org.jabref.search.SearchParser;
-
-import org.antlr.v4.runtime.BailErrorStrategy;
-import org.antlr.v4.runtime.CharStreams;
-import org.antlr.v4.runtime.CommonTokenStream;
-import org.antlr.v4.runtime.misc.ParseCancellationException;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -68,8 +66,8 @@ public class SearchQuery {
             return searchExpression;
         }
         return DOI.extractLinkSearchTerms(searchExpression)
-                  .map(DOI.LinkSearchTerms::decoded)
-                  .orElse(searchExpression);
+                .map(DOI.LinkSearchTerms::decoded)
+                .orElse(searchExpression);
     }
 
     public boolean isValid() {
@@ -103,8 +101,7 @@ public class SearchQuery {
         if (!(o instanceof SearchQuery that)) {
             return false;
         }
-        return Objects.equals(searchExpression, that.searchExpression)
-                && Objects.equals(searchFlags, that.searchFlags);
+        return Objects.equals(searchExpression, that.searchExpression) && Objects.equals(searchFlags, that.searchFlags);
     }
 
     @Override
@@ -123,7 +120,8 @@ public class SearchQuery {
         return parser.start();
     }
 
-    private static boolean containsOnlyValidRegularExpressions(SearchParser.StartContext context, EnumSet<SearchFlags> searchFlags) {
+    private static boolean containsOnlyValidRegularExpressions(
+            SearchParser.StartContext context, EnumSet<SearchFlags> searchFlags) {
         return new SearchRegularExpressionValidator(searchFlags).visit(context);
     }
 
@@ -136,19 +134,19 @@ public class SearchQuery {
             return searchExpression;
         }
         return DOI.extractLinkSearchTerms(searchExpression)
-                  .map(terms -> terms.decoded().equals(terms.encoded())
-                                ? formatSearchTerm(terms.decoded())
-                                : "(" + formatSearchTerm(terms.decoded()) + " OR " + formatSearchTerm(terms.encoded()) + " )")
-                  .orElse(searchExpression);
+                .map(terms -> terms.decoded().equals(terms.encoded())
+                        ? formatSearchTerm(terms.decoded())
+                        : "(" + formatSearchTerm(terms.decoded()) + " OR " + formatSearchTerm(terms.encoded()) + " )")
+                .orElse(searchExpression);
     }
 
     private static String formatSearchTerm(String term) {
         if (term.contains("\\") && term.chars().noneMatch(Character::isWhitespace)) {
             return term.replace("=", "\\=")
-                       .replace("!", "\\!")
-                       .replace("~", "\\~")
-                       .replace("(", "\\(")
-                       .replace(")", "\\)");
+                    .replace("!", "\\!")
+                    .replace("~", "\\~")
+                    .replace("(", "\\(")
+                    .replace(")", "\\)");
         }
         return "\"" + term.replace("\"", "\\\"") + "\"";
     }
@@ -162,8 +160,7 @@ public class SearchQuery {
         String term = ctx.getText();
 
         if (ctx.getStart().getType() == SearchParser.STRING_LITERAL) {
-            return term.substring(1, term.length() - 1)
-                       .replace("\\\"", "\"");
+            return term.substring(1, term.length() - 1).replace("\\\"", "\"");
         }
 
         if (ctx.getStart().getType() == SearchParser.TERM) {
@@ -237,13 +234,8 @@ public class SearchQuery {
 
             int operator = ctx.operator().getStart().getType();
             return switch (operator) {
-                case SearchParser.REQUAL,
-                     SearchParser.CREEQUAL,
-                     SearchParser.NREQUAL,
-                     SearchParser.NCREEQUAL ->
-                        true;
-                default ->
-                        false;
+                case SearchParser.REQUAL, SearchParser.CREEQUAL, SearchParser.NREQUAL, SearchParser.NCREEQUAL -> true;
+                default -> false;
             };
         }
     }

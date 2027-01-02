@@ -2,11 +2,9 @@ package org.jabref.model.metadata;
 
 import java.util.Optional;
 import java.util.regex.Pattern;
-
 import org.jabref.model.entry.field.Field;
 import org.jabref.model.entry.field.FieldFactory;
 import org.jabref.model.entry.field.InternalField;
-
 import org.jspecify.annotations.NullMarked;
 
 /// What one entry of a library's formatting configuration is about: a rule, on one field or on
@@ -42,8 +40,8 @@ public record RuleSelector(Optional<Field> field, String ruleId) {
     /// finding of it ever matches, and it would quietly stop running.
     public boolean coversEveryField() {
         return field.map(named -> namesEveryField(InternalField.INTERNAL_ALL_FIELD, named)
-                            || namesEveryField(InternalField.INTERNAL_ALL_TEXT_FIELDS_FIELD, named))
-                    .orElse(true);
+                        || namesEveryField(InternalField.INTERNAL_ALL_TEXT_FIELDS_FIELD, named))
+                .orElse(true);
     }
 
     /// By name rather than by identity, since a selector read from a file carries whatever

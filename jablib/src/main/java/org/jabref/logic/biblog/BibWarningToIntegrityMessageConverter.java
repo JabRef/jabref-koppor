@@ -2,7 +2,6 @@ package org.jabref.logic.biblog;
 
 import java.util.ArrayList;
 import java.util.List;
-
 import org.jabref.logic.integrity.IntegrityMessage;
 import org.jabref.model.biblog.BibWarning;
 import org.jabref.model.database.BibDatabaseContext;
@@ -22,25 +21,24 @@ import org.jabref.model.entry.BibEntry;
 /// - Consider defining a proper interface (e.g., IntegrityMessageWithField / WithoutField)
 ///   to support warnings without fields cleanly.
 public class BibWarningToIntegrityMessageConverter {
-    public static List<IntegrityMessage> convert(
-            List<BibWarning> bibWarnings,
-            BibDatabaseContext context) {
+    public static List<IntegrityMessage> convert(List<BibWarning> bibWarnings, BibDatabaseContext context) {
         if (bibWarnings.isEmpty()) {
             return List.of();
         }
 
         List<IntegrityMessage> messages = new ArrayList<>();
         for (BibWarning bibWarning : bibWarnings) {
-            if (context.getDatabase().getEntryByCitationKey(bibWarning.entryKey()).isEmpty()) {
+            if (context.getDatabase()
+                    .getEntryByCitationKey(bibWarning.entryKey())
+                    .isEmpty()) {
                 continue;
             }
 
-            BibEntry entry = context.getDatabase().getEntryByCitationKey(bibWarning.entryKey()).get();
+            BibEntry entry = context.getDatabase()
+                    .getEntryByCitationKey(bibWarning.entryKey())
+                    .get();
 
-            IntegrityMessage message = new IntegrityMessage(
-                    bibWarning.message(),
-                    entry,
-                    bibWarning.field());
+            IntegrityMessage message = new IntegrityMessage(bibWarning.message(), entry, bibWarning.field());
             messages.add(message);
         }
         return messages;

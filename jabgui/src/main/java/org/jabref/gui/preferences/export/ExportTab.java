@@ -10,10 +10,11 @@ import org.jabref.logic.util.TaskExecutor;
 
 public class ExportTab extends AbstractPreferenceTabView<ExportTabViewModel> {
 
-    public ExportTab(GuiPreferences preferences,
-                     DialogService dialogService,
-                     TaskExecutor taskExecutor,
-                     NativeDesktop nativeDesktop) {
+    public ExportTab(
+            GuiPreferences preferences,
+            DialogService dialogService,
+            TaskExecutor taskExecutor,
+            NativeDesktop nativeDesktop) {
         super(preferences, dialogService, taskExecutor, nativeDesktop);
         this.viewModel = new ExportTabViewModel(preferences.getExportPreferences());
         buildView();
@@ -33,9 +34,7 @@ public class ExportTab extends AbstractPreferenceTabView<ExportTabViewModel> {
         exportOrderPanel.sortCriteriaProperty().bindBidirectional(viewModel.sortCriteriaProperty());
         exportOrderPanel.setCriteriaLimit(3);
 
-        setContent(form()
-                .section(Localization.lang("Export sort order"), order -> order
-                        .custom(exportOrderPanel))
+        setContent(form().section(Localization.lang("Export sort order"), order -> order.custom(exportOrderPanel))
                 .build());
     }
 }

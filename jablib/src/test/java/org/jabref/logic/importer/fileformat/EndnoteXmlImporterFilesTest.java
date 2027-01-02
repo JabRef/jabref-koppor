@@ -1,24 +1,22 @@
 package org.jabref.logic.importer.fileformat;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.Reader;
 import java.util.List;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
-
 import org.jabref.logic.importer.ImportException;
 import org.jabref.logic.importer.ImportFormatPreferences;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Answers;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
 class EndnoteXmlImporterFilesTest {
 
@@ -38,19 +36,24 @@ class EndnoteXmlImporterFilesTest {
     @BeforeEach
     void setUp() {
         importFormatPreferences = mock(ImportFormatPreferences.class, Answers.RETURNS_DEEP_STUBS);
-        when(importFormatPreferences.bibEntryPreferences().getKeywordSeparator()).thenReturn(';');
+        when(importFormatPreferences.bibEntryPreferences().getKeywordSeparator())
+                .thenReturn(';');
     }
 
     // [utest->req~import.xml-input-resources~1]
     @Test
     void importDoesNotExpandEntities() throws IOException {
         String source = """
-                <!DOCTYPE xml [<!ENTITY injected "Untrusted title">]>
-                <xml><records><record><titles><title>&injected;</title></titles></record></records></xml>
-                """;
+            <!DOCTYPE xml [<!ENTITY injected "Untrusted title">]>
+            <xml><records><record><titles><title>&injected;</title></titles></record></records></xml>
+            """;
 
-        assertEquals(List.of(), new EndnoteXmlImporter(importFormatPreferences)
-                .importDatabase(new BufferedReader(Reader.of(source))).getDatabase().getEntries());
+        assertEquals(
+                List.of(),
+                new EndnoteXmlImporter(importFormatPreferences)
+                        .importDatabase(new BufferedReader(Reader.of(source)))
+                        .getDatabase()
+                        .getEntries());
     }
 
     @ParameterizedTest

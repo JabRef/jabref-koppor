@@ -1,11 +1,10 @@
 package org.jabref.gui.desktop.os;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
 import java.nio.file.Path;
 import java.util.List;
-
 import org.junit.jupiter.api.Test;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class WindowsTest {
 
@@ -18,7 +17,8 @@ class WindowsTest {
 
     @Test
     void shortUrlGoesToExplorer() {
-        assertEquals(List.of("explorer.exe", "\"https://example.com/\""), Windows.shellOpenCommand("https://example.com/"));
+        assertEquals(
+                List.of("explorer.exe", "\"https://example.com/\""), Windows.shellOpenCommand("https://example.com/"));
     }
 
     @Test

@@ -8,12 +8,10 @@
  */
 package org.jabref.logic.layout.format;
 
+import com.google.common.base.CharMatcher;
 import java.util.regex.Pattern;
-
 import org.jabref.logic.formatter.bibtexfields.NormalizePagesFormatter;
 import org.jabref.logic.util.strings.NormalizeUtils;
-
-import com.google.common.base.CharMatcher;
 import org.jspecify.annotations.NullMarked;
 
 @NullMarked

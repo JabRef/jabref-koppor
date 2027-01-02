@@ -12,7 +12,10 @@ import org.jabref.model.undo.UndoableMetaDataChange;
 public final class MetadataChange extends DatabaseChange {
     private final MetaDataDiff metaDataDiff;
 
-    public MetadataChange(MetaDataDiff metaDataDiff, BibDatabaseContext databaseContext, DatabaseChangeResolverFactory databaseChangeResolverFactory) {
+    public MetadataChange(
+            MetaDataDiff metaDataDiff,
+            BibDatabaseContext databaseContext,
+            DatabaseChangeResolverFactory databaseChangeResolverFactory) {
         super(databaseContext, databaseChangeResolverFactory);
         this.metaDataDiff = metaDataDiff;
         setChangeName(Localization.lang("Metadata change"));

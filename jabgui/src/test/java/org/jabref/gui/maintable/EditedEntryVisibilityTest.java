@@ -1,9 +1,12 @@
 package org.jabref.gui.maintable;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import java.util.Comparator;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
-
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.collections.FXCollections;
@@ -13,19 +16,13 @@ import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.skin.VirtualFlow;
 import javafx.stage.Stage;
-
 import org.jabref.gui.testutils.JavaFxTest;
 import org.jabref.model.database.BibDatabaseContext;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.field.FieldFactory;
 import org.jabref.model.entry.field.StandardField;
-
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
-
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @NullMarked
 class EditedEntryVisibilityTest extends JavaFxTest {
@@ -37,15 +34,20 @@ class EditedEntryVisibilityTest extends JavaFxTest {
     public void start(Stage stage) {
         table = new TableView<>();
         var context = new BibDatabaseContext();
-        var formatter = new SimpleObjectProperty<>(new MainTableFieldValueFormatter(NameDisplayPreferences.getDefault(), context));
+        var formatter = new SimpleObjectProperty<>(
+                new MainTableFieldValueFormatter(NameDisplayPreferences.getDefault(), context));
         var title = FieldFactory.parseOrFields("title");
-        var source = FXCollections.<BibEntryTableViewModel>observableArrayList(value -> value.getEntry().getObservables());
+        var source = FXCollections.<BibEntryTableViewModel>observableArrayList(
+                value -> value.getEntry().getObservables());
         for (int index = 0; index < 100; index++) {
-            var row = new BibEntryTableViewModel(new BibEntry().withField(StandardField.TITLE, "%03d".formatted(index)), context, formatter);
+            var row = new BibEntryTableViewModel(
+                    new BibEntry().withField(StandardField.TITLE, "%03d".formatted(index)), context, formatter);
             row.getFields(title).getValue();
             source.add(row);
         }
-        table.setItems(new SortedList<>(new RowValueUpdatesList(source), Comparator.comparing(row -> row.getFields(title).getValue())));
+        table.setItems(new SortedList<>(
+                new RowValueUpdatesList(source),
+                Comparator.comparing(row -> row.getFields(title).getValue())));
         TableColumn<BibEntryTableViewModel, String> column = new TableColumn<>("Title");
         column.setCellValueFactory(value -> value.getValue().getFields(title));
         table.getColumns().add(column);
@@ -82,7 +84,8 @@ class EditedEntryVisibilityTest extends JavaFxTest {
                 table.getSelectionModel().select(edited);
                 edited.getEntry().setField(StandardField.TITLE, "ZZZ");
                 visibility.markEdited(edited.getEntry());
-                assertDoesNotThrow(() -> executor.submit(() -> visibility.markEdited(unrelated)).get(10, TimeUnit.SECONDS));
+                assertDoesNotThrow(() ->
+                        executor.submit(() -> visibility.markEdited(unrelated)).get(10, TimeUnit.SECONDS));
                 editorShowing.set(false);
             });
         }
@@ -100,7 +103,8 @@ class EditedEntryVisibilityTest extends JavaFxTest {
                 var edited = table.getItems().getFirst();
                 table.getSelectionModel().select(edited);
                 edited.getEntry().setField(StandardField.TITLE, "ZZZ");
-                assertDoesNotThrow(() -> executor.submit(() -> visibility.markEdited(edited.getEntry())).get(10, TimeUnit.SECONDS));
+                assertDoesNotThrow(() -> executor.submit(() -> visibility.markEdited(edited.getEntry()))
+                        .get(10, TimeUnit.SECONDS));
                 editorShowing.set(false);
             });
         }
@@ -124,8 +128,18 @@ class EditedEntryVisibilityTest extends JavaFxTest {
         });
         awaitEvents();
         interact(() -> {
-            assertEquals("001", table.getSelectionModel().getSelectedItem().getEntry().getField(StandardField.TITLE).orElseThrow());
-            assertEquals(0, ((VirtualFlow<?>) table.lookup(".virtual-flow")).getFirstVisibleCell().getIndex());
+            assertEquals(
+                    "001",
+                    table.getSelectionModel()
+                            .getSelectedItem()
+                            .getEntry()
+                            .getField(StandardField.TITLE)
+                            .orElseThrow());
+            assertEquals(
+                    0,
+                    ((VirtualFlow<?>) table.lookup(".virtual-flow"))
+                            .getFirstVisibleCell()
+                            .getIndex());
             visibility.dispose();
         });
     }
@@ -142,7 +156,11 @@ class EditedEntryVisibilityTest extends JavaFxTest {
         awaitEvents();
         interact(() -> {
             assertEquals(3, table.getSelectionModel().getSelectedIndex());
-            assertEquals(0, ((VirtualFlow<?>) table.lookup(".virtual-flow")).getFirstVisibleCell().getIndex());
+            assertEquals(
+                    0,
+                    ((VirtualFlow<?>) table.lookup(".virtual-flow"))
+                            .getFirstVisibleCell()
+                            .getIndex());
             visibility.dispose();
         });
     }
@@ -158,7 +176,11 @@ class EditedEntryVisibilityTest extends JavaFxTest {
             visibility.dispose();
         });
         awaitEvents();
-        interact(() -> assertEquals(0, ((VirtualFlow<?>) table.lookup(".virtual-flow")).getFirstVisibleCell().getIndex()));
+        interact(() -> assertEquals(
+                0,
+                ((VirtualFlow<?>) table.lookup(".virtual-flow"))
+                        .getFirstVisibleCell()
+                        .getIndex()));
     }
 
     private void assertLastEntryVisible() {

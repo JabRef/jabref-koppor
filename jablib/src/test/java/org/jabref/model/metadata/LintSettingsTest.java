@@ -1,19 +1,17 @@
 package org.jabref.model.metadata;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.SequencedMap;
-
 import org.jabref.model.entry.field.InternalField;
 import org.jabref.model.entry.field.StandardField;
-
 import org.junit.jupiter.api.Test;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class LintSettingsTest {
 
@@ -35,7 +33,7 @@ class LintSettingsTest {
     @Test
     void aSelectorNamingTheFieldBeatsOneNamingNone() {
         LintSettings settings = LintSettings.of(RuleSelector.of("lower-case"), RuleMode.FIX)
-                                            .and(RuleSelector.on(StandardField.TITLE, "lower-case"), RuleMode.CHECK);
+                .and(RuleSelector.on(StandardField.TITLE, "lower-case"), RuleMode.CHECK);
 
         assertEquals(RuleMode.CHECK, settings.modeOf("lower-case", Optional.of(StandardField.TITLE)));
         assertEquals(RuleMode.FIX, settings.modeOf("lower-case", Optional.of(StandardField.JOURNAL)));
@@ -45,7 +43,7 @@ class LintSettingsTest {
     @Test
     void theFieldWinsWhereverItStands() {
         LintSettings settings = LintSettings.of(RuleSelector.on(StandardField.TITLE, "lower-case"), RuleMode.CHECK)
-                                            .and(RuleSelector.of("lower-case"), RuleMode.FIX);
+                .and(RuleSelector.of("lower-case"), RuleMode.FIX);
 
         assertEquals(RuleMode.CHECK, settings.modeOf("lower-case", Optional.of(StandardField.TITLE)));
     }
@@ -61,7 +59,7 @@ class LintSettingsTest {
     @Test
     void aFindingAboutNoFieldTakesTheSelectorNamingNoField() {
         LintSettings settings = LintSettings.of(RuleSelector.of("lower-case"), RuleMode.CHECK)
-                                            .and(RuleSelector.on(StandardField.TITLE, "lower-case"), RuleMode.FIX);
+                .and(RuleSelector.on(StandardField.TITLE, "lower-case"), RuleMode.FIX);
 
         assertEquals(RuleMode.CHECK, settings.modeOf("lower-case", Optional.empty()));
     }
@@ -69,7 +67,7 @@ class LintSettingsTest {
     @Test
     void namingASelectorTwiceTakesTheLastMode() {
         LintSettings settings = LintSettings.of(RuleSelector.of("lower-case"), RuleMode.FIX)
-                                            .and(RuleSelector.of("lower-case"), RuleMode.OFF);
+                .and(RuleSelector.of("lower-case"), RuleMode.OFF);
 
         assertEquals(RuleMode.OFF, settings.modeOf("lower-case", Optional.of(StandardField.TITLE)));
     }
@@ -96,7 +94,7 @@ class LintSettingsTest {
     @Test
     void aRuleSwitchedOffOnOneFieldStillRuns() {
         LintSettings settings = LintSettings.of(RuleSelector.of("lower-case"), RuleMode.FIX)
-                                            .and(RuleSelector.on(StandardField.TITLE, "lower-case"), RuleMode.OFF);
+                .and(RuleSelector.on(StandardField.TITLE, "lower-case"), RuleMode.OFF);
 
         assertTrue(settings.runs("lower-case"));
     }
@@ -115,8 +113,8 @@ class LintSettingsTest {
     @Test
     void namingAFieldBeatsNamingAWholeClassOfThem() {
         LintSettings settings = LintSettings.of(
-                                                    RuleSelector.on(InternalField.INTERNAL_ALL_FIELD, "lower-case"), RuleMode.FIX)
-                                            .and(RuleSelector.on(StandardField.TITLE, "lower-case"), RuleMode.OFF);
+                        RuleSelector.on(InternalField.INTERNAL_ALL_FIELD, "lower-case"), RuleMode.FIX)
+                .and(RuleSelector.on(StandardField.TITLE, "lower-case"), RuleMode.OFF);
 
         assertEquals(RuleMode.OFF, settings.modeOf("lower-case", Optional.of(StandardField.TITLE)));
         assertEquals(RuleMode.FIX, settings.modeOf("lower-case", Optional.of(StandardField.JOURNAL)));
@@ -127,7 +125,7 @@ class LintSettingsTest {
     @Test
     void anOverrideAlsoGivesWayFromAFieldScopedEntry() {
         LintSettings settings = LintSettings.of(RuleSelector.of("lower-case"), RuleMode.FIX)
-                                            .and(RuleSelector.on(StandardField.TITLE, "lower-case"), RuleMode.CHECK);
+                .and(RuleSelector.on(StandardField.TITLE, "lower-case"), RuleMode.CHECK);
 
         LintSettings overridden = settings.overriddenBy(LintSettings.of(RuleSelector.of("lower-case"), RuleMode.OFF));
 
@@ -138,7 +136,7 @@ class LintSettingsTest {
     @Test
     void anOverrideLeavesEveryOtherRuleAlone() {
         LintSettings settings = LintSettings.of(RuleSelector.of("lower-case"), RuleMode.FIX)
-                                            .and(RuleSelector.of("upper-case"), RuleMode.CHECK);
+                .and(RuleSelector.of("upper-case"), RuleMode.CHECK);
 
         LintSettings overridden = settings.overriddenBy(LintSettings.of(RuleSelector.of("lower-case"), RuleMode.OFF));
 
@@ -150,7 +148,8 @@ class LintSettingsTest {
     void aFieldScopedOverrideOnlyReplacesThatField() {
         LintSettings settings = LintSettings.of(RuleSelector.of("lower-case"), RuleMode.FIX);
 
-        LintSettings overridden = settings.overriddenBy(LintSettings.of(RuleSelector.on(StandardField.TITLE, "lower-case"), RuleMode.CHECK));
+        LintSettings overridden = settings.overriddenBy(
+                LintSettings.of(RuleSelector.on(StandardField.TITLE, "lower-case"), RuleMode.CHECK));
 
         assertEquals(RuleMode.CHECK, overridden.modeOf("lower-case", Optional.of(StandardField.TITLE)));
         assertEquals(RuleMode.FIX, overridden.modeOf("lower-case", Optional.of(StandardField.JOURNAL)));
@@ -158,15 +157,17 @@ class LintSettingsTest {
 
     @Test
     void anOverrideNamingAModeReplacesTheMode() {
-        LintSettings overridden = LintSettings.NONE.withMode("whitespace").overriddenBy(LintSettings.NONE.withMode("report"));
+        LintSettings overridden =
+                LintSettings.NONE.withMode("whitespace").overriddenBy(LintSettings.NONE.withMode("report"));
 
         assertEquals(Optional.of("report"), overridden.mode());
     }
 
     @Test
     void anOverrideNamingNoModeKeepsTheMode() {
-        LintSettings overridden = LintSettings.NONE.withMode("whitespace")
-                                                   .overriddenBy(LintSettings.of(RuleSelector.of("lower-case"), RuleMode.FIX));
+        LintSettings overridden = LintSettings.NONE
+                .withMode("whitespace")
+                .overriddenBy(LintSettings.of(RuleSelector.of("lower-case"), RuleMode.FIX));
 
         assertEquals(Optional.of("whitespace"), overridden.mode());
     }
@@ -174,8 +175,11 @@ class LintSettingsTest {
     /// What a newer JabFix wrote has to survive being laid under or over something.
     @Test
     void anOverrideKeepsWhatNeitherSideCouldRead() {
-        LintSettings underneath = new LintSettings(Optional.empty(), new LinkedHashMap<>(),
-                new LinkedHashMap<>(Map.of("a,b:rule", "\"fix\"")), new LinkedHashMap<>());
+        LintSettings underneath = new LintSettings(
+                Optional.empty(),
+                new LinkedHashMap<>(),
+                new LinkedHashMap<>(Map.of("a,b:rule", "\"fix\"")),
+                new LinkedHashMap<>());
 
         LintSettings overridden = underneath.overriddenBy(LintSettings.of(RuleSelector.of("lower-case"), RuleMode.FIX));
 
@@ -186,10 +190,11 @@ class LintSettingsTest {
     @Test
     void theOrderTheSelectorsWereNamedInIsKept() {
         LintSettings settings = LintSettings.of(RuleSelector.of("upper-case"), RuleMode.FIX)
-                                            .and(RuleSelector.of("lower-case"), RuleMode.CHECK)
-                                            .and(RuleSelector.on(StandardField.TITLE, "lower-case"), RuleMode.OFF);
+                .and(RuleSelector.of("lower-case"), RuleMode.CHECK)
+                .and(RuleSelector.on(StandardField.TITLE, "lower-case"), RuleMode.OFF);
 
-        assertEquals(List.of(
+        assertEquals(
+                List.of(
                         RuleSelector.of("upper-case"),
                         RuleSelector.of("lower-case"),
                         RuleSelector.on(StandardField.TITLE, "lower-case")),
@@ -200,21 +205,27 @@ class LintSettingsTest {
     /// that only reports goes by the bracket the library chose.
     @Test
     void anOverrideStatingOnlyAModeKeepsTheValues() {
-        LintSettings library = LintSettings.NONE.and(RuleSelector.of("entry-brackets"), new RuleSettings(RuleMode.FIX, inParentheses()));
+        LintSettings library = LintSettings.NONE.and(
+                RuleSelector.of("entry-brackets"), new RuleSettings(RuleMode.FIX, inParentheses()));
 
-        LintSettings overridden = library.overriddenBy(LintSettings.of(RuleSelector.of("entry-brackets"), RuleMode.CHECK));
+        LintSettings overridden =
+                library.overriddenBy(LintSettings.of(RuleSelector.of("entry-brackets"), RuleMode.CHECK));
 
-        assertEquals(new RuleSettings(RuleMode.CHECK, inParentheses()), overridden.rules().get(RuleSelector.of("entry-brackets")));
+        assertEquals(
+                new RuleSettings(RuleMode.CHECK, inParentheses()),
+                overridden.rules().get(RuleSelector.of("entry-brackets")));
     }
 
     @Test
     void anOverrideStatingAValueReplacesThatValueAlone() {
         SequencedMap<String, String> underneath = inParentheses();
         underneath.put("other", "kept");
-        LintSettings library = LintSettings.NONE.and(RuleSelector.of("entry-brackets"), new RuleSettings(RuleMode.FIX, underneath));
+        LintSettings library =
+                LintSettings.NONE.and(RuleSelector.of("entry-brackets"), new RuleSettings(RuleMode.FIX, underneath));
         SequencedMap<String, String> over = new LinkedHashMap<>(Map.of("bracket", "braces"));
 
-        LintSettings overridden = library.overriddenBy(LintSettings.NONE.and(RuleSelector.of("entry-brackets"), new RuleSettings(RuleMode.FIX, over)));
+        LintSettings overridden = library.overriddenBy(
+                LintSettings.NONE.and(RuleSelector.of("entry-brackets"), new RuleSettings(RuleMode.FIX, over)));
 
         assertEquals(Map.of("bracket", "braces", "other", "kept"), overridden.valuesOf("entry-brackets"));
     }
@@ -222,9 +233,11 @@ class LintSettingsTest {
     /// The rule is built once for a run, so what it takes cannot differ from field to field.
     @Test
     void aFieldScopedOverrideLeavesTheValuesOfTheRuleAlone() {
-        LintSettings library = LintSettings.NONE.and(RuleSelector.of("entry-brackets"), new RuleSettings(RuleMode.FIX, inParentheses()));
+        LintSettings library = LintSettings.NONE.and(
+                RuleSelector.of("entry-brackets"), new RuleSettings(RuleMode.FIX, inParentheses()));
 
-        LintSettings overridden = library.overriddenBy(LintSettings.of(RuleSelector.on(StandardField.TITLE, "entry-brackets"), RuleMode.CHECK));
+        LintSettings overridden = library.overriddenBy(
+                LintSettings.of(RuleSelector.on(StandardField.TITLE, "entry-brackets"), RuleMode.CHECK));
 
         assertEquals(inParentheses(), overridden.valuesOf("entry-brackets"));
     }
@@ -236,7 +249,8 @@ class LintSettingsTest {
 
     @Test
     void theValuesDoNotChangeHowFarTheRuleGoes() {
-        LintSettings settings = LintSettings.NONE.and(RuleSelector.of("entry-brackets"), new RuleSettings(RuleMode.CHECK, inParentheses()));
+        LintSettings settings = LintSettings.NONE.and(
+                RuleSelector.of("entry-brackets"), new RuleSettings(RuleMode.CHECK, inParentheses()));
 
         assertEquals(RuleMode.CHECK, settings.modeOf("entry-brackets", Optional.empty()));
     }

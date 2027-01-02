@@ -5,7 +5,8 @@
 /// The shared style contract lives in [org.jabref.logic.openoffice.style]; document-wide renderer
 /// adapters and actions belong to [org.jabref.logic.openoffice.engine].
 ///
-/// @see <a href="https://devdocs.jabref.org/code-howtos/openoffice/code-reorganization.html#citation-model-and-jstyle-processing">JStyle processing</a>
+/// @see <a
+/// href="https://devdocs.jabref.org/code-howtos/openoffice/code-reorganization.html#citation-model-and-jstyle-processing">JStyle processing</a>
 @NullMarked
 package org.jabref.logic.openoffice.jstyle;
 

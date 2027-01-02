@@ -1,5 +1,8 @@
 package org.jabref.gui.collab;
 
+import com.dlsc.gemsfx.infocenter.Notification.OnClickBehaviour;
+import com.dlsc.gemsfx.infocenter.NotificationAction;
+import com.google.common.eventbus.Subscribe;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryNotEmptyException;
@@ -24,11 +27,9 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.IntStream;
-
 import javafx.beans.value.ChangeListener;
 import javafx.collections.ListChangeListener;
 import javafx.collections.ObservableList;
-
 import org.jabref.gui.DialogService;
 import org.jabref.gui.LibraryTab;
 import org.jabref.gui.Notifications;
@@ -57,10 +58,6 @@ import org.jabref.model.undo.CompoundEdit;
 import org.jabref.model.undo.UndoableConflictedCopyReceipt;
 import org.jabref.model.util.FileUpdateListener;
 import org.jabref.model.util.FileUpdateMonitor;
-
-import com.dlsc.gemsfx.infocenter.Notification.OnClickBehaviour;
-import com.dlsc.gemsfx.infocenter.NotificationAction;
-import com.google.common.eventbus.Subscribe;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -88,19 +85,32 @@ public class DatabaseChangeMonitor implements FileUpdateListener {
     // A background save can hold the database context lock while waiting for JavaFX.
     private final Object lock = new Object();
     private boolean changeDetectionSuspended;
-    @Nullable private LibraryBaseline baseline;
+
+    @Nullable
+    private LibraryBaseline baseline;
+
     private boolean synchronizing;
     private final boolean observeSynchronizationPreferences;
-    @Nullable private FileSnapshot baselineToAdopt;
+
+    @Nullable
+    private FileSnapshot baselineToAdopt;
+
     private final ChangeListener<Boolean> synchronizingListener = (_, _, _) -> updateSynchronizing();
     private final ChangeListener<Boolean> mergingCopiesListener = (_, _, _) -> mergeConflictedCopies();
     private final Consumer<Path> copyFileListener = this::copyFileUpdated;
     private final Set<Notifications.FileNotification> copyNotifications = new HashSet<>();
     private final Map<Path, FileSnapshot> mergedConflictedCopies = new HashMap<>();
     private final Map<CopyVersion, Boolean> copiesAwaitingSave = new HashMap<>();
-    @Nullable private CopyMerge activeCopyMerge;
-    @Nullable private ExternalLibraryChangeNotification activeNotification;
-    @Nullable private ExternalLibraryChangeNotification reviewAtSaveStart;
+
+    @Nullable
+    private CopyMerge activeCopyMerge;
+
+    @Nullable
+    private ExternalLibraryChangeNotification activeNotification;
+
+    @Nullable
+    private ExternalLibraryChangeNotification reviewAtSaveStart;
+
     private Notifications.@Nullable FileNotification scanFailureNotification;
 
     /// Updated under [#lock]. Background scans also read it to skip superseded work before parsing.
@@ -109,20 +119,32 @@ public class DatabaseChangeMonitor implements FileUpdateListener {
 
     /// The file version that was last [FileComparison.Settled]. It stays while a newer version is being compared or
     /// reviewed, so that autosave recognizes the newer version. Guarded by [#lock].
-    @Nullable private FileSnapshot autosaveFileState;
+    @Nullable
+    private FileSnapshot autosaveFileState;
 
-    public DatabaseChangeMonitor(BibDatabaseContext database,
-                                 FileUpdateMonitor fileMonitor,
-                                 TaskExecutor taskExecutor,
-                                 DialogService dialogService,
-                                 GuiPreferences preferences,
-                                 BibEntryTypesManager entryTypesManager,
-                                 UndoManager undoManager,
-                                 StateManager stateManager,
-                                 LibraryTab libraryTab,
-                                 NativeDesktop nativeDesktop) {
-        this(database, fileMonitor, taskExecutor, dialogService, preferences, entryTypesManager,
-                undoManager, stateManager, libraryTab, nativeDesktop, FileSnapshot::read);
+    public DatabaseChangeMonitor(
+            BibDatabaseContext database,
+            FileUpdateMonitor fileMonitor,
+            TaskExecutor taskExecutor,
+            DialogService dialogService,
+            GuiPreferences preferences,
+            BibEntryTypesManager entryTypesManager,
+            UndoManager undoManager,
+            StateManager stateManager,
+            LibraryTab libraryTab,
+            NativeDesktop nativeDesktop) {
+        this(
+                database,
+                fileMonitor,
+                taskExecutor,
+                dialogService,
+                preferences,
+                entryTypesManager,
+                undoManager,
+                stateManager,
+                libraryTab,
+                nativeDesktop,
+                FileSnapshot::read);
     }
 
     /// Starts monitoring a loaded library using the snapshot captured during parsing as its baseline.
@@ -132,32 +154,44 @@ public class DatabaseChangeMonitor implements FileUpdateListener {
     ///
     /// @param loadedState the snapshot captured during parsing, or `null` to require a comparison before autosave
     // [impl->req~jabgui.autosaveandbackup.preserve-external-edits~1]
-    public DatabaseChangeMonitor(BibDatabaseContext database,
-                                 FileUpdateMonitor fileMonitor,
-                                 TaskExecutor taskExecutor,
-                                 DialogService dialogService,
-                                 GuiPreferences preferences,
-                                 BibEntryTypesManager entryTypesManager,
-                                 UndoManager undoManager,
-                                 StateManager stateManager,
-                                 LibraryTab libraryTab,
-                                 NativeDesktop nativeDesktop,
-                                 @Nullable FileSnapshot loadedState) {
-        this(database, fileMonitor, taskExecutor, dialogService, preferences, entryTypesManager,
-                undoManager, stateManager, libraryTab, nativeDesktop, _ -> loadedState);
+    public DatabaseChangeMonitor(
+            BibDatabaseContext database,
+            FileUpdateMonitor fileMonitor,
+            TaskExecutor taskExecutor,
+            DialogService dialogService,
+            GuiPreferences preferences,
+            BibEntryTypesManager entryTypesManager,
+            UndoManager undoManager,
+            StateManager stateManager,
+            LibraryTab libraryTab,
+            NativeDesktop nativeDesktop,
+            @Nullable FileSnapshot loadedState) {
+        this(
+                database,
+                fileMonitor,
+                taskExecutor,
+                dialogService,
+                preferences,
+                entryTypesManager,
+                undoManager,
+                stateManager,
+                libraryTab,
+                nativeDesktop,
+                _ -> loadedState);
     }
 
-    private DatabaseChangeMonitor(BibDatabaseContext database,
-                                  FileUpdateMonitor fileMonitor,
-                                  TaskExecutor taskExecutor,
-                                  DialogService dialogService,
-                                  GuiPreferences preferences,
-                                  BibEntryTypesManager entryTypesManager,
-                                  UndoManager undoManager,
-                                  StateManager stateManager,
-                                  LibraryTab libraryTab,
-                                  NativeDesktop nativeDesktop,
-                                  Function<Path, @Nullable FileSnapshot> initialFileState) {
+    private DatabaseChangeMonitor(
+            BibDatabaseContext database,
+            FileUpdateMonitor fileMonitor,
+            TaskExecutor taskExecutor,
+            DialogService dialogService,
+            GuiPreferences preferences,
+            BibEntryTypesManager entryTypesManager,
+            UndoManager undoManager,
+            StateManager stateManager,
+            LibraryTab libraryTab,
+            NativeDesktop nativeDesktop,
+            Function<Path, @Nullable FileSnapshot> initialFileState) {
         this.database = database;
         this.fileMonitor = fileMonitor;
         this.taskExecutor = taskExecutor;
@@ -178,8 +212,14 @@ public class DatabaseChangeMonitor implements FileUpdateListener {
             synchronizing = isSynchronizing();
             baseline = autosaveFileState == null ? null : captureBaseline();
             if (observeSynchronizationPreferences) {
-                preferences.getLibraryPreferences().synchronizeWithFileProperty().addListener(synchronizingListener);
-                preferences.getLibraryPreferences().mergeConflictedCopiesProperty().addListener(mergingCopiesListener);
+                preferences
+                        .getLibraryPreferences()
+                        .synchronizeWithFileProperty()
+                        .addListener(synchronizingListener);
+                preferences
+                        .getLibraryPreferences()
+                        .mergeConflictedCopiesProperty()
+                        .addListener(mergingCopiesListener);
                 database.getMetaData().registerListener(this);
             }
             try {
@@ -205,10 +245,7 @@ public class DatabaseChangeMonitor implements FileUpdateListener {
     }
 
     private boolean isReviewPendingFor(FileSnapshot scannedState) {
-        return comparison instanceof FileComparison.ReviewPending(
-                FileSnapshot file,
-                _
-        ) && file.equals(scannedState);
+        return comparison instanceof FileComparison.ReviewPending(FileSnapshot file, _) && file.equals(scannedState);
     }
 
     private boolean isClosed() {
@@ -258,13 +295,17 @@ public class DatabaseChangeMonitor implements FileUpdateListener {
     /// global preference.
     private boolean isSynchronizing() {
         return database.getLocation() == DatabaseLocation.LOCAL
-                && database.getMetaData().getSynchronizeWithFile().orElseGet(() -> preferences.getLibraryPreferences().shouldSynchronizeWithFile());
+                && database.getMetaData()
+                        .getSynchronizeWithFile()
+                        .orElseGet(() -> preferences.getLibraryPreferences().shouldSynchronizeWithFile());
     }
 
     /// Merging conflicted copies is decided the same way, and only while synchronizing at all.
     private boolean isMergingConflictedCopies() {
         return isSynchronizing()
-                && database.getMetaData().getMergeConflictedCopies().orElseGet(() -> preferences.getLibraryPreferences().shouldMergeConflictedCopies());
+                && database.getMetaData()
+                        .getMergeConflictedCopies()
+                        .orElseGet(() -> preferences.getLibraryPreferences().shouldMergeConflictedCopies());
     }
 
     /// The library's own setting is part of its metadata, which the library properties dialog changes.
@@ -289,7 +330,9 @@ public class DatabaseChangeMonitor implements FileUpdateListener {
                 mergeConflictedCopies();
                 return;
             }
-            if (comparison instanceof FileComparison.Settled && activeNotification != null && activeNotification.replacementState != null) {
+            if (comparison instanceof FileComparison.Settled
+                    && activeNotification != null
+                    && activeNotification.replacementState != null) {
                 // A manual save replaced the file under review. The notification holds the remaining copy.
                 return;
             }
@@ -303,19 +346,23 @@ public class DatabaseChangeMonitor implements FileUpdateListener {
         if (!isSynchronizing()) {
             return null;
         }
-        return LibraryBaseline.of(database, preferences.getCitationKeyPatternPreferences().getKeyPatterns());
+        return LibraryBaseline.of(
+                database, preferences.getCitationKeyPatternPreferences().getKeyPatterns());
     }
 
-    @Nullable ExternalLibraryChangeNotification getActiveNotification() {
+    @Nullable
+    ExternalLibraryChangeNotification getActiveNotification() {
         synchronized (lock) {
             return activeNotification;
         }
     }
 
-    void notifyExternalChanges(List<DatabaseChange> changes, FileSnapshot scannedState, Map<EntryAdd, List<String>> deletedOrigins) {
+    void notifyExternalChanges(
+            List<DatabaseChange> changes, FileSnapshot scannedState, Map<EntryAdd, List<String>> deletedOrigins) {
         withdrawActiveNotification();
 
-        ExternalLibraryChangeNotification notification = new ExternalLibraryChangeNotification(changes, scannedState, deletedOrigins);
+        ExternalLibraryChangeNotification notification =
+                new ExternalLibraryChangeNotification(changes, scannedState, deletedOrigins);
         activeNotification = notification;
         dialogService.notify(notification);
         notification.watchForRemoval(scannedState);
@@ -333,7 +380,8 @@ public class DatabaseChangeMonitor implements FileUpdateListener {
         synchronized (lock) {
             if (activeNotification == notification) {
                 activeNotification = null;
-                // The Info Center can close a notification without a review decision. Offer it again on the next save attempt.
+                // The Info Center can close a notification without a review decision. Offer it again on the next save
+                // attempt.
                 if (isReviewPendingFor(scannedState)) {
                     comparison = new FileComparison.Due();
                 }
@@ -346,30 +394,36 @@ public class DatabaseChangeMonitor implements FileUpdateListener {
         private final List<DatabaseChange> comparedChanges;
         private final Map<EntryAdd, List<String>> deletedOrigins;
         private List<DatabaseChange> pendingChanges;
-        @Nullable private FileSnapshot replacementState;
 
-        public ExternalLibraryChangeNotification(List<DatabaseChange> changes, FileSnapshot scannedState, Map<EntryAdd, List<String>> deletedOrigins) {
-            super(Localization.lang("External changes detected"),
-                    Localization.lang("The library has been modified by another program.") + "\n" +
-                            monitoredPath.map(Path::toString).orElse(""));
+        @Nullable
+        private FileSnapshot replacementState;
+
+        public ExternalLibraryChangeNotification(
+                List<DatabaseChange> changes, FileSnapshot scannedState, Map<EntryAdd, List<String>> deletedOrigins) {
+            super(
+                    Localization.lang("External changes detected"),
+                    Localization.lang("The library has been modified by another program.") + "\n"
+                            + monitoredPath.map(Path::toString).orElse(""));
             this.scannedState = scannedState;
             this.comparedChanges = List.copyOf(changes);
             this.deletedOrigins = Map.copyOf(deletedOrigins);
             this.pendingChanges = comparedChanges;
             setOnClick(_ -> OnClickBehaviour.NONE);
 
-            NotificationAction<Path> dismissAction = new NotificationAction<>(Localization.lang("Dismiss changes"), _ -> {
-                synchronized (lock) {
-                    if (isReviewPendingFor(scannedState)) {
-                        rebaseAfterReview(comparedChanges, comparedChanges, deletedOrigins);
-                        settle(scannedState);
-                    }
-                    notificationRemoved(this, scannedState);
-                }
-                return OnClickBehaviour.REMOVE;
-            });
+            NotificationAction<Path> dismissAction =
+                    new NotificationAction<>(Localization.lang("Dismiss changes"), _ -> {
+                        synchronized (lock) {
+                            if (isReviewPendingFor(scannedState)) {
+                                rebaseAfterReview(comparedChanges, comparedChanges, deletedOrigins);
+                                settle(scannedState);
+                            }
+                            notificationRemoved(this, scannedState);
+                        }
+                        return OnClickBehaviour.REMOVE;
+                    });
 
-            NotificationAction<Path> reviewAction = new NotificationAction<>(Localization.lang("Review changes"), _ -> review());
+            NotificationAction<Path> reviewAction =
+                    new NotificationAction<>(Localization.lang("Review changes"), _ -> review());
             getActions().addAll(dismissAction, reviewAction);
         }
 
@@ -382,7 +436,8 @@ public class DatabaseChangeMonitor implements FileUpdateListener {
             return OnClickBehaviour.NONE;
         }
 
-        OnClickBehaviour completeReview(List<DatabaseChange> resolvedChanges, boolean resolvedChangesMatchDisk, FileSnapshot scannedState) {
+        OnClickBehaviour completeReview(
+                List<DatabaseChange> resolvedChanges, boolean resolvedChangesMatchDisk, FileSnapshot scannedState) {
             if (!applyReview(resolvedChanges, resolvedChangesMatchDisk, scannedState)) {
                 return OnClickBehaviour.NONE;
             }
@@ -400,11 +455,11 @@ public class DatabaseChangeMonitor implements FileUpdateListener {
         }
 
         private void keepUnappliedChanges(List<DatabaseChange> unappliedChanges) {
-            DatabaseChangeResolverFactory resolverFactory =
-                    new DatabaseChangeResolverFactory(dialogService, database, preferences, stateManager, nativeDesktop);
+            DatabaseChangeResolverFactory resolverFactory = new DatabaseChangeResolverFactory(
+                    dialogService, database, preferences, stateManager, nativeDesktop);
             pendingChanges = unappliedChanges.stream()
-                                             .map(change -> refreshChangeForReview(change, resolverFactory))
-                                             .toList();
+                    .map(change -> refreshChangeForReview(change, resolverFactory))
+                    .toList();
             pendingChanges.forEach(change -> change.setAccepted(false));
         }
 
@@ -426,16 +481,20 @@ public class DatabaseChangeMonitor implements FileUpdateListener {
     }
 
     /// Updates the comparison against the live entry so the next review shows any edits made since the original scan.
-    private DatabaseChange refreshChangeForReview(DatabaseChange change, DatabaseChangeResolverFactory resolverFactory) {
+    private DatabaseChange refreshChangeForReview(
+            DatabaseChange change, DatabaseChangeResolverFactory resolverFactory) {
         if (change instanceof EntryChange entryChange) {
-            return database.getDatabase().getEntryById(entryChange.getOldEntry().getId())
-                           .<DatabaseChange>map(current -> new EntryChange(current, entryChange.getNewEntry(), database, resolverFactory))
-                           .orElse(change);
+            return database.getDatabase()
+                    .getEntryById(entryChange.getOldEntry().getId())
+                    .<DatabaseChange>map(
+                            current -> new EntryChange(current, entryChange.getNewEntry(), database, resolverFactory))
+                    .orElse(change);
         }
         if (change instanceof EntryDelete entryDelete) {
-            return database.getDatabase().getEntryById(entryDelete.getDeletedEntry().getId())
-                           .<DatabaseChange>map(current -> new EntryDelete(current, database, resolverFactory))
-                           .orElse(change);
+            return database.getDatabase()
+                    .getEntryById(entryDelete.getDeletedEntry().getId())
+                    .<DatabaseChange>map(current -> new EntryDelete(current, database, resolverFactory))
+                    .orElse(change);
         }
         return change;
     }
@@ -450,7 +509,8 @@ public class DatabaseChangeMonitor implements FileUpdateListener {
     /// @param scannedState             the file snapshot the review was based on
     /// @return `true` to remove the notification, or `false` to keep it available for retry
     // [impl->req~ux.external-library-changes.current-review~1]
-    boolean applyReview(List<DatabaseChange> resolvedChanges, boolean resolvedChangesMatchDisk, FileSnapshot scannedState) {
+    boolean applyReview(
+            List<DatabaseChange> resolvedChanges, boolean resolvedChangesMatchDisk, FileSnapshot scannedState) {
         synchronized (lock) {
             if (isClosed()) {
                 return true;
@@ -462,9 +522,7 @@ public class DatabaseChangeMonitor implements FileUpdateListener {
             if (activeNotification != null && activeNotification.scannedState.equals(scannedState)) {
                 FileSnapshot replacementState = activeNotification.replacementState;
                 if (replacementState != null
-                        && comparison instanceof FileComparison.Settled(
-                        FileSnapshot file
-                )
+                        && comparison instanceof FileComparison.Settled(FileSnapshot file)
                         && replacementState.equals(file)
                         && monitoredPath.stream().anyMatch(replacementState::matches)) {
                     // The save replaced the reviewed version, so the review holds the remaining copy of those edits.
@@ -473,19 +531,22 @@ public class DatabaseChangeMonitor implements FileUpdateListener {
                         return true;
                     }
                     activeNotification.keepUnappliedChanges(unappliedChanges);
-                    dialogService.notify(Localization.lang("Some changes could not be applied because the library was changed in the meantime."));
+                    dialogService.notify(Localization.lang(
+                            "Some changes could not be applied because the library was changed in the meantime."));
                     return false;
                 }
             }
             if (!isReviewPendingFor(scannedState) || monitoredPath.stream().noneMatch(scannedState::matches)) {
-                dialogService.notify(Localization.lang("No changes were applied because the file was changed again in the meantime."));
+                dialogService.notify(Localization.lang(
+                        "No changes were applied because the file was changed again in the meantime."));
                 scanIfFileChanged();
                 return true;
             }
             ExternalLibraryChangeNotification reviewedNotification = activeNotification;
             if (applyResolvedChanges(resolvedChanges, resolvedChangesMatchDisk, scannedState)) {
                 if (reviewedNotification != null && isSynchronizing()) {
-                    rebaseAfterReview(reviewedNotification.comparedChanges, resolvedChanges, reviewedNotification.deletedOrigins);
+                    rebaseAfterReview(
+                            reviewedNotification.comparedChanges, resolvedChanges, reviewedNotification.deletedOrigins);
                 }
                 settle(scannedState);
             }
@@ -510,7 +571,8 @@ public class DatabaseChangeMonitor implements FileUpdateListener {
     }
 
     /// Defers file comparisons during a save. [#resumeChangeDetection()] checks for writes received during the pause.
-    /// A pending review can survive a save only while its reviewed version or a replacement written by JabRef is current.
+    /// A pending review can survive a save only while its reviewed version or a replacement written by JabRef is
+    /// current.
     ///
     /// @return the expected file snapshot to pass to the writer when preserving a pending review
     public Optional<FileSnapshot> suspendChangeDetection() {
@@ -526,9 +588,7 @@ public class DatabaseChangeMonitor implements FileUpdateListener {
                 reviewAtSaveStart = activeNotification;
                 return Optional.of(activeNotification.scannedState);
             }
-            if (comparison instanceof FileComparison.Settled(
-                    FileSnapshot file
-            )
+            if (comparison instanceof FileComparison.Settled(FileSnapshot file)
                     && file.equals(activeNotification.replacementState)
                     && monitoredPath.stream().anyMatch(file::matches)) {
                 reviewAtSaveStart = activeNotification;
@@ -591,8 +651,7 @@ public class DatabaseChangeMonitor implements FileUpdateListener {
         }
         if (!savedCopies.isEmpty()) {
             UiTaskExecutor.runNowOrInJavaFXThread(() -> savedCopies.forEach((copy, everythingApplied) ->
-                    showCopyNotification(new ConflictedCopyMergedNotification(copy, everythingApplied), () -> {
-                    })));
+                    showCopyNotification(new ConflictedCopyMergedNotification(copy, everythingApplied), () -> {})));
         }
     }
 
@@ -631,13 +690,15 @@ public class DatabaseChangeMonitor implements FileUpdateListener {
     /// Check that the writer has finished before parsing. Scheduling the checks leaves scan workers available
     /// between samples, and a superseded scan can stop before it queues more work.
     private void scheduleStabilityCheck(Path path, FileComparison.Running scan, int remainingChecks) {
-        taskExecutor.schedule(BackgroundTask.wrap(() -> comparison == scan && scan.file().matches(path))
-                                            .onSuccess(stable -> onStabilityChecked(path, scan, remainingChecks, stable))
-                                            .onFailure(e -> {
-                                                LOGGER.error("Could not check whether {} is stable", path, e);
-                                                scanFailed(path, scan);
-                                            }),
-                FILE_RECHECK_DELAY_MILLIS, TimeUnit.MILLISECONDS);
+        taskExecutor.schedule(
+                BackgroundTask.wrap(() -> comparison == scan && scan.file().matches(path))
+                        .onSuccess(stable -> onStabilityChecked(path, scan, remainingChecks, stable))
+                        .onFailure(e -> {
+                            LOGGER.error("Could not check whether {} is stable", path, e);
+                            scanFailed(path, scan);
+                        }),
+                FILE_RECHECK_DELAY_MILLIS,
+                TimeUnit.MILLISECONDS);
     }
 
     private void onStabilityChecked(Path path, FileComparison.Running scan, int remainingChecks, boolean stable) {
@@ -660,34 +721,36 @@ public class DatabaseChangeMonitor implements FileUpdateListener {
     }
 
     private void scanForChanges(Path path, FileComparison.Running scan) {
-        ChangeScanner scanner = new ChangeScanner(database, dialogService, preferences, entryTypesManager, stateManager, nativeDesktop);
+        ChangeScanner scanner =
+                new ChangeScanner(database, dialogService, preferences, entryTypesManager, stateManager, nativeDesktop);
         compareInBackground(path, scan, scanner, () -> scanner.parseForComparison(path));
     }
 
-    private void compareInBackground(Path path, FileComparison.Running scan, ChangeScanner scanner,
-                                     Callable<Optional<ParserResult>> loadParsedFile) {
+    private void compareInBackground(
+            Path path,
+            FileComparison.Running scan,
+            ChangeScanner scanner,
+            Callable<Optional<ParserResult>> loadParsedFile) {
         BackgroundTask.wrap(() -> {
-                          if (comparison != scan) {
-                              return Optional.<FileScan>empty();
-                          }
-                          return loadParsedFile.call().map(parsed -> {
-                              long historyRevision = undoManager.getHistoryRevision();
-                              return new FileScan(parsed, scanner.compare(parsed), historyRevision);
-                          });
-                      })
-                      .onSuccess(result -> result.ifPresentOrElse(
-                              fileScan -> processScan(path, scan, scanner, fileScan),
-                              () -> scanFailed(path, scan)))
-                      .onFailure(e -> {
-                          LOGGER.error("Could not compare the library with {}", path, e);
-                          scanFailed(path, scan);
-                      })
-                      .executeWith(taskExecutor);
+                    if (comparison != scan) {
+                        return Optional.<FileScan>empty();
+                    }
+                    return loadParsedFile.call().map(parsed -> {
+                        long historyRevision = undoManager.getHistoryRevision();
+                        return new FileScan(parsed, scanner.compare(parsed), historyRevision);
+                    });
+                })
+                .onSuccess(result -> result.ifPresentOrElse(
+                        fileScan -> processScan(path, scan, scanner, fileScan), () -> scanFailed(path, scan)))
+                .onFailure(e -> {
+                    LOGGER.error("Could not compare the library with {}", path, e);
+                    scanFailed(path, scan);
+                })
+                .executeWith(taskExecutor);
     }
 
     @NullMarked
-    private record FileScan(ParserResult parsed, List<DatabaseChange> changes, long historyRevision) {
-    }
+    private record FileScan(ParserResult parsed, List<DatabaseChange> changes, long historyRevision) {}
 
     /// Retry an outdated comparison in the background using the same parsed file.
     // [impl->req~ux.external-library-changes.automatic-merge~1]
@@ -725,7 +788,9 @@ public class DatabaseChangeMonitor implements FileUpdateListener {
             Map<EntryAdd, List<String>> deletedOrigins = Map.of();
             // [impl->req~ux.external-library-changes.review-empty-library~1]
             // An empty external file could be an interrupted write. Ask before removing the entire bibliography.
-            if (baseline != null && (fileScan.parsed().getDatabase().hasEntries() || !database.getDatabase().hasEntries())) {
+            if (baseline != null
+                    && (fileScan.parsed().getDatabase().hasEntries()
+                            || !database.getDatabase().hasEntries())) {
                 ChangeTriage.Triage triage = scanner.triage(baseline, changes);
                 toReview = synchronize(scan, scanner, baseline, triage);
                 deletedOrigins = triage.deletedOrigins();
@@ -746,13 +811,20 @@ public class DatabaseChangeMonitor implements FileUpdateListener {
         }
     }
 
-    private List<DatabaseChange> synchronize(FileComparison.Running scan, ChangeScanner scanner, LibraryBaseline scannedBaseline, ChangeTriage.Triage triage) {
+    private List<DatabaseChange> synchronize(
+            FileComparison.Running scan,
+            ChangeScanner scanner,
+            LibraryBaseline scannedBaseline,
+            ChangeTriage.Triage triage) {
         if (!triage.diskOnly().isEmpty()) {
-            boolean matchesDisk = triage.bothSides().isEmpty() && triage.memoryOnly().isEmpty();
+            boolean matchesDisk =
+                    triage.bothSides().isEmpty() && triage.memoryOnly().isEmpty();
             if (!applyResolvedChanges(triage.diskOnly(), matchesDisk, scan.file())) {
                 return List.of();
             }
-            dialogService.notify(Localization.lang("Merged %0 change(s) from the library file", String.valueOf(triage.diskOnly().size())));
+            dialogService.notify(Localization.lang(
+                    "Merged %0 change(s) from the library file",
+                    String.valueOf(triage.diskOnly().size())));
         }
         List<DatabaseChange> toReview = scanner.changesToReview(triage);
         List<DatabaseChange> unresolved = new ArrayList<>(toReview);
@@ -760,7 +832,9 @@ public class DatabaseChangeMonitor implements FileUpdateListener {
         LibraryBaseline updated = captureBaseline();
         if (updated != null) {
             ChangeTriage.keepUnresolved(updated, scannedBaseline, unresolved, triage.deletedOrigins());
-            triage.ancestors().forEach((change, ancestor) -> updated.recordEntry(change.getEntryAfterApplying().getId(), ancestor));
+            triage.ancestors()
+                    .forEach((change, ancestor) ->
+                            updated.recordEntry(change.getEntryAfterApplying().getId(), ancestor));
         }
         baseline = updated;
         return toReview;
@@ -777,7 +851,9 @@ public class DatabaseChangeMonitor implements FileUpdateListener {
     }
 
     private void copyFileUpdated(Path candidate) {
-        if (monitoredPath.filter(library -> ConflictedCopies.isConflictedCopy(library, candidate)).isPresent()) {
+        if (monitoredPath
+                .filter(library -> ConflictedCopies.isConflictedCopy(library, candidate))
+                .isPresent()) {
             mergeConflictedCopies();
         }
     }
@@ -790,31 +866,35 @@ public class DatabaseChangeMonitor implements FileUpdateListener {
         CopyMerge merge;
         synchronized (lock) {
             LibraryBaseline scannedBaseline = baseline;
-            if (path == null || scannedBaseline == null || isClosed() || changeDetectionSuspended || !isMergingConflictedCopies()) {
+            if (path == null
+                    || scannedBaseline == null
+                    || isClosed()
+                    || changeDetectionSuspended
+                    || !isMergingConflictedCopies()) {
                 return;
             }
             merge = new CopyMerge(scannedBaseline);
             activeCopyMerge = merge;
         }
         BackgroundTask.wrap(() -> ConflictedCopies.find(path).stream()
-                                                  .flatMap(copy -> Optional.ofNullable(FileSnapshot.read(copy))
-                                                                           .filter(FileSnapshot::exists)
-                                                                           .map(state -> new CopyVersion(copy, state))
-                                                                           .stream())
-                                                  .toList())
-                      .onSuccess(copies -> mergeNextCopy(merge, copies.iterator()))
-                      .onFailure(e -> LOGGER.warn("Could not check for conflicted copies of {}", path, e))
-                      .executeWith(taskExecutor);
+                        .flatMap(copy -> Optional.ofNullable(FileSnapshot.read(copy))
+                                .filter(FileSnapshot::exists)
+                                .map(state -> new CopyVersion(copy, state))
+                                .stream())
+                        .toList())
+                .onSuccess(copies -> mergeNextCopy(merge, copies.iterator()))
+                .onFailure(e -> LOGGER.warn("Could not check for conflicted copies of {}", path, e))
+                .executeWith(taskExecutor);
     }
 
     @NullMarked
-    private record CopyMerge(LibraryBaseline baseline) {
-    }
+    private record CopyMerge(LibraryBaseline baseline) {}
 
     @NullMarked
     private record CopyVersion(Path path, FileSnapshot state) {
         String receiptPrefix() {
-            return Base64.getUrlEncoder().encodeToString(path.getFileName().toString().getBytes(StandardCharsets.UTF_8)) + ":";
+            return Base64.getUrlEncoder()
+                            .encodeToString(path.getFileName().toString().getBytes(StandardCharsets.UTF_8)) + ":";
         }
 
         String receipt() {
@@ -823,7 +903,11 @@ public class DatabaseChangeMonitor implements FileUpdateListener {
     }
 
     private boolean isCurrentCopyMerge(CopyMerge merge) {
-        return activeCopyMerge == merge && baseline == merge.baseline() && !changeDetectionSuspended && !isClosed() && isMergingConflictedCopies();
+        return activeCopyMerge == merge
+                && baseline == merge.baseline()
+                && !changeDetectionSuspended
+                && !isClosed()
+                && isMergingConflictedCopies();
     }
 
     private void mergeNextCopy(CopyMerge merge, Iterator<CopyVersion> copies) {
@@ -834,10 +918,13 @@ public class DatabaseChangeMonitor implements FileUpdateListener {
             while (copies.hasNext()) {
                 CopyVersion copy = copies.next();
                 if (copy.state().equals(mergedConflictedCopies.get(copy.path()))
-                        || database.getMetaData().getMergedConflictedCopyVersions().contains(copy.receipt())) {
+                        || database.getMetaData()
+                                .getMergedConflictedCopyVersions()
+                                .contains(copy.receipt())) {
                     continue;
                 }
-                ChangeScanner scanner = new ChangeScanner(database, dialogService, preferences, entryTypesManager, stateManager, nativeDesktop);
+                ChangeScanner scanner = new ChangeScanner(
+                        database, dialogService, preferences, entryTypesManager, stateManager, nativeDesktop);
                 compareCopyInBackground(merge, copies, copy, scanner, () -> parseStableCopy(scanner, copy));
                 return;
             }
@@ -845,42 +932,48 @@ public class DatabaseChangeMonitor implements FileUpdateListener {
         }
     }
 
-    private void compareCopyInBackground(CopyMerge merge, Iterator<CopyVersion> copies, CopyVersion copy,
-                                         ChangeScanner scanner, Callable<Optional<ParserResult>> loadParsedCopy) {
+    private void compareCopyInBackground(
+            CopyMerge merge,
+            Iterator<CopyVersion> copies,
+            CopyVersion copy,
+            ChangeScanner scanner,
+            Callable<Optional<ParserResult>> loadParsedCopy) {
         BackgroundTask.wrap(() -> loadParsedCopy.call().map(parsed -> {
-                          long historyRevision = undoManager.getHistoryRevision();
-                          return new FileScan(parsed, scanner.compare(parsed), historyRevision);
-                      }))
-                      .onSuccess(scanned -> {
-                          synchronized (lock) {
-                              if (!isCurrentCopyMerge(merge)) {
-                                  return;
-                              }
-                              if (scanned.isPresent() && copy.state().matches(copy.path())) {
-                                  FileScan scan = scanned.orElseThrow();
-                                  if (scan.historyRevision() != undoManager.getHistoryRevision()) {
-                                      compareCopyInBackground(merge, copies, copy, scanner, () -> Optional.of(scan.parsed()));
-                                      return;
-                                  }
-                                  mergedConflictedCopies.put(copy.path(), copy.state());
-                                  reviewCopy(scanner, scanner.triageCopy(merge.baseline(), scan.changes()), copy);
-                              }
-                              mergeNextCopy(merge, copies);
-                          }
-                      })
-                      .onFailure(e -> {
-                          synchronized (lock) {
-                              if (!isCurrentCopyMerge(merge)) {
-                                  return;
-                              }
-                              if (WARNED_UNREADABLE_COPIES.add(copy)) {
-                                  LOGGER.warn("Could not read conflicted copy {}", copy.path(), e);
-                                  dialogService.notify(Localization.lang("Could not read the conflicted copy '%0'.", copy.path().getFileName().toString()));
-                              }
-                              mergeNextCopy(merge, copies);
-                          }
-                      })
-                      .executeWith(taskExecutor);
+                    long historyRevision = undoManager.getHistoryRevision();
+                    return new FileScan(parsed, scanner.compare(parsed), historyRevision);
+                }))
+                .onSuccess(scanned -> {
+                    synchronized (lock) {
+                        if (!isCurrentCopyMerge(merge)) {
+                            return;
+                        }
+                        if (scanned.isPresent() && copy.state().matches(copy.path())) {
+                            FileScan scan = scanned.orElseThrow();
+                            if (scan.historyRevision() != undoManager.getHistoryRevision()) {
+                                compareCopyInBackground(merge, copies, copy, scanner, () -> Optional.of(scan.parsed()));
+                                return;
+                            }
+                            mergedConflictedCopies.put(copy.path(), copy.state());
+                            reviewCopy(scanner, scanner.triageCopy(merge.baseline(), scan.changes()), copy);
+                        }
+                        mergeNextCopy(merge, copies);
+                    }
+                })
+                .onFailure(e -> {
+                    synchronized (lock) {
+                        if (!isCurrentCopyMerge(merge)) {
+                            return;
+                        }
+                        if (WARNED_UNREADABLE_COPIES.add(copy)) {
+                            LOGGER.warn("Could not read conflicted copy {}", copy.path(), e);
+                            dialogService.notify(Localization.lang(
+                                    "Could not read the conflicted copy '%0'.",
+                                    copy.path().getFileName().toString()));
+                        }
+                        mergeNextCopy(merge, copies);
+                    }
+                })
+                .executeWith(taskExecutor);
     }
 
     private void reviewCopy(ChangeScanner scanner, ChangeTriage.Triage triage, CopyVersion copy) {
@@ -894,7 +987,8 @@ public class DatabaseChangeMonitor implements FileUpdateListener {
         if (!additions.isEmpty()) {
             if (!applyChanges(additions).isEmpty()) {
                 mergedConflictedCopies.remove(copy.path(), copy.state());
-                dialogService.notify(Localization.lang("Some changes could not be applied because the library was changed in the meantime."));
+                dialogService.notify(Localization.lang(
+                        "Some changes could not be applied because the library was changed in the meantime."));
                 return;
             }
             notifyCopyAdditions(copy, additions.size());
@@ -903,14 +997,17 @@ public class DatabaseChangeMonitor implements FileUpdateListener {
         if (toReview.isEmpty()) {
             applyCopyReview(copy.path(), copy.state(), List.of());
         } else {
-            showCopyNotification(new ConflictedCopyReviewNotification(copy, toReview),
+            showCopyNotification(
+                    new ConflictedCopyReviewNotification(copy, toReview),
                     () -> mergedConflictedCopies.remove(copy.path(), copy.state()));
         }
     }
 
     private void notifyCopyAdditions(CopyVersion copy, int count) {
         if (count > 0) {
-            dialogService.notify(Localization.lang("Merged %0 change(s) from the conflicted copy '%1'", String.valueOf(count), copy.path().getFileName().toString()));
+            dialogService.notify(Localization.lang(
+                    "Merged %0 change(s) from the conflicted copy '%1'",
+                    String.valueOf(count), copy.path().getFileName().toString()));
         }
     }
 
@@ -943,8 +1040,8 @@ public class DatabaseChangeMonitor implements FileUpdateListener {
     private void recordCopyReceipt(CompoundEdit edit, CopyVersion copy) {
         MetaData metaData = database.getMetaData();
         List<String> previousReceipts = metaData.getMergedConflictedCopyVersions().stream()
-                                                .filter(receipt -> receipt.startsWith(copy.receiptPrefix()))
-                                                .toList();
+                .filter(receipt -> receipt.startsWith(copy.receiptPrefix()))
+                .toList();
         edit.applyEdit(new UndoableConflictedCopyReceipt(metaData, previousReceipts, List.of(copy.receipt())));
     }
 
@@ -984,10 +1081,15 @@ public class DatabaseChangeMonitor implements FileUpdateListener {
     @NullMarked
     private class ConflictedCopyMergedNotification extends Notifications.FileNotification {
         ConflictedCopyMergedNotification(CopyVersion version, boolean everythingApplied) {
-            super(Localization.lang("Conflicted copy merged"),
+            super(
+                    Localization.lang("Conflicted copy merged"),
                     everythingApplied
-                    ? Localization.lang("All changes of '%0' are in the library.", version.path().getFileName().toString())
-                    : Localization.lang("Review of '%0' is complete. The changes you rejected exist only in the copy.", version.path().getFileName().toString()));
+                            ? Localization.lang(
+                                    "All changes of '%0' are in the library.",
+                                    version.path().getFileName().toString())
+                            : Localization.lang(
+                                    "Review of '%0' is complete. The changes you rejected exist only in the copy.",
+                                    version.path().getFileName().toString()));
             setOnClick(_ -> OnClickBehaviour.REMOVE);
             getActions().add(new NotificationAction<>(Localization.lang("Delete copy"), _ -> deleteSavedCopy(version)));
         }
@@ -995,15 +1097,19 @@ public class DatabaseChangeMonitor implements FileUpdateListener {
 
     private OnClickBehaviour deleteSavedCopy(CopyVersion version) {
         synchronized (lock) {
-            if (isClosed() || !database.getMetaData().getMergedConflictedCopyVersions().contains(version.receipt())) {
+            if (isClosed()
+                    || !database.getMetaData().getMergedConflictedCopyVersions().contains(version.receipt())) {
                 return OnClickBehaviour.REMOVE;
             }
             if (changeDetectionSuspended) {
                 return OnClickBehaviour.NONE;
             }
             Path copy = version.path();
-            if (!Files.isRegularFile(copy, LinkOption.NOFOLLOW_LINKS) || !version.state().matches(copy)) {
-                dialogService.notify(Localization.lang("'%0' has changed since it was merged and was not deleted.", copy.getFileName().toString()));
+            if (!Files.isRegularFile(copy, LinkOption.NOFOLLOW_LINKS)
+                    || !version.state().matches(copy)) {
+                dialogService.notify(Localization.lang(
+                        "'%0' has changed since it was merged and was not deleted.",
+                        copy.getFileName().toString()));
                 return OnClickBehaviour.REMOVE;
             }
             Path stagingDirectory;
@@ -1011,7 +1117,8 @@ public class DatabaseChangeMonitor implements FileUpdateListener {
                 stagingDirectory = Files.createTempDirectory(copy.getParent(), ".jabref-conflicted-copy-");
             } catch (IOException e) {
                 LOGGER.error("Could not prepare to delete conflicted copy {}", copy, e);
-                dialogService.notify(Localization.lang("Could not delete '%0'.", copy.getFileName().toString()));
+                dialogService.notify(Localization.lang(
+                        "Could not delete '%0'.", copy.getFileName().toString()));
                 return OnClickBehaviour.NONE;
             }
 
@@ -1022,7 +1129,8 @@ public class DatabaseChangeMonitor implements FileUpdateListener {
                 }
             } catch (IOException e) {
                 LOGGER.error("Could not delete conflicted copy {}", copy, e);
-                dialogService.notify(Localization.lang("Could not delete '%0'.", copy.getFileName().toString()));
+                dialogService.notify(Localization.lang(
+                        "Could not delete '%0'.", copy.getFileName().toString()));
                 return OnClickBehaviour.NONE;
             } finally {
                 removeEmptyStagingDirectory(stagingDirectory);
@@ -1040,9 +1148,12 @@ public class DatabaseChangeMonitor implements FileUpdateListener {
     /// Claims the directory entry atomically before verifying it, so a replacement at the original path survives.
     private boolean deleteVerifiedCopy(CopyVersion version, Path stagedCopy) throws IOException {
         Files.move(version.path(), stagedCopy, StandardCopyOption.ATOMIC_MOVE);
-        if (!Files.isRegularFile(stagedCopy, LinkOption.NOFOLLOW_LINKS) || !version.state().matches(stagedCopy)) {
+        if (!Files.isRegularFile(stagedCopy, LinkOption.NOFOLLOW_LINKS)
+                || !version.state().matches(stagedCopy)) {
             if (restoreStagedCopy(version.path(), stagedCopy)) {
-                dialogService.notify(Localization.lang("'%0' has changed since it was merged and was not deleted.", version.path().getFileName().toString()));
+                dialogService.notify(Localization.lang(
+                        "'%0' has changed since it was merged and was not deleted.",
+                        version.path().getFileName().toString()));
             }
             return false;
         }
@@ -1083,7 +1194,8 @@ public class DatabaseChangeMonitor implements FileUpdateListener {
         }
     }
 
-    @Nullable LibraryBaseline getBaseline() {
+    @Nullable
+    LibraryBaseline getBaseline() {
         return baseline;
     }
 
@@ -1097,7 +1209,8 @@ public class DatabaseChangeMonitor implements FileUpdateListener {
             List<DatabaseChange> unapplied = applyChanges(resolved, edit -> recordCopyReceipt(edit, version));
             if (!unapplied.isEmpty()) {
                 mergedConflictedCopies.remove(copy, state);
-                dialogService.notify(Localization.lang("Some changes could not be applied because the library was changed in the meantime."));
+                dialogService.notify(Localization.lang(
+                        "Some changes could not be applied because the library was changed in the meantime."));
                 return false;
             }
             copiesAwaitingSave.keySet().removeIf(previous -> previous.path().equals(copy));
@@ -1109,8 +1222,11 @@ public class DatabaseChangeMonitor implements FileUpdateListener {
     @NullMarked
     private class ConflictedCopyReviewNotification extends Notifications.FileNotification {
         ConflictedCopyReviewNotification(CopyVersion copy, List<DatabaseChange> changes) {
-            super(Localization.lang("External changes detected"),
-                    Localization.lang("The conflicted copy '%0' contains changes that need review.", copy.path().getFileName().toString()));
+            super(
+                    Localization.lang("External changes detected"),
+                    Localization.lang(
+                            "The conflicted copy '%0' contains changes that need review.",
+                            copy.path().getFileName().toString()));
             long historyRevision = undoManager.getHistoryRevision();
             setOnClick(_ -> OnClickBehaviour.NONE);
             getActions().add(new NotificationAction<>(Localization.lang("Dismiss changes"), _ -> {
@@ -1125,7 +1241,8 @@ public class DatabaseChangeMonitor implements FileUpdateListener {
                         mergedConflictedCopies.remove(copy.path(), copy.state());
                         return OnClickBehaviour.REMOVE;
                     }
-                    if (historyRevision != undoManager.getHistoryRevision() || !copy.state().matches(copy.path())) {
+                    if (historyRevision != undoManager.getHistoryRevision()
+                            || !copy.state().matches(copy.path())) {
                         mergedConflictedCopies.remove(copy.path(), copy.state());
                         mergeConflictedCopies();
                         return OnClickBehaviour.REMOVE;
@@ -1138,7 +1255,8 @@ public class DatabaseChangeMonitor implements FileUpdateListener {
                 }
                 synchronized (lock) {
                     if (changeDetectionSuspended && !isClosed()) {
-                        dialogService.notify(Localization.lang("The library is currently being saved. Please try again."));
+                        dialogService.notify(
+                                Localization.lang("The library is currently being saved. Please try again."));
                         return OnClickBehaviour.NONE;
                     }
                     if (historyRevision != undoManager.getHistoryRevision()
@@ -1176,15 +1294,17 @@ public class DatabaseChangeMonitor implements FileUpdateListener {
         }
         FileComparison.RecheckScheduled recheck = new FileComparison.RecheckScheduled();
         comparison = recheck;
-        taskExecutor.schedule(BackgroundTask.wrap(() -> Optional.ofNullable(FileSnapshot.read(path)))
-                                            .onSuccess(state -> state.ifPresentOrElse(
-                                                    snapshot -> completeFileRecheck(path, recheck, snapshot),
-                                                    () -> failFileRecheck(path, recheck)))
-                                            .onFailure(exception -> {
-                                                LOGGER.error("Could not check {} for changes", path, exception);
-                                                failFileRecheck(path, recheck);
-                                            }),
-                FILE_RECHECK_DELAY_MILLIS, TimeUnit.MILLISECONDS);
+        taskExecutor.schedule(
+                BackgroundTask.wrap(() -> Optional.ofNullable(FileSnapshot.read(path)))
+                        .onSuccess(state -> state.ifPresentOrElse(
+                                snapshot -> completeFileRecheck(path, recheck, snapshot),
+                                () -> failFileRecheck(path, recheck)))
+                        .onFailure(exception -> {
+                            LOGGER.error("Could not check {} for changes", path, exception);
+                            failFileRecheck(path, recheck);
+                        }),
+                FILE_RECHECK_DELAY_MILLIS,
+                TimeUnit.MILLISECONDS);
     }
 
     /// Schedules a comparison when the recheck still applies and finds a new file version.
@@ -1221,8 +1341,14 @@ public class DatabaseChangeMonitor implements FileUpdateListener {
             Notifications.FileNotification notification = new Notifications.FileNotification(
                     Localization.lang("Could not read file."),
                     libraryTab.isAutosaveEnabled()
-                    ? Localization.lang("JabRef could not check %0 for external changes. Autosave will wait. Check the file or save the library to a different file.", path.toString())
-                    : Localization.lang("JabRef could not check %0 for external changes. Check the file or save the library to a different file.", path.toString()));
+                            ? Localization.lang(
+                                    "JabRef could not check %0 for external changes. Autosave will wait. Check the"
+                                            + " file or save the library to a different file.",
+                                    path.toString())
+                            : Localization.lang(
+                                    "JabRef could not check %0 for external changes. Check the file or save the"
+                                            + " library to a different file.",
+                                    path.toString()));
             scanFailureNotification = notification;
             dialogService.notify(notification);
         }
@@ -1245,7 +1371,8 @@ public class DatabaseChangeMonitor implements FileUpdateListener {
     /// else, unsaved edits made since the scan included, keeps the ancestor it had. Without a baseline so far
     /// (synchronization switched on while the library was modified, the review settling the difference), the library
     /// is taken as the ancestor first. The caller holds [#lock].
-    private void rebaseAfterReview(List<DatabaseChange> scanned, List<DatabaseChange> resolved, Map<EntryAdd, List<String>> deletedOrigins) {
+    private void rebaseAfterReview(
+            List<DatabaseChange> scanned, List<DatabaseChange> resolved, Map<EntryAdd, List<String>> deletedOrigins) {
         LibraryBaseline updated = baseline == null ? captureBaseline() : baseline.copy();
         if (updated != null) {
             ChangeTriage.advance(updated, scanned, resolved, deletedOrigins);
@@ -1255,26 +1382,21 @@ public class DatabaseChangeMonitor implements FileUpdateListener {
 
     // [impl->req~ux.external-library-changes.refused-changes~1]
     // [impl->req~ux.external-library-changes.later-edits~1]
-    boolean applyResolvedChanges(List<DatabaseChange> resolvedChanges, boolean resolvedChangesMatchDisk, @Nullable FileSnapshot scannedState) {
+    boolean applyResolvedChanges(
+            List<DatabaseChange> resolvedChanges,
+            boolean resolvedChangesMatchDisk,
+            @Nullable FileSnapshot scannedState) {
         long historyRevision = undoManager.getHistoryRevision();
         boolean editedAfterComparison = switch (comparison) {
-            case FileComparison.Running(
-                    _,
-                    long revision
-            ) ->
-                    historyRevision != revision;
-            case FileComparison.ReviewPending(
-                    _,
-                    long revision
-            ) ->
-                    historyRevision != revision;
-            default ->
-                    false;
+            case FileComparison.Running(_, long revision) -> historyRevision != revision;
+            case FileComparison.ReviewPending(_, long revision) -> historyRevision != revision;
+            default -> false;
         };
         boolean matchesDisk = resolvedChangesMatchDisk && !editedAfterComparison && !libraryTab.isModified();
         if (!applyChanges(resolvedChanges).isEmpty()) {
             undoManager.markChanged();
-            dialogService.notify(Localization.lang("Some changes could not be applied because the library was changed in the meantime."));
+            dialogService.notify(Localization.lang(
+                    "Some changes could not be applied because the library was changed in the meantime."));
             synchronized (lock) {
                 comparison = new FileComparison.Due();
                 scanIfFileChanged();
@@ -1290,16 +1412,17 @@ public class DatabaseChangeMonitor implements FileUpdateListener {
     }
 
     private List<DatabaseChange> applyChanges(List<DatabaseChange> changes) {
-        return applyChanges(changes, _ -> {
-        });
+        return applyChanges(changes, _ -> {});
     }
 
     private List<DatabaseChange> applyChanges(List<DatabaseChange> changes, Consumer<CompoundEdit> recordCompletion) {
         List<SelectedGroup> selectedGroups = stateManager.getSelectedGroups(database).stream()
-                                                         .map(node -> new SelectedGroup(node, node.getPath(), node.getIndexedPathFromRoot()))
-                                                         .toList();
+                .map(node -> new SelectedGroup(node, node.getPath(), node.getIndexedPathFromRoot()))
+                .toList();
         Set<GroupTreeNode> groupNodes = Collections.newSetFromMap(new IdentityHashMap<>());
-        database.getMetaData().getGroups().ifPresent(root -> root.iterateOverTree().forEach(groupNodes::add));
+        database.getMetaData()
+                .getGroups()
+                .ifPresent(root -> root.iterateOverTree().forEach(groupNodes::add));
         libraryTab.suspendSelectionUpdates();
         ChangeTriage.keepSynchronizationSetting(changes, database.getMetaData());
         try {
@@ -1311,8 +1434,7 @@ public class DatabaseChangeMonitor implements FileUpdateListener {
     }
 
     /// A group selected in the group panel: its node, its path of names, and its position in the tree.
-    private record SelectedGroup(GroupTreeNode node, String path, List<Integer> position) {
-    }
+    private record SelectedGroup(GroupTreeNode node, String path, List<Integer> position) {}
 
     /// The group panel drops or moves its selection when the group tree is rearranged underneath it, and a group
     /// changed in the file gets a new node. The groups selected before are selected again: a replaced one by its
@@ -1329,9 +1451,12 @@ public class DatabaseChangeMonitor implements FileUpdateListener {
             if (selected.node().getRoot() == root.get()) {
                 restored.add(selected.node());
             } else {
-                root.get().getChildByPath(selected.path())
-                    .or(() -> root.get().getDescendant(selected.position()).filter(node -> !nodesBefore.contains(node)))
-                    .ifPresent(restored::add);
+                root.get()
+                        .getChildByPath(selected.path())
+                        .or(() -> root.get()
+                                .getDescendant(selected.position())
+                                .filter(node -> !nodesBefore.contains(node)))
+                        .ifPresent(restored::add);
             }
         }
         if (restored.isEmpty()) {
@@ -1367,8 +1492,14 @@ public class DatabaseChangeMonitor implements FileUpdateListener {
             fileMonitor.removeListener(path, this);
             if (observeSynchronizationPreferences) {
                 fileMonitor.removeDirectoryListener(path.toAbsolutePath().getParent(), copyFileListener);
-                preferences.getLibraryPreferences().synchronizeWithFileProperty().removeListener(synchronizingListener);
-                preferences.getLibraryPreferences().mergeConflictedCopiesProperty().removeListener(mergingCopiesListener);
+                preferences
+                        .getLibraryPreferences()
+                        .synchronizeWithFileProperty()
+                        .removeListener(synchronizingListener);
+                preferences
+                        .getLibraryPreferences()
+                        .mergeConflictedCopiesProperty()
+                        .removeListener(mergingCopiesListener);
                 database.getMetaData().unregisterListener(this);
             }
         });

@@ -4,9 +4,7 @@ import java.nio.file.Path;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Supplier;
-
 import org.jabref.logic.openoffice.style.OOStyle;
-
 import org.jspecify.annotations.Nullable;
 
 /// Representation of a CitationStyle. Stores its name, the file path and the style itself.
@@ -14,7 +12,8 @@ import org.jspecify.annotations.Nullable;
 public final class CitationStyle implements OOStyle {
 
     // Currently, we have support for only one alphanumeric style, so we hardcode it
-    private static final String ALPHANUMERIC_STYLE = "DIN 1505-2 (alphanumeric, Deutsch) - standard superseded by ISO-690";
+    private static final String ALPHANUMERIC_STYLE =
+            "DIN 1505-2 (alphanumeric, Deutsch) - standard superseded by ISO-690";
 
     private final String filePath;
     private final String styleId;
@@ -26,21 +25,26 @@ public final class CitationStyle implements OOStyle {
     private final boolean hasBibliographySortOrder;
     private final boolean usesHangingIndent;
     private final Supplier<String> sourceLoader;
-    @Nullable private volatile String source;
+
+    @Nullable
+    private volatile String source;
+
     private final boolean isInternalStyle;
 
-    public CitationStyle(String filePath,
-                         String styleId,
-                         String styleClass,
-                         String title,
-                         String shortTitle,
-                         boolean isNumericStyle,
-                         boolean hasBibliography,
-                         boolean hasBibliographySortOrder,
-                         boolean usesHangingIndent,
-                         String source,
-                         boolean isInternalStyle) {
-        this(filePath,
+    public CitationStyle(
+            String filePath,
+            String styleId,
+            String styleClass,
+            String title,
+            String shortTitle,
+            boolean isNumericStyle,
+            boolean hasBibliography,
+            boolean hasBibliographySortOrder,
+            boolean usesHangingIndent,
+            String source,
+            boolean isInternalStyle) {
+        this(
+                filePath,
                 styleId,
                 styleClass,
                 title,
@@ -53,18 +57,20 @@ public final class CitationStyle implements OOStyle {
                 isInternalStyle);
     }
 
-    CitationStyle(String filePath,
-                  String styleId,
-                  String styleClass,
-                  String title,
-                  String shortTitle,
-                  boolean isNumericStyle,
-                  boolean hasBibliography,
-                  boolean hasBibliographySortOrder,
-                  boolean usesHangingIndent,
-                  Supplier<String> sourceLoader,
-                  boolean isInternalStyle) {
-        this.filePath = Path.of(filePath).toString(); // wrapping with Path.of takes care of extra slashes in path due to subsequent storage and retrieval (observed on Windows)
+    CitationStyle(
+            String filePath,
+            String styleId,
+            String styleClass,
+            String title,
+            String shortTitle,
+            boolean isNumericStyle,
+            boolean hasBibliography,
+            boolean hasBibliographySortOrder,
+            boolean usesHangingIndent,
+            Supplier<String> sourceLoader,
+            boolean isInternalStyle) {
+        this.filePath = Path.of(filePath).toString(); // wrapping with Path.of takes care of extra slashes in path due
+                                                      // to subsequent storage and retrieval (observed on Windows)
         this.styleId = styleId;
         this.styleClass = styleClass;
         this.title = title;
@@ -146,8 +152,7 @@ public final class CitationStyle implements OOStyle {
             return false;
         }
 
-        return isInternalStyle == other.isInternalStyle
-                && Objects.equals(filePath, other.filePath);
+        return isInternalStyle == other.isInternalStyle && Objects.equals(filePath, other.filePath);
     }
 
     @Override

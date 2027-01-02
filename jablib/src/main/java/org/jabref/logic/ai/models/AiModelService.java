@@ -1,16 +1,5 @@
 package org.jabref.logic.ai.models;
 
-import java.net.http.HttpClient;
-import java.time.Duration;
-import java.util.List;
-import java.util.Optional;
-
-import org.jabref.logic.ai.chatting.ChatModel;
-import org.jabref.logic.ai.chatting.PredefinedChatModelUtil;
-import org.jabref.logic.ai.chatting.util.ChatModelFactory;
-import org.jabref.model.ai.llm.AiProvider;
-import org.jabref.model.ai.tokenization.TokenEstimatorKind;
-
 import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.http.client.jdk.JdkHttpClient;
 import dev.langchain4j.http.client.jdk.JdkHttpClientBuilder;
@@ -20,6 +9,15 @@ import dev.langchain4j.model.catalog.ModelDescription;
 import dev.langchain4j.model.googleai.GoogleAiGeminiModelCatalog;
 import dev.langchain4j.model.mistralai.MistralAiModelCatalog;
 import dev.langchain4j.model.openai.OpenAiModelCatalog;
+import java.net.http.HttpClient;
+import java.time.Duration;
+import java.util.List;
+import java.util.Optional;
+import org.jabref.logic.ai.chatting.ChatModel;
+import org.jabref.logic.ai.chatting.PredefinedChatModelUtil;
+import org.jabref.logic.ai.chatting.util.ChatModelFactory;
+import org.jabref.model.ai.llm.AiProvider;
+import org.jabref.model.ai.tokenization.TokenEstimatorKind;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -65,16 +63,28 @@ public class AiModelService {
     /// A chat request is used instead of listing models, because it works for every provider.
     ///
     /// @return the reply of the model
-    public String testConnection(AiProvider aiProvider, String modelName, String apiKey, @Nullable Double temperature, String apiBaseUrl, int contextWindowSize, TokenEstimatorKind tokenEstimatorKind) {
-        ChatModel chatModel = ChatModelFactory.create(aiProvider, modelName, apiKey, temperature, apiBaseUrl, contextWindowSize, tokenEstimatorKind);
-        return chatModel.chat(List.of(UserMessage.from("Reply with OK."))).aiMessage().text();
+    public String testConnection(
+            AiProvider aiProvider,
+            String modelName,
+            String apiKey,
+            @Nullable Double temperature,
+            String apiBaseUrl,
+            int contextWindowSize,
+            TokenEstimatorKind tokenEstimatorKind) {
+        ChatModel chatModel = ChatModelFactory.create(
+                aiProvider, modelName, apiKey, temperature, apiBaseUrl, contextWindowSize, tokenEstimatorKind);
+        return chatModel
+                .chat(List.of(UserMessage.from("Reply with OK.")))
+                .aiMessage()
+                .text();
     }
 
-    /// Servers report a model they do not have with a "not found" message, e.g., Ollama: `model 'gpt-oss20b' not found`.
+    /// Servers report a model they do not have with a "not found" message, e.g., Ollama: `model 'gpt-oss20b' not
+    /// found`.
     public static boolean isModelNotFound(Exception exception) {
         return Optional.ofNullable(exception.getMessage())
-                       .map(message -> message.contains("not found"))
-                       .orElse(false);
+                .map(message -> message.contains("not found"))
+                .orElse(false);
     }
 
     /// Synchronously fetches the list of available models from the API.
@@ -96,15 +106,14 @@ public class AiModelService {
         }
 
         try {
-            List<String> models = catalog.get()
-                                         .listModels()
-                                         .stream()
-                                         .map(ModelDescription::name)
-                                         .toList();
+            List<String> models = catalog.get().listModels().stream()
+                    .map(ModelDescription::name)
+                    .toList();
             LOGGER.debug("Successfully fetched {} models from {}", models.size(), aiProvider.name());
             return models;
         } catch (RuntimeException e) {
-            // JdkHttpClient wraps IOException in RuntimeException; LangChain4jException and IllegalArgumentException also extend RuntimeException.
+            // JdkHttpClient wraps IOException in RuntimeException; LangChain4jException and IllegalArgumentException
+            // also extend RuntimeException.
             LOGGER.warn("Could not fetch models from {}", aiProvider.name(), e);
             return List.of();
         }
@@ -112,41 +121,38 @@ public class AiModelService {
 
     private Optional<ModelCatalog> createModelCatalog(AiProvider aiProvider, String apiBaseUrl, String apiKey) {
         JdkHttpClientBuilder httpClientBuilder = JdkHttpClient.builder()
-                                                              .httpClientBuilder(HttpClient.newBuilder()
-                                                                                           .connectTimeout(CONNECT_TIMEOUT));
+                .httpClientBuilder(HttpClient.newBuilder().connectTimeout(CONNECT_TIMEOUT));
         return switch (aiProvider) {
             case OPEN_AI ->
-                    Optional.of(OpenAiModelCatalog.builder()
-                                                  .apiKey(apiKey)
-                                                  .baseUrl(apiBaseUrl)
-                                                  .httpClientBuilder(httpClientBuilder)
-                                                  .connectTimeout(CONNECT_TIMEOUT)
-                                                  .readTimeout(READ_TIMEOUT)
-                                                  .build());
+                Optional.of(OpenAiModelCatalog.builder()
+                        .apiKey(apiKey)
+                        .baseUrl(apiBaseUrl)
+                        .httpClientBuilder(httpClientBuilder)
+                        .connectTimeout(CONNECT_TIMEOUT)
+                        .readTimeout(READ_TIMEOUT)
+                        .build());
             case MISTRAL_AI ->
-                    Optional.of(MistralAiModelCatalog.builder()
-                                                     .apiKey(apiKey)
-                                                     .baseUrl(apiBaseUrl)
-                                                     .httpClientBuilder(httpClientBuilder)
-                                                     .timeout(READ_TIMEOUT)
-                                                     .build());
+                Optional.of(MistralAiModelCatalog.builder()
+                        .apiKey(apiKey)
+                        .baseUrl(apiBaseUrl)
+                        .httpClientBuilder(httpClientBuilder)
+                        .timeout(READ_TIMEOUT)
+                        .build());
             case ANTHROPIC ->
-                    Optional.of(AnthropicModelCatalog.builder()
-                                                     .apiKey(apiKey)
-                                                     .baseUrl(apiBaseUrl)
-                                                     .httpClientBuilder(httpClientBuilder)
-                                                     .timeout(READ_TIMEOUT)
-                                                     .build());
+                Optional.of(AnthropicModelCatalog.builder()
+                        .apiKey(apiKey)
+                        .baseUrl(apiBaseUrl)
+                        .httpClientBuilder(httpClientBuilder)
+                        .timeout(READ_TIMEOUT)
+                        .build());
             case GEMINI ->
-                    Optional.of(GoogleAiGeminiModelCatalog.builder()
-                                                          .apiKey(apiKey)
-                                                          .baseUrl(apiBaseUrl)
-                                                          .httpClientBuilder(httpClientBuilder)
-                                                          .timeout(READ_TIMEOUT)
-                                                          .build());
-            case HUGGING_FACE,
-                 DEBUG ->
-                    Optional.empty();
+                Optional.of(GoogleAiGeminiModelCatalog.builder()
+                        .apiKey(apiKey)
+                        .baseUrl(apiBaseUrl)
+                        .httpClientBuilder(httpClientBuilder)
+                        .timeout(READ_TIMEOUT)
+                        .build());
+            case HUGGING_FACE, DEBUG -> Optional.empty();
         };
     }
 }

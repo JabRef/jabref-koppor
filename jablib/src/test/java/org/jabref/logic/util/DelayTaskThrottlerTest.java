@@ -1,13 +1,12 @@
 package org.jabref.logic.util;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
-
 import org.junit.jupiter.api.Test;
-
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
-import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class DelayTaskThrottlerTest {
 
@@ -40,8 +39,7 @@ class DelayTaskThrottlerTest {
     void scheduleAfterCancelRunsNewTask() throws Exception {
         DelayTaskThrottler throttler = new DelayTaskThrottler(100);
         try {
-            throttler.schedule(() -> {
-            });
+            throttler.schedule(() -> {});
             throttler.cancel();
 
             CompletableFuture<String> result = new CompletableFuture<>();
@@ -58,7 +56,6 @@ class DelayTaskThrottlerTest {
         DelayTaskThrottler throttler = new DelayTaskThrottler(200);
         throttler.shutdown();
 
-        assertDoesNotThrow(() -> throttler.schedule(() -> {
-        }));
+        assertDoesNotThrow(() -> throttler.schedule(() -> {}));
     }
 }

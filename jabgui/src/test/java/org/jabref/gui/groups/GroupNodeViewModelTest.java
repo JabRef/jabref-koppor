@@ -1,5 +1,20 @@
 package org.jabref.gui.groups;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
 import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.List;
@@ -8,7 +23,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.IntStream;
-
 import javafx.application.Platform;
 import javafx.beans.InvalidationListener;
 import javafx.beans.binding.BooleanBinding;
@@ -17,7 +31,6 @@ import javafx.beans.property.SimpleBooleanProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.scene.Node;
-
 import org.jabref.gui.StateManager;
 import org.jabref.gui.icon.JabRefSvgIcon;
 import org.jabref.gui.preferences.GuiPreferences;
@@ -45,25 +58,9 @@ import org.jabref.model.groups.SearchGroup;
 import org.jabref.model.groups.WordKeywordGroup;
 import org.jabref.model.search.SearchFlags;
 import org.jabref.model.search.event.IndexAddedOrUpdatedEvent;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.doAnswer;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.spy;
-import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 @ExtendWith(JavaFxExtension.class)
 class GroupNodeViewModelTest {
@@ -83,29 +80,23 @@ class GroupNodeViewModelTest {
         databaseContext = new BibDatabaseContext();
         taskExecutor = new CurrentThreadTaskExecutor();
         preferences = mock(GuiPreferences.class);
-        when(preferences.getGroupsPreferences()).thenReturn(new GroupsPreferences(
-                EnumSet.noneOf(GroupViewMode.class),
-                true,
-                true,
-                false,
-                GroupHierarchyType.INDEPENDENT,
-                false
-        ));
+        when(preferences.getGroupsPreferences())
+                .thenReturn(new GroupsPreferences(
+                        EnumSet.noneOf(GroupViewMode.class), true, true, false, GroupHierarchyType.INDEPENDENT, false));
         SearchContext searchContext = new SearchContext(
                 new SimpleBooleanProperty(false),
                 NoOpSearchBackend::new,
-                () -> new InMemorySearchBackend(databaseContext, new BibEntryPreferences(','))
-        );
+                () -> new InMemorySearchBackend(databaseContext, new BibEntryPreferences(',')));
         when(stateManager.getSearchContext(any())).thenReturn(searchContext);
 
-        viewModel = getViewModelForGroup(
-                new WordKeywordGroup("Test group", GroupHierarchyType.INDEPENDENT, StandardField.TITLE, "search", true, ',', false));
+        viewModel = getViewModelForGroup(new WordKeywordGroup(
+                "Test group", GroupHierarchyType.INDEPENDENT, StandardField.TITLE, "search", true, ',', false));
     }
 
     @Test
     void getDisplayNameConvertsLatexToUnicode() {
-        GroupNodeViewModel viewModel = getViewModelForGroup(
-                new WordKeywordGroup("\\beta", GroupHierarchyType.INDEPENDENT, StandardField.TITLE, "search", true, ',', false));
+        GroupNodeViewModel viewModel = getViewModelForGroup(new WordKeywordGroup(
+                "\\beta", GroupHierarchyType.INDEPENDENT, StandardField.TITLE, "search", true, ',', false));
         assertEquals("β", viewModel.getDisplayName());
     }
 
@@ -126,16 +117,24 @@ class GroupNodeViewModelTest {
         BibEntry entryThree = new BibEntry().withField(StandardField.KEYWORDS, "A > B > B2");
         databaseContext.getDatabase().insertEntries(entryOne, entryTwo, entryThree);
 
-        AutomaticKeywordGroup group = new AutomaticKeywordGroup("Keywords", GroupHierarchyType.INDEPENDENT, StandardField.KEYWORDS, ',', '>');
+        AutomaticKeywordGroup group =
+                new AutomaticKeywordGroup("Keywords", GroupHierarchyType.INDEPENDENT, StandardField.KEYWORDS, ',', '>');
         GroupNodeViewModel groupViewModel = getViewModelForGroup(group);
 
-        WordKeywordGroup expectedGroupA = new WordKeywordGroup("A", GroupHierarchyType.INCLUDING, StandardField.KEYWORDS, "A", true, ',', true);
-        WordKeywordGroup expectedGroupB = new WordKeywordGroup("B", GroupHierarchyType.INCLUDING, StandardField.KEYWORDS, "A > B", true, ',', true);
-        WordKeywordGroup expectedGroupB1 = new WordKeywordGroup("B1", GroupHierarchyType.INCLUDING, StandardField.KEYWORDS, "A > B > B1", true, ',', true);
-        WordKeywordGroup expectedGroupB2 = new WordKeywordGroup("B2", GroupHierarchyType.INCLUDING, StandardField.KEYWORDS, "A > B > B2", true, ',', true);
-        WordKeywordGroup expectedGroupC = new WordKeywordGroup("C", GroupHierarchyType.INCLUDING, StandardField.KEYWORDS, "A > C", true, ',', true);
-        WordKeywordGroup expectedGroupD = new WordKeywordGroup("D", GroupHierarchyType.INCLUDING, StandardField.KEYWORDS, "A > D", true, ',', true);
-        WordKeywordGroup expectedGroupE = new WordKeywordGroup("E", GroupHierarchyType.INCLUDING, StandardField.KEYWORDS, "E", true, ',', true);
+        WordKeywordGroup expectedGroupA =
+                new WordKeywordGroup("A", GroupHierarchyType.INCLUDING, StandardField.KEYWORDS, "A", true, ',', true);
+        WordKeywordGroup expectedGroupB = new WordKeywordGroup(
+                "B", GroupHierarchyType.INCLUDING, StandardField.KEYWORDS, "A > B", true, ',', true);
+        WordKeywordGroup expectedGroupB1 = new WordKeywordGroup(
+                "B1", GroupHierarchyType.INCLUDING, StandardField.KEYWORDS, "A > B > B1", true, ',', true);
+        WordKeywordGroup expectedGroupB2 = new WordKeywordGroup(
+                "B2", GroupHierarchyType.INCLUDING, StandardField.KEYWORDS, "A > B > B2", true, ',', true);
+        WordKeywordGroup expectedGroupC = new WordKeywordGroup(
+                "C", GroupHierarchyType.INCLUDING, StandardField.KEYWORDS, "A > C", true, ',', true);
+        WordKeywordGroup expectedGroupD = new WordKeywordGroup(
+                "D", GroupHierarchyType.INCLUDING, StandardField.KEYWORDS, "A > D", true, ',', true);
+        WordKeywordGroup expectedGroupE =
+                new WordKeywordGroup("E", GroupHierarchyType.INCLUDING, StandardField.KEYWORDS, "E", true, ',', true);
         GroupNodeViewModel expectedA = getViewModelForGroup(expectedGroupA);
         GroupTreeNode expectedB = expectedA.addSubgroup(expectedGroupB);
         expectedB.addSubgroup(expectedGroupB1);
@@ -150,10 +149,14 @@ class GroupNodeViewModelTest {
 
     @Test
     void draggedOnTopOfGroupAddsBeforeIt() {
-        GroupNodeViewModel rootViewModel = getViewModelForGroup(new WordKeywordGroup("root", GroupHierarchyType.INCLUDING, StandardField.KEYWORDS, "A", true, ',', true));
-        WordKeywordGroup groupA = new WordKeywordGroup("A", GroupHierarchyType.INCLUDING, StandardField.KEYWORDS, "A", true, ',', true);
-        WordKeywordGroup groupB = new WordKeywordGroup("B", GroupHierarchyType.INCLUDING, StandardField.KEYWORDS, "A > B", true, ',', true);
-        WordKeywordGroup groupC = new WordKeywordGroup("C", GroupHierarchyType.INCLUDING, StandardField.KEYWORDS, "A > B > B1", true, ',', true);
+        GroupNodeViewModel rootViewModel = getViewModelForGroup(new WordKeywordGroup(
+                "root", GroupHierarchyType.INCLUDING, StandardField.KEYWORDS, "A", true, ',', true));
+        WordKeywordGroup groupA =
+                new WordKeywordGroup("A", GroupHierarchyType.INCLUDING, StandardField.KEYWORDS, "A", true, ',', true);
+        WordKeywordGroup groupB = new WordKeywordGroup(
+                "B", GroupHierarchyType.INCLUDING, StandardField.KEYWORDS, "A > B", true, ',', true);
+        WordKeywordGroup groupC = new WordKeywordGroup(
+                "C", GroupHierarchyType.INCLUDING, StandardField.KEYWORDS, "A > B > B1", true, ',', true);
         GroupNodeViewModel groupAViewModel = getViewModelForGroup(rootViewModel.addSubgroup(groupA));
         GroupNodeViewModel groupBViewModel = getViewModelForGroup(rootViewModel.addSubgroup(groupB));
         GroupNodeViewModel groupCViewModel = getViewModelForGroup(rootViewModel.addSubgroup(groupC));
@@ -165,10 +168,14 @@ class GroupNodeViewModelTest {
 
     @Test
     void draggedOnBottomOfGroupAddsAfterIt() {
-        GroupNodeViewModel rootViewModel = getViewModelForGroup(new WordKeywordGroup("root", GroupHierarchyType.INCLUDING, StandardField.KEYWORDS, "A", true, ',', true));
-        WordKeywordGroup groupA = new WordKeywordGroup("A", GroupHierarchyType.INCLUDING, StandardField.KEYWORDS, "A", true, ',', true);
-        WordKeywordGroup groupB = new WordKeywordGroup("B", GroupHierarchyType.INCLUDING, StandardField.KEYWORDS, "A > B", true, ',', true);
-        WordKeywordGroup groupC = new WordKeywordGroup("C", GroupHierarchyType.INCLUDING, StandardField.KEYWORDS, "A > B > B1", true, ',', true);
+        GroupNodeViewModel rootViewModel = getViewModelForGroup(new WordKeywordGroup(
+                "root", GroupHierarchyType.INCLUDING, StandardField.KEYWORDS, "A", true, ',', true));
+        WordKeywordGroup groupA =
+                new WordKeywordGroup("A", GroupHierarchyType.INCLUDING, StandardField.KEYWORDS, "A", true, ',', true);
+        WordKeywordGroup groupB = new WordKeywordGroup(
+                "B", GroupHierarchyType.INCLUDING, StandardField.KEYWORDS, "A > B", true, ',', true);
+        WordKeywordGroup groupC = new WordKeywordGroup(
+                "C", GroupHierarchyType.INCLUDING, StandardField.KEYWORDS, "A > B > B1", true, ',', true);
         GroupNodeViewModel groupAViewModel = getViewModelForGroup(rootViewModel.addSubgroup(groupA));
         GroupNodeViewModel groupBViewModel = getViewModelForGroup(rootViewModel.addSubgroup(groupB));
         GroupNodeViewModel groupCViewModel = getViewModelForGroup(rootViewModel.addSubgroup(groupC));
@@ -180,10 +187,14 @@ class GroupNodeViewModelTest {
 
     @Test
     void draggedOnBottomOfGroupAddsAfterItWhenSourceGroupWasBefore() {
-        GroupNodeViewModel rootViewModel = getViewModelForGroup(new WordKeywordGroup("root", GroupHierarchyType.INCLUDING, StandardField.KEYWORDS, "A", true, ',', true));
-        WordKeywordGroup groupA = new WordKeywordGroup("A", GroupHierarchyType.INCLUDING, StandardField.KEYWORDS, "A", true, ',', true);
-        WordKeywordGroup groupB = new WordKeywordGroup("B", GroupHierarchyType.INCLUDING, StandardField.KEYWORDS, "A > B", true, ',', true);
-        WordKeywordGroup groupC = new WordKeywordGroup("C", GroupHierarchyType.INCLUDING, StandardField.KEYWORDS, "A > B > B1", true, ',', true);
+        GroupNodeViewModel rootViewModel = getViewModelForGroup(new WordKeywordGroup(
+                "root", GroupHierarchyType.INCLUDING, StandardField.KEYWORDS, "A", true, ',', true));
+        WordKeywordGroup groupA =
+                new WordKeywordGroup("A", GroupHierarchyType.INCLUDING, StandardField.KEYWORDS, "A", true, ',', true);
+        WordKeywordGroup groupB = new WordKeywordGroup(
+                "B", GroupHierarchyType.INCLUDING, StandardField.KEYWORDS, "A > B", true, ',', true);
+        WordKeywordGroup groupC = new WordKeywordGroup(
+                "C", GroupHierarchyType.INCLUDING, StandardField.KEYWORDS, "A > B > B1", true, ',', true);
         GroupNodeViewModel groupAViewModel = getViewModelForGroup(rootViewModel.addSubgroup(groupA));
         GroupNodeViewModel groupBViewModel = getViewModelForGroup(rootViewModel.addSubgroup(groupB));
         GroupNodeViewModel groupCViewModel = getViewModelForGroup(rootViewModel.addSubgroup(groupC));
@@ -195,10 +206,14 @@ class GroupNodeViewModelTest {
 
     @Test
     void draggedOnTopOfGroupAddsBeforeItWhenSourceGroupWasBefore() {
-        GroupNodeViewModel rootViewModel = getViewModelForGroup(new WordKeywordGroup("root", GroupHierarchyType.INCLUDING, StandardField.KEYWORDS, "A", true, ',', true));
-        WordKeywordGroup groupA = new WordKeywordGroup("A", GroupHierarchyType.INCLUDING, StandardField.KEYWORDS, "A", true, ',', true);
-        WordKeywordGroup groupB = new WordKeywordGroup("B", GroupHierarchyType.INCLUDING, StandardField.KEYWORDS, "A > B", true, ',', true);
-        WordKeywordGroup groupC = new WordKeywordGroup("C", GroupHierarchyType.INCLUDING, StandardField.KEYWORDS, "A > B > B1", true, ',', true);
+        GroupNodeViewModel rootViewModel = getViewModelForGroup(new WordKeywordGroup(
+                "root", GroupHierarchyType.INCLUDING, StandardField.KEYWORDS, "A", true, ',', true));
+        WordKeywordGroup groupA =
+                new WordKeywordGroup("A", GroupHierarchyType.INCLUDING, StandardField.KEYWORDS, "A", true, ',', true);
+        WordKeywordGroup groupB = new WordKeywordGroup(
+                "B", GroupHierarchyType.INCLUDING, StandardField.KEYWORDS, "A > B", true, ',', true);
+        WordKeywordGroup groupC = new WordKeywordGroup(
+                "C", GroupHierarchyType.INCLUDING, StandardField.KEYWORDS, "A > B > B1", true, ',', true);
         GroupNodeViewModel groupAViewModel = getViewModelForGroup(rootViewModel.addSubgroup(groupA));
         GroupNodeViewModel groupBViewModel = getViewModelForGroup(rootViewModel.addSubgroup(groupB));
         GroupNodeViewModel groupCViewModel = getViewModelForGroup(rootViewModel.addSubgroup(groupC));
@@ -215,10 +230,12 @@ class GroupNodeViewModelTest {
         BibEntry entry = new BibEntry();
         databaseContext.getDatabase().insertEntry(entry);
 
-        GroupNodeViewModel model = new GroupNodeViewModel(databaseContext, stateManager, taskExecutor, group, new CustomLocalDragboard(), preferences);
+        GroupNodeViewModel model = new GroupNodeViewModel(
+                databaseContext, stateManager, taskExecutor, group, new CustomLocalDragboard(), preferences);
         model.addEntriesToGroup(databaseContext.getEntries());
 
-        assertEquals(databaseContext.getEntries(), model.getGroupNode().getEntriesInGroup(databaseContext.getEntries()));
+        assertEquals(
+                databaseContext.getEntries(), model.getGroupNode().getEntriesInGroup(databaseContext.getEntries()));
         assertEquals(groupName, entry.getField(StandardField.GROUPS).get());
     }
 
@@ -227,7 +244,8 @@ class GroupNodeViewModelTest {
         BibEntry entry = new BibEntry();
         databaseContext.getDatabase().insertEntry(entry);
         when(stateManager.getSelectedEntries()).thenReturn(FXCollections.observableArrayList(entry));
-        GroupNodeViewModel model = getViewModelForGroup(new ExplicitGroup("group", GroupHierarchyType.INDEPENDENT, ','));
+        GroupNodeViewModel model =
+                getViewModelForGroup(new ExplicitGroup("group", GroupHierarchyType.INDEPENDENT, ','));
         assertFalse(model.allSelectedEntriesMatchedProperty().get());
 
         JavaFxExtension.invokeAndWait(() -> model.addEntriesToGroup(List.of(entry)));
@@ -242,7 +260,8 @@ class GroupNodeViewModelTest {
         BibEntry entry = new BibEntry();
         databaseContext.getDatabase().insertEntry(entry);
         when(stateManager.getSelectedEntries()).thenReturn(FXCollections.observableArrayList(entry));
-        GroupNodeViewModel model = getViewModelForGroup(new ExplicitGroup("group", GroupHierarchyType.INDEPENDENT, ','));
+        GroupNodeViewModel model =
+                getViewModelForGroup(new ExplicitGroup("group", GroupHierarchyType.INDEPENDENT, ','));
         assertFalse(model.anySelectedEntriesMatchedProperty().get());
 
         JavaFxExtension.invokeAndWait(() -> entry.setField(StandardField.GROUPS, "group"));
@@ -254,10 +273,12 @@ class GroupNodeViewModelTest {
 
     @Test
     void editingManySelectedEntriesAtOnceReevaluatesMatchStatusOnce() {
-        List<BibEntry> entries = IntStream.range(0, 20).mapToObj(_ -> new BibEntry()).toList();
+        List<BibEntry> entries =
+                IntStream.range(0, 20).mapToObj(_ -> new BibEntry()).toList();
         databaseContext.getDatabase().insertEntries(entries);
         when(stateManager.getSelectedEntries()).thenReturn(FXCollections.observableArrayList(entries));
-        GroupNodeViewModel model = getViewModelForGroup(new ExplicitGroup("group", GroupHierarchyType.INDEPENDENT, ','));
+        GroupNodeViewModel model =
+                getViewModelForGroup(new ExplicitGroup("group", GroupHierarchyType.INDEPENDENT, ','));
         AtomicInteger evaluations = countEvaluations(model.allSelectedEntriesMatchedProperty());
 
         JavaFxExtension.invokeAndWait(() -> entries.forEach(entry -> entry.setField(StandardField.GROUPS, "group")));
@@ -273,7 +294,8 @@ class GroupNodeViewModelTest {
         BibEntry unselectedEntry = new BibEntry();
         databaseContext.getDatabase().insertEntries(selectedEntry, unselectedEntry);
         when(stateManager.getSelectedEntries()).thenReturn(FXCollections.observableArrayList(selectedEntry));
-        GroupNodeViewModel model = getViewModelForGroup(new ExplicitGroup("group", GroupHierarchyType.INDEPENDENT, ','));
+        GroupNodeViewModel model =
+                getViewModelForGroup(new ExplicitGroup("group", GroupHierarchyType.INDEPENDENT, ','));
         AtomicInteger evaluations = countEvaluations(model.allSelectedEntriesMatchedProperty());
 
         JavaFxExtension.invokeAndWait(() -> unselectedEntry.setField(StandardField.GROUPS, "group"));
@@ -295,7 +317,9 @@ class GroupNodeViewModelTest {
         GroupNodeViewModel rootViewModel = getViewModelForGroup(root);
 
         JavaFxExtension.invokeAndWait(() -> {
-            rootViewModel.getChildren().forEach(child -> child.allSelectedEntriesMatchedProperty().get());
+            rootViewModel
+                    .getChildren()
+                    .forEach(child -> child.allSelectedEntriesMatchedProperty().get());
             unselectedEntry.setField(StandardField.GROUPS, "first");
         });
         JavaFxExtension.awaitEvents();
@@ -306,9 +330,11 @@ class GroupNodeViewModelTest {
         JavaFxExtension.invokeAndWait(() -> selectedEntry.setField(StandardField.GROUPS, "first, second"));
         JavaFxExtension.awaitEvents();
 
-        assertEquals(List.of(true, true), rootViewModel.getChildren().stream()
-                                                       .map(child -> child.allSelectedEntriesMatchedProperty().get())
-                                                       .toList());
+        assertEquals(
+                List.of(true, true),
+                rootViewModel.getChildren().stream()
+                        .map(child -> child.allSelectedEntriesMatchedProperty().get())
+                        .toList());
         rootViewModel.dispose();
     }
 
@@ -317,7 +343,8 @@ class GroupNodeViewModelTest {
         BibEntry entry = new BibEntry().withField(StandardField.AUTHOR, "Bob");
         databaseContext.getDatabase().insertEntry(entry);
         when(stateManager.getSelectedEntries()).thenReturn(FXCollections.observableArrayList(entry));
-        SearchGroup group = new SearchGroup("Search", GroupHierarchyType.INDEPENDENT, "author=Alice", EnumSet.noneOf(SearchFlags.class));
+        SearchGroup group = new SearchGroup(
+                "Search", GroupHierarchyType.INDEPENDENT, "author=Alice", EnumSet.noneOf(SearchFlags.class));
         GroupNodeViewModel model = getViewModelForGroup(group);
         assertFalse(model.allSelectedEntriesMatchedProperty().get());
 
@@ -325,7 +352,8 @@ class GroupNodeViewModelTest {
         JavaFxExtension.awaitEvents();
         assertFalse(model.allSelectedEntriesMatchedProperty().get());
 
-        JavaFxExtension.invokeAndWait(() -> databaseContext.getDatabase().postEvent(new IndexAddedOrUpdatedEvent(List.of(entry))));
+        JavaFxExtension.invokeAndWait(
+                () -> databaseContext.getDatabase().postEvent(new IndexAddedOrUpdatedEvent(List.of(entry))));
         JavaFxExtension.awaitEvents();
         assertTrue(model.allSelectedEntriesMatchedProperty().get());
         model.dispose();
@@ -347,9 +375,11 @@ class GroupNodeViewModelTest {
         BibEntry entryInGroup = new BibEntry().withField(StandardField.GROUPS, "group");
         BibEntry entryOutsideGroup = new BibEntry();
         databaseContext.getDatabase().insertEntries(entryInGroup, entryOutsideGroup);
-        when(stateManager.getSelectedEntries()).thenReturn(FXCollections.observableArrayList(entryInGroup, entryOutsideGroup));
+        when(stateManager.getSelectedEntries())
+                .thenReturn(FXCollections.observableArrayList(entryInGroup, entryOutsideGroup));
 
-        GroupNodeViewModel model = getViewModelForGroup(new ExplicitGroup("group", GroupHierarchyType.INDEPENDENT, ','));
+        GroupNodeViewModel model =
+                getViewModelForGroup(new ExplicitGroup("group", GroupHierarchyType.INDEPENDENT, ','));
 
         assertTrue(model.anySelectedEntriesMatchedProperty().get());
         assertFalse(model.allSelectedEntriesMatchedProperty().get());
@@ -408,11 +438,13 @@ class GroupNodeViewModelTest {
     }
 
     private GroupNodeViewModel getViewModelForGroup(AbstractGroup group) {
-        return new GroupNodeViewModel(databaseContext, stateManager, taskExecutor, group, new CustomLocalDragboard(), preferences);
+        return new GroupNodeViewModel(
+                databaseContext, stateManager, taskExecutor, group, new CustomLocalDragboard(), preferences);
     }
 
     private GroupNodeViewModel getViewModelForGroup(GroupTreeNode group) {
-        return new GroupNodeViewModel(databaseContext, stateManager, taskExecutor, group, new CustomLocalDragboard(), preferences);
+        return new GroupNodeViewModel(
+                databaseContext, stateManager, taskExecutor, group, new CustomLocalDragboard(), preferences);
     }
 
     @Test
@@ -424,11 +456,10 @@ class GroupNodeViewModelTest {
         // Automatic group: its subgroups exist only in the ViewModel
         AutomaticKeywordGroup autoRoot = new AutomaticKeywordGroup(
                 "Keywords",
-                GroupHierarchyType.INCLUDING,   // UNION behavior expected
+                GroupHierarchyType.INCLUDING, // UNION behavior expected
                 StandardField.KEYWORDS,
                 ',',
-                '>'
-        );
+                '>');
 
         GroupNodeViewModel vm = getViewModelForGroup(autoRoot);
         vm.ensureMatchedEntriesLoaded();
@@ -468,8 +499,7 @@ class GroupNodeViewModelTest {
                 GroupHierarchyType.INDEPENDENT, // no hierarchical aggregation
                 StandardField.KEYWORDS,
                 ',',
-                '>'
-        );
+                '>');
 
         GroupNodeViewModel vm = getViewModelForGroup(autoRoot);
         vm.ensureMatchedEntriesLoaded();
@@ -481,8 +511,8 @@ class GroupNodeViewModelTest {
     @Test
     void hitsAreRecomputedWhenGroupCountIsReenabledAfterSkippedRefresh() {
         databaseContext.getDatabase().insertEntry(new BibEntry().withField(StandardField.TITLE, "search"));
-        GroupNodeViewModel vm = getViewModelForGroup(
-                new WordKeywordGroup("Test group", GroupHierarchyType.INDEPENDENT, StandardField.TITLE, "search", true, ',', false));
+        GroupNodeViewModel vm = getViewModelForGroup(new WordKeywordGroup(
+                "Test group", GroupHierarchyType.INDEPENDENT, StandardField.TITLE, "search", true, ',', false));
         vm.ensureMatchedEntriesLoaded();
         assertEquals(1, vm.getHits().getValue().intValue());
 
@@ -525,8 +555,8 @@ class GroupNodeViewModelTest {
         BibEntry secondEntry = new BibEntry().withField(StandardField.TITLE, "search");
         databaseContext.getDatabase().insertEntries(firstEntry, secondEntry);
 
-        GroupNodeViewModel vm = getViewModelForGroup(
-                new WordKeywordGroup("Test group", GroupHierarchyType.INDEPENDENT, StandardField.TITLE, "search", true, ',', false));
+        GroupNodeViewModel vm = getViewModelForGroup(new WordKeywordGroup(
+                "Test group", GroupHierarchyType.INDEPENDENT, StandardField.TITLE, "search", true, ',', false));
         vm.ensureMatchedEntriesLoaded();
         assertEquals(2, vm.getHits().getValue().intValue());
 
@@ -538,8 +568,8 @@ class GroupNodeViewModelTest {
     @Test
     void hitsAreUpdatedWhenManyMatchingEntriesAreRemoved() {
         List<BibEntry> entriesToRemove = IntStream.range(0, 11)
-                                                  .mapToObj(_ -> new BibEntry().withField(StandardField.TITLE, "search"))
-                                                  .toList();
+                .mapToObj(_ -> new BibEntry().withField(StandardField.TITLE, "search"))
+                .toList();
         BibEntry remainingEntry = new BibEntry().withField(StandardField.TITLE, "search");
         databaseContext.getDatabase().insertEntries(entriesToRemove);
         databaseContext.getDatabase().insertEntry(remainingEntry);
@@ -559,12 +589,13 @@ class GroupNodeViewModelTest {
                 databaseContext,
                 stateManager,
                 recordingTaskExecutor,
-                new WordKeywordGroup("Test group", GroupHierarchyType.INDEPENDENT, StandardField.TITLE, "search", true, ',', false),
+                new WordKeywordGroup(
+                        "Test group", GroupHierarchyType.INDEPENDENT, StandardField.TITLE, "search", true, ',', false),
                 new CustomLocalDragboard(),
                 preferences);
         List<BibEntry> entriesToRemove = IntStream.range(0, 11)
-                                                  .mapToObj(_ -> new BibEntry().withField(StandardField.TITLE, "search"))
-                                                  .toList();
+                .mapToObj(_ -> new BibEntry().withField(StandardField.TITLE, "search"))
+                .toList();
         // Each part is too small to schedule a refresh itself
         databaseContext.getDatabase().insertEntries(entriesToRemove.subList(0, 5));
         databaseContext.getDatabase().insertEntries(entriesToRemove.subList(5, 11));
@@ -582,13 +613,16 @@ class GroupNodeViewModelTest {
                 databaseContext,
                 stateManager,
                 recordingTaskExecutor,
-                new WordKeywordGroup("Test group", GroupHierarchyType.INDEPENDENT, StandardField.TITLE, "search", true, ',', false),
+                new WordKeywordGroup(
+                        "Test group", GroupHierarchyType.INDEPENDENT, StandardField.TITLE, "search", true, ',', false),
                 new CustomLocalDragboard(),
                 preferences);
 
-        databaseContext.getDatabase().insertEntries(IntStream.range(0, 11)
-                                                             .mapToObj(_ -> new BibEntry().withField(StandardField.TITLE, "search"))
-                                                             .toList());
+        databaseContext
+                .getDatabase()
+                .insertEntries(IntStream.range(0, 11)
+                        .mapToObj(_ -> new BibEntry().withField(StandardField.TITLE, "search"))
+                        .toList());
 
         verify(recordingTaskExecutor).schedule(any(BackgroundTask.class), eq(0L), eq(TimeUnit.MILLISECONDS));
     }
@@ -599,8 +633,8 @@ class GroupNodeViewModelTest {
         BibEntry secondEntry = new BibEntry().withField(StandardField.TITLE, "search");
         databaseContext.getDatabase().insertEntries(firstEntry, secondEntry);
 
-        GroupNodeViewModel vm = getViewModelForGroup(
-                new WordKeywordGroup("Test group", GroupHierarchyType.INDEPENDENT, StandardField.TITLE, "search", true, ',', false));
+        GroupNodeViewModel vm = getViewModelForGroup(new WordKeywordGroup(
+                "Test group", GroupHierarchyType.INDEPENDENT, StandardField.TITLE, "search", true, ',', false));
         vm.ensureMatchedEntriesLoaded();
         IntegerBinding hits = vm.getHits();
         assertEquals(2, hits.getValue().intValue());
@@ -619,13 +653,8 @@ class GroupNodeViewModelTest {
 
         ExplicitGroup parentGroup = new ExplicitGroup("Parent", GroupHierarchyType.INCLUDING, ',');
         GroupTreeNode parentNode = new GroupTreeNode(parentGroup);
-        AutomaticKeywordGroup autoGroup = new AutomaticKeywordGroup(
-                "Keywords",
-                GroupHierarchyType.INCLUDING,
-                StandardField.KEYWORDS,
-                ',',
-                '>'
-        );
+        AutomaticKeywordGroup autoGroup =
+                new AutomaticKeywordGroup("Keywords", GroupHierarchyType.INCLUDING, StandardField.KEYWORDS, ',', '>');
         parentNode.addChild(new GroupTreeNode(autoGroup));
 
         GroupNodeViewModel parentVm = getViewModelForGroup(parentNode);
@@ -639,16 +668,20 @@ class GroupNodeViewModelTest {
         ExplicitGroup parentGroup = new ExplicitGroup("Parent", GroupHierarchyType.INDEPENDENT, ',');
         GroupTreeNode parentNode = new GroupTreeNode(parentGroup);
 
-        WordKeywordGroup duplicateGroup1 = new WordKeywordGroup("Duplicate", GroupHierarchyType.INDEPENDENT, StandardField.KEYWORDS, "tag", true, ',', false);
-        WordKeywordGroup duplicateGroup2 = new WordKeywordGroup("Duplicate", GroupHierarchyType.INDEPENDENT, StandardField.KEYWORDS, "tag", true, ',', false);
+        WordKeywordGroup duplicateGroup1 = new WordKeywordGroup(
+                "Duplicate", GroupHierarchyType.INDEPENDENT, StandardField.KEYWORDS, "tag", true, ',', false);
+        WordKeywordGroup duplicateGroup2 = new WordKeywordGroup(
+                "Duplicate", GroupHierarchyType.INDEPENDENT, StandardField.KEYWORDS, "tag", true, ',', false);
 
         GroupTreeNode childNode1 = parentNode.addSubgroup(duplicateGroup1);
         GroupTreeNode childNode2 = parentNode.addSubgroup(duplicateGroup2);
 
         GroupNodeViewModel parentVm = getViewModelForGroup(parentNode);
 
-        GroupNodeViewModel foundVm1 = parentVm.findGroupNodeViewModel(childNode1).orElseThrow();
-        GroupNodeViewModel foundVm2 = parentVm.findGroupNodeViewModel(childNode2).orElseThrow();
+        GroupNodeViewModel foundVm1 =
+                parentVm.findGroupNodeViewModel(childNode1).orElseThrow();
+        GroupNodeViewModel foundVm2 =
+                parentVm.findGroupNodeViewModel(childNode2).orElseThrow();
 
         assertEquals(childNode1, foundVm1.getGroupNode());
         assertEquals(childNode2, foundVm2.getGroupNode());
@@ -668,22 +701,29 @@ class GroupNodeViewModelTest {
 
         GroupTreeNode root = new GroupTreeNode(new AllEntriesGroup("All entries"));
         GroupTreeNode source = root.addSubgroup(new ExplicitGroup("Source", GroupHierarchyType.INCLUDING, ','));
-        GroupTreeNode destination = root.addSubgroup(new ExplicitGroup("Destination", GroupHierarchyType.INCLUDING, ','));
-        SearchGroup searchGroup = new SearchGroup("Search", GroupHierarchyType.INDEPENDENT, "author=Alice", EnumSet.noneOf(SearchFlags.class));
+        GroupTreeNode destination =
+                root.addSubgroup(new ExplicitGroup("Destination", GroupHierarchyType.INCLUDING, ','));
+        SearchGroup searchGroup = new SearchGroup(
+                "Search", GroupHierarchyType.INDEPENDENT, "author=Alice", EnumSet.noneOf(SearchFlags.class));
         GroupTreeNode searchNode = source.addSubgroup(searchGroup);
         getViewModelForGroup(root).dispose();
         GroupNodeViewModel rootView = getViewModelForGroup(root);
         GroupNodeViewModel sourceView = rootView.findGroupNodeViewModel(source).orElseThrow();
-        GroupNodeViewModel destinationView = rootView.findGroupNodeViewModel(destination).orElseThrow();
-        GroupNodeViewModel draggedView = rootView.getChildByPath(searchNode.getPath()).orElseThrow();
+        GroupNodeViewModel destinationView =
+                rootView.findGroupNodeViewModel(destination).orElseThrow();
+        GroupNodeViewModel draggedView =
+                rootView.getChildByPath(searchNode.getPath()).orElseThrow();
         JavaFxExtension.awaitEvents();
 
         AtomicReference<BackgroundTask<?>> queuedUpdate = new AtomicReference<>();
         CompletableFuture<Void> pendingUpdate = new CompletableFuture<>();
         doAnswer(invocation -> {
-            queuedUpdate.set(invocation.getArgument(0));
-            return pendingUpdate;
-        }).doCallRealMethod().when(taskExecutor).execute(any(BackgroundTask.class));
+                    queuedUpdate.set(invocation.getArgument(0));
+                    return pendingUpdate;
+                })
+                .doCallRealMethod()
+                .when(taskExecutor)
+                .execute(any(BackgroundTask.class));
 
         JavaFxExtension.invokeAndWait(() -> {
             edited.setField(StandardField.AUTHOR, "Alice");
@@ -707,19 +747,25 @@ class GroupNodeViewModelTest {
         SearchContext searchContext = spy(stateManager.getSearchContext(databaseContext));
         when(stateManager.getSearchContext(any())).thenReturn(searchContext);
         doAnswer(invocation -> {
-            assertFalse(Platform.isFxApplicationThread());
-            return invocation.callRealMethod();
-        }).when(searchContext).search(any());
+                    assertFalse(Platform.isFxApplicationThread());
+                    return invocation.callRealMethod();
+                })
+                .when(searchContext)
+                .search(any());
 
         AtomicReference<BackgroundTask<?>> queuedSearch = new AtomicReference<>();
         doAnswer(invocation -> {
-            queuedSearch.set(invocation.getArgument(0));
-            return new CompletableFuture<>();
-        }).doCallRealMethod().when(taskExecutor).schedule(any(BackgroundTask.class), anyLong(), eq(TimeUnit.MILLISECONDS));
+                    queuedSearch.set(invocation.getArgument(0));
+                    return new CompletableFuture<>();
+                })
+                .doCallRealMethod()
+                .when(taskExecutor)
+                .schedule(any(BackgroundTask.class), anyLong(), eq(TimeUnit.MILLISECONDS));
 
         BibEntry entry = new BibEntry().withField(StandardField.AUTHOR, "Alice");
         databaseContext.getDatabase().insertEntry(entry);
-        SearchGroup searchGroup = new SearchGroup("Search", GroupHierarchyType.INDEPENDENT, "author=Alice", EnumSet.noneOf(SearchFlags.class));
+        SearchGroup searchGroup = new SearchGroup(
+                "Search", GroupHierarchyType.INDEPENDENT, "author=Alice", EnumSet.noneOf(SearchFlags.class));
         AtomicReference<GroupNodeViewModel> model = new AtomicReference<>();
         JavaFxExtension.invokeAndWait(() -> model.set(getViewModelForGroup(searchGroup)));
         verify(searchContext, never()).search(any());
@@ -749,10 +795,10 @@ class GroupNodeViewModelTest {
             databaseContext.getDatabase().insertEntries(childOnly, edited);
 
             GroupTreeNode root = new GroupTreeNode(new AllEntriesGroup("All entries"));
-            GroupTreeNode union = root.addSubgroup(new WordKeywordGroup("Alpha", GroupHierarchyType.INCLUDING,
-                    StandardField.KEYWORDS, "alpha", true, ',', false));
-            union.addSubgroup(new WordKeywordGroup("Beta", GroupHierarchyType.REFINING,
-                    StandardField.KEYWORDS, "beta", true, ',', false));
+            GroupTreeNode union = root.addSubgroup(new WordKeywordGroup(
+                    "Alpha", GroupHierarchyType.INCLUDING, StandardField.KEYWORDS, "alpha", true, ',', false));
+            union.addSubgroup(new WordKeywordGroup(
+                    "Beta", GroupHierarchyType.REFINING, StandardField.KEYWORDS, "beta", true, ',', false));
 
             GroupNodeViewModel rootView = getViewModelForGroup(root);
             GroupNodeViewModel unionView = rootView.getChildren().getFirst();
@@ -780,10 +826,12 @@ class GroupNodeViewModelTest {
 
             GroupTreeNode root = new GroupTreeNode(new AllEntriesGroup("All entries"));
             GroupTreeNode outerUnion = root.addSubgroup(new ExplicitGroup("Outer", GroupHierarchyType.INCLUDING, ','));
-            GroupTreeNode innerUnion = outerUnion.addSubgroup(new ExplicitGroup("Inner", GroupHierarchyType.INCLUDING, ','));
-            innerUnion.addSubgroup(new SearchGroup("Alice", GroupHierarchyType.INDEPENDENT, "author=Alice", EnumSet.noneOf(SearchFlags.class)));
-            outerUnion.addSubgroup(new WordKeywordGroup("Keep", GroupHierarchyType.INDEPENDENT,
-                    StandardField.KEYWORDS, "keep", true, ',', false));
+            GroupTreeNode innerUnion =
+                    outerUnion.addSubgroup(new ExplicitGroup("Inner", GroupHierarchyType.INCLUDING, ','));
+            innerUnion.addSubgroup(new SearchGroup(
+                    "Alice", GroupHierarchyType.INDEPENDENT, "author=Alice", EnumSet.noneOf(SearchFlags.class)));
+            outerUnion.addSubgroup(new WordKeywordGroup(
+                    "Keep", GroupHierarchyType.INDEPENDENT, StandardField.KEYWORDS, "keep", true, ',', false));
 
             GroupNodeViewModel rootView = getViewModelForGroup(root);
             GroupNodeViewModel outerView = rootView.getChildren().getFirst();
@@ -791,24 +839,29 @@ class GroupNodeViewModelTest {
             GroupNodeViewModel searchView = innerView.getChildren().getFirst();
             List<GroupNodeViewModel> affectedGroups = List.of(outerView, innerView, searchView);
             affectedGroups.forEach(GroupNodeViewModel::ensureMatchedEntriesLoaded);
-            List<IntegerBinding> counts = affectedGroups.stream().map(GroupNodeViewModel::getHits).toList();
-            assertEquals(List.of(0, 0, 0), counts.stream().map(IntegerBinding::get).toList());
+            List<IntegerBinding> counts =
+                    affectedGroups.stream().map(GroupNodeViewModel::getHits).toList();
+            assertEquals(
+                    List.of(0, 0, 0), counts.stream().map(IntegerBinding::get).toList());
 
             entry.setField(StandardField.AUTHOR, "Alice");
             databaseContext.getDatabase().postEvent(new IndexAddedOrUpdatedEvent(List.of(entry)));
-            assertEquals(List.of(1, 1, 1), counts.stream().map(IntegerBinding::get).toList());
+            assertEquals(
+                    List.of(1, 1, 1), counts.stream().map(IntegerBinding::get).toList());
 
             entry.setField(StandardField.KEYWORDS, "keep");
             entry.setField(StandardField.AUTHOR, "Bob");
             databaseContext.getDatabase().postEvent(new IndexAddedOrUpdatedEvent(List.of(entry)));
-            assertEquals(List.of(1, 0, 0), counts.stream().map(IntegerBinding::get).toList());
+            assertEquals(
+                    List.of(1, 0, 0), counts.stream().map(IntegerBinding::get).toList());
             rootView.dispose();
         });
     }
 
     @Test
     void disposingCancelsSearchIndexTasksAndPreventsUpdates() {
-        SearchGroup searchGroup = new SearchGroup("Search", GroupHierarchyType.INDEPENDENT, "author=Alice", EnumSet.noneOf(SearchFlags.class));
+        SearchGroup searchGroup = new SearchGroup(
+                "Search", GroupHierarchyType.INDEPENDENT, "author=Alice", EnumSet.noneOf(SearchFlags.class));
         GroupNodeViewModel searchVm = getViewModelForGroup(searchGroup);
 
         searchVm.dispose();
@@ -821,36 +874,28 @@ class GroupNodeViewModelTest {
 
     @Test
     void parentHitCountUpdatesWhenSubgroupMoves() {
-        databaseContext.getDatabase().insertEntry(
-                new BibEntry().withField(StandardField.KEYWORDS, "read"));
-        databaseContext.getDatabase().insertEntry(
-                new BibEntry().withField(StandardField.KEYWORDS, "skimmed"));
+        databaseContext.getDatabase().insertEntry(new BibEntry().withField(StandardField.KEYWORDS, "read"));
+        databaseContext.getDatabase().insertEntry(new BibEntry().withField(StandardField.KEYWORDS, "skimmed"));
 
-        GroupTreeNode rootNode = new GroupTreeNode(
-                new AllEntriesGroup("All entries"));
+        GroupTreeNode rootNode = new GroupTreeNode(new AllEntriesGroup("All entries"));
 
-        GroupTreeNode parentNode = rootNode.addSubgroup(
-                new ExplicitGroup("Parent", GroupHierarchyType.INCLUDING, ','));
+        GroupTreeNode parentNode = rootNode.addSubgroup(new ExplicitGroup("Parent", GroupHierarchyType.INCLUDING, ','));
 
-        GroupTreeNode readNode = parentNode.addSubgroup(
-                new WordKeywordGroup("Read", GroupHierarchyType.INDEPENDENT,
-                        StandardField.KEYWORDS, "read", true, ',', false));
+        GroupTreeNode readNode = parentNode.addSubgroup(new WordKeywordGroup(
+                "Read", GroupHierarchyType.INDEPENDENT, StandardField.KEYWORDS, "read", true, ',', false));
 
-        parentNode.addSubgroup(
-                new WordKeywordGroup("Skimmed", GroupHierarchyType.INDEPENDENT,
-                        StandardField.KEYWORDS, "skimmed", true, ',', false));
+        parentNode.addSubgroup(new WordKeywordGroup(
+                "Skimmed", GroupHierarchyType.INDEPENDENT, StandardField.KEYWORDS, "skimmed", true, ',', false));
 
         GroupNodeViewModel rootVm = getViewModelForGroup(rootNode);
 
-        GroupNodeViewModel parentVm =
-                rootVm.findGroupNodeViewModel(parentNode).orElseThrow();
+        GroupNodeViewModel parentVm = rootVm.findGroupNodeViewModel(parentNode).orElseThrow();
 
         parentVm.ensureMatchedEntriesLoaded();
 
         assertEquals(2, parentVm.getHits().getValue().intValue());
 
-        GroupNodeViewModel readVm =
-                rootVm.findGroupNodeViewModel(readNode).orElseThrow();
+        GroupNodeViewModel readVm = rootVm.findGroupNodeViewModel(readNode).orElseThrow();
 
         readVm.moveTo(rootVm);
 
@@ -864,24 +909,22 @@ class GroupNodeViewModelTest {
 
     @Test
     void ancestorHitCountUpdatesWhenNestedSubgroupMoves() {
-        databaseContext.getDatabase().insertEntry(
-                new BibEntry().withField(StandardField.KEYWORDS, "read"));
+        databaseContext.getDatabase().insertEntry(new BibEntry().withField(StandardField.KEYWORDS, "read"));
 
-        GroupTreeNode rootNode = new GroupTreeNode(
-                new AllEntriesGroup("All entries"));
+        GroupTreeNode rootNode = new GroupTreeNode(new AllEntriesGroup("All entries"));
 
-        GroupTreeNode ancestorNode = rootNode.addSubgroup(
-                new ExplicitGroup("Research", GroupHierarchyType.INCLUDING, ','));
+        GroupTreeNode ancestorNode =
+                rootNode.addSubgroup(new ExplicitGroup("Research", GroupHierarchyType.INCLUDING, ','));
 
-        GroupTreeNode parentNode = ancestorNode.addSubgroup(
-                new ExplicitGroup("Reading Status", GroupHierarchyType.INCLUDING, ','));
+        GroupTreeNode parentNode =
+                ancestorNode.addSubgroup(new ExplicitGroup("Reading Status", GroupHierarchyType.INCLUDING, ','));
 
-        GroupTreeNode readNode = rootNode.addSubgroup(
-                new WordKeywordGroup("Read", GroupHierarchyType.INDEPENDENT,
-                        StandardField.KEYWORDS, "read", true, ',', false));
+        GroupTreeNode readNode = rootNode.addSubgroup(new WordKeywordGroup(
+                "Read", GroupHierarchyType.INDEPENDENT, StandardField.KEYWORDS, "read", true, ',', false));
 
         GroupNodeViewModel rootVm = getViewModelForGroup(rootNode);
-        GroupNodeViewModel ancestorVm = rootVm.findGroupNodeViewModel(ancestorNode).orElseThrow();
+        GroupNodeViewModel ancestorVm =
+                rootVm.findGroupNodeViewModel(ancestorNode).orElseThrow();
         GroupNodeViewModel parentVm = rootVm.findGroupNodeViewModel(parentNode).orElseThrow();
 
         ancestorVm.ensureMatchedEntriesLoaded();
@@ -905,27 +948,19 @@ class GroupNodeViewModelTest {
 
     @Test
     void intersectionHitCountUpdatesWhenSubgroupMoves() {
-        databaseContext.getDatabase().insertEntry(
-                new BibEntry().withField(StandardField.KEYWORDS, "alpha, beta"));
-        databaseContext.getDatabase().insertEntry(
-                new BibEntry().withField(StandardField.KEYWORDS, "beta"));
-        databaseContext.getDatabase().insertEntry(
-                new BibEntry().withField(StandardField.KEYWORDS, "alpha"));
+        databaseContext.getDatabase().insertEntry(new BibEntry().withField(StandardField.KEYWORDS, "alpha, beta"));
+        databaseContext.getDatabase().insertEntry(new BibEntry().withField(StandardField.KEYWORDS, "beta"));
+        databaseContext.getDatabase().insertEntry(new BibEntry().withField(StandardField.KEYWORDS, "alpha"));
 
-        GroupTreeNode rootNode = new GroupTreeNode(
-                new AllEntriesGroup("All entries"));
-        GroupTreeNode parentNode = rootNode.addSubgroup(
-                new WordKeywordGroup("Alpha", GroupHierarchyType.INDEPENDENT,
-                        StandardField.KEYWORDS, "alpha", true, ',', false));
-        GroupTreeNode childNode = parentNode.addSubgroup(
-                new WordKeywordGroup("Beta", GroupHierarchyType.REFINING,
-                        StandardField.KEYWORDS, "beta", true, ',', false));
+        GroupTreeNode rootNode = new GroupTreeNode(new AllEntriesGroup("All entries"));
+        GroupTreeNode parentNode = rootNode.addSubgroup(new WordKeywordGroup(
+                "Alpha", GroupHierarchyType.INDEPENDENT, StandardField.KEYWORDS, "alpha", true, ',', false));
+        GroupTreeNode childNode = parentNode.addSubgroup(new WordKeywordGroup(
+                "Beta", GroupHierarchyType.REFINING, StandardField.KEYWORDS, "beta", true, ',', false));
 
         GroupNodeViewModel rootVm = getViewModelForGroup(rootNode);
-        GroupNodeViewModel parentVm =
-                rootVm.findGroupNodeViewModel(parentNode).orElseThrow();
-        GroupNodeViewModel childVm =
-                rootVm.findGroupNodeViewModel(childNode).orElseThrow();
+        GroupNodeViewModel parentVm = rootVm.findGroupNodeViewModel(parentNode).orElseThrow();
+        GroupNodeViewModel childVm = rootVm.findGroupNodeViewModel(childNode).orElseThrow();
 
         childVm.ensureMatchedEntriesLoaded();
         assertEquals(1, childVm.getHits().getValue().intValue());
@@ -947,23 +982,21 @@ class GroupNodeViewModelTest {
     void reorderingSubgroupDoesNotTriggerCountRefresh() {
         taskExecutor = spy(new CurrentThreadTaskExecutor());
 
-        databaseContext.getDatabase().insertEntries(
-                new BibEntry().withField(StandardField.KEYWORDS, "read"),
-                new BibEntry().withField(StandardField.KEYWORDS, "skimmed"));
+        databaseContext
+                .getDatabase()
+                .insertEntries(
+                        new BibEntry().withField(StandardField.KEYWORDS, "read"),
+                        new BibEntry().withField(StandardField.KEYWORDS, "skimmed"));
 
-        GroupTreeNode rootNode = new GroupTreeNode(
-                new AllEntriesGroup("All entries"));
+        GroupTreeNode rootNode = new GroupTreeNode(new AllEntriesGroup("All entries"));
 
-        GroupTreeNode parentNode = rootNode.addSubgroup(
-                new ExplicitGroup("Parent", GroupHierarchyType.INCLUDING, ','));
+        GroupTreeNode parentNode = rootNode.addSubgroup(new ExplicitGroup("Parent", GroupHierarchyType.INCLUDING, ','));
 
-        GroupTreeNode readNode = parentNode.addSubgroup(
-                new WordKeywordGroup("Read", GroupHierarchyType.INDEPENDENT,
-                        StandardField.KEYWORDS, "read", true, ',', false));
+        GroupTreeNode readNode = parentNode.addSubgroup(new WordKeywordGroup(
+                "Read", GroupHierarchyType.INDEPENDENT, StandardField.KEYWORDS, "read", true, ',', false));
 
-        parentNode.addSubgroup(
-                new WordKeywordGroup("Skimmed", GroupHierarchyType.INDEPENDENT,
-                        StandardField.KEYWORDS, "skimmed", true, ',', false));
+        parentNode.addSubgroup(new WordKeywordGroup(
+                "Skimmed", GroupHierarchyType.INDEPENDENT, StandardField.KEYWORDS, "skimmed", true, ',', false));
 
         GroupNodeViewModel rootVm = getViewModelForGroup(rootNode);
         GroupNodeViewModel parentVm = rootVm.findGroupNodeViewModel(parentNode).orElseThrow();
@@ -971,8 +1004,7 @@ class GroupNodeViewModelTest {
         parentVm.ensureMatchedEntriesLoaded();
         assertEquals(2, parentVm.getHits().getValue().intValue());
 
-        verify(taskExecutor, times(1))
-                .schedule(any(BackgroundTask.class), anyLong(), eq(TimeUnit.MILLISECONDS));
+        verify(taskExecutor, times(1)).schedule(any(BackgroundTask.class), anyLong(), eq(TimeUnit.MILLISECONDS));
 
         GroupNodeViewModel readVm = rootVm.findGroupNodeViewModel(readNode).orElseThrow();
         readVm.moveTo(parentVm);
@@ -980,8 +1012,7 @@ class GroupNodeViewModelTest {
         assertSame(readNode, parentNode.getChildAt(1).orElseThrow());
         assertEquals(2, parentVm.getHits().getValue().intValue());
 
-        verify(taskExecutor, times(1))
-                .schedule(any(BackgroundTask.class), anyLong(), eq(TimeUnit.MILLISECONDS));
+        verify(taskExecutor, times(1)).schedule(any(BackgroundTask.class), anyLong(), eq(TimeUnit.MILLISECONDS));
     }
 
     @Test
@@ -989,26 +1020,21 @@ class GroupNodeViewModelTest {
         BibEntry entry = new BibEntry().withField(StandardField.KEYWORDS, "read");
         databaseContext.getDatabase().insertEntry(entry);
 
-        GroupTreeNode rootNode = new GroupTreeNode(
-                new AllEntriesGroup("All entries"));
+        GroupTreeNode rootNode = new GroupTreeNode(new AllEntriesGroup("All entries"));
 
-        GroupTreeNode parentNode = rootNode.addSubgroup(
-                new ExplicitGroup("Parent", GroupHierarchyType.INCLUDING, ','));
+        GroupTreeNode parentNode = rootNode.addSubgroup(new ExplicitGroup("Parent", GroupHierarchyType.INCLUDING, ','));
 
-        WordKeywordGroup triggerGroup = spy(
-                new WordKeywordGroup("Trigger", GroupHierarchyType.INDEPENDENT,
-                        StandardField.KEYWORDS, "trigger", true, ',', false));
+        WordKeywordGroup triggerGroup = spy(new WordKeywordGroup(
+                "Trigger", GroupHierarchyType.INDEPENDENT, StandardField.KEYWORDS, "trigger", true, ',', false));
 
-        WordKeywordGroup readGroup = spy(
-                new WordKeywordGroup("Read", GroupHierarchyType.INDEPENDENT,
-                        StandardField.KEYWORDS, "read", true, ',', false));
+        WordKeywordGroup readGroup = spy(new WordKeywordGroup(
+                "Read", GroupHierarchyType.INDEPENDENT, StandardField.KEYWORDS, "read", true, ',', false));
 
         parentNode.addSubgroup(triggerGroup);
         GroupTreeNode readNode = parentNode.addSubgroup(readGroup);
 
-        parentNode.addSubgroup(
-                new WordKeywordGroup("Other", GroupHierarchyType.INDEPENDENT,
-                        StandardField.KEYWORDS, "other", true, ',', false));
+        parentNode.addSubgroup(new WordKeywordGroup(
+                "Other", GroupHierarchyType.INDEPENDENT, StandardField.KEYWORDS, "other", true, ',', false));
 
         GroupNodeViewModel rootVm = getViewModelForGroup(rootNode);
         GroupNodeViewModel parentVm = rootVm.findGroupNodeViewModel(parentNode).orElseThrow();
@@ -1016,11 +1042,13 @@ class GroupNodeViewModelTest {
         AtomicInteger matchCalls = new AtomicInteger();
 
         doAnswer(_ -> {
-            if (matchCalls.getAndIncrement() == 0) {
-                rootVm.findGroupNodeViewModel(readNode).orElseThrow().moveTo(rootVm);
-            }
-            return false;
-        }).when(triggerGroup).contains(entry);
+                    if (matchCalls.getAndIncrement() == 0) {
+                        rootVm.findGroupNodeViewModel(readNode).orElseThrow().moveTo(rootVm);
+                    }
+                    return false;
+                })
+                .when(triggerGroup)
+                .contains(entry);
 
         parentVm.ensureMatchedEntriesLoaded();
 
@@ -1031,23 +1059,18 @@ class GroupNodeViewModelTest {
 
     @Test
     void refiningChildDoesNotMatchEntriesExcludedByIncludingParent() {
-        BibEntry matchingEntry = new BibEntry()
-                .withField(StandardField.KEYWORDS, "alpha, beta");
-        BibEntry childOnlyEntry = new BibEntry()
-                .withField(StandardField.KEYWORDS, "beta");
+        BibEntry matchingEntry = new BibEntry().withField(StandardField.KEYWORDS, "alpha, beta");
+        BibEntry childOnlyEntry = new BibEntry().withField(StandardField.KEYWORDS, "beta");
 
         databaseContext.getDatabase().insertEntries(matchingEntry, childOnlyEntry);
 
-        GroupTreeNode rootNode = new GroupTreeNode(
-                new AllEntriesGroup("All entries"));
+        GroupTreeNode rootNode = new GroupTreeNode(new AllEntriesGroup("All entries"));
 
-        GroupTreeNode parentNode = rootNode.addSubgroup(
-                new WordKeywordGroup("Alpha", GroupHierarchyType.INCLUDING,
-                        StandardField.KEYWORDS, "alpha", true, ',', false));
+        GroupTreeNode parentNode = rootNode.addSubgroup(new WordKeywordGroup(
+                "Alpha", GroupHierarchyType.INCLUDING, StandardField.KEYWORDS, "alpha", true, ',', false));
 
-        GroupTreeNode childNode = parentNode.addSubgroup(
-                new WordKeywordGroup("Beta", GroupHierarchyType.REFINING,
-                        StandardField.KEYWORDS, "beta", true, ',', false));
+        GroupTreeNode childNode = parentNode.addSubgroup(new WordKeywordGroup(
+                "Beta", GroupHierarchyType.REFINING, StandardField.KEYWORDS, "beta", true, ',', false));
 
         GroupNodeViewModel rootVm = getViewModelForGroup(rootNode);
         GroupNodeViewModel childVm = rootVm.findGroupNodeViewModel(childNode).orElseThrow();
@@ -1062,27 +1085,22 @@ class GroupNodeViewModelTest {
 
     @Test
     void nestedRefiningGroupsDoNotRepeatAncestorMatching() {
-        BibEntry entry = new BibEntry()
-                .withField(StandardField.KEYWORDS, "alpha, beta, gamma");
+        BibEntry entry = new BibEntry().withField(StandardField.KEYWORDS, "alpha, beta, gamma");
 
         databaseContext.getDatabase().insertEntry(entry);
 
-        WordKeywordGroup ancestorGroup = spy(
-                new WordKeywordGroup("Alpha", GroupHierarchyType.INDEPENDENT,
-                        StandardField.KEYWORDS, "alpha", true, ',', false));
+        WordKeywordGroup ancestorGroup = spy(new WordKeywordGroup(
+                "Alpha", GroupHierarchyType.INDEPENDENT, StandardField.KEYWORDS, "alpha", true, ',', false));
 
-        GroupTreeNode rootNode = new GroupTreeNode(
-                new AllEntriesGroup("All entries"));
+        GroupTreeNode rootNode = new GroupTreeNode(new AllEntriesGroup("All entries"));
 
         GroupTreeNode ancestorNode = rootNode.addSubgroup(ancestorGroup);
 
-        GroupTreeNode parentNode = ancestorNode.addSubgroup(
-                new WordKeywordGroup("Beta", GroupHierarchyType.REFINING,
-                        StandardField.KEYWORDS, "beta", true, ',', false));
+        GroupTreeNode parentNode = ancestorNode.addSubgroup(new WordKeywordGroup(
+                "Beta", GroupHierarchyType.REFINING, StandardField.KEYWORDS, "beta", true, ',', false));
 
-        GroupTreeNode childNode = parentNode.addSubgroup(
-                new WordKeywordGroup("Gamma", GroupHierarchyType.REFINING,
-                        StandardField.KEYWORDS, "gamma", true, ',', false));
+        GroupTreeNode childNode = parentNode.addSubgroup(new WordKeywordGroup(
+                "Gamma", GroupHierarchyType.REFINING, StandardField.KEYWORDS, "gamma", true, ',', false));
 
         GroupNodeViewModel rootVm = getViewModelForGroup(rootNode);
         GroupNodeViewModel childVm = rootVm.findGroupNodeViewModel(childNode).orElseThrow();
@@ -1096,25 +1114,20 @@ class GroupNodeViewModelTest {
 
     @Test
     void refiningGroupMatchesStopAtIndependentParent() {
-        BibEntry entry = new BibEntry()
-                .withField(StandardField.KEYWORDS, "alpha, beta");
+        BibEntry entry = new BibEntry().withField(StandardField.KEYWORDS, "alpha, beta");
 
         databaseContext.getDatabase().insertEntry(entry);
 
-        GroupTreeNode rootNode = new GroupTreeNode(
-                new AllEntriesGroup("All entries"));
+        GroupTreeNode rootNode = new GroupTreeNode(new AllEntriesGroup("All entries"));
 
-        GroupTreeNode ancestorNode = rootNode.addSubgroup(
-                new WordKeywordGroup("Outer", GroupHierarchyType.INDEPENDENT,
-                        StandardField.KEYWORDS, "outer", true, ',', false));
+        GroupTreeNode ancestorNode = rootNode.addSubgroup(new WordKeywordGroup(
+                "Outer", GroupHierarchyType.INDEPENDENT, StandardField.KEYWORDS, "outer", true, ',', false));
 
-        GroupTreeNode parentNode = ancestorNode.addSubgroup(
-                new WordKeywordGroup("Alpha", GroupHierarchyType.INDEPENDENT,
-                        StandardField.KEYWORDS, "alpha", true, ',', false));
+        GroupTreeNode parentNode = ancestorNode.addSubgroup(new WordKeywordGroup(
+                "Alpha", GroupHierarchyType.INDEPENDENT, StandardField.KEYWORDS, "alpha", true, ',', false));
 
-        GroupTreeNode childNode = parentNode.addSubgroup(
-                new WordKeywordGroup("Beta", GroupHierarchyType.REFINING,
-                        StandardField.KEYWORDS, "beta", true, ',', false));
+        GroupTreeNode childNode = parentNode.addSubgroup(new WordKeywordGroup(
+                "Beta", GroupHierarchyType.REFINING, StandardField.KEYWORDS, "beta", true, ',', false));
 
         GroupNodeViewModel rootVm = getViewModelForGroup(rootNode);
         GroupNodeViewModel childVm = rootVm.findGroupNodeViewModel(childNode).orElseThrow();
@@ -1125,8 +1138,7 @@ class GroupNodeViewModelTest {
         childVm.ensureMatchedEntriesLoaded();
         assertEquals(1, childVm.getHits().getValue().intValue());
 
-        databaseContext.getDatabase().insertEntry(
-                new BibEntry().withField(StandardField.KEYWORDS, "alpha, beta"));
+        databaseContext.getDatabase().insertEntry(new BibEntry().withField(StandardField.KEYWORDS, "alpha, beta"));
 
         assertEquals(2, childVm.getHits().getValue().intValue());
     }

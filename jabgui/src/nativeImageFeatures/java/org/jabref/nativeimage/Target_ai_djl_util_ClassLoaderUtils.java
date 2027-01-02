@@ -1,9 +1,8 @@
 package org.jabref.nativeimage;
 
-import java.nio.file.Path;
-
 import com.oracle.svm.core.annotate.Substitute;
 import com.oracle.svm.core.annotate.TargetClass;
+import java.nio.file.Path;
 
 /// Keeps the Java compiler (javac) out of the native image.
 ///

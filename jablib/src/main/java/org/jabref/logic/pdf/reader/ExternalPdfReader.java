@@ -7,11 +7,11 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.IntFunction;
-
 import org.jspecify.annotations.NullMarked;
 
 @NullMarked
-public record ExternalPdfReader(String displayName, Set<String> executableNames, IntFunction<List<String>> pageArguments) {
+public record ExternalPdfReader(
+        String displayName, Set<String> executableNames, IntFunction<List<String>> pageArguments) {
     public ExternalPdfReader {
         executableNames = Set.copyOf(executableNames);
     }
@@ -22,10 +22,10 @@ public record ExternalPdfReader(String displayName, Set<String> executableNames,
 
     public boolean matches(Path executable) {
         return Optional.ofNullable(executable.getFileName())
-                       .map(fileName -> fileName.toString().toLowerCase(Locale.ROOT))
-                       .map(fileName -> executableNames.stream()
-                                                       .anyMatch(candidate -> fileName.equals(candidate) || fileName.equals(candidate + ".exe")))
-                       .orElse(false);
+                .map(fileName -> fileName.toString().toLowerCase(Locale.ROOT))
+                .map(fileName -> executableNames.stream()
+                        .anyMatch(candidate -> fileName.equals(candidate) || fileName.equals(candidate + ".exe")))
+                .orElse(false);
     }
 
     /// `page` is 1-based, as in [org.jabref.model.pdf.FileAnnotation#getPage].

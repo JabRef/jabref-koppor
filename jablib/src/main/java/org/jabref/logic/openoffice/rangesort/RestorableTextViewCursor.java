@@ -1,16 +1,14 @@
 package org.jabref.logic.openoffice.rangesort;
 
-import java.util.Arrays;
-
-import org.jabref.logic.openoffice.uno.UnoCursor;
-import org.jabref.logic.openoffice.uno.UnoSelection;
-import org.jabref.model.openoffice.util.OOResult;
-
 import com.sun.star.lang.XServiceInfo;
 import com.sun.star.text.XTextDocument;
 import com.sun.star.text.XTextRange;
 import com.sun.star.text.XTextViewCursor;
 import com.sun.star.uno.RuntimeException;
+import java.util.Arrays;
+import org.jabref.logic.openoffice.uno.UnoCursor;
+import org.jabref.logic.openoffice.uno.UnoSelection;
+import org.jabref.model.openoffice.util.OOResult;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
@@ -34,9 +32,8 @@ public class RestorableTextViewCursor {
     /* The view cursor, potentially moved from its original location. */
     private final XTextViewCursor viewCursor;
 
-    private RestorableTextViewCursor(@Nullable XTextRange initialPosition,
-                                     @Nullable XServiceInfo initialSelection,
-                                     XTextViewCursor viewCursor) {
+    private RestorableTextViewCursor(
+            @Nullable XTextRange initialPosition, @Nullable XServiceInfo initialSelection, XTextViewCursor viewCursor) {
         this.initialPosition = initialPosition;
         this.initialSelection = initialSelection;
         this.viewCursor = viewCursor;
@@ -52,7 +49,8 @@ public class RestorableTextViewCursor {
      */
     public static OOResult<RestorableTextViewCursor, String> get(@NonNull XTextDocument doc) {
         XTextRange initialPosition = null;
-        XServiceInfo initialSelection = UnoSelection.getSelectionAsXServiceInfo(doc).orElse(null);
+        XServiceInfo initialSelection =
+                UnoSelection.getSelectionAsXServiceInfo(doc).orElse(null);
         XTextViewCursor viewCursor = UnoCursor.getViewCursor(doc).orElse(null);
         if (viewCursor != null) {
             try {
@@ -70,7 +68,7 @@ public class RestorableTextViewCursor {
             String errorMessage = "Selection is not available: cannot provide a functional view cursor";
             return OOResult.error(errorMessage);
         } else if (Arrays.stream(initialSelection.getSupportedServiceNames())
-                         .noneMatch("com.sun.star.text.TextRanges"::equals)) {
+                .noneMatch("com.sun.star.text.TextRanges"::equals)) {
             // initialSelection does not support TextRanges.
             // We need to change it (and the viewCursor with it).
             XTextRange newSelection = doc.getText().getStart();
@@ -99,9 +97,8 @@ public class RestorableTextViewCursor {
         return viewCursor;
     }
 
-    private static void restore(XTextDocument doc,
-                                @Nullable XTextRange initialPosition,
-                                @Nullable XServiceInfo initialSelection) {
+    private static void restore(
+            XTextDocument doc, @Nullable XTextRange initialPosition, @Nullable XServiceInfo initialSelection) {
 
         if (initialPosition != null) {
             XTextViewCursor viewCursor = UnoCursor.getViewCursor(doc).orElse(null);

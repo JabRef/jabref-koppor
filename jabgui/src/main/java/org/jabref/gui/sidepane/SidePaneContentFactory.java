@@ -1,7 +1,6 @@
 package org.jabref.gui.sidepane;
 
 import javafx.scene.Node;
-
 import org.jabref.gui.DialogService;
 import org.jabref.gui.LibraryTabContainer;
 import org.jabref.gui.StateManager;
@@ -33,18 +32,19 @@ public class SidePaneContentFactory {
     private final GitHandlerRegistry gitHandlerRegistry;
     private final NativeDesktop nativeDesktop;
 
-    public SidePaneContentFactory(LibraryTabContainer tabContainer,
-                                  GuiPreferences preferences,
-                                  JournalAbbreviationRepository abbreviationRepository,
-                                  TaskExecutor taskExecutor,
-                                  DialogService dialogService,
-                                  AiService aiService,
-                                  StateManager stateManager,
-                                  FileUpdateMonitor fileUpdateMonitor,
-                                  BibEntryTypesManager entryTypesManager,
-                                  ClipBoardManager clipBoardManager,
-                                  GitHandlerRegistry gitHandlerRegistry,
-                                  NativeDesktop nativeDesktop) {
+    public SidePaneContentFactory(
+            LibraryTabContainer tabContainer,
+            GuiPreferences preferences,
+            JournalAbbreviationRepository abbreviationRepository,
+            TaskExecutor taskExecutor,
+            DialogService dialogService,
+            AiService aiService,
+            StateManager stateManager,
+            FileUpdateMonitor fileUpdateMonitor,
+            BibEntryTypesManager entryTypesManager,
+            ClipBoardManager clipBoardManager,
+            GitHandlerRegistry gitHandlerRegistry,
+            NativeDesktop nativeDesktop) {
         this.tabContainer = tabContainer;
         this.preferences = preferences;
         this.abbreviationRepository = abbreviationRepository;
@@ -62,35 +62,31 @@ public class SidePaneContentFactory {
     public Node create(SidePaneType sidePaneType) {
         return switch (sidePaneType) {
             case GROUPS ->
-                    new GroupTreeView(
-                            stateManager,
-                            entryTypesManager,
-                            preferences,
-                            dialogService,
-                            aiService,
-                            fileUpdateMonitor,
-                            taskExecutor,
-                            nativeDesktop);
+                new GroupTreeView(
+                        stateManager,
+                        entryTypesManager,
+                        preferences,
+                        dialogService,
+                        aiService,
+                        fileUpdateMonitor,
+                        taskExecutor,
+                        nativeDesktop);
             case OPEN_OFFICE ->
-                    new OpenOfficePanel(
-                            tabContainer,
-                            preferences,
-                            abbreviationRepository,
-                            (UiTaskExecutor) taskExecutor,
-                            dialogService,
-                            aiService,
-                            stateManager,
-                            fileUpdateMonitor,
-                            entryTypesManager,
-                            clipBoardManager,
-                            gitHandlerRegistry,
-                            nativeDesktop).getContent();
-            case WEB_SEARCH ->
-                    new WebSearchPaneView(
-                            preferences,
-                            dialogService,
-                            stateManager,
-                            nativeDesktop);
+                new OpenOfficePanel(
+                                tabContainer,
+                                preferences,
+                                abbreviationRepository,
+                                (UiTaskExecutor) taskExecutor,
+                                dialogService,
+                                aiService,
+                                stateManager,
+                                fileUpdateMonitor,
+                                entryTypesManager,
+                                clipBoardManager,
+                                gitHandlerRegistry,
+                                nativeDesktop)
+                        .getContent();
+            case WEB_SEARCH -> new WebSearchPaneView(preferences, dialogService, stateManager, nativeDesktop);
         };
     }
 }

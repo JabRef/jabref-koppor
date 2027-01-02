@@ -7,7 +7,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
-
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -25,8 +24,7 @@ public final class ConflictedCopies {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(ConflictedCopies.class);
 
-    private ConflictedCopies() {
-    }
+    private ConflictedCopies() {}
 
     /// @return the conflicted copies of the given library in its directory, sorted by name (which orders Dropbox,
     /// Nextcloud, and Syncthing copies by creation time)
@@ -37,10 +35,11 @@ public final class ConflictedCopies {
         }
         Pattern pattern = patternFor(library);
         try (Stream<Path> files = Files.list(directory)) {
-            return files.filter(file -> pattern.matcher(file.getFileName().toString()).matches())
-                        .filter(file -> !Files.isSymbolicLink(file))
-                        .sorted()
-                        .toList();
+            return files.filter(file ->
+                            pattern.matcher(file.getFileName().toString()).matches())
+                    .filter(file -> !Files.isSymbolicLink(file))
+                    .sorted()
+                    .toList();
         } catch (IOException e) {
             LOGGER.warn("Could not look for conflicted copies of {}", library, e);
             return List.of();
@@ -52,7 +51,9 @@ public final class ConflictedCopies {
     }
 
     static boolean isConflictedCopy(Path library, Path candidate, Optional<String> computerName) {
-        return patternFor(library, computerName).matcher(candidate.getFileName().toString()).matches();
+        return patternFor(library, computerName)
+                .matcher(candidate.getFileName().toString())
+                .matches();
     }
 
     private static Pattern patternFor(Path library) {
@@ -61,14 +62,20 @@ public final class ConflictedCopies {
 
     private static Pattern patternFor(Path library, Optional<String> computerName) {
         String fileName = library.getFileName().toString();
-        String extension = FileUtil.getFileExtension(fileName).map(ext -> "." + ext).orElse("");
+        String extension =
+                FileUtil.getFileExtension(fileName).map(ext -> "." + ext).orElse("");
         String baseName = Pattern.quote(FileUtil.getBaseName(fileName));
         String quotedExtension = Pattern.quote(extension);
-        // Dropbox: "(Alice's conflicted copy 2026-09-03)", possibly numbered "(…2026-09-03 (1))"; Nextcloud and ownCloud:
-        // "(conflicted copy 2026-09-03 143015)". Anything looser would take an ordinary "(… conflicted copy …)" file for one.
-        String alternatives = baseName + " \\((?:.+'s )?conflicted copy \\d{4}-\\d{2}-\\d{2}(?: \\d{6})?(?: \\(\\d+\\))?\\)" + quotedExtension
+        // Dropbox: "(Alice's conflicted copy 2026-09-03)", possibly numbered "(…2026-09-03 (1))"; Nextcloud and
+        // ownCloud:
+        // "(conflicted copy 2026-09-03 143015)". Anything looser would take an ordinary "(… conflicted copy …)" file
+        // for one.
+        String alternatives = baseName
+                + " \\((?:.+'s )?conflicted copy \\d{4}-\\d{2}-\\d{2}(?: \\d{6})?(?: \\(\\d+\\))?\\)" + quotedExtension
                 + "|" + baseName + "\\.sync-conflict-\\d{8}-\\d{6}-[A-Z0-9]+" + quotedExtension
-                + computerName.map(name -> "|" + baseName + "-" + Pattern.quote(name) + "(-\\d+)?" + quotedExtension).orElse("");
+                + computerName
+                        .map(name -> "|" + baseName + "-" + Pattern.quote(name) + "(-\\d+)?" + quotedExtension)
+                        .orElse("");
         return Pattern.compile(alternatives, Pattern.CASE_INSENSITIVE);
     }
 
@@ -76,7 +83,7 @@ public final class ConflictedCopies {
     /// to avoid the DNS lookup a host name resolution would trigger.
     static Optional<String> localComputerName() {
         return Optional.ofNullable(System.getenv("COMPUTERNAME"))
-                       .or(() -> Optional.ofNullable(System.getenv("HOSTNAME")))
-                       .filter(name -> !name.isBlank());
+                .or(() -> Optional.ofNullable(System.getenv("HOSTNAME")))
+                .filter(name -> !name.isBlank());
     }
 }

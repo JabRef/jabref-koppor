@@ -1,13 +1,12 @@
 package org.jabref.gui.help;
 
+import com.airhacks.afterburner.injection.Injector;
 import org.jabref.gui.DialogService;
 import org.jabref.gui.actions.SimpleCommand;
 import org.jabref.gui.desktop.os.NativeDesktop;
 import org.jabref.gui.preferences.GuiPreferences;
 import org.jabref.logic.util.BuildInfo;
 import org.jabref.logic.util.TaskExecutor;
-
-import com.airhacks.afterburner.injection.Injector;
 
 public class SearchForUpdateAction extends SimpleCommand {
 
@@ -16,10 +15,11 @@ public class SearchForUpdateAction extends SimpleCommand {
     private final DialogService dialogService;
     private final TaskExecutor taskExecutor;
 
-    public SearchForUpdateAction(GuiPreferences preferences,
-                                 DialogService dialogService,
-                                 TaskExecutor taskExecutor,
-                                 NativeDesktop nativeDesktop) {
+    public SearchForUpdateAction(
+            GuiPreferences preferences,
+            DialogService dialogService,
+            TaskExecutor taskExecutor,
+            NativeDesktop nativeDesktop) {
         this.preferences = preferences;
         this.nativeDesktop = nativeDesktop;
         this.dialogService = dialogService;

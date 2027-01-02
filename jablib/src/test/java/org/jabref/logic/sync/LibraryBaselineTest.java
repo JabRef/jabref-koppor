@@ -1,8 +1,9 @@
 package org.jabref.logic.sync;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
 import java.util.List;
 import java.util.Optional;
-
 import org.jabref.logic.citationkeypattern.GlobalCitationKeyPatterns;
 import org.jabref.logic.sync.LibraryBaseline.Side;
 import org.jabref.model.database.BibDatabase;
@@ -13,12 +14,9 @@ import org.jabref.model.entry.field.Field;
 import org.jabref.model.entry.field.FieldFactory;
 import org.jabref.model.entry.field.StandardField;
 import org.jabref.model.entry.types.StandardEntryType;
-
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
 
 @NullMarked
 class LibraryBaselineTest {
@@ -31,7 +29,10 @@ class LibraryBaselineTest {
 
     @BeforeEach
     void setUp() {
-        local = new BibEntry(StandardEntryType.Article).withCitationKey("Key").withField(StandardField.TITLE, "Title").withField(StandardField.YEAR, "2020");
+        local = new BibEntry(StandardEntryType.Article)
+                .withCitationKey("Key")
+                .withField(StandardField.TITLE, "Title")
+                .withField(StandardField.YEAR, "2020");
         baseline = LibraryBaseline.of(new BibDatabaseContext(new BibDatabase(List.of(local))), PATTERNS);
         // the file as it would be parsed: same content, different entry object
         remote = new BibEntry(local);
@@ -64,8 +65,12 @@ class LibraryBaselineTest {
         local.setField(StandardField.TITLE, "Memory title");
         remote.setField(StandardField.YEAR, "2021");
 
-        assertEquals(new LibraryBaseline.EntryMerge(
-                        new BibEntry(StandardEntryType.Article).withCitationKey("Key").withField(StandardField.TITLE, "Memory title").withField(StandardField.YEAR, "2021"),
+        assertEquals(
+                new LibraryBaseline.EntryMerge(
+                        new BibEntry(StandardEntryType.Article)
+                                .withCitationKey("Key")
+                                .withField(StandardField.TITLE, "Memory title")
+                                .withField(StandardField.YEAR, "2021"),
                         remote,
                         false),
                 baseline.mergeEntry(local, remote));
@@ -107,9 +112,18 @@ class LibraryBaselineTest {
         remote.setField(StandardField.PUBLISHER, "Disk publisher");
 
         // The conflicting title keeps its ancestor, the merged publisher has the disk version as its ancestor
-        assertEquals(new LibraryBaseline.EntryMerge(
-                        new BibEntry(StandardEntryType.Article).withCitationKey("Key").withField(StandardField.TITLE, "Memory title").withField(StandardField.YEAR, "2020").withField(StandardField.PUBLISHER, "Disk publisher"),
-                        new BibEntry(StandardEntryType.Article).withCitationKey("Key").withField(StandardField.TITLE, "Title").withField(StandardField.YEAR, "2020").withField(StandardField.PUBLISHER, "Disk publisher"),
+        assertEquals(
+                new LibraryBaseline.EntryMerge(
+                        new BibEntry(StandardEntryType.Article)
+                                .withCitationKey("Key")
+                                .withField(StandardField.TITLE, "Memory title")
+                                .withField(StandardField.YEAR, "2020")
+                                .withField(StandardField.PUBLISHER, "Disk publisher"),
+                        new BibEntry(StandardEntryType.Article)
+                                .withCitationKey("Key")
+                                .withField(StandardField.TITLE, "Title")
+                                .withField(StandardField.YEAR, "2020")
+                                .withField(StandardField.PUBLISHER, "Disk publisher"),
                         true),
                 baseline.mergeEntry(local, remote));
     }
@@ -148,7 +162,9 @@ class LibraryBaselineTest {
 
     @Test
     void duplicateKeysPreferIdenticalContent() {
-        BibEntry duplicate = new BibEntry(StandardEntryType.Article).withCitationKey("Key").withField(StandardField.TITLE, "Duplicate");
+        BibEntry duplicate = new BibEntry(StandardEntryType.Article)
+                .withCitationKey("Key")
+                .withField(StandardField.TITLE, "Duplicate");
         baseline = LibraryBaseline.of(new BibDatabaseContext(new BibDatabase(List.of(duplicate, local))), PATTERNS);
 
         assertEquals(Optional.of(local.getId()), baseline.lookup().baseIdOf(remote));
@@ -249,7 +265,8 @@ class LibraryBaselineTest {
 
     @Test
     void closestEntryIsFoundWhenKeyAndOneFieldChanged() {
-        BibEntry other = new BibEntry(StandardEntryType.Book).withCitationKey("Other").withField(StandardField.TITLE, "Other");
+        BibEntry other =
+                new BibEntry(StandardEntryType.Book).withCitationKey("Other").withField(StandardField.TITLE, "Other");
         baseline = LibraryBaseline.of(new BibDatabaseContext(new BibDatabase(List.of(local, other))), PATTERNS);
         remote.setCitationKey("Renamed");
         remote.setField(StandardField.YEAR, "2021");
@@ -291,8 +308,12 @@ class LibraryBaselineTest {
 
     @Test
     void entryWithoutAncestorKeepsTheLocalType() {
-        BibEntry newLocal = new BibEntry(StandardEntryType.Article).withCitationKey("New").withField(StandardField.TITLE, "New");
-        BibEntry newRemote = new BibEntry(StandardEntryType.Misc).withCitationKey("New").withField(StandardField.TITLE, "New").withField(StandardField.YEAR, "2022");
+        BibEntry newLocal =
+                new BibEntry(StandardEntryType.Article).withCitationKey("New").withField(StandardField.TITLE, "New");
+        BibEntry newRemote = new BibEntry(StandardEntryType.Misc)
+                .withCitationKey("New")
+                .withField(StandardField.TITLE, "New")
+                .withField(StandardField.YEAR, "2022");
 
         BibEntry merged = baseline.mergeEntry(newLocal, newRemote).merged();
 
@@ -305,7 +326,9 @@ class LibraryBaselineTest {
         local.setField(StandardField.TITLE, "Memory title");
         remote.setType(StandardEntryType.Book);
 
-        assertEquals(StandardEntryType.Book, baseline.mergeEntry(local, remote).merged().getType());
+        assertEquals(
+                StandardEntryType.Book,
+                baseline.mergeEntry(local, remote).merged().getType());
     }
 
     @Test
@@ -329,7 +352,8 @@ class LibraryBaselineTest {
 
     @Test
     void entryRenamedToAnotherEntryKeyIsFoundByContent() {
-        BibEntry other = new BibEntry(StandardEntryType.Book).withCitationKey("Other").withField(StandardField.TITLE, "Other");
+        BibEntry other =
+                new BibEntry(StandardEntryType.Book).withCitationKey("Other").withField(StandardField.TITLE, "Other");
         baseline = LibraryBaseline.of(new BibDatabaseContext(new BibDatabase(List.of(local, other))), PATTERNS);
         remote.setCitationKey("Other");
 

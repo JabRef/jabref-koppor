@@ -1,8 +1,11 @@
 package org.jabref.gui.fieldeditors.identifier;
 
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
 import java.io.IOException;
 import java.util.stream.Stream;
-
 import org.jabref.gui.DialogService;
 import org.jabref.gui.StateManager;
 import org.jabref.gui.autocompleter.SuggestionProvider;
@@ -14,15 +17,10 @@ import org.jabref.logic.integrity.FieldCheckers;
 import org.jabref.logic.undo.UndoManager;
 import org.jabref.logic.util.TaskExecutor;
 import org.jabref.model.entry.identifier.DOI;
-
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
-
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 @NullMarked
 class BaseIdentifierEditorViewModelTest {
@@ -53,7 +51,6 @@ class BaseIdentifierEditorViewModelTest {
         return Stream.of(
                 Arguments.of(new FetcherException("no cause"), "Error occurred no cause"),
                 Arguments.of(new FetcherException("outer", new IOException("inner")), "Error occurred inner"),
-                Arguments.of(new FetcherException("outer", new IOException()), "Error occurred java.io.IOException")
-        );
+                Arguments.of(new FetcherException("outer", new IOException()), "Error occurred java.io.IOException"));
     }
 }

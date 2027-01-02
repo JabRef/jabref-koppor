@@ -1,9 +1,7 @@
 package org.jabref.logic.lint.rule;
 
 import java.util.List;
-
 import org.jabref.logic.JabRefException;
-
 import org.jspecify.annotations.NullMarked;
 
 /// Signals that a rule was selected by an id no rule carries -- in practice, a typo in a
@@ -21,7 +19,8 @@ public class UnknownRuleException extends JabRefException {
     private final List<String> knownIds;
 
     public UnknownRuleException(List<String> unknownIds, List<String> knownIds) {
-        super("Unknown rule: %s. Known rules: %s".formatted(String.join(", ", unknownIds), String.join(", ", knownIds)));
+        super("Unknown rule: %s. Known rules: %s"
+                .formatted(String.join(", ", unknownIds), String.join(", ", knownIds)));
         this.unknownIds = List.copyOf(unknownIds);
         this.knownIds = List.copyOf(knownIds);
     }

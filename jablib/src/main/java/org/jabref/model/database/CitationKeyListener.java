@@ -1,9 +1,9 @@
 package org.jabref.model.database;
 
+import com.google.common.eventbus.Subscribe;
 import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
-
 import org.jabref.model.database.event.EntriesRemovedEvent;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.event.EntriesEventSource;
@@ -11,8 +11,6 @@ import org.jabref.model.entry.event.FieldChangedEvent;
 import org.jabref.model.entry.field.Field;
 import org.jabref.model.entry.field.FieldProperty;
 import org.jabref.model.entry.field.InternalField;
-
-import com.google.common.eventbus.Subscribe;
 
 /// Updates references of citation keys if the citation key of an entry is changed.
 public class CitationKeyListener {
@@ -39,23 +37,22 @@ public class CitationKeyListener {
             return;
         }
         event.getBibEntries()
-             .forEach(entry -> entry.getCitationKey()
-                                    .ifPresent(oldkey -> updateEntryLinks(oldkey, "")));
+                .forEach(entry -> entry.getCitationKey().ifPresent(oldkey -> updateEntryLinks(oldkey, "")));
     }
 
     private void updateEntryLinks(String oldKey, String newKey) {
         List<BibEntry> affectedEntries = database.getEntriesForCitationKey(oldKey);
         for (BibEntry entry : affectedEntries) {
             entry.getFields(field -> field.getProperties().contains(FieldProperty.SINGLE_ENTRY_LINK))
-                 .forEach(field -> {
-                     String fieldContent = entry.getField(field).orElseThrow();
-                     replaceSingleKeyInField(newKey, oldKey, entry, field, fieldContent);
-                 });
+                    .forEach(field -> {
+                        String fieldContent = entry.getField(field).orElseThrow();
+                        replaceSingleKeyInField(newKey, oldKey, entry, field, fieldContent);
+                    });
             entry.getFields(field -> field.getProperties().contains(FieldProperty.MULTIPLE_ENTRY_LINK))
-                 .forEach(field -> {
-                     String fieldContent = entry.getField(field).orElseThrow();
-                     replaceKeyInMultiplesKeyField(entry, field, fieldContent, oldKey, newKey);
-                 });
+                    .forEach(field -> {
+                        String fieldContent = entry.getField(field).orElseThrow();
+                        replaceKeyInMultiplesKeyField(entry, field, fieldContent, oldKey, newKey);
+                    });
         }
     }
 
@@ -64,15 +61,17 @@ public class CitationKeyListener {
     /// behavior while preserving the original spacing of the field.
     ///
     /// @param newKey the replacement key, or an empty string to remove matching tokens
-    private void replaceKeyInMultiplesKeyField(BibEntry entry, Field field, String fieldContent, String oldKey, String newKey) {
+    private void replaceKeyInMultiplesKeyField(
+            BibEntry entry, Field field, String fieldContent, String oldKey, String newKey) {
         String updatedContent = Arrays.stream(fieldContent.split(BibEntry.ENTRY_LINK_SEPARATOR, -1))
-                                      .filter(key -> !newKey.isEmpty() || !key.trim().equals(oldKey))
-                                      .map(key -> key.trim().equals(oldKey) ? key.replace(oldKey, newKey) : key)
-                                      .collect(Collectors.joining(BibEntry.ENTRY_LINK_SEPARATOR));
+                .filter(key -> !newKey.isEmpty() || !key.trim().equals(oldKey))
+                .map(key -> key.trim().equals(oldKey) ? key.replace(oldKey, newKey) : key)
+                .collect(Collectors.joining(BibEntry.ENTRY_LINK_SEPARATOR));
         entry.setField(field, updatedContent);
     }
 
-    private void replaceSingleKeyInField(String newKey, String oldKey, BibEntry entry, Field field, String fieldContent) {
+    private void replaceSingleKeyInField(
+            String newKey, String oldKey, BibEntry entry, Field field, String fieldContent) {
         if (fieldContent.equals(oldKey)) {
             entry.setField(field, newKey);
         }

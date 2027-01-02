@@ -6,7 +6,6 @@ import org.jabref.logic.cleanup.NormalizeWhitespacesCleanup;
 import org.jabref.logic.l10n.Localization;
 import org.jabref.logic.lint.rule.CleanupRule;
 import org.jabref.model.FieldChange;
-
 import org.jspecify.annotations.NullMarked;
 
 /// Collapses repeated whitespace inside a field value to a single space.

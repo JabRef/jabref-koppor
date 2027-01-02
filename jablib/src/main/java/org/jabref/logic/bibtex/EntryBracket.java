@@ -3,7 +3,6 @@ package org.jabref.logic.bibtex;
 import java.util.Arrays;
 import java.util.Locale;
 import java.util.Optional;
-
 import org.jspecify.annotations.NullMarked;
 
 /// What encloses an entry in a `.bib` file. BibTeX takes `@Article{ ... }` as well as `@Article( ... )`.
@@ -36,7 +35,7 @@ public enum EntryBracket {
     /// The bracket spelled that way, or nothing for a spelling this JabRef does not know.
     public static Optional<EntryBracket> fromKey(String key) {
         return Arrays.stream(values())
-                     .filter(bracket -> bracket.asKey().equals(key))
-                     .findFirst();
+                .filter(bracket -> bracket.asKey().equals(key))
+                .findFirst();
     }
 }

@@ -12,7 +12,7 @@ import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.VBox;
-
+import org.controlsfx.control.SearchableComboBox;
 import org.jabref.gui.DialogService;
 import org.jabref.gui.actions.StandardActions;
 import org.jabref.gui.desktop.os.NativeDesktop;
@@ -26,14 +26,13 @@ import org.jabref.logic.help.HelpFile;
 import org.jabref.logic.l10n.Localization;
 import org.jabref.logic.util.TaskExecutor;
 
-import org.controlsfx.control.SearchableComboBox;
-
 public class ExternalTab extends AbstractPreferenceTabView<ExternalTabViewModel> {
 
-    public ExternalTab(GuiPreferences preferences,
-                       DialogService dialogService,
-                       TaskExecutor taskExecutor,
-                       NativeDesktop nativeDesktop) {
+    public ExternalTab(
+            GuiPreferences preferences,
+            DialogService dialogService,
+            TaskExecutor taskExecutor,
+            NativeDesktop nativeDesktop) {
         super(preferences, dialogService, taskExecutor, nativeDesktop);
         this.viewModel = new ExternalTabViewModel(
                 dialogService,
@@ -49,39 +48,69 @@ public class ExternalTab extends AbstractPreferenceTabView<ExternalTabViewModel>
     }
 
     private void buildView() {
-        setContent(form()
-
-                .section(Localization.lang("Sending of emails"), emails -> emails
-                        .stringField(Localization.lang("Subject for sending an email with references"), viewModel.eMailReferenceSubjectProperty())
-                        .stringField(Localization.lang("Email address for sending to Kindle"), viewModel.kindleEmailProperty())
-                        .checkbox(Localization.lang("Automatically open folders of attached files"), viewModel.autoOpenAttachedFoldersProperty()))
-
-                .section(Localization.lang("Push applications"), push -> push
-                        .field(Localization.lang("Application to push entries to"), buildPushToApplicationCombo(),
-                                application -> application.attach(ControlHelper.narrowIconButton(IconTheme.JabRefIcons.PREFERENCES,
-                                        Localization.lang("Application settings"), viewModel::pushToApplicationSettings)))
-                        .stringField(Localization.lang("Cite command"), viewModel.citeCommandProperty(),
-                                cite -> cite.validate(viewModel.citeCommandValidationStatus())
-                                            .help(StandardActions.HELP_PUSH_TO_APPLICATION, HelpFile.PUSH_TO_APPLICATION)
-                                            .attach(ControlHelper.narrowIconButton(IconTheme.JabRefIcons.REFRESH,
-                                                    Localization.lang("Reset to default"), viewModel::resetCiteCommandToDefault))))
-
-                .section(Localization.lang("Custom applications"), applications -> applications
-                        .checkbox(Localization.lang("Use custom terminal emulator"), viewModel.useCustomTerminalProperty(),
-                                terminal -> terminal.dependents(command -> command
-                                        .field(Localization.lang("Application"), commandField(viewModel.customTerminalCommandProperty()),
+        setContent(form().section(
+                        Localization.lang("Sending of emails"),
+                        emails -> emails.stringField(
+                                        Localization.lang("Subject for sending an email with references"),
+                                        viewModel.eMailReferenceSubjectProperty())
+                                .stringField(
+                                        Localization.lang("Email address for sending to Kindle"),
+                                        viewModel.kindleEmailProperty())
+                                .checkbox(
+                                        Localization.lang("Automatically open folders of attached files"),
+                                        viewModel.autoOpenAttachedFoldersProperty()))
+                .section(
+                        Localization.lang("Push applications"),
+                        push -> push.field(
+                                        Localization.lang("Application to push entries to"),
+                                        buildPushToApplicationCombo(),
+                                        application -> application.attach(ControlHelper.narrowIconButton(
+                                                IconTheme.JabRefIcons.PREFERENCES,
+                                                Localization.lang("Application settings"),
+                                                viewModel::pushToApplicationSettings)))
+                                .stringField(
+                                        Localization.lang("Cite command"),
+                                        viewModel.citeCommandProperty(),
+                                        cite -> cite.validate(viewModel.citeCommandValidationStatus())
+                                                .help(
+                                                        StandardActions.HELP_PUSH_TO_APPLICATION,
+                                                        HelpFile.PUSH_TO_APPLICATION)
+                                                .attach(ControlHelper.narrowIconButton(
+                                                        IconTheme.JabRefIcons.REFRESH,
+                                                        Localization.lang("Reset to default"),
+                                                        viewModel::resetCiteCommandToDefault))))
+                .section(
+                        Localization.lang("Custom applications"),
+                        applications -> applications
+                                .checkbox(
+                                        Localization.lang("Use custom terminal emulator"),
+                                        viewModel.useCustomTerminalProperty(),
+                                        terminal -> terminal.dependents(command -> command.field(
+                                                Localization.lang("Application"),
+                                                commandField(viewModel.customTerminalCommandProperty()),
                                                 field -> field.validate(viewModel.terminalCommandValidationStatus())
-                                                              .grow()
-                                                              .browse(() -> viewModel.customTerminalBrowse(this.getContent().getScene().getWindow()))
-                                                              .attach(argumentsButton(viewModel.customTerminalCommandProperty(), Localization.lang("Terminal arguments"))))))
-                        .checkbox(Localization.lang("Use custom file browser"), viewModel.useCustomFileBrowserProperty(),
-                                fileBrowser -> fileBrowser.dependents(command -> command
-                                        .field(Localization.lang("Application"), commandField(viewModel.customFileBrowserCommandProperty()),
+                                                        .grow()
+                                                        .browse(() -> viewModel.customTerminalBrowse(this.getContent()
+                                                                .getScene()
+                                                                .getWindow()))
+                                                        .attach(argumentsButton(
+                                                                viewModel.customTerminalCommandProperty(),
+                                                                Localization.lang("Terminal arguments"))))))
+                                .checkbox(
+                                        Localization.lang("Use custom file browser"),
+                                        viewModel.useCustomFileBrowserProperty(),
+                                        fileBrowser -> fileBrowser.dependents(command -> command.field(
+                                                Localization.lang("Application"),
+                                                commandField(viewModel.customFileBrowserCommandProperty()),
                                                 field -> field.validate(viewModel.fileBrowserCommandValidationStatus())
-                                                              .grow()
-                                                              .browse(() -> viewModel.customFileBrowserBrowse(this.getContent().getScene().getWindow()))
-                                                              .attach(argumentsButton(viewModel.customFileBrowserCommandProperty(), Localization.lang("File browser arguments")))))))
-
+                                                        .grow()
+                                                        .browse(() ->
+                                                                viewModel.customFileBrowserBrowse(this.getContent()
+                                                                        .getScene()
+                                                                        .getWindow()))
+                                                        .attach(argumentsButton(
+                                                                viewModel.customFileBrowserCommandProperty(),
+                                                                Localization.lang("File browser arguments")))))))
                 .build());
     }
 
@@ -125,9 +154,10 @@ public class ExternalTab extends AbstractPreferenceTabView<ExternalTabViewModel>
     private static void configurePathEditing(TextField field, String executable) {
         boolean containsTab = executable.contains("\t");
         field.setEditable(!containsTab);
-        field.setTooltip(new Tooltip(containsTab
-                                     ? Localization.lang("This path contains tab characters. Use Browse to change it.")
-                                     : Localization.lang("Application")));
+        field.setTooltip(new Tooltip(
+                containsTab
+                        ? Localization.lang("This path contains tab characters. Use Browse to change it.")
+                        : Localization.lang("Application")));
     }
 
     private Button argumentsButton(StringProperty command, String label) {
@@ -136,19 +166,21 @@ public class ExternalTab extends AbstractPreferenceTabView<ExternalTabViewModel>
         button.setOnAction(_ -> {
             TextArea arguments = new TextArea(ExternalTabViewModel.getArguments(command.get()));
             arguments.setPrefRowCount(5);
-            Label instructions = new Label(Localization.lang("Enter one argument per line. Use %DIR% for the library directory."));
+            Label instructions =
+                    new Label(Localization.lang("Enter one argument per line. Use %DIR% for the library directory."));
             instructions.setWrapText(true);
             DialogPane pane = new DialogPane();
             pane.setContent(new VBox(10, instructions, arguments));
             ButtonType clear = new ButtonType(Localization.lang("Clear"), ButtonBar.ButtonData.OTHER);
-            dialogService.showCustomDialogAndWait(label, pane, ButtonType.OK, clear, ButtonType.CANCEL)
-                         .ifPresent(result -> {
-                             if (result == ButtonType.OK) {
-                                 command.set(ExternalTabViewModel.replaceArguments(command.get(), arguments.getText()));
-                             } else if (result == clear) {
-                                 command.set(ExternalTabViewModel.getExecutable(command.get()));
-                             }
-                         });
+            dialogService
+                    .showCustomDialogAndWait(label, pane, ButtonType.OK, clear, ButtonType.CANCEL)
+                    .ifPresent(result -> {
+                        if (result == ButtonType.OK) {
+                            command.set(ExternalTabViewModel.replaceArguments(command.get(), arguments.getText()));
+                        } else if (result == clear) {
+                            command.set(ExternalTabViewModel.getExecutable(command.get()));
+                        }
+                    });
         });
         return button;
     }

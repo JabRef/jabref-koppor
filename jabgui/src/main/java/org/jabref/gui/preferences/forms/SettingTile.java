@@ -4,7 +4,6 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Stream;
-
 import javafx.beans.binding.Bindings;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.SimpleBooleanProperty;
@@ -24,10 +23,8 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
-
-import org.jabref.gui.icon.IconTheme;
-
 import org.controlsfx.control.ToggleSwitch;
+import org.jabref.gui.icon.IconTheme;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
@@ -263,8 +260,7 @@ final class SettingTile extends VBox {
     /// The tile `node` sits in as its control or as one of the attachments beside it. Each tile
     /// registers these with itself, so the answer does not depend on how the tile nests its rows.
     static Optional<SettingTile> holding(Node node) {
-        return Optional.ofNullable(node.getProperties().get(SettingTile.class))
-                       .map(SettingTile.class::cast);
+        return Optional.ofNullable(node.getProperties().get(SettingTile.class)).map(SettingTile.class::cast);
     }
 
     /// With controls in the row, the caption is a column of fixed width, so that the controls start
@@ -288,7 +284,7 @@ final class SettingTile extends VBox {
     /// toggles it.
     private boolean hitsControls(MouseEvent event) {
         return Stream.iterate(event.getPickResult().getIntersectedNode(), Objects::nonNull, Node::getParent)
-                     .anyMatch(node -> node == control || node.getParent() == controls || node.getParent() == trailing);
+                .anyMatch(node -> node == control || node.getParent() == controls || node.getParent() == trailing);
     }
 
     /// Greys `caption` out with the control, so that a disabled setting reads as disabled as a whole.

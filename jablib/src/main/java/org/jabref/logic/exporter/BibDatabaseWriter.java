@@ -17,7 +17,6 @@ import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-
 import org.jabref.logic.bibtex.BibEntryWriter;
 import org.jabref.logic.bibtex.EntryBracket;
 import org.jabref.logic.bibtex.FieldPreferences;
@@ -59,7 +58,6 @@ import org.jabref.model.metadata.LintSettings;
 import org.jabref.model.metadata.MetaData;
 import org.jabref.model.metadata.SaveOrder;
 import org.jabref.model.metadata.SelfContainedSaveOrder;
-
 import org.jooq.lambda.Unchecked;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -68,11 +66,15 @@ import org.slf4j.LoggerFactory;
 ///
 /// The opposite class is [org.jabref.logic.importer.fileformat.BibtexImporter]
 public class BibDatabaseWriter {
-    public enum SaveType { WITH_JABREF_META_DATA, PLAIN_BIBTEX }
+    public enum SaveType {
+        WITH_JABREF_META_DATA,
+        PLAIN_BIBTEX
+    }
 
     public static final String DATABASE_ID_PREFIX = "DBID:";
     private static final Logger LOGGER = LoggerFactory.getLogger(BibDatabaseWriter.class);
-    private static final Pattern REFERENCE_PATTERN = Pattern.compile("(#[A-Za-z]+#)"); // Used to detect string references in strings
+    private static final Pattern REFERENCE_PATTERN =
+            Pattern.compile("(#[A-Za-z]+#)"); // Used to detect string references in strings
     private static final String COMMENT_PREFIX = "@Comment";
     private static final String PREAMBLE_PREFIX = "@Preamble";
 
@@ -97,11 +99,12 @@ public class BibDatabaseWriter {
     private Optional<EntryBracket> entryBracket = Optional.empty();
     private Consumer<Runnable> mutationScheduler = Runnable::run;
 
-    public BibDatabaseWriter(BibWriter bibWriter,
-                             SelfContainedSaveConfiguration saveConfiguration,
-                             FieldPreferences fieldPreferences,
-                             CitationKeyPatternPreferences keyPatternPreferences,
-                             BibEntryTypesManager entryTypesManager) {
+    public BibDatabaseWriter(
+            BibWriter bibWriter,
+            SelfContainedSaveConfiguration saveConfiguration,
+            FieldPreferences fieldPreferences,
+            CitationKeyPatternPreferences keyPatternPreferences,
+            BibEntryTypesManager entryTypesManager) {
         this.bibWriter = bibWriter;
         this.saveConfiguration = saveConfiguration;
         this.keyPatternPreferences = keyPatternPreferences;
@@ -115,35 +118,38 @@ public class BibDatabaseWriter {
     /// @param writer             the output to use
     /// @param bibDatabaseContext - used to get the newline
     /// @param preferences        - used to read all the preferences
-    public BibDatabaseWriter(Writer writer,
-                             BibDatabaseContext bibDatabaseContext,
-                             CliPreferences preferences) {
-        this(new BibWriter(writer, bibDatabaseContext.getDatabase().getNewLineSeparator()),
+    public BibDatabaseWriter(Writer writer, BibDatabaseContext bibDatabaseContext, CliPreferences preferences) {
+        this(
+                new BibWriter(writer, bibDatabaseContext.getDatabase().getNewLineSeparator()),
                 preferences.getSelfContainedExportConfiguration(),
                 preferences.getFieldPreferences(),
                 preferences.getCitationKeyPatternPreferences(),
                 preferences.getCustomEntryTypesRepository());
     }
 
-    private static List<FieldChange> applySaveActions(List<BibEntry> toChange,
-                                                      MetaData metaData,
-                                                      FieldPreferences fieldPreferences,
-                                                      Consumer<Runnable> mutationScheduler) {
+    private static List<FieldChange> applySaveActions(
+            List<BibEntry> toChange,
+            MetaData metaData,
+            FieldPreferences fieldPreferences,
+            Consumer<Runnable> mutationScheduler) {
         List<FieldChange> changes = new ArrayList<>();
 
         Optional<FieldFormatterCleanupActions> saveActions = metaData.getSaveActions();
         saveActions.ifPresent(actions -> {
             // save actions defined -> apply for every entry
             for (BibEntry entry : toChange) {
-                changes.addAll(actions.applySaveActions(entry, metaData.getKeywordSeparator().orElse(null), mutationScheduler));
+                changes.addAll(actions.applySaveActions(
+                        entry, metaData.getKeywordSeparator().orElse(null), mutationScheduler));
             }
         });
 
         // Trim and normalize all white spaces
-        FieldFormatterCleanup trimWhiteSpaces = new FieldFormatterCleanup(InternalField.INTERNAL_ALL_FIELD, new TrimWhitespaceFormatter());
+        FieldFormatterCleanup trimWhiteSpaces =
+                new FieldFormatterCleanup(InternalField.INTERNAL_ALL_FIELD, new TrimWhitespaceFormatter());
         NormalizeWhitespacesCleanup normalizeWhitespacesCleanup = new NormalizeWhitespacesCleanup(fieldPreferences);
         for (BibEntry entry : toChange) {
-            // Only apply the trimming if the entry is written anew (e.g., because of changes by the user or by save actions)
+            // Only apply the trimming if the entry is written anew (e.g., because of changes by the user or by save
+            // actions)
             if (!entry.hasReusableSource()) {
                 changes.addAll(trimWhiteSpaces.cleanup(entry, mutationScheduler));
                 changes.addAll(normalizeWhitespacesCleanup.cleanup(entry, mutationScheduler));
@@ -153,7 +159,8 @@ public class BibDatabaseWriter {
         return changes;
     }
 
-    public static List<FieldChange> applySaveActions(BibEntry entry, MetaData metaData, FieldPreferences fieldPreferences) {
+    public static List<FieldChange> applySaveActions(
+            BibEntry entry, MetaData metaData, FieldPreferences fieldPreferences) {
         return applySaveActions(List.of(entry), metaData, fieldPreferences, Runnable::run);
     }
 
@@ -161,7 +168,8 @@ public class BibDatabaseWriter {
     /// in a formatter run, which reports whatever it applies. Any other library is saved the way it
     /// always was.
     private boolean appliesRules(BibDatabaseContext bibDatabaseContext) {
-        return formatterRun.isPresent() || bibDatabaseContext.getMetaData().getFormatting().isPresent();
+        return formatterRun.isPresent()
+                || bibDatabaseContext.getMetaData().getFormatting().isPresent();
     }
 
     /// Brings the entries into the shape the library asks for, before they are written.
@@ -199,8 +207,8 @@ public class BibDatabaseWriter {
         } else {
             // use configured sorting strategy
             List<FieldComparator> fieldComparators = saveOrder.getSortCriteria().stream()
-                                                              .map(FieldComparator::new)
-                                                              .toList();
+                    .map(FieldComparator::new)
+                    .toList();
             comparators.addAll(fieldComparators);
             comparators.add(new FieldComparator(InternalField.KEY_FIELD));
         }
@@ -211,8 +219,7 @@ public class BibDatabaseWriter {
     /// We have begun to use getSortedEntries() for both database save operations and non-database save operations. In a
     /// non-database save operation (such as the exportDatabase call), we do not wish to use the global preference of
     /// saving in standard order.
-    public static List<BibEntry> getSortedEntries(List<BibEntry> entriesToSort,
-                                                  SelfContainedSaveOrder saveOrder) {
+    public static List<BibEntry> getSortedEntries(List<BibEntry> entriesToSort, SelfContainedSaveOrder saveOrder) {
         List<Comparator<BibEntry>> comparators = getSaveComparators(saveOrder);
         FieldComparatorStack<BibEntry> comparatorStack = new FieldComparatorStack<>(comparators);
 
@@ -225,8 +232,10 @@ public class BibDatabaseWriter {
         return Collections.unmodifiableList(saveActionsFieldChanges);
     }
 
-    public BibDatabaseWriter withJournalAbbreviationRepository(JournalAbbreviationRepository repository, boolean useFJournalField) {
-        this.journalAbbreviation = (database, abbreviationType) -> new AbbreviateJournalCleanup(database, repository, abbreviationType, useFJournalField);
+    public BibDatabaseWriter withJournalAbbreviationRepository(
+            JournalAbbreviationRepository repository, boolean useFJournalField) {
+        this.journalAbbreviation = (database, abbreviationType) ->
+                new AbbreviateJournalCleanup(database, repository, abbreviationType, useFJournalField);
         return this;
     }
 
@@ -265,10 +274,9 @@ public class BibDatabaseWriter {
 
     /// Saves the complete database.
     public void writeDatabase(BibDatabaseContext bibDatabaseContext) throws IOException {
-        List<BibEntry> entries = bibDatabaseContext.getDatabase().getEntries()
-                                                   .stream()
-                                                   .filter(entry -> !entry.isEmpty())
-                                                   .toList();
+        List<BibEntry> entries = bibDatabaseContext.getDatabase().getEntries().stream()
+                .filter(entry -> !entry.isEmpty())
+                .toList();
         writePartOfDatabase(bibDatabaseContext, entries);
     }
 
@@ -276,7 +284,8 @@ public class BibDatabaseWriter {
     ///
     /// @param entries A list of entries to save. The list itself is not modified in this code
     public void writePartOfDatabase(BibDatabaseContext bibDatabaseContext, List<BibEntry> entries) throws IOException {
-        Optional<String> sharedDatabaseIDOptional = bibDatabaseContext.getDatabase().getSharedDatabaseID();
+        Optional<String> sharedDatabaseIDOptional =
+                bibDatabaseContext.getDatabase().getSharedDatabaseID();
         sharedDatabaseIDOptional.ifPresent(Unchecked.consumer(this::writeDatabaseID));
 
         // Some file formats write something at the start of the file (like the encoding)
@@ -324,7 +333,9 @@ public class BibDatabaseWriter {
             if (entryTypesManager.isCustomType(entry.getType(), bibDatabaseContext.getMode())) {
                 // If user-defined entry type, then add it
                 // Otherwise (enrich returns empty optional) it is a completely unknown entry type, so ignore it
-                entryTypesManager.enrich(entry.getType(), bibDatabaseContext.getMode()).ifPresent(typesToWrite::add);
+                entryTypesManager
+                        .enrich(entry.getType(), bibDatabaseContext.getMode())
+                        .ifPresent(typesToWrite::add);
             }
 
             writeEntry(entry, bibDatabaseContext.getMode());
@@ -346,7 +357,8 @@ public class BibDatabaseWriter {
         // We write the encoding if
         //   - it is explicitly set in the .bib file OR not equal to UTF_8
         // Otherwise, we do not write anything and return
-        if (!bibDatabaseContext.getMetaData().getEncodingExplicitlySupplied() && encoding.equals(StandardCharsets.UTF_8)) {
+        if (!bibDatabaseContext.getMetaData().getEncodingExplicitlySupplied()
+                && encoding.equals(StandardCharsets.UTF_8)) {
             return;
         }
 
@@ -357,9 +369,11 @@ public class BibDatabaseWriter {
 
     // [impl->req~logic.exporter.entry-bracket~1]
     protected void writeEntry(BibEntry entry, BibDatabaseMode mode) throws IOException {
-        EntryBracket bracket = entryBracket.map(configured -> EntryBracketsRule.bracketFor(entry, configured))
-                                           .orElse(EntryBracket.BRACES);
-        BibEntryWriter bibtexEntryWriter = new BibEntryWriter(new FieldWriter(fieldPreferences), entryTypesManager, bracket);
+        EntryBracket bracket = entryBracket
+                .map(configured -> EntryBracketsRule.bracketFor(entry, configured))
+                .orElse(EntryBracket.BRACES);
+        BibEntryWriter bibtexEntryWriter =
+                new BibEntryWriter(new FieldWriter(fieldPreferences), entryTypesManager, bracket);
         bibtexEntryWriter.write(entry, bibWriter, mode, saveConfiguration.shouldReformatFile());
     }
 
@@ -371,11 +385,9 @@ public class BibDatabaseWriter {
     }
 
     /// Writes all data to the specified writer, using each object's toString() method.
-    protected void writeMetaData(MetaData metaData,
-                                 GlobalCitationKeyPatterns globalCiteKeyPattern) throws IOException {
-        Map<String, String> serializedMetaData = MetaDataSerializer.getSerializedStringMap(
-                metaData,
-                globalCiteKeyPattern);
+    protected void writeMetaData(MetaData metaData, GlobalCitationKeyPatterns globalCiteKeyPattern) throws IOException {
+        Map<String, String> serializedMetaData =
+                MetaDataSerializer.getSerializedStringMap(metaData, globalCiteKeyPattern);
 
         for (Map.Entry<String, String> metaItem : serializedMetaData.entrySet()) {
             writeMetaDataItem(metaItem);
@@ -431,12 +443,11 @@ public class BibDatabaseWriter {
     ///
     /// @param database The database whose strings we should write.
     private void writeStrings(BibDatabase database) throws IOException {
-        List<BibtexString> strings = database.getStringKeySet()
-                                             .stream()
-                                             .map(database::getString)
-                                             .flatMap(Optional::stream)
-                                             .sorted(new BibtexStringComparator(true))
-                                             .toList();
+        List<BibtexString> strings = database.getStringKeySet().stream()
+                .map(database::getString)
+                .flatMap(Optional::stream)
+                .sorted(new BibtexStringComparator(true))
+                .toList();
         // First, make a Map of all entries:
         Map<String, BibtexString> remaining = new HashMap<>();
         int maxKeyLength = 0;
@@ -501,8 +512,8 @@ public class BibDatabaseWriter {
         if (bibtexString.getContent().isEmpty()) {
             bibWriter.write("{}");
         } else {
-            String formatted = new FieldWriter(fieldPreferences)
-                    .write(InternalField.BIBTEX_STRING, bibtexString.getContent());
+            String formatted =
+                    new FieldWriter(fieldPreferences).write(InternalField.BIBTEX_STRING, bibtexString.getContent());
             bibWriter.write(formatted);
         }
 
@@ -528,9 +539,8 @@ public class BibDatabaseWriter {
     }
 
     /// Generate keys for all entries that are lacking keys.
-    protected List<FieldChange> generateCitationKeys(BibDatabaseContext databaseContext,
-                                                     List<BibEntry> entries,
-                                                     Consumer<Runnable> mutationScheduler) {
+    protected List<FieldChange> generateCitationKeys(
+            BibDatabaseContext databaseContext, List<BibEntry> entries, Consumer<Runnable> mutationScheduler) {
         List<FieldChange> changes = new ArrayList<>();
         CitationKeyGenerator keyGenerator = new CitationKeyGenerator(databaseContext, keyPatternPreferences);
         for (BibEntry bes : entries) {

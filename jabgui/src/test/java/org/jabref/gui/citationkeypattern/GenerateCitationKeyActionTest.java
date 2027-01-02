@@ -1,14 +1,20 @@
 package org.jabref.gui.citationkeypattern;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Future;
-
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.collections.FXCollections;
-
 import org.jabref.gui.DialogService;
 import org.jabref.gui.StateManager;
 import org.jabref.gui.testutils.JavaFxExtension;
@@ -23,18 +29,9 @@ import org.jabref.model.database.BibDatabase;
 import org.jabref.model.database.BibDatabaseContext;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.field.StandardField;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 @ExtendWith(JavaFxExtension.class)
 class GenerateCitationKeyActionTest {
@@ -57,38 +54,44 @@ class GenerateCitationKeyActionTest {
                 .withField(StandardField.AUTHOR, "汪, 小明")
                 .withField(StandardField.YEAR, "2020")
                 .withCitationKey("Wang2020a");
-        BibDatabaseContext databaseContext = new BibDatabaseContext(new BibDatabase(List.of(removedWang, remainingWang)));
+        BibDatabaseContext databaseContext =
+                new BibDatabaseContext(new BibDatabase(List.of(removedWang, remainingWang)));
         databaseContext.getDatabase().removeEntry(removedWang);
 
         when(stateManager.getSelectedEntries()).thenReturn(FXCollections.observableArrayList(remainingWang));
         when(stateManager.getActiveDatabase()).thenReturn(Optional.of(databaseContext));
         when(stateManager.getUndoManager(any())).thenReturn(new HeadlessGuiUndoManager());
-        when(dialogService.showConfirmationDialogWithOptOutAndWait(anyString(), anyString(), anyString(), anyString(), anyString(), any()))
+        when(dialogService.showConfirmationDialogWithOptOutAndWait(
+                        anyString(), anyString(), anyString(), anyString(), anyString(), any()))
                 .thenReturn(true);
     }
 
     private void useKeyPreferences(boolean avoidOverwrite) {
-        GlobalCitationKeyPatterns keyPatterns = GlobalCitationKeyPatterns.fromPattern("[auth:transliterate:camel][year]");
-        when(preferences.getCitationKeyPatternPreferences()).thenReturn(new CitationKeyPatternPreferences(
-                false,
-                avoidOverwrite,
-                true,
-                false,
-                CitationKeyPatternPreferences.KeySuffix.SECOND_WITH_A,
-                "",
-                "",
-                CitationKeyPatternPreferences.DEFAULT_UNWANTED_CHARACTERS,
-                keyPatterns,
-                new SimpleObjectProperty<>(',')));
+        GlobalCitationKeyPatterns keyPatterns =
+                GlobalCitationKeyPatterns.fromPattern("[auth:transliterate:camel][year]");
+        when(preferences.getCitationKeyPatternPreferences())
+                .thenReturn(new CitationKeyPatternPreferences(
+                        false,
+                        avoidOverwrite,
+                        true,
+                        false,
+                        CitationKeyPatternPreferences.KeySuffix.SECOND_WITH_A,
+                        "",
+                        "",
+                        CitationKeyPatternPreferences.DEFAULT_UNWANTED_CHARACTERS,
+                        keyPatterns,
+                        new SimpleObjectProperty<>(',')));
     }
 
     private void generateKeysForSelectedEntries() {
-        JavaFxExtension.invokeAndWait(() ->
-                new GenerateCitationKeyAction(() -> null, dialogService, stateManager, new CurrentThreadTaskExecutor(), preferences).execute());
+        JavaFxExtension.invokeAndWait(() -> new GenerateCitationKeyAction(
+                        () -> null, dialogService, stateManager, new CurrentThreadTaskExecutor(), preferences)
+                .execute());
         JavaFxExtension.awaitEvents();
     }
 
-    /// Records current behaviour, not intended behaviour: confirming the overwrite renames the key, so a citation of "Wang2020a" breaks.
+    /// Records current behaviour, not intended behaviour: confirming the overwrite renames the key, so a citation of
+    /// "Wang2020a" breaks.
     /// A silently changing key is considered a bug (see https://github.com/JabRef/jabref/issues/9605).
     /// This is the contrast to the test with overwriting avoided, which keeps the key.
     @Test
@@ -97,7 +100,9 @@ class GenerateCitationKeyActionTest {
 
         generateKeysForSelectedEntries();
 
-        verify(dialogService).showConfirmationDialogWithOptOutAndWait(anyString(), anyString(), anyString(), anyString(), anyString(), any());
+        verify(dialogService)
+                .showConfirmationDialogWithOptOutAndWait(
+                        anyString(), anyString(), anyString(), anyString(), anyString(), any());
         assertEquals(Optional.of("Wang2020"), remainingWang.getCitationKey());
     }
 
@@ -107,14 +112,17 @@ class GenerateCitationKeyActionTest {
 
         generateKeysForSelectedEntries();
 
-        verify(dialogService, never()).showConfirmationDialogWithOptOutAndWait(anyString(), anyString(), anyString(), anyString(), anyString(), any());
+        verify(dialogService, never())
+                .showConfirmationDialogWithOptOutAndWait(
+                        anyString(), anyString(), anyString(), anyString(), anyString(), any());
         assertEquals(Optional.of("Wang2020a"), remainingWang.getCitationKey());
     }
 
     @Test
     void executeGeneratesKeyAfterPreviousExecutionWasCanceled() {
         useKeyPreferences(false);
-        when(dialogService.showConfirmationDialogWithOptOutAndWait(anyString(), anyString(), anyString(), anyString(), anyString(), any()))
+        when(dialogService.showConfirmationDialogWithOptOutAndWait(
+                        anyString(), anyString(), anyString(), anyString(), anyString(), any()))
                 .thenReturn(false);
 
         GenerateCitationKeyAction action = new GenerateCitationKeyAction(
@@ -125,9 +133,8 @@ class GenerateCitationKeyActionTest {
 
         assertEquals(Optional.of("Wang2020a"), remainingWang.getCitationKey());
 
-        BibEntry entryWithoutKey = new BibEntry()
-                .withField(StandardField.AUTHOR, "Smith, Jane")
-                .withField(StandardField.YEAR, "2026");
+        BibEntry entryWithoutKey =
+                new BibEntry().withField(StandardField.AUTHOR, "Smith, Jane").withField(StandardField.YEAR, "2026");
         stateManager.getActiveDatabase().get().getDatabase().insertEntry(entryWithoutKey);
         when(stateManager.getSelectedEntries()).thenReturn(FXCollections.observableArrayList(entryWithoutKey));
 
@@ -140,7 +147,8 @@ class GenerateCitationKeyActionTest {
     @Test
     void delayedTaskGeneratesKeyWhenSubsequentExecutionIsCanceled() {
         useKeyPreferences(false);
-        when(dialogService.showConfirmationDialogWithOptOutAndWait(anyString(), anyString(), anyString(), anyString(), anyString(), any()))
+        when(dialogService.showConfirmationDialogWithOptOutAndWait(
+                        anyString(), anyString(), anyString(), anyString(), anyString(), any()))
                 .thenReturn(false);
 
         List<Runnable> queuedTasks = new ArrayList<>();
@@ -155,9 +163,8 @@ class GenerateCitationKeyActionTest {
         GenerateCitationKeyAction action = new GenerateCitationKeyAction(
                 () -> null, dialogService, stateManager, delayingTaskExecutor, preferences);
 
-        BibEntry entryWithoutKey = new BibEntry()
-                .withField(StandardField.AUTHOR, "Smith, Jane")
-                .withField(StandardField.YEAR, "2026");
+        BibEntry entryWithoutKey =
+                new BibEntry().withField(StandardField.AUTHOR, "Smith, Jane").withField(StandardField.YEAR, "2026");
         stateManager.getActiveDatabase().get().getDatabase().insertEntry(entryWithoutKey);
         when(stateManager.getSelectedEntries()).thenReturn(FXCollections.observableArrayList(entryWithoutKey));
 

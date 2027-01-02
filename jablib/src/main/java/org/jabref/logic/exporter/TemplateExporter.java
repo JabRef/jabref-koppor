@@ -14,7 +14,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-
 import org.jabref.logic.journals.JournalAbbreviationLoader;
 import org.jabref.logic.journals.JournalAbbreviationRepository;
 import org.jabref.logic.layout.Layout;
@@ -28,7 +27,6 @@ import org.jabref.model.database.BibDatabaseContext;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.types.EntryType;
 import org.jabref.model.metadata.SelfContainedSaveOrder;
-
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -56,18 +54,13 @@ public class TemplateExporter extends Exporter {
     /// @param name       to display to the user and to call this format in the console.
     /// @param lfFileName Name of the main layout file.
     /// @param extension  May or may not contain the . (for instance .txt).
-    public TemplateExporter(String name,
-                            String lfFileName,
-                            String extension,
-                            LayoutFormatterPreferences layoutPreferences,
-                            SelfContainedSaveOrder saveOrder) {
-        this(name,
-                name,
-                lfFileName,
-                "",
-                StandardFileType.fromExtensions(extension),
-                layoutPreferences,
-                saveOrder);
+    public TemplateExporter(
+            String name,
+            String lfFileName,
+            String extension,
+            LayoutFormatterPreferences layoutPreferences,
+            SelfContainedSaveOrder saveOrder) {
+        this(name, name, lfFileName, "", StandardFileType.fromExtensions(extension), layoutPreferences, saveOrder);
     }
 
     /// Initialize another export format based on templates stored in dir with layoutFile lfFilename.
@@ -77,14 +70,23 @@ public class TemplateExporter extends Exporter {
     /// @param lfFileName  Name of the main layout file.
     /// @param directory   Directory in which to find the layout file (a blank string can be passed).
     /// @param extension   Should contain the . (for instance .txt).
-    public TemplateExporter(String displayName,
-                            String consoleName,
-                            String lfFileName,
-                            String directory,
-                            FileType extension,
-                            LayoutFormatterPreferences layoutPreferences,
-                            SelfContainedSaveOrder saveOrder) {
-        this(displayName, consoleName, lfFileName, directory, extension, layoutPreferences, saveOrder, BlankLineBehaviour.KEEP_BLANKS);
+    public TemplateExporter(
+            String displayName,
+            String consoleName,
+            String lfFileName,
+            String directory,
+            FileType extension,
+            LayoutFormatterPreferences layoutPreferences,
+            SelfContainedSaveOrder saveOrder) {
+        this(
+                displayName,
+                consoleName,
+                lfFileName,
+                directory,
+                extension,
+                layoutPreferences,
+                saveOrder,
+                BlankLineBehaviour.KEEP_BLANKS);
     }
 
     /// Initialize another export format based on templates stored in dir with layoutFile lfFilename.
@@ -96,14 +98,15 @@ public class TemplateExporter extends Exporter {
     /// @param extension          Should contain the . (for instance .txt).
     /// @param layoutPreferences  Preferences for layout
     /// @param blankLineBehaviour how to behave regarding blank lines.
-    public TemplateExporter(String displayName,
-                            String consoleName,
-                            String lfFileName,
-                            String directory,
-                            FileType extension,
-                            LayoutFormatterPreferences layoutPreferences,
-                            SelfContainedSaveOrder saveOrder,
-                            BlankLineBehaviour blankLineBehaviour) {
+    public TemplateExporter(
+            String displayName,
+            String consoleName,
+            String lfFileName,
+            String directory,
+            FileType extension,
+            LayoutFormatterPreferences layoutPreferences,
+            SelfContainedSaveOrder saveOrder,
+            BlankLineBehaviour blankLineBehaviour) {
         super(consoleName, displayName, extension);
         if (lfFileName.endsWith(LAYOUT_EXTENSION)) {
             this.lfFileName = lfFileName.substring(0, lfFileName.length() - LAYOUT_EXTENSION.length());
@@ -166,11 +169,13 @@ public class TemplateExporter extends Exporter {
     }
 
     @Override
-    public void export(final BibDatabaseContext databaseContext,
-                       final Path file,
-                       List<BibEntry> entries,
-                       List<Path> fileDirForDatabase,
-                       JournalAbbreviationRepository abbreviationRepository) throws IOException {
+    public void export(
+            final BibDatabaseContext databaseContext,
+            final Path file,
+            List<BibEntry> entries,
+            List<Path> fileDirForDatabase,
+            JournalAbbreviationRepository abbreviationRepository)
+            throws IOException {
         Charset encodingToUse = StandardCharsets.UTF_8;
 
         if (entries.isEmpty()) { // Do not export if no entries to export -- avoids exports with only template text
@@ -187,8 +192,11 @@ public class TemplateExporter extends Exporter {
             List<String> missingFormatters = new ArrayList<>(1);
 
             // Write the header
-            Optional<Layout> beginLayout = loadOptionalLayout(lfFileName + BEGIN_INFIX + LAYOUT_EXTENSION, fileDirForDatabase, abbreviationRepository);
-            ps.write(beginLayout.map(layout -> layout.doLayout(databaseContext, encodingToUse)).orElse(""));
+            Optional<Layout> beginLayout = loadOptionalLayout(
+                    lfFileName + BEGIN_INFIX + LAYOUT_EXTENSION, fileDirForDatabase, abbreviationRepository);
+            ps.write(beginLayout
+                    .map(layout -> layout.doLayout(databaseContext, encodingToUse))
+                    .orElse(""));
             beginLayout.ifPresent(layout -> missingFormatters.addAll(layout.getMissingFormatters()));
 
             /*
@@ -209,14 +217,18 @@ public class TemplateExporter extends Exporter {
             for (BibEntry entry : sorted) {
                 Number.serialExportNumber++; // Increment entry counter.
                 Layout layout = layouts.computeIfAbsent(entry.getType(), type -> {
-                    Optional<Layout> typeLayout = loadOptionalLayout(lfFileName + '.' + type.getName() + LAYOUT_EXTENSION, fileDirForDatabase, abbreviationRepository);
+                    Optional<Layout> typeLayout = loadOptionalLayout(
+                            lfFileName + '.' + type.getName() + LAYOUT_EXTENSION,
+                            fileDirForDatabase,
+                            abbreviationRepository);
                     typeLayout.ifPresent(found -> missingFormatters.addAll(found.getMissingFormatters()));
                     return typeLayout.orElse(defLayout);
                 });
 
                 // Write the entry
                 if (blankLineBehaviour == BlankLineBehaviour.DELETE_BLANKS) {
-                    String[] lines = layout.doLayout(entry, databaseContext.getDatabase()).split(BLANK_LINE_PATTERN);
+                    String[] lines = layout.doLayout(entry, databaseContext.getDatabase())
+                            .split(BLANK_LINE_PATTERN);
                     for (String line : lines) {
                         if (!line.isBlank() && !line.isEmpty()) {
                             ps.write(line + OS.NEWLINE);
@@ -228,8 +240,11 @@ public class TemplateExporter extends Exporter {
             }
 
             // Write the footer
-            Optional<Layout> endLayout = loadOptionalLayout(lfFileName + END_INFIX + LAYOUT_EXTENSION, fileDirForDatabase, abbreviationRepository);
-            ps.write(endLayout.map(layout -> layout.doLayout(databaseContext, encodingToUse)).orElse(""));
+            Optional<Layout> endLayout = loadOptionalLayout(
+                    lfFileName + END_INFIX + LAYOUT_EXTENSION, fileDirForDatabase, abbreviationRepository);
+            ps.write(endLayout
+                    .map(layout -> layout.doLayout(databaseContext, encodingToUse))
+                    .orElse(""));
             endLayout.ifPresent(layout -> missingFormatters.addAll(layout.getMissingFormatters()));
 
             layoutPreferences.clearCustomExportNameFormatters();
@@ -247,14 +262,19 @@ public class TemplateExporter extends Exporter {
         }
     }
 
-    private Layout loadLayout(String filename, List<Path> fileDirForDatabase, JournalAbbreviationRepository abbreviationRepository) throws IOException {
+    private Layout loadLayout(
+            String filename, List<Path> fileDirForDatabase, JournalAbbreviationRepository abbreviationRepository)
+            throws IOException {
         try (Reader reader = getReader(filename)) {
-            return new LayoutHelper(reader, fileDirForDatabase, layoutPreferences, abbreviationRepository).getLayoutFromText();
+            return new LayoutHelper(reader, fileDirForDatabase, layoutPreferences, abbreviationRepository)
+                    .getLayoutFromText();
         }
     }
 
-    /// The header, the footer and the layouts for single entry types are optional: an export format does not have to provide them.
-    private Optional<Layout> loadOptionalLayout(String filename, List<Path> fileDirForDatabase, JournalAbbreviationRepository abbreviationRepository) {
+    /// The header, the footer and the layouts for single entry types are optional: an export format does not have to
+    /// provide them.
+    private Optional<Layout> loadOptionalLayout(
+            String filename, List<Path> fileDirForDatabase, JournalAbbreviationRepository abbreviationRepository) {
         try {
             return Optional.of(loadLayout(filename, fileDirForDatabase, abbreviationRepository));
         } catch (IOException _) {

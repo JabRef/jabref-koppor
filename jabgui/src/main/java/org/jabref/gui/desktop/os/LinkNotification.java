@@ -1,17 +1,16 @@
 package org.jabref.gui.desktop.os;
 
+import com.dlsc.gemsfx.infocenter.NotificationAction;
 import java.io.IOException;
-
 import org.jabref.gui.DialogService;
 import org.jabref.gui.Notifications;
 import org.jabref.gui.clipboard.ClipBoardManager;
 import org.jabref.logic.l10n.Localization;
-
-import com.dlsc.gemsfx.infocenter.NotificationAction;
 import org.jspecify.annotations.NullMarked;
 import org.slf4j.LoggerFactory;
 
-/// Keeps a link reachable after it was handed to the browser: [javafx.application.HostServices] does not report whether a browser started.
+/// Keeps a link reachable after it was handed to the browser: [javafx.application.HostServices] does not report whether
+/// a browser started.
 /// Offers to copy the link and, optionally, to open it again.
 @NullMarked
 public class LinkNotification extends Notifications.UiNotification {
@@ -21,12 +20,13 @@ public class LinkNotification extends Notifications.UiNotification {
     private final OnClickBehaviour afterAction;
 
     /// @param afterAction whether the notification stays after one of its actions was used
-    public LinkNotification(String title,
-                            String description,
-                            String link,
-                            DialogService dialogService,
-                            ClipBoardManager clipBoardManager,
-                            OnClickBehaviour afterAction) {
+    public LinkNotification(
+            String title,
+            String description,
+            String link,
+            DialogService dialogService,
+            ClipBoardManager clipBoardManager,
+            OnClickBehaviour afterAction) {
         super(title, description);
         this.link = link;
         this.dialogService = dialogService;

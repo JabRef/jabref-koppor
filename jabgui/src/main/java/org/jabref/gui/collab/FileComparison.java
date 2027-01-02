@@ -1,7 +1,6 @@
 package org.jabref.gui.collab;
 
 import org.jabref.logic.util.io.FileSnapshot;
-
 import org.jspecify.annotations.NullMarked;
 
 /// The current stage of comparing a library with its file.
@@ -39,7 +38,8 @@ sealed interface FileComparison {
         }
     }
 
-    /// The file could not be compared. A file event tries again, but an autosave attempt must not parse the same version again.
+    /// The file could not be compared. A file event tries again, but an autosave attempt must not parse the same
+    /// version again.
     record Failed(FileSnapshot file) implements FileComparison {
         @Override
         public boolean covers(FileSnapshot other) {

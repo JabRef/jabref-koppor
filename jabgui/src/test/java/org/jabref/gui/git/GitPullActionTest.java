@@ -1,11 +1,22 @@
 package org.jabref.gui.git;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Answers.RETURNS_DEEP_STUBS;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+import com.airhacks.afterburner.injection.Injector;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Supplier;
-
+import org.eclipse.jgit.revwalk.RevCommit;
 import org.jabref.gui.DialogService;
 import org.jabref.gui.StateManager;
 import org.jabref.gui.desktop.os.NativeDesktop;
@@ -24,23 +35,10 @@ import org.jabref.model.database.BibDatabase;
 import org.jabref.model.database.BibDatabaseContext;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.field.StandardField;
-
-import com.airhacks.afterburner.injection.Injector;
-import org.eclipse.jgit.revwalk.RevCommit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.Answers.RETURNS_DEEP_STUBS;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.when;
 
 class GitPullActionTest {
 
@@ -84,38 +82,32 @@ class GitPullActionTest {
 
     @Test
     void cancellingPullLeavesAutoMergedChangesUnapplied() {
-        BibEntry existingEntry = new BibEntry()
-                .withCitationKey("existing")
-                .withField(StandardField.TITLE, "Original Title");
-        BibEntry entryToDelete = new BibEntry()
-                .withCitationKey("toDelete")
-                .withField(StandardField.TITLE, "Keep If Cancelled");
-        BibEntry conflictingLocal = new BibEntry()
-                .withCitationKey("conflictKey")
-                .withField(StandardField.TITLE, "Local Title");
+        BibEntry existingEntry =
+                new BibEntry().withCitationKey("existing").withField(StandardField.TITLE, "Original Title");
+        BibEntry entryToDelete =
+                new BibEntry().withCitationKey("toDelete").withField(StandardField.TITLE, "Keep If Cancelled");
+        BibEntry conflictingLocal =
+                new BibEntry().withCitationKey("conflictKey").withField(StandardField.TITLE, "Local Title");
         library.insertEntries(existingEntry, entryToDelete, conflictingLocal);
 
-        BibEntry remoteNewEntry = new BibEntry()
-                .withCitationKey("remoteAdded")
-                .withField(StandardField.TITLE, "Remote Added");
-        BibEntry conflictingRemote = new BibEntry()
-                .withCitationKey("conflictKey")
-                .withField(StandardField.TITLE, "Remote Title");
+        BibEntry remoteNewEntry =
+                new BibEntry().withCitationKey("remoteAdded").withField(StandardField.TITLE, "Remote Added");
+        BibEntry conflictingRemote =
+                new BibEntry().withCitationKey("conflictKey").withField(StandardField.TITLE, "Remote Title");
 
         MergePlan autoPlan = new MergePlan(
                 Map.of("existing", Map.of(StandardField.TITLE, "Patched Title")),
                 List.of(remoteNewEntry),
-                List.of("toDelete")
-        );
-        ThreeWayEntryConflict conflict = new ThreeWayEntryConflict(conflictingLocal, conflictingLocal, conflictingRemote);
+                List.of("toDelete"));
+        ThreeWayEntryConflict conflict =
+                new ThreeWayEntryConflict(conflictingLocal, conflictingLocal, conflictingRemote);
         PullPlan pullPlan = PullPlan.of(
                 SyncStatus.DIVERGED,
                 Optional.empty(),
                 mock(RevCommit.class),
                 mock(RevCommit.class),
                 autoPlan,
-                List.of(conflict)
-        );
+                List.of(conflict));
 
         boolean[] finalized = {false};
         GitPullAction action = createAction(pullPlan, _ -> List.of(), () -> {
@@ -135,41 +127,33 @@ class GitPullActionTest {
 
     @Test
     void resolvingConflictsAppliesAutoMergedAndResolvedChanges() {
-        BibEntry existingEntry = new BibEntry()
-                .withCitationKey("existing")
-                .withField(StandardField.TITLE, "Original Title");
-        BibEntry entryToDelete = new BibEntry()
-                .withCitationKey("toDelete")
-                .withField(StandardField.TITLE, "Delete Me");
-        BibEntry conflictingLocal = new BibEntry()
-                .withCitationKey("conflictKey")
-                .withField(StandardField.TITLE, "Local Title");
+        BibEntry existingEntry =
+                new BibEntry().withCitationKey("existing").withField(StandardField.TITLE, "Original Title");
+        BibEntry entryToDelete = new BibEntry().withCitationKey("toDelete").withField(StandardField.TITLE, "Delete Me");
+        BibEntry conflictingLocal =
+                new BibEntry().withCitationKey("conflictKey").withField(StandardField.TITLE, "Local Title");
         library.insertEntries(existingEntry, entryToDelete, conflictingLocal);
 
-        BibEntry remoteNewEntry = new BibEntry()
-                .withCitationKey("remoteAdded")
-                .withField(StandardField.TITLE, "Remote Added");
-        BibEntry conflictingRemote = new BibEntry()
-                .withCitationKey("conflictKey")
-                .withField(StandardField.TITLE, "Remote Title");
-        BibEntry resolvedEntry = new BibEntry()
-                .withCitationKey("conflictKey")
-                .withField(StandardField.TITLE, "Resolved Title");
+        BibEntry remoteNewEntry =
+                new BibEntry().withCitationKey("remoteAdded").withField(StandardField.TITLE, "Remote Added");
+        BibEntry conflictingRemote =
+                new BibEntry().withCitationKey("conflictKey").withField(StandardField.TITLE, "Remote Title");
+        BibEntry resolvedEntry =
+                new BibEntry().withCitationKey("conflictKey").withField(StandardField.TITLE, "Resolved Title");
 
         MergePlan autoPlan = new MergePlan(
                 Map.of("existing", Map.of(StandardField.TITLE, "Patched Title")),
                 List.of(remoteNewEntry),
-                List.of("toDelete")
-        );
-        ThreeWayEntryConflict conflict = new ThreeWayEntryConflict(conflictingLocal, conflictingLocal, conflictingRemote);
+                List.of("toDelete"));
+        ThreeWayEntryConflict conflict =
+                new ThreeWayEntryConflict(conflictingLocal, conflictingLocal, conflictingRemote);
         PullPlan pullPlan = PullPlan.of(
                 SyncStatus.DIVERGED,
                 Optional.empty(),
                 mock(RevCommit.class),
                 mock(RevCommit.class),
                 autoPlan,
-                List.of(conflict)
-        );
+                List.of(conflict));
 
         boolean[] finalized = {false};
         GitPullAction action = createAction(pullPlan, _ -> List.of(resolvedEntry), () -> {
@@ -188,31 +172,20 @@ class GitPullActionTest {
 
     @Test
     void pullWithoutConflictsAppliesAutoMergedChanges() {
-        BibEntry existingEntry = new BibEntry()
-                .withCitationKey("existing")
-                .withField(StandardField.TITLE, "Original Title");
-        BibEntry entryToDelete = new BibEntry()
-                .withCitationKey("toDelete")
-                .withField(StandardField.TITLE, "Delete Me");
+        BibEntry existingEntry =
+                new BibEntry().withCitationKey("existing").withField(StandardField.TITLE, "Original Title");
+        BibEntry entryToDelete = new BibEntry().withCitationKey("toDelete").withField(StandardField.TITLE, "Delete Me");
         library.insertEntries(existingEntry, entryToDelete);
 
-        BibEntry remoteNewEntry = new BibEntry()
-                .withCitationKey("remoteAdded")
-                .withField(StandardField.TITLE, "Remote Added");
+        BibEntry remoteNewEntry =
+                new BibEntry().withCitationKey("remoteAdded").withField(StandardField.TITLE, "Remote Added");
 
         MergePlan autoPlan = new MergePlan(
                 Map.of("existing", Map.of(StandardField.TITLE, "Patched Title")),
                 List.of(remoteNewEntry),
-                List.of("toDelete")
-        );
+                List.of("toDelete"));
         PullPlan pullPlan = PullPlan.of(
-                SyncStatus.BEHIND,
-                Optional.empty(),
-                mock(RevCommit.class),
-                mock(RevCommit.class),
-                autoPlan,
-                List.of()
-        );
+                SyncStatus.BEHIND, Optional.empty(), mock(RevCommit.class), mock(RevCommit.class), autoPlan, List.of());
 
         GitConflictResolverStrategy resolver = mock(GitConflictResolverStrategy.class);
         boolean[] finalized = {false};
@@ -230,9 +203,8 @@ class GitPullActionTest {
         verifyNoInteractions(resolver);
     }
 
-    private GitPullAction createAction(PullPlan pullPlan,
-                                       GitConflictResolverStrategy resolver,
-                                       Supplier<BookkeepingResult> finalizeSupplier) {
+    private GitPullAction createAction(
+            PullPlan pullPlan, GitConflictResolverStrategy resolver, Supplier<BookkeepingResult> finalizeSupplier) {
         return new GitPullAction(
                 dialogService,
                 stateManager,
@@ -241,7 +213,8 @@ class GitPullActionTest {
                 gitHandlerRegistry,
                 nativeDesktop) {
             @Override
-            Optional<PullPlan> prepareMergeResult(BibDatabaseContext databaseContext, Path bibPath, GitHandlerRegistry registry) {
+            Optional<PullPlan> prepareMergeResult(
+                    BibDatabaseContext databaseContext, Path bibPath, GitHandlerRegistry registry) {
                 return Optional.of(pullPlan);
             }
 

@@ -2,9 +2,7 @@ package org.jabref.logic.biblog;
 
 import java.nio.file.Path;
 import java.util.Optional;
-
 import org.jabref.model.metadata.MetaData;
-
 import org.jspecify.annotations.Nullable;
 
 /// Resolves custom or default .blg path for this library.
@@ -22,10 +20,7 @@ public class BibLogPathResolver {
         }
 
         return metaData.getBlgFilePath(user)
-                       .or(() -> databasePath.map(path ->
-                               path.resolveSibling(
-                                       path.getFileName().toString().replaceFirst("\\.bib$", ".blg")
-                               )
-                       ));
+                .or(() -> databasePath.map(path ->
+                        path.resolveSibling(path.getFileName().toString().replaceFirst("\\.bib$", ".blg"))));
     }
 }

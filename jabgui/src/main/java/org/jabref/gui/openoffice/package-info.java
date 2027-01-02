@@ -1,5 +1,6 @@
 /// JavaFX controls and dialogs for the Writer integration.
-/// [OpenOfficePanel] presents document actions, prepares the selected JStyle, and controls capability-based availability;
+/// [OpenOfficePanel] presents document actions, prepares the selected JStyle, and controls capability-based
+/// availability;
 /// [OpenOfficeCitationController] connects those actions to [org.jabref.logic.openoffice.engine.CitationEngine].
 /// Cited-entry import collects embedded Zotero data read-only, then uses the captured library tab's
 /// [org.jabref.gui.externalfiles.ImportHandler] for duplicate handling and library insertion.

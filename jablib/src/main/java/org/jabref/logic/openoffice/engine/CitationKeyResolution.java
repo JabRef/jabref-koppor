@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.SequencedSet;
-
+import org.apache.commons.text.StringEscapeUtils;
 import org.jabref.model.database.BibDatabase;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.field.Field;
@@ -16,8 +16,6 @@ import org.jabref.model.openoffice.style.Citation;
 import org.jabref.model.openoffice.style.CitationGroup;
 import org.jabref.model.openoffice.style.CitationGroupId;
 import org.jabref.model.openoffice.style.CitationLookupResult;
-
-import org.apache.commons.text.StringEscapeUtils;
 import org.jspecify.annotations.NullMarked;
 
 /// One action's key resolution. Database precedence is the request's order; entry ids are never keys.
@@ -51,11 +49,17 @@ final class CitationKeyResolution {
     }
 
     List<String> resolvedKeys() {
-        return entries.entrySet().stream().filter(entry -> entry.getValue().isPresent()).map(Map.Entry::getKey).toList();
+        return entries.entrySet().stream()
+                .filter(entry -> entry.getValue().isPresent())
+                .map(Map.Entry::getKey)
+                .toList();
     }
 
     List<String> unresolvedKeys() {
-        return entries.entrySet().stream().filter(entry -> entry.getValue().isEmpty()).map(Map.Entry::getKey).toList();
+        return entries.entrySet().stream()
+                .filter(entry -> entry.getValue().isEmpty())
+                .map(Map.Entry::getKey)
+                .toList();
     }
 
     /// Resolve against each entry's own library before combining libraries, including inherited fields
@@ -72,7 +76,9 @@ final class CitationKeyResolution {
             SequencedSet<Field> fields = new LinkedHashSet<>(List.of(StandardField.values()));
             fields.addAll(source.entry.getFields());
             for (Field field : fields) {
-                source.entry.getResolvedFieldOrAlias(field, source.database).ifPresent(value -> copy.setField(field, value));
+                source.entry
+                        .getResolvedFieldOrAlias(field, source.database)
+                        .ifPresent(value -> copy.setField(field, value));
             }
             result.add(copy);
         }
@@ -80,12 +86,15 @@ final class CitationKeyResolution {
     }
 
     static List<BibDatabase> copyDatabases(List<BibDatabase> databases) {
-        return databases.stream().map(database -> {
-            BibDatabase copy = new BibDatabase(database.getEntries().stream().map(BibEntry::new).toList());
-            copy.setStrings(List.copyOf(database.getStringValues()));
-            copy.copyPreamble(database);
-            return copy;
-        }).toList();
+        return databases.stream()
+                .map(database -> {
+                    BibDatabase copy = new BibDatabase(
+                            database.getEntries().stream().map(BibEntry::new).toList());
+                    copy.setStrings(List.copyOf(database.getStringValues()));
+                    copy.copyPreamble(database);
+                    return copy;
+                })
+                .toList();
     }
 
     static String unresolved(String key) {

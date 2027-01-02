@@ -1,5 +1,10 @@
 package org.jabref.logic.exporter;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
 import java.io.BufferedWriter;
 import java.io.IOException;
 import java.io.Reader;
@@ -17,9 +22,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
-
 import javafx.beans.property.SimpleObjectProperty;
-
 import org.jabref.logic.bibtex.FieldPreferences;
 import org.jabref.logic.citationkeypattern.AbstractCitationKeyPatterns;
 import org.jabref.logic.citationkeypattern.CitationKeyPatternPreferences;
@@ -69,7 +72,6 @@ import org.jabref.model.metadata.RuleSelector;
 import org.jabref.model.metadata.RuleSettings;
 import org.jabref.model.metadata.SaveOrder;
 import org.jabref.model.util.DummyFileUpdateMonitor;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -80,11 +82,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Answers;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
-
 /// Tests for reading can be found at [org.jabref.logic.importer.fileformat.BibtexImporterTest]
 @Execution(ExecutionMode.SAME_THREAD)
 @ResourceLock("exporter")
@@ -92,10 +89,10 @@ import static org.mockito.Mockito.when;
 class BibDatabaseWriterTest {
 
     private static final String IN_PARENTHESES = """
-            @Article( key,
-                title = {A title}
-            )
-            """;
+        @Article( key,
+            title = {A title}
+        )
+        """;
 
     private BibDatabaseWriter databaseWriter;
     private BibDatabase database;
@@ -112,7 +109,8 @@ class BibDatabaseWriterTest {
     @BeforeEach
     void setUp() {
         fieldPreferences = new FieldPreferences(true, List.of(), List.of());
-        saveConfiguration = new SelfContainedSaveConfiguration(SaveOrder.getDefaultSaveOrder(), false, BibDatabaseWriter.SaveType.WITH_JABREF_META_DATA, false);
+        saveConfiguration = new SelfContainedSaveConfiguration(
+                SaveOrder.getDefaultSaveOrder(), false, BibDatabaseWriter.SaveType.WITH_JABREF_META_DATA, false);
         citationKeyPatternPreferences = mock(CitationKeyPatternPreferences.class, Answers.RETURNS_DEEP_STUBS);
         entryTypesManager = new BibEntryTypesManager();
         stringWriter = new StringWriter();
@@ -127,11 +125,7 @@ class BibDatabaseWriterTest {
 
     private void initializeDatabaseWriter() {
         databaseWriter = new BibDatabaseWriter(
-                bibWriter,
-                saveConfiguration,
-                fieldPreferences,
-                citationKeyPatternPreferences,
-                entryTypesManager);
+                bibWriter, saveConfiguration, fieldPreferences, citationKeyPatternPreferences, entryTypesManager);
     }
 
     @Test
@@ -150,8 +144,9 @@ class BibDatabaseWriterTest {
         database.insertEntry(entry);
         metaData.setLibraryAbbreviationType(AbbreviationType.DEFAULT);
 
-        databaseWriter.withJournalAbbreviationRepository(new JournalAbbreviationRepository(), false)
-                      .writeDatabase(bibtexContext);
+        databaseWriter
+                .withJournalAbbreviationRepository(new JournalAbbreviationRepository(), false)
+                .writeDatabase(bibtexContext);
 
         assertEquals(Optional.of("Demo"), entry.getField(StandardField.JOURNAL));
     }
@@ -201,8 +196,9 @@ class BibDatabaseWriterTest {
 
         databaseWriter.writePartOfDatabase(bibtexContext, List.of());
 
-        assertEquals("% Encoding: US-ASCII" + OS.NEWLINE + OS.NEWLINE +
-                "@Preamble{Test preamble}" + OS.NEWLINE, stringWriter.toString());
+        assertEquals(
+                "% Encoding: US-ASCII" + OS.NEWLINE + OS.NEWLINE + "@Preamble{Test preamble}" + OS.NEWLINE,
+                stringWriter.toString());
     }
 
     @Test
@@ -213,9 +209,7 @@ class BibDatabaseWriterTest {
 
         databaseWriter.writePartOfDatabase(bibtexContext, List.of(entry));
 
-        assertEquals("@Article{," + OS.NEWLINE + "}"
-                        + OS.NEWLINE,
-                stringWriter.toString());
+        assertEquals("@Article{," + OS.NEWLINE + "}" + OS.NEWLINE, stringWriter.toString());
     }
 
     @Test
@@ -227,9 +221,8 @@ class BibDatabaseWriterTest {
 
         databaseWriter.writePartOfDatabase(bibtexContext, List.of(entry));
 
-        assertEquals("@Article{," + OS.NEWLINE
-                        + "  keywords = {asdf,asdf,asdf}," + OS.NEWLINE
-                        + "}" + OS.NEWLINE,
+        assertEquals(
+                "@Article{," + OS.NEWLINE + "  keywords = {asdf,asdf,asdf}," + OS.NEWLINE + "}" + OS.NEWLINE,
                 stringWriter.toString());
     }
 
@@ -242,9 +235,8 @@ class BibDatabaseWriterTest {
 
         databaseWriter.writePartOfDatabase(bibtexContext, List.of(entry));
 
-        assertEquals("@Article{," + OS.NEWLINE
-                        + "  keywords = {asdf}," + OS.NEWLINE
-                        + "}" + OS.NEWLINE,
+        assertEquals(
+                "@Article{," + OS.NEWLINE + "  keywords = {asdf}," + OS.NEWLINE + "}" + OS.NEWLINE,
                 stringWriter.toString());
     }
 
@@ -258,9 +250,7 @@ class BibDatabaseWriterTest {
         databaseWriter.writePartOfDatabase(bibtexContext, List.of(entry));
 
         assertEquals(
-                "% Encoding: US-ASCII" + OS.NEWLINE + OS.NEWLINE +
-                        "@Article{," + OS.NEWLINE + "}"
-                        + OS.NEWLINE,
+                "% Encoding: US-ASCII" + OS.NEWLINE + OS.NEWLINE + "@Article{," + OS.NEWLINE + "}" + OS.NEWLINE,
                 stringWriter.toString());
     }
 
@@ -280,8 +270,8 @@ class BibDatabaseWriterTest {
 
         databaseWriter.writePartOfDatabase(bibtexContext, List.of());
 
-        assertEquals("% Encoding: US-ASCII" + OS.NEWLINE + OS.NEWLINE +
-                "Test epilog" + OS.NEWLINE, stringWriter.toString());
+        assertEquals(
+                "% Encoding: US-ASCII" + OS.NEWLINE + OS.NEWLINE + "Test epilog" + OS.NEWLINE, stringWriter.toString());
     }
 
     @Test
@@ -291,8 +281,7 @@ class BibDatabaseWriterTest {
 
         databaseWriter.writePartOfDatabase(bibtexContext, List.of());
 
-        assertEquals("% Encoding: UTF-8" + OS.NEWLINE,
-                stringWriter.toString());
+        assertEquals("% Encoding: UTF-8" + OS.NEWLINE, stringWriter.toString());
     }
 
     @Test
@@ -307,28 +296,31 @@ class BibDatabaseWriterTest {
 
     @Test
     void writeMetadata() throws IOException {
-        DatabaseCitationKeyPatterns bibtexKeyPattern = new DatabaseCitationKeyPatterns(mock(GlobalCitationKeyPatterns.class));
+        DatabaseCitationKeyPatterns bibtexKeyPattern =
+                new DatabaseCitationKeyPatterns(mock(GlobalCitationKeyPatterns.class));
         bibtexKeyPattern.setDefaultValue("test");
         metaData.setCiteKeyPattern(bibtexKeyPattern);
 
         databaseWriter.writePartOfDatabase(bibtexContext, List.of());
 
-        assertEquals("@Comment{jabref-meta: keypatterndefault:test;}" + OS.NEWLINE,
-                stringWriter.toString());
+        assertEquals("@Comment{jabref-meta: keypatterndefault:test;}" + OS.NEWLINE, stringWriter.toString());
     }
 
     @Test
     void writeMetadataAndEncoding() throws IOException {
-        DatabaseCitationKeyPatterns bibtexKeyPattern = new DatabaseCitationKeyPatterns(mock(GlobalCitationKeyPatterns.class));
+        DatabaseCitationKeyPatterns bibtexKeyPattern =
+                new DatabaseCitationKeyPatterns(mock(GlobalCitationKeyPatterns.class));
         bibtexKeyPattern.setDefaultValue("test");
         metaData.setCiteKeyPattern(bibtexKeyPattern);
         metaData.setEncoding(StandardCharsets.US_ASCII);
 
         databaseWriter.writePartOfDatabase(bibtexContext, List.of());
 
-        assertEquals("% Encoding: US-ASCII" + OS.NEWLINE + OS.NEWLINE
-                +
-                "@Comment{jabref-meta: keypatterndefault:test;}" + OS.NEWLINE, stringWriter.toString());
+        assertEquals(
+                "% Encoding: US-ASCII" + OS.NEWLINE + OS.NEWLINE
+                        + "@Comment{jabref-meta: keypatterndefault:test;}"
+                        + OS.NEWLINE,
+                stringWriter.toString());
     }
 
     @Test
@@ -340,10 +332,12 @@ class BibDatabaseWriterTest {
         databaseWriter.writePartOfDatabase(bibtexContext, List.of());
 
         // @formatter:off
-        assertEquals("@Comment{jabref-meta: grouping:" + OS.NEWLINE
-                + "0 AllEntriesGroup:;" + OS.NEWLINE
-                + "1 StaticGroup:test\\;2\\;1\\;\\;\\;\\;;" + OS.NEWLINE
-                + "}" + OS.NEWLINE, stringWriter.toString());
+        assertEquals(
+                "@Comment{jabref-meta: grouping:" + OS.NEWLINE
+                        + "0 AllEntriesGroup:;" + OS.NEWLINE
+                        + "1 StaticGroup:test\\;2\\;1\\;\\;\\;\\;;" + OS.NEWLINE
+                        + "}" + OS.NEWLINE,
+                stringWriter.toString());
         // @formatter:on
     }
 
@@ -358,12 +352,12 @@ class BibDatabaseWriterTest {
 
         // @formatter:off
         assertEquals(
-                "% Encoding: US-ASCII" + OS.NEWLINE +
-                        OS.NEWLINE
+                "% Encoding: US-ASCII" + OS.NEWLINE + OS.NEWLINE
                         + "@Comment{jabref-meta: grouping:" + OS.NEWLINE
                         + "0 AllEntriesGroup:;" + OS.NEWLINE
                         + "1 StaticGroup:test\\;2\\;1\\;\\;\\;\\;;" + OS.NEWLINE
-                        + "}" + OS.NEWLINE, stringWriter.toString());
+                        + "}" + OS.NEWLINE,
+                stringWriter.toString());
         // @formatter:on
     }
 
@@ -394,8 +388,9 @@ class BibDatabaseWriterTest {
 
         databaseWriter.writePartOfDatabase(bibtexContext, List.of());
 
-        assertEquals("% Encoding: US-ASCII" + OS.NEWLINE + OS.NEWLINE +
-                "@String{name = {content}}" + OS.NEWLINE, stringWriter.toString());
+        assertEquals(
+                "% Encoding: US-ASCII" + OS.NEWLINE + OS.NEWLINE + "@String{name = {content}}" + OS.NEWLINE,
+                stringWriter.toString());
     }
 
     @Test
@@ -432,11 +427,15 @@ class BibDatabaseWriterTest {
 
         databaseWriter.writeDatabase(bibtexContext);
 
-        assertEquals("@Customizedtype{key," + OS.NEWLINE + "}" + OS.NEWLINE + OS.NEWLINE
+        assertEquals(
+                "@Customizedtype{key," + OS.NEWLINE + "}" + OS.NEWLINE + OS.NEWLINE
                         + "@Comment{jabref-meta: databaseType:bibtex;}"
                         + OS.NEWLINE + OS.NEWLINE
-                        + "@Comment{jabref-entrytype-v2: customizedtype: req[title;author;date] opt[year;month;publisher]}" + OS.NEWLINE + OS.NEWLINE
-                        + "@Comment{jabref-entrytype: customizedtype: req[title;author;date] opt[year;month;publisher]}" + OS.NEWLINE,
+                        + "@Comment{jabref-entrytype-v2: customizedtype: req[title;author;date]"
+                        + " opt[year;month;publisher]}"
+                        + OS.NEWLINE + OS.NEWLINE
+                        + "@Comment{jabref-entrytype: customizedtype: req[title;author;date] opt[year;month;publisher]}"
+                        + OS.NEWLINE,
                 stringWriter.toString());
     }
 
@@ -447,10 +446,10 @@ class BibDatabaseWriterTest {
                 customizedType,
                 Arrays.asList(
                         new BibField(new UnknownField("Name", FieldProperty.PERSON_NAMES), FieldPriority.IMPORTANT),
-                        new BibField(new UnknownField("Googlescholar", FieldProperty.EXTERNAL), FieldPriority.IMPORTANT),
+                        new BibField(
+                                new UnknownField("Googlescholar", FieldProperty.EXTERNAL), FieldPriority.IMPORTANT),
                         new BibField(new UnknownField("Orcid", FieldProperty.EXTERNAL), FieldPriority.IMPORTANT)),
-                Arrays.asList(
-                        new OrFields(new UnknownField("Name", FieldProperty.PERSON_NAMES))));
+                Arrays.asList(new OrFields(new UnknownField("Name", FieldProperty.PERSON_NAMES))));
         entryTypesManager.addCustomOrModifiedType(customizedBibType, BibDatabaseMode.BIBTEX);
         BibEntry entry = new BibEntry(customizedType).withCitationKey("key");
         // needed to get a proper serialization
@@ -461,15 +460,15 @@ class BibDatabaseWriterTest {
         databaseWriter.writeDatabase(bibtexContext);
 
         assertEquals("""
-                @Person{key,
-                }
+            @Person{key,
+            }
 
-                @Comment{jabref-meta: databaseType:bibtex;}
+            @Comment{jabref-meta: databaseType:bibtex;}
 
-                @Comment{jabref-entrytype-v2: person: req[Name|PERSON_NAMES] opt[Googlescholar|EXTERNAL;Orcid|EXTERNAL]}
+            @Comment{jabref-entrytype-v2: person: req[Name|PERSON_NAMES] opt[Googlescholar|EXTERNAL;Orcid|EXTERNAL]}
 
-                @Comment{jabref-entrytype: person: req[Name] opt[Googlescholar;Orcid]}
-                """.replace("\n", OS.NEWLINE), stringWriter.toString());
+            @Comment{jabref-entrytype: person: req[Name] opt[Googlescholar;Orcid]}
+            """.replace("\n", OS.NEWLINE), stringWriter.toString());
     }
 
     @Test
@@ -501,7 +500,8 @@ class BibDatabaseWriterTest {
                         + OS.NEWLINE + OS.NEWLINE
                         + "@Comment{jabref-entrytype-v2: customizedtype: req[title] opt[]}" + OS.NEWLINE + OS.NEWLINE
                         + "@Comment{jabref-entrytype: customizedtype: req[title] opt[]}" + OS.NEWLINE + OS.NEWLINE
-                        + "@Comment{jabref-entrytype-v2: othercustomizedtype: req[title] opt[]}" + OS.NEWLINE + OS.NEWLINE
+                        + "@Comment{jabref-entrytype-v2: othercustomizedtype: req[title] opt[]}" + OS.NEWLINE
+                        + OS.NEWLINE
                         + "@Comment{jabref-entrytype: othercustomizedtype: req[title] opt[]}" + OS.NEWLINE,
                 stringWriter.toString());
     }
@@ -525,33 +525,36 @@ class BibDatabaseWriterTest {
     @Test
     void roundtripUtf8EncodingHeaderRemoved() throws Exception {
         // @formatter:off
-        String bibtexEntry = OS.NEWLINE + "% Encoding: UTF8" + OS.NEWLINE +
-                OS.NEWLINE +
-                "@Article{," + OS.NEWLINE +
-                "  author  = {Foo Bar}," + OS.NEWLINE +
-                "  journal = {International Journal of Something}," + OS.NEWLINE +
-                "  note    = {some note}," + OS.NEWLINE +
-                "  number  = {1}," + OS.NEWLINE +
-                "}" + OS.NEWLINE;
+        String bibtexEntry = OS.NEWLINE + "% Encoding: UTF8" + OS.NEWLINE + OS.NEWLINE
+                + "@Article{,"
+                + OS.NEWLINE + "  author  = {Foo Bar},"
+                + OS.NEWLINE + "  journal = {International Journal of Something},"
+                + OS.NEWLINE + "  note    = {some note},"
+                + OS.NEWLINE + "  number  = {1},"
+                + OS.NEWLINE + "}"
+                + OS.NEWLINE;
         // @formatter:on
 
         BibDatabaseContext context = BibDatabaseContext.of(bibtexEntry, importFormatPreferences);
         databaseWriter.writeDatabase(context);
         // @formatter:off
-        String expected = "@Article{," + OS.NEWLINE +
-                "  author  = {Foo Bar}," + OS.NEWLINE +
-                "  journal = {International Journal of Something}," + OS.NEWLINE +
-                "  note    = {some note}," + OS.NEWLINE +
-                "  number  = {1}," + OS.NEWLINE +
-                "}" + OS.NEWLINE;
+        String expected = "@Article{," + OS.NEWLINE + "  author  = {Foo Bar},"
+                + OS.NEWLINE + "  journal = {International Journal of Something},"
+                + OS.NEWLINE + "  note    = {some note},"
+                + OS.NEWLINE + "  number  = {1},"
+                + OS.NEWLINE + "}"
+                + OS.NEWLINE;
         // @formatter:on
         assertEquals(expected, stringWriter.toString());
     }
 
     @Test
     void roundtripWin1252HeaderKept(@TempDir Path bibFolder) throws IOException, URISyntaxException {
-        Path testFile = Path.of(BibDatabaseWriterTest.class.getResource("encoding-windows-1252-with-header.bib").toURI());
-        ParserResult result = new BibtexImporter(importFormatPreferences, new DummyFileUpdateMonitor()).importDatabase(testFile);
+        Path testFile = Path.of(BibDatabaseWriterTest.class
+                .getResource("encoding-windows-1252-with-header.bib")
+                .toURI());
+        ParserResult result =
+                new BibtexImporter(importFormatPreferences, new DummyFileUpdateMonitor()).importDatabase(testFile);
         BibDatabaseContext context = new BibDatabaseContext(result.getDatabase(), result.getMetaData());
 
         Path pathToFile = bibFolder.resolve("JabRef.bib");
@@ -559,13 +562,10 @@ class BibDatabaseWriterTest {
         Charset charset = Charset.forName("windows-1252");
 
         try (BufferedWriter fileWriter = Files.newBufferedWriter(file, charset)) {
-            BibWriter bibWriter = new BibWriter(fileWriter, context.getDatabase().getNewLineSeparator());
+            BibWriter bibWriter =
+                    new BibWriter(fileWriter, context.getDatabase().getNewLineSeparator());
             BibDatabaseWriter databaseWriter = new BibDatabaseWriter(
-                    bibWriter,
-                    saveConfiguration,
-                    fieldPreferences,
-                    citationKeyPatternPreferences,
-                    entryTypesManager);
+                    bibWriter, saveConfiguration, fieldPreferences, citationKeyPatternPreferences, entryTypesManager);
             databaseWriter.writeDatabase(context);
         }
 
@@ -574,8 +574,11 @@ class BibDatabaseWriterTest {
 
     @Test
     void roundtripUtf8HeaderKept(@TempDir Path bibFolder) throws URISyntaxException, IOException {
-        Path testFile = Path.of(BibDatabaseWriterTest.class.getResource("encoding-utf-8-with-header-with-databasetypecomment.bib").toURI());
-        ParserResult result = new BibtexImporter(importFormatPreferences, new DummyFileUpdateMonitor()).importDatabase(testFile);
+        Path testFile = Path.of(BibDatabaseWriterTest.class
+                .getResource("encoding-utf-8-with-header-with-databasetypecomment.bib")
+                .toURI());
+        ParserResult result =
+                new BibtexImporter(importFormatPreferences, new DummyFileUpdateMonitor()).importDatabase(testFile);
         BibDatabaseContext context = new BibDatabaseContext(result.getDatabase(), result.getMetaData());
 
         Path pathToFile = bibFolder.resolve("JabRef.bib");
@@ -583,13 +586,10 @@ class BibDatabaseWriterTest {
         Charset charset = StandardCharsets.UTF_8;
 
         try (BufferedWriter fileWriter = Files.newBufferedWriter(file, charset)) {
-            BibWriter bibWriter = new BibWriter(fileWriter, context.getDatabase().getNewLineSeparator());
+            BibWriter bibWriter =
+                    new BibWriter(fileWriter, context.getDatabase().getNewLineSeparator());
             BibDatabaseWriter databaseWriter = new BibDatabaseWriter(
-                    bibWriter,
-                    saveConfiguration,
-                    fieldPreferences,
-                    citationKeyPatternPreferences,
-                    entryTypesManager);
+                    bibWriter, saveConfiguration, fieldPreferences, citationKeyPatternPreferences, entryTypesManager);
             databaseWriter.writeDatabase(context);
         }
 
@@ -597,9 +597,13 @@ class BibDatabaseWriterTest {
     }
 
     @Test
-    void roundtripNotExplicitUtf8HeaderNotInsertedDuringWrite(@TempDir Path bibFolder) throws URISyntaxException, IOException {
-        Path testFile = Path.of(BibDatabaseWriterTest.class.getResource("encoding-utf-8-without-header-with-databasetypecomment.bib").toURI());
-        ParserResult result = new BibtexImporter(importFormatPreferences, new DummyFileUpdateMonitor()).importDatabase(testFile);
+    void roundtripNotExplicitUtf8HeaderNotInsertedDuringWrite(@TempDir Path bibFolder)
+            throws URISyntaxException, IOException {
+        Path testFile = Path.of(BibDatabaseWriterTest.class
+                .getResource("encoding-utf-8-without-header-with-databasetypecomment.bib")
+                .toURI());
+        ParserResult result =
+                new BibtexImporter(importFormatPreferences, new DummyFileUpdateMonitor()).importDatabase(testFile);
         BibDatabaseContext context = new BibDatabaseContext(result.getDatabase(), result.getMetaData());
 
         Path pathToFile = bibFolder.resolve("JabRef.bib");
@@ -607,13 +611,10 @@ class BibDatabaseWriterTest {
         Charset charset = StandardCharsets.UTF_8;
 
         try (BufferedWriter fileWriter = Files.newBufferedWriter(file, charset)) {
-            BibWriter bibWriter = new BibWriter(fileWriter, context.getDatabase().getNewLineSeparator());
+            BibWriter bibWriter =
+                    new BibWriter(fileWriter, context.getDatabase().getNewLineSeparator());
             BibDatabaseWriter databaseWriter = new BibDatabaseWriter(
-                    bibWriter,
-                    saveConfiguration,
-                    fieldPreferences,
-                    citationKeyPatternPreferences,
-                    entryTypesManager);
+                    bibWriter, saveConfiguration, fieldPreferences, citationKeyPatternPreferences, entryTypesManager);
             databaseWriter.writeDatabase(context);
         }
 
@@ -630,11 +631,7 @@ class BibDatabaseWriterTest {
 
         BibWriter bibWriter = new BibWriter(stringWriter, context.getDatabase().getNewLineSeparator());
         BibDatabaseWriter databaseWriter = new BibDatabaseWriter(
-                bibWriter,
-                saveConfiguration,
-                fieldPreferences,
-                citationKeyPatternPreferences,
-                entryTypesManager);
+                bibWriter, saveConfiguration, fieldPreferences, citationKeyPatternPreferences, entryTypesManager);
         databaseWriter.writePartOfDatabase(context, result.getDatabase().getEntries());
         assertEquals(Files.readString(testBibtexFile, encoding), stringWriter.toString());
     }
@@ -657,15 +654,15 @@ class BibDatabaseWriterTest {
 
     @Test
     void roundtripWithOneUserCommentAndEntryChange() throws IOException {
-        String bibEntry = "@Comment this in an unbracketed comment that should be preserved as well\n" +
-                "\n" +
-                "This is some arbitrary user comment that should be preserved\n" +
-                "\n" +
-                "@InProceedings{1137631,\n" +
-                "  author     = {Mr. Author},\n" +
-                "}\n";
+        String bibEntry = "@Comment this in an unbracketed comment that should be preserved as well\n\n"
+                + "This is some arbitrary user comment that should be preserved\n"
+                + "\n"
+                + "@InProceedings{1137631,\n"
+                + "  author     = {Mr. Author},\n"
+                + "}\n";
 
-        ImportFormatPreferences importFormatPreferences = mock(ImportFormatPreferences.class, Answers.RETURNS_DEEP_STUBS);
+        ImportFormatPreferences importFormatPreferences =
+                mock(ImportFormatPreferences.class, Answers.RETURNS_DEEP_STUBS);
         ParserResult result = new BibtexParser(importFormatPreferences).parse(Reader.of(bibEntry));
 
         BibEntry entry = result.getDatabase().getEntryByCitationKey("1137631").get();
@@ -676,28 +673,24 @@ class BibDatabaseWriterTest {
         // we need a new writer because "\n" instead of "OS.NEWLINE"
         bibWriter = new BibWriter(stringWriter, "\n");
         databaseWriter = new BibDatabaseWriter(
-                bibWriter,
-                saveConfiguration,
-                fieldPreferences,
-                citationKeyPatternPreferences,
-                entryTypesManager);
+                bibWriter, saveConfiguration, fieldPreferences, citationKeyPatternPreferences, entryTypesManager);
         databaseWriter.writePartOfDatabase(context, result.getDatabase().getEntries());
         assertEquals(bibEntry, stringWriter.toString());
     }
 
     @Test
     void roundtripWithTwoEntriesAndOneUserCommentAndEntryChange() throws IOException {
-        String bibEntry = "@Article{test,}\n" +
-                "\n" +
-                "@Comment this in an unbracketed comment that should be preserved as well\n" +
-                "\n" +
-                "This is some arbitrary user comment that should be preserved\n" +
-                "\n" +
-                "@InProceedings{1137631,\n" +
-                "  author     = {Mr. Author},\n" +
-                "}\n";
+        String bibEntry = "@Article{test,}\n\n"
+                + "@Comment this in an unbracketed comment that should be preserved as well\n"
+                + "\n"
+                + "This is some arbitrary user comment that should be preserved\n"
+                + "\n"
+                + "@InProceedings{1137631,\n"
+                + "  author     = {Mr. Author},\n"
+                + "}\n";
 
-        ImportFormatPreferences importFormatPreferences = mock(ImportFormatPreferences.class, Answers.RETURNS_DEEP_STUBS);
+        ImportFormatPreferences importFormatPreferences =
+                mock(ImportFormatPreferences.class, Answers.RETURNS_DEEP_STUBS);
         ParserResult result = new BibtexParser(importFormatPreferences).parse(Reader.of(bibEntry));
 
         BibEntry entry = result.getDatabase().getEntryByCitationKey("1137631").get();
@@ -708,11 +701,7 @@ class BibDatabaseWriterTest {
         // we need a new writer because "\n" instead of "OS.NEWLINE"
         bibWriter = new BibWriter(stringWriter, "\n");
         databaseWriter = new BibDatabaseWriter(
-                bibWriter,
-                saveConfiguration,
-                fieldPreferences,
-                citationKeyPatternPreferences,
-                entryTypesManager);
+                bibWriter, saveConfiguration, fieldPreferences, citationKeyPatternPreferences, entryTypesManager);
         databaseWriter.writePartOfDatabase(context, result.getDatabase().getEntries());
         assertEquals(bibEntry, stringWriter.toString());
     }
@@ -733,7 +722,9 @@ class BibDatabaseWriterTest {
         bibWriter = new BibWriter(stringWriter, "\n");
         initializeDatabaseWriter();
         databaseWriter.writePartOfDatabase(context, result.getDatabase().getEntries());
-        assertEquals(Files.readString(Path.of("src/test/resources/testbib/bibWithUserCommentAndEntryChange.bib"), encoding), stringWriter.toString());
+        assertEquals(
+                Files.readString(Path.of("src/test/resources/testbib/bibWithUserCommentAndEntryChange.bib"), encoding),
+                stringWriter.toString());
     }
 
     @Test
@@ -776,8 +767,7 @@ class BibDatabaseWriterTest {
 
     @Test
     void writeSavedSerializationOfEntryIfUnchanged() throws IOException {
-        BibEntry entry = new BibEntry(StandardEntryType.Article)
-                .withField(StandardField.AUTHOR, "Mr. author");
+        BibEntry entry = new BibEntry(StandardEntryType.Article).withField(StandardField.AUTHOR, "Mr. author");
         entry.setParsedSerialization("presaved serialization");
         entry.setChanged(false);
         database.insertEntry(entry);
@@ -789,18 +779,18 @@ class BibDatabaseWriterTest {
 
     @Test
     void reformatEntryIfAskedToDoSo() throws IOException {
-        BibEntry entry = new BibEntry(StandardEntryType.Article)
-                .withField(StandardField.AUTHOR, "Mr. author");
+        BibEntry entry = new BibEntry(StandardEntryType.Article).withField(StandardField.AUTHOR, "Mr. author");
         entry.setParsedSerialization("wrong serialization");
         entry.setChanged(false);
         database.insertEntry(entry);
 
-        saveConfiguration = new SelfContainedSaveConfiguration(SaveOrder.getDefaultSaveOrder(), false, BibDatabaseWriter.SaveType.WITH_JABREF_META_DATA, true);
+        saveConfiguration = new SelfContainedSaveConfiguration(
+                SaveOrder.getDefaultSaveOrder(), false, BibDatabaseWriter.SaveType.WITH_JABREF_META_DATA, true);
         initializeDatabaseWriter();
         databaseWriter.writePartOfDatabase(bibtexContext, List.of(entry));
 
-        assertEquals("@Article{," + OS.NEWLINE + "  author = {Mr. author}," + OS.NEWLINE + "}"
-                        + OS.NEWLINE,
+        assertEquals(
+                "@Article{," + OS.NEWLINE + "  author = {Mr. author}," + OS.NEWLINE + "}" + OS.NEWLINE,
                 stringWriter.toString());
     }
 
@@ -819,7 +809,8 @@ class BibDatabaseWriterTest {
         BibtexString string = new BibtexString("name", "content", "wrong serialization");
         database.addString(string);
 
-        saveConfiguration = new SelfContainedSaveConfiguration(SaveOrder.getDefaultSaveOrder(), false, BibDatabaseWriter.SaveType.WITH_JABREF_META_DATA, true);
+        saveConfiguration = new SelfContainedSaveConfiguration(
+                SaveOrder.getDefaultSaveOrder(), false, BibDatabaseWriter.SaveType.WITH_JABREF_META_DATA, true);
         initializeDatabaseWriter();
         databaseWriter.writePartOfDatabase(bibtexContext, List.of());
 
@@ -828,7 +819,8 @@ class BibDatabaseWriterTest {
 
     @Test
     void writeSaveActions() throws IOException {
-        FieldFormatterCleanupActions saveActions = new FieldFormatterCleanupActions(true,
+        FieldFormatterCleanupActions saveActions = new FieldFormatterCleanupActions(
+                true,
                 Arrays.asList(
                         new FieldFormatterCleanup(StandardField.TITLE, new LowerCaseFormatter()),
                         new FieldFormatterCleanup(StandardField.JOURNAL, new TitleCaseFormatter()),
@@ -838,27 +830,32 @@ class BibDatabaseWriterTest {
         databaseWriter.writePartOfDatabase(bibtexContext, List.of());
 
         // The order should be kept (the cleanups are a list, not a set)
-        assertEquals("@Comment{jabref-meta: saveActions:enabled;"
-                + OS.NEWLINE
-                + "title[lower_case]" + OS.NEWLINE
-                + "journal[title_case]" + OS.NEWLINE
-                + "day[upper_case]" + OS.NEWLINE
-                + ";}"
-                + OS.NEWLINE, stringWriter.toString());
+        assertEquals(
+                "@Comment{jabref-meta: saveActions:enabled;"
+                        + OS.NEWLINE
+                        + "title[lower_case]" + OS.NEWLINE
+                        + "journal[title_case]" + OS.NEWLINE
+                        + "day[upper_case]" + OS.NEWLINE
+                        + ";}"
+                        + OS.NEWLINE,
+                stringWriter.toString());
     }
 
     @Test
     void writeSaveOrderConfig() throws IOException {
-        SaveOrder saveOrder = new SaveOrder(SaveOrder.OrderType.SPECIFIED,
-                List.of(new SaveOrder.SortCriterion(StandardField.AUTHOR, false),
+        SaveOrder saveOrder = new SaveOrder(
+                SaveOrder.OrderType.SPECIFIED,
+                List.of(
+                        new SaveOrder.SortCriterion(StandardField.AUTHOR, false),
                         new SaveOrder.SortCriterion(StandardField.YEAR, true),
                         new SaveOrder.SortCriterion(StandardField.ABSTRACT, false)));
         metaData.setSaveOrder(saveOrder);
 
         databaseWriter.writePartOfDatabase(bibtexContext, List.of());
 
-        assertEquals("@Comment{jabref-meta: saveOrderConfig:specified;author;false;year;true;abstract;false;}"
-                + OS.NEWLINE, stringWriter.toString());
+        assertEquals(
+                "@Comment{jabref-meta: saveOrderConfig:specified;author;false;year;true;abstract;false;}" + OS.NEWLINE,
+                stringWriter.toString());
     }
 
     @Test
@@ -870,8 +867,9 @@ class BibDatabaseWriterTest {
 
         databaseWriter.writePartOfDatabase(bibtexContext, List.of());
 
-        assertEquals("@Comment{jabref-meta: keypattern_article:articleTest;}" + OS.NEWLINE
-                        + OS.NEWLINE + "@Comment{jabref-meta: keypatterndefault:test;}" + OS.NEWLINE,
+        assertEquals(
+                "@Comment{jabref-meta: keypattern_article:articleTest;}" + OS.NEWLINE + OS.NEWLINE
+                        + "@Comment{jabref-meta: keypatterndefault:test;}" + OS.NEWLINE,
                 stringWriter.toString());
     }
 
@@ -881,8 +879,7 @@ class BibDatabaseWriterTest {
 
         databaseWriter.writePartOfDatabase(bibtexContext, List.of());
 
-        assertEquals("@Comment{jabref-meta: databaseType:biblatex;}" + OS.NEWLINE,
-                stringWriter.toString());
+        assertEquals("@Comment{jabref-meta: databaseType:biblatex;}" + OS.NEWLINE, stringWriter.toString());
     }
 
     @Test
@@ -891,8 +888,7 @@ class BibDatabaseWriterTest {
 
         databaseWriter.writePartOfDatabase(bibtexContext, List.of());
 
-        assertEquals("@Comment{jabref-meta: protectedFlag:true;}" + OS.NEWLINE,
-                stringWriter.toString());
+        assertEquals("@Comment{jabref-meta: protectedFlag:true;}" + OS.NEWLINE, stringWriter.toString());
     }
 
     @Test
@@ -901,8 +897,7 @@ class BibDatabaseWriterTest {
 
         databaseWriter.writePartOfDatabase(bibtexContext, List.of());
 
-        assertEquals("@Comment{jabref-meta: gitAutoPull:true;}" + OS.NEWLINE,
-                stringWriter.toString());
+        assertEquals("@Comment{jabref-meta: gitAutoPull:true;}" + OS.NEWLINE, stringWriter.toString());
     }
 
     @Test
@@ -911,8 +906,7 @@ class BibDatabaseWriterTest {
 
         databaseWriter.writePartOfDatabase(bibtexContext, List.of());
 
-        assertEquals("@Comment{jabref-meta: gitAutoCommit:true;}" + OS.NEWLINE,
-                stringWriter.toString());
+        assertEquals("@Comment{jabref-meta: gitAutoCommit:true;}" + OS.NEWLINE, stringWriter.toString());
     }
 
     @Test
@@ -921,8 +915,7 @@ class BibDatabaseWriterTest {
 
         databaseWriter.writePartOfDatabase(bibtexContext, List.of());
 
-        assertEquals("@Comment{jabref-meta: gitAutoPush:true;}" + OS.NEWLINE,
-                stringWriter.toString());
+        assertEquals("@Comment{jabref-meta: gitAutoPush:true;}" + OS.NEWLINE, stringWriter.toString());
     }
 
     @Test
@@ -931,8 +924,7 @@ class BibDatabaseWriterTest {
 
         databaseWriter.writePartOfDatabase(bibtexContext, List.of());
 
-        assertEquals("@Comment{jabref-meta: aiLibraryId:test-ai-library-id;}" + OS.NEWLINE,
-                stringWriter.toString());
+        assertEquals("@Comment{jabref-meta: aiLibraryId:test-ai-library-id;}" + OS.NEWLINE, stringWriter.toString());
     }
 
     /// The whole point of the embedded JSON: a library written by a newer JabRef is handed back
@@ -944,35 +936,35 @@ class BibDatabaseWriterTest {
         databaseWriter.writePartOfDatabase(bibtexContext, List.of());
 
         assertEquals("""
-                @Comment{jabref-meta-0.1.0
-                {
-                  "somethingElse" : {
-                    "a" : [ 1, 2 ]
-                  }
-                }
-                }
-                """.replace("\n", OS.NEWLINE), stringWriter.toString());
+            @Comment{jabref-meta-0.1.0
+            {
+              "somethingElse" : {
+                "a" : [ 1, 2 ]
+              }
+            }
+            }
+            """.replace("\n", OS.NEWLINE), stringWriter.toString());
     }
 
     @Test
     void writeFormattingBlock() throws IOException {
         metaData.setFormatting(LintSettings.of(RuleSelector.of("surrounding-whitespace"), RuleMode.FIX)
-                                           .and(RuleSelector.on(StandardField.TITLE, "lower-case"), RuleMode.CHECK));
+                .and(RuleSelector.on(StandardField.TITLE, "lower-case"), RuleMode.CHECK));
 
         databaseWriter.writePartOfDatabase(bibtexContext, List.of());
 
         assertEquals("""
-                @Comment{jabref-meta-0.1.0
-                {
-                  "formatting" : {
-                    "rules" : {
-                      "surrounding-whitespace" : "fix",
-                      "title:lower-case" : "check"
-                    }
-                  }
+            @Comment{jabref-meta-0.1.0
+            {
+              "formatting" : {
+                "rules" : {
+                  "surrounding-whitespace" : "fix",
+                  "title:lower-case" : "check"
                 }
-                }
-                """.replace("\n", OS.NEWLINE), stringWriter.toString());
+              }
+            }
+            }
+            """.replace("\n", OS.NEWLINE), stringWriter.toString());
     }
 
     // [utest->adr~per-rule-modes-in-the-formatting-configuration~1]
@@ -992,14 +984,18 @@ class BibDatabaseWriterTest {
     static Stream<LintSettings> aFormattingBlockSurvivesARoundTrip() {
         return Stream.of(
                 LintSettings.of(RuleSelector.of("surrounding-whitespace"), RuleMode.FIX)
-                            .and(RuleSelector.on(StandardField.TITLE, "lower-case"), RuleMode.CHECK)
-                            .and(RuleSelector.of("repeated-whitespace"), RuleMode.OFF),
-                LintSettings.of(RuleSelector.of("surrounding-whitespace"), RuleMode.OFF).withMode("whitespace"),
+                        .and(RuleSelector.on(StandardField.TITLE, "lower-case"), RuleMode.CHECK)
+                        .and(RuleSelector.of("repeated-whitespace"), RuleMode.OFF),
+                LintSettings.of(RuleSelector.of("surrounding-whitespace"), RuleMode.OFF)
+                        .withMode("whitespace"),
                 LintSettings.NONE.withMode("mode-of-a-newer-jabfix"),
                 LintSettings.NONE,
                 inParentheses(RuleMode.FIX),
-                LintSettings.NONE.and(RuleSelector.of(EntryBracketsRule.ID),
-                        new RuleSettings(RuleMode.FIX, new LinkedHashMap<>(Map.of(EntryBracketsRule.BRACKET, "bracket-of-a-newer-jabfix")))));
+                LintSettings.NONE.and(
+                        RuleSelector.of(EntryBracketsRule.ID),
+                        new RuleSettings(
+                                RuleMode.FIX,
+                                new LinkedHashMap<>(Map.of(EntryBracketsRule.BRACKET, "bracket-of-a-newer-jabfix")))));
     }
 
     /// The form the decision record describes: a rule given a value opens into an object, its mode
@@ -1008,30 +1004,34 @@ class BibDatabaseWriterTest {
     @Test
     void writeFormattingBlockWithARuleGivenAValue() throws IOException {
         metaData.setFormatting(LintSettings.of(RuleSelector.of("surrounding-whitespace"), RuleMode.FIX)
-                                           .and(RuleSelector.of(EntryBracketsRule.ID),
-                                                   new RuleSettings(RuleMode.CHECK, new LinkedHashMap<>(Map.of(EntryBracketsRule.BRACKET, "parentheses")))));
+                .and(
+                        RuleSelector.of(EntryBracketsRule.ID),
+                        new RuleSettings(
+                                RuleMode.CHECK,
+                                new LinkedHashMap<>(Map.of(EntryBracketsRule.BRACKET, "parentheses")))));
 
         databaseWriter.writePartOfDatabase(bibtexContext, List.of());
 
         assertEquals("""
-                @Comment{jabref-meta-0.1.0
-                {
-                  "formatting" : {
-                    "rules" : {
-                      "surrounding-whitespace" : "fix",
-                      "entry-brackets" : {
-                        "mode" : "check",
-                        "bracket" : "parentheses"
-                      }
-                    }
+            @Comment{jabref-meta-0.1.0
+            {
+              "formatting" : {
+                "rules" : {
+                  "surrounding-whitespace" : "fix",
+                  "entry-brackets" : {
+                    "mode" : "check",
+                    "bracket" : "parentheses"
                   }
                 }
-                }
-                """.replace("\n", OS.NEWLINE), stringWriter.toString());
+              }
+            }
+            }
+            """.replace("\n", OS.NEWLINE), stringWriter.toString());
     }
 
     private static LintSettings inParentheses(RuleMode mode) {
-        return LintSettings.NONE.and(RuleSelector.of(EntryBracketsRule.ID),
+        return LintSettings.NONE.and(
+                RuleSelector.of(EntryBracketsRule.ID),
                 new RuleSettings(mode, new LinkedHashMap<>(Map.of(EntryBracketsRule.BRACKET, "parentheses"))));
     }
 
@@ -1041,29 +1041,31 @@ class BibDatabaseWriterTest {
     @Test
     void whatANewerJabFixConfiguredSurvivesARoundTrip() throws IOException {
         ParserResult written = new BibtexParser(importFormatPreferences).parse(Reader.of("""
-                @Comment{jabref-meta-0.1.0
-                {
-                  "formatting" : {
-                    "rules" : {
-                      "surrounding-whitespace" : "fix",
-                      "rule-of-a-newer-jabfix" : "fix",
-                      "title:lower-case" : "warn",
-                      "author,editor:lower-case" : "fix",
-                      "line-length" : {"mode" : "check", "max" : 120}
-                    },
-                    "ruleset" : "recommended"
-                  },
-                  "somethingElse" : [1, 2]
-                }
-                }
-                """));
+            @Comment{jabref-meta-0.1.0
+            {
+              "formatting" : {
+                "rules" : {
+                  "surrounding-whitespace" : "fix",
+                  "rule-of-a-newer-jabfix" : "fix",
+                  "title:lower-case" : "warn",
+                  "author,editor:lower-case" : "fix",
+                  "line-length" : {"mode" : "check", "max" : 120}
+                },
+                "ruleset" : "recommended"
+              },
+              "somethingElse" : [1, 2]
+            }
+            }
+            """));
 
         BibDatabaseContext context = new BibDatabaseContext(written.getDatabase(), written.getMetaData());
         databaseWriter.writePartOfDatabase(context, List.of());
         ParserResult read = new BibtexParser(importFormatPreferences).parse(Reader.of(stringWriter.toString()));
 
         assertEquals(written.getMetaData().getFormatting(), read.getMetaData().getFormatting());
-        assertEquals(written.getMetaData().getUnknownJsonMetaData(), read.getMetaData().getUnknownJsonMetaData());
+        assertEquals(
+                written.getMetaData().getUnknownJsonMetaData(),
+                read.getMetaData().getUnknownJsonMetaData());
     }
 
     /// The comment ends where its braces balance, so a brace inside a key or a value must not be
@@ -1086,8 +1088,7 @@ class BibDatabaseWriterTest {
 
         databaseWriter.writePartOfDatabase(bibtexContext, List.of());
 
-        assertEquals("@Comment{jabref-meta: aiLibraryId:test-ai-library-id;}" + OS.NEWLINE,
-                stringWriter.toString());
+        assertEquals("@Comment{jabref-meta: aiLibraryId:test-ai-library-id;}" + OS.NEWLINE, stringWriter.toString());
     }
 
     @Test
@@ -1098,15 +1099,20 @@ class BibDatabaseWriterTest {
 
         databaseWriter.writePartOfDatabase(bibtexContext, List.of());
 
-        assertEquals("@Comment{jabref-meta: fileDirectory:\\\\Literature\\\\;}" + OS.NEWLINE +
-                OS.NEWLINE + "@Comment{jabref-meta: fileDirectory-defaultOwner-user:D:\\\\Documents;}"
-                + OS.NEWLINE + OS.NEWLINE + "@Comment{jabref-meta: fileDirectoryLatex-defaultOwner-user:D:\\\\Latex;}" + OS.NEWLINE, stringWriter.toString());
+        assertEquals(
+                "@Comment{jabref-meta: fileDirectory:\\\\Literature\\\\;}" + OS.NEWLINE + OS.NEWLINE
+                        + "@Comment{jabref-meta: fileDirectory-defaultOwner-user:D:\\\\Documents;}"
+                        + OS.NEWLINE + OS.NEWLINE
+                        + "@Comment{jabref-meta: fileDirectoryLatex-defaultOwner-user:D:\\\\Latex;}" + OS.NEWLINE,
+                stringWriter.toString());
     }
 
     @Test
     void writeEntriesSorted() throws IOException {
-        SaveOrder saveOrder = new SaveOrder(SaveOrder.OrderType.SPECIFIED,
-                List.of(new SaveOrder.SortCriterion(StandardField.AUTHOR, false),
+        SaveOrder saveOrder = new SaveOrder(
+                SaveOrder.OrderType.SPECIFIED,
+                List.of(
+                        new SaveOrder.SortCriterion(StandardField.AUTHOR, false),
                         new SaveOrder.SortCriterion(StandardField.YEAR, true),
                         new SaveOrder.SortCriterion(StandardField.ABSTRACT, false)));
         metaData.setSaveOrder(saveOrder);
@@ -1130,20 +1136,21 @@ class BibDatabaseWriterTest {
 
         databaseWriter.writePartOfDatabase(bibtexContext, database.getEntries());
 
-        assertEquals("@Article{," + OS.NEWLINE +
-                        "  author = {Smith, John}," + OS.NEWLINE +
-                        "  year   = {2010}," + OS.NEWLINE +
-                        "}" + OS.NEWLINE + OS.NEWLINE +
-                        "@Article{," + OS.NEWLINE +
-                        "  author = {Smith, Jane}," + OS.NEWLINE +
-                        "  year   = {2000}," + OS.NEWLINE +
-                        "}" + OS.NEWLINE + OS.NEWLINE +
-                        "@Article{," + OS.NEWLINE +
-                        "  author = {Taylor, Beatrice}," + OS.NEWLINE +
-                        "  year   = {2000}," + OS.NEWLINE +
-                        "}" + OS.NEWLINE + OS.NEWLINE +
-                        "@Comment{jabref-meta: saveOrderConfig:specified;author;false;year;true;abstract;false;}" +
-                        OS.NEWLINE,
+        assertEquals(
+                "@Article{," + OS.NEWLINE + "  author = {Smith, John},"
+                        + OS.NEWLINE + "  year   = {2010},"
+                        + OS.NEWLINE + "}"
+                        + OS.NEWLINE + OS.NEWLINE + "@Article{,"
+                        + OS.NEWLINE + "  author = {Smith, Jane},"
+                        + OS.NEWLINE + "  year   = {2000},"
+                        + OS.NEWLINE + "}"
+                        + OS.NEWLINE + OS.NEWLINE + "@Article{,"
+                        + OS.NEWLINE + "  author = {Taylor, Beatrice},"
+                        + OS.NEWLINE + "  year   = {2000},"
+                        + OS.NEWLINE + "}"
+                        + OS.NEWLINE + OS.NEWLINE
+                        + "@Comment{jabref-meta: saveOrderConfig:specified;author;false;year;true;abstract;false;}"
+                        + OS.NEWLINE,
                 stringWriter.toString());
     }
 
@@ -1170,18 +1177,18 @@ class BibDatabaseWriterTest {
 
         databaseWriter.writePartOfDatabase(bibtexContext, database.getEntries());
 
-        assertEquals("@Article{," + OS.NEWLINE +
-                        "  author = {A}," + OS.NEWLINE +
-                        "  year   = {2010}," + OS.NEWLINE +
-                        "}" + OS.NEWLINE + OS.NEWLINE +
-                        "@Article{," + OS.NEWLINE +
-                        "  author = {B}," + OS.NEWLINE +
-                        "  year   = {2000}," + OS.NEWLINE +
-                        "}" + OS.NEWLINE + OS.NEWLINE +
-                        "@Article{," + OS.NEWLINE +
-                        "  author = {A}," + OS.NEWLINE +
-                        "  year   = {2000}," + OS.NEWLINE +
-                        "}"
+        assertEquals(
+                "@Article{," + OS.NEWLINE + "  author = {A},"
+                        + OS.NEWLINE + "  year   = {2010},"
+                        + OS.NEWLINE + "}"
+                        + OS.NEWLINE + OS.NEWLINE + "@Article{,"
+                        + OS.NEWLINE + "  author = {B},"
+                        + OS.NEWLINE + "  year   = {2000},"
+                        + OS.NEWLINE + "}"
+                        + OS.NEWLINE + OS.NEWLINE + "@Article{,"
+                        + OS.NEWLINE + "  author = {A},"
+                        + OS.NEWLINE + "  year   = {2000},"
+                        + OS.NEWLINE + "}"
                         + OS.NEWLINE,
                 stringWriter.toString());
     }
@@ -1198,11 +1205,11 @@ class BibDatabaseWriterTest {
         databaseWriter.writePartOfDatabase(bibtexContext, database.getEntries());
 
         assertEquals("""
-                @Article{,
-                  author = {Firstname1 Lastname1 and Firstname2 Lastname2},
-                  file   = {some  --  filename  -- spaces.pdf},
-                }
-                """.replace("\n", OS.NEWLINE), stringWriter.toString());
+            @Article{,
+              author = {Firstname1 Lastname1 and Firstname2 Lastname2},
+              file   = {some  --  filename  -- spaces.pdf},
+            }
+            """.replace("\n", OS.NEWLINE), stringWriter.toString());
     }
 
     @Test
@@ -1214,25 +1221,24 @@ class BibDatabaseWriterTest {
 
         databaseWriter.writeDatabase(bibtexContext);
 
-        assertEquals("@Article{," + OS.NEWLINE +
-                        "  note = {some note}," + OS.NEWLINE +
-                        "}" + OS.NEWLINE,
+        assertEquals(
+                "@Article{," + OS.NEWLINE + "  note = {some note}," + OS.NEWLINE + "}" + OS.NEWLINE,
                 stringWriter.toString());
     }
 
     @Test
     void trimFieldContentsOfUnchangedEntryWithoutSource() throws IOException {
-        BibEntry entry = new BibEntry(StandardEntryType.Article)
-                .withField(StandardField.NOTE, "        some note    \t");
+        BibEntry entry =
+                new BibEntry(StandardEntryType.Article).withField(StandardField.NOTE, "        some note    \t");
         database.insertEntry(entry);
 
         databaseWriter.writeDatabase(bibtexContext);
 
         assertEquals("""
-                @Article{,
-                  note = {some note},
-                }
-                """.replace("\n", OS.NEWLINE), stringWriter.toString());
+            @Article{,
+              note = {some note},
+            }
+            """.replace("\n", OS.NEWLINE), stringWriter.toString());
     }
 
     /// For a library that asks for rules, they are the only thing that changes an entry, so its Save
@@ -1241,8 +1247,8 @@ class BibDatabaseWriterTest {
     // [utest->req~logic.exporter.lint-on-save~1]
     @Test
     void theSaveActionsOfTheLibraryAreAppliedAsRules() throws IOException {
-        metaData.setSaveActions(new FieldFormatterCleanupActions(true, List.of(
-                new FieldFormatterCleanup(StandardField.TITLE, new LowerCaseFormatter()))));
+        metaData.setSaveActions(new FieldFormatterCleanupActions(
+                true, List.of(new FieldFormatterCleanup(StandardField.TITLE, new LowerCaseFormatter()))));
         BibEntry entry = new BibEntry(StandardEntryType.Article).withField(StandardField.TITLE, "SOME TITLE");
         database.insertEntry(entry);
 
@@ -1250,15 +1256,18 @@ class BibDatabaseWriterTest {
         databaseWriter.writeDatabase(bibtexContext);
 
         assertEquals("some title", entry.getField(StandardField.TITLE).orElseThrow());
-        assertEquals(List.of("lower-case"),
-                databaseWriter.getFindings().stream().map(finding -> finding.rule().id()).toList());
+        assertEquals(
+                List.of("lower-case"),
+                databaseWriter.getFindings().stream()
+                        .map(finding -> finding.rule().id())
+                        .toList());
     }
 
     /// Which is what the writer's own Save Actions cannot express: they are all or nothing.
     @Test
     void aSaveActionTheLibrarySwitchedOffIsNotApplied() throws IOException {
-        metaData.setSaveActions(new FieldFormatterCleanupActions(true, List.of(
-                new FieldFormatterCleanup(StandardField.TITLE, new LowerCaseFormatter()))));
+        metaData.setSaveActions(new FieldFormatterCleanupActions(
+                true, List.of(new FieldFormatterCleanup(StandardField.TITLE, new LowerCaseFormatter()))));
         BibEntry entry = new BibEntry(StandardEntryType.Article).withField(StandardField.TITLE, "SOME TITLE");
         database.insertEntry(entry);
 
@@ -1273,8 +1282,8 @@ class BibDatabaseWriterTest {
     /// neither switching it off nor letting it repair can express.
     @Test
     void aSaveActionTheLibraryOnlyChecksIsReportedButNotApplied() throws IOException {
-        metaData.setSaveActions(new FieldFormatterCleanupActions(true, List.of(
-                new FieldFormatterCleanup(StandardField.TITLE, new LowerCaseFormatter()))));
+        metaData.setSaveActions(new FieldFormatterCleanupActions(
+                true, List.of(new FieldFormatterCleanup(StandardField.TITLE, new LowerCaseFormatter()))));
         BibEntry entry = new BibEntry(StandardEntryType.Article).withField(StandardField.TITLE, "SOME TITLE");
         database.insertEntry(entry);
 
@@ -1282,31 +1291,37 @@ class BibDatabaseWriterTest {
         databaseWriter.writeDatabase(bibtexContext);
 
         assertEquals("SOME TITLE", entry.getField(StandardField.TITLE).orElseThrow());
-        assertEquals(List.of("lower-case"),
-                databaseWriter.getFindings().stream().map(finding -> finding.rule().id()).toList());
+        assertEquals(
+                List.of("lower-case"),
+                databaseWriter.getFindings().stream()
+                        .map(finding -> finding.rule().id())
+                        .toList());
         assertEquals(List.of(), databaseWriter.getSaveActionsFieldChanges());
     }
 
     /// Whoever reports a finding has to be able to tell the two apart.
     @Test
     void aFindingOfACheckedRuleSaysItCarriesNoRepair() throws IOException {
-        metaData.setSaveActions(new FieldFormatterCleanupActions(true, List.of(
-                new FieldFormatterCleanup(StandardField.TITLE, new LowerCaseFormatter()))));
+        metaData.setSaveActions(new FieldFormatterCleanupActions(
+                true, List.of(new FieldFormatterCleanup(StandardField.TITLE, new LowerCaseFormatter()))));
         database.insertEntry(new BibEntry(StandardEntryType.Article).withField(StandardField.TITLE, "SOME TITLE"));
 
         metaData.setFormatting(LintSettings.of(RuleSelector.of("lower-case"), RuleMode.CHECK));
         databaseWriter.writeDatabase(bibtexContext);
 
-        assertEquals(List.of(false),
+        assertEquals(
+                List.of(false),
                 databaseWriter.getFindings().stream().map(Finding::isFixable).toList());
     }
 
     /// One library, three rules, three answers -- which is the point of a mode per rule.
     @Test
     void oneLibraryCanCheckOneRuleAndRepairAnother() throws IOException {
-        metaData.setSaveActions(new FieldFormatterCleanupActions(true, List.of(
-                new FieldFormatterCleanup(StandardField.TITLE, new LowerCaseFormatter()),
-                new FieldFormatterCleanup(StandardField.JOURNAL, new UpperCaseFormatter()))));
+        metaData.setSaveActions(new FieldFormatterCleanupActions(
+                true,
+                List.of(
+                        new FieldFormatterCleanup(StandardField.TITLE, new LowerCaseFormatter()),
+                        new FieldFormatterCleanup(StandardField.JOURNAL, new UpperCaseFormatter()))));
         BibEntry entry = new BibEntry(StandardEntryType.Article)
                 .withField(StandardField.TITLE, "SOME TITLE")
                 .withField(StandardField.JOURNAL, "a journal")
@@ -1314,8 +1329,8 @@ class BibDatabaseWriterTest {
         database.insertEntry(entry);
 
         metaData.setFormatting(LintSettings.of(RuleSelector.on(StandardField.TITLE, "lower-case"), RuleMode.CHECK)
-                                           .and(RuleSelector.on(StandardField.JOURNAL, "upper-case"), RuleMode.FIX)
-                                           .and(RuleSelector.of("surrounding-whitespace"), RuleMode.OFF));
+                .and(RuleSelector.on(StandardField.JOURNAL, "upper-case"), RuleMode.FIX)
+                .and(RuleSelector.of("surrounding-whitespace"), RuleMode.OFF));
         databaseWriter.writeDatabase(bibtexContext);
 
         assertEquals("SOME TITLE", entry.getField(StandardField.TITLE).orElseThrow());
@@ -1331,7 +1346,7 @@ class BibDatabaseWriterTest {
         database.insertEntry(entry);
 
         metaData.setFormatting(LintSettings.of(RuleSelector.of("rule-of-a-newer-jabfix"), RuleMode.CHECK)
-                                           .and(RuleSelector.of("surrounding-whitespace"), RuleMode.FIX));
+                .and(RuleSelector.of("surrounding-whitespace"), RuleMode.FIX));
         databaseWriter.writeDatabase(bibtexContext);
 
         assertEquals("Doe, Jane", entry.getField(StandardField.AUTHOR).orElseThrow());
@@ -1341,8 +1356,8 @@ class BibDatabaseWriterTest {
     /// applying the Save Actions itself could not honour.
     @Test
     void aMagicCommentSwitchesASaveActionOffForItsEntry() throws IOException {
-        metaData.setSaveActions(new FieldFormatterCleanupActions(true, List.of(
-                new FieldFormatterCleanup(StandardField.TITLE, new LowerCaseFormatter()))));
+        metaData.setSaveActions(new FieldFormatterCleanupActions(
+                true, List.of(new FieldFormatterCleanup(StandardField.TITLE, new LowerCaseFormatter()))));
         BibEntry exempt = new BibEntry(StandardEntryType.Article)
                 .withField(StandardField.TITLE, "SOME TITLE")
                 .withUserComments("% jabref-format-ignore lower-case");
@@ -1360,22 +1375,25 @@ class BibDatabaseWriterTest {
     /// Action reaches for a library that asks for no rules.
     @Test
     void whatARuleRepairedIsReportedAsAFieldChange() throws IOException {
-        metaData.setSaveActions(new FieldFormatterCleanupActions(true, List.of(
-                new FieldFormatterCleanup(StandardField.TITLE, new LowerCaseFormatter()))));
+        metaData.setSaveActions(new FieldFormatterCleanupActions(
+                true, List.of(new FieldFormatterCleanup(StandardField.TITLE, new LowerCaseFormatter()))));
         database.insertEntry(new BibEntry(StandardEntryType.Article).withField(StandardField.TITLE, "SOME TITLE"));
 
         metaData.setFormatting(LintSettings.of(RuleSelector.of("lower-case"), RuleMode.FIX));
         databaseWriter.writeDatabase(bibtexContext);
 
-        assertEquals(List.of("some title"),
-                databaseWriter.getSaveActionsFieldChanges().stream().map(FieldChange::newValue).toList());
+        assertEquals(
+                List.of("some title"),
+                databaseWriter.getSaveActionsFieldChanges().stream()
+                        .map(FieldChange::newValue)
+                        .toList());
     }
 
     @Test
     void rulesUseConfiguredMutationScheduler() throws IOException {
         AtomicInteger scheduledMutations = new AtomicInteger();
-        metaData.setSaveActions(new FieldFormatterCleanupActions(true, List.of(
-                new FieldFormatterCleanup(StandardField.TITLE, new LowerCaseFormatter()))));
+        metaData.setSaveActions(new FieldFormatterCleanupActions(
+                true, List.of(new FieldFormatterCleanup(StandardField.TITLE, new LowerCaseFormatter()))));
         BibEntry entry = new BibEntry(StandardEntryType.Article).withField(StandardField.TITLE, "SOME TITLE");
         database.insertEntry(entry);
 
@@ -1398,8 +1416,9 @@ class BibDatabaseWriterTest {
         BibEntry entry = new BibEntry(StandardEntryType.Article).withField(StandardField.AUTHOR, "Doe, Jane");
         database.insertEntry(entry);
 
-        databaseWriter.asFormatterRun(LintSettings.of(RuleSelector.of("surrounding-whitespace"), RuleMode.FIX))
-                      .writeDatabase(bibtexContext);
+        databaseWriter
+                .asFormatterRun(LintSettings.of(RuleSelector.of("surrounding-whitespace"), RuleMode.FIX))
+                .writeDatabase(bibtexContext);
 
         assertEquals(Optional.empty(), entry.getCitationKey());
     }
@@ -1409,10 +1428,17 @@ class BibDatabaseWriterTest {
     // [utest->req~logic.exporter.lint-on-save~1]
     @Test
     void anOrdinarySaveOfAConfiguredLibraryStillGeneratesCitationKeys() throws IOException {
-        citationKeyPatternPreferences = new CitationKeyPatternPreferences(false, false, false, true,
-                CitationKeyPatternPreferences.KeySuffix.SECOND_WITH_A, "", "",
+        citationKeyPatternPreferences = new CitationKeyPatternPreferences(
+                false,
+                false,
+                false,
+                true,
+                CitationKeyPatternPreferences.KeySuffix.SECOND_WITH_A,
+                "",
+                "",
                 CitationKeyPatternPreferences.DEFAULT_UNWANTED_CHARACTERS,
-                GlobalCitationKeyPatterns.fromPattern("[auth][year]"), new SimpleObjectProperty<>(','));
+                GlobalCitationKeyPatterns.fromPattern("[auth][year]"),
+                new SimpleObjectProperty<>(','));
         initializeDatabaseWriter();
         BibEntry entry = new BibEntry(StandardEntryType.Article)
                 .withField(StandardField.AUTHOR, "Doe, Jane")
@@ -1428,14 +1454,15 @@ class BibDatabaseWriterTest {
     /// What a command asks for outranks what the library says, for that one save.
     @Test
     void settingsOfTheSaveOutrankThoseOfTheLibrary() throws IOException {
-        metaData.setSaveActions(new FieldFormatterCleanupActions(true, List.of(
-                new FieldFormatterCleanup(StandardField.TITLE, new LowerCaseFormatter()))));
+        metaData.setSaveActions(new FieldFormatterCleanupActions(
+                true, List.of(new FieldFormatterCleanup(StandardField.TITLE, new LowerCaseFormatter()))));
         BibEntry entry = new BibEntry(StandardEntryType.Article).withField(StandardField.TITLE, "SOME TITLE");
         database.insertEntry(entry);
 
         metaData.setFormatting(LintSettings.of(RuleSelector.of("lower-case"), RuleMode.OFF));
-        databaseWriter.asFormatterRun(LintSettings.of(RuleSelector.of("lower-case"), RuleMode.FIX))
-                      .writeDatabase(bibtexContext);
+        databaseWriter
+                .asFormatterRun(LintSettings.of(RuleSelector.of("lower-case"), RuleMode.FIX))
+                .writeDatabase(bibtexContext);
 
         assertEquals("some title", entry.getField(StandardField.TITLE).orElseThrow());
     }
@@ -1446,8 +1473,9 @@ class BibDatabaseWriterTest {
         BibEntry entry = new BibEntry(StandardEntryType.Article).withField(StandardField.AUTHOR, " Doe, Jane ");
         database.insertEntry(entry);
 
-        databaseWriter.asFormatterRun(LintSettings.of(RuleSelector.of("surrounding-whitespace"), RuleMode.FIX))
-                      .writeDatabase(bibtexContext);
+        databaseWriter
+                .asFormatterRun(LintSettings.of(RuleSelector.of("surrounding-whitespace"), RuleMode.FIX))
+                .writeDatabase(bibtexContext);
 
         assertEquals("Doe, Jane", entry.getField(StandardField.AUTHOR).orElseThrow());
         assertEquals(Optional.empty(), metaData.getFormatting());
@@ -1468,8 +1496,8 @@ class BibDatabaseWriterTest {
     /// not even the cleanups a save applies to a library that is not configured.
     @Test
     void aConfigurationEnablingNothingChangesNothing() throws IOException {
-        metaData.setSaveActions(new FieldFormatterCleanupActions(false, List.of(
-                new FieldFormatterCleanup(StandardField.TITLE, new LowerCaseFormatter()))));
+        metaData.setSaveActions(new FieldFormatterCleanupActions(
+                false, List.of(new FieldFormatterCleanup(StandardField.TITLE, new LowerCaseFormatter()))));
         BibEntry entry = new BibEntry(StandardEntryType.Article).withField(StandardField.TITLE, " SOME TITLE ");
         entry.setChanged(true);
         database.insertEntry(entry);
@@ -1484,8 +1512,8 @@ class BibDatabaseWriterTest {
     // [utest->req~logic.exporter.lint-on-save~1]
     @Test
     void aLibraryThatAsksForNoRulesIsSavedAsAlways() throws IOException {
-        metaData.setSaveActions(new FieldFormatterCleanupActions(true, List.of(
-                new FieldFormatterCleanup(StandardField.TITLE, new LowerCaseFormatter()))));
+        metaData.setSaveActions(new FieldFormatterCleanupActions(
+                true, List.of(new FieldFormatterCleanup(StandardField.TITLE, new LowerCaseFormatter()))));
         BibEntry entry = new BibEntry(StandardEntryType.Article).withField(StandardField.TITLE, "SOME TITLE");
         database.insertEntry(entry);
 
@@ -1515,22 +1543,26 @@ class BibDatabaseWriterTest {
 
         writeParsed(result);
 
-        assertEquals(List.of("@Article{ key,", "    title = {A title}", "}"), stringWriter.toString().lines().limit(3).toList());
+        assertEquals(
+                List.of("@Article{ key,", "    title = {A title}", "}"),
+                stringWriter.toString().lines().limit(3).toList());
     }
 
     /// The same repair the other way round, for a library that asks for parentheses.
     @Test
     void anEntryInBracesIsEnclosedInParenthesesAndKeepsItsLayout() throws IOException {
         ParserResult result = new BibtexParser(importFormatPreferences).parse(Reader.of("""
-                @Article{ key,
-                    title = {A title}
-                }
-                """));
+            @Article{ key,
+                title = {A title}
+            }
+            """));
         result.getMetaData().setFormatting(inParentheses(RuleMode.FIX));
 
         writeParsed(result);
 
-        assertEquals(List.of("@Article( key,", "    title = {A title}", ")"), stringWriter.toString().lines().limit(3).toList());
+        assertEquals(
+                List.of("@Article( key,", "    title = {A title}", ")"),
+                stringWriter.toString().lines().limit(3).toList());
     }
 
     /// An edited entry is written anew, so the repair of what was read would not reach the file.
@@ -1543,20 +1575,25 @@ class BibDatabaseWriterTest {
 
         writeParsed(result);
 
-        assertEquals(List.of("@Article(key,", "  title = {Another title},", ")"), stringWriter.toString().lines().limit(3).toList());
+        assertEquals(
+                List.of("@Article(key,", "  title = {Another title},", ")"),
+                stringWriter.toString().lines().limit(3).toList());
     }
 
     /// A suppressed finding is neither reported nor repaired, so the writer must not repair it
     /// either when it writes the entry anew -- which a formatter run does to every entry.
     @Test
     void anEditedEntryWhoseCommentSwitchesTheRuleOffKeepsItsBracket() throws IOException {
-        ParserResult result = new BibtexParser(importFormatPreferences).parse(Reader.of("% jabref-format-ignore entry-brackets\n" + IN_PARENTHESES));
+        ParserResult result = new BibtexParser(importFormatPreferences)
+                .parse(Reader.of("% jabref-format-ignore entry-brackets\n" + IN_PARENTHESES));
         result.getMetaData().setFormatting(LintSettings.of(RuleSelector.of(EntryBracketsRule.ID), RuleMode.FIX));
         result.getDatabase().getEntries().getFirst().setField(StandardField.TITLE, "Another title");
 
         writeParsed(result);
 
-        assertEquals(List.of("% jabref-format-ignore entry-brackets", "@Article(key,", "  title = {Another title},", ")"), stringWriter.toString().lines().limit(4).toList());
+        assertEquals(
+                List.of("% jabref-format-ignore entry-brackets", "@Article(key,", "  title = {Another title},", ")"),
+                stringWriter.toString().lines().limit(4).toList());
         assertEquals(List.of(), databaseWriter.getFindings());
     }
 
@@ -1568,7 +1605,9 @@ class BibDatabaseWriterTest {
 
         databaseWriter.writeDatabase(bibtexContext);
 
-        assertEquals(List.of("@Article(key,", "  title = {A title},", ")"), stringWriter.toString().lines().limit(3).toList());
+        assertEquals(
+                List.of("@Article(key,", "  title = {A title},", ")"),
+                stringWriter.toString().lines().limit(3).toList());
         assertEquals(List.of(), databaseWriter.getFindings());
     }
 
@@ -1581,7 +1620,8 @@ class BibDatabaseWriterTest {
 
         databaseWriter.writeDatabase(bibtexContext);
 
-        assertEquals("@Article(key,", stringWriter.toString().lines().findFirst().orElseThrow());
+        assertEquals(
+                "@Article(key,", stringWriter.toString().lines().findFirst().orElseThrow());
     }
 
     @Test
@@ -1591,7 +1631,8 @@ class BibDatabaseWriterTest {
 
         databaseWriter.writeDatabase(bibtexContext);
 
-        assertEquals("@Article{key,", stringWriter.toString().lines().findFirst().orElseThrow());
+        assertEquals(
+                "@Article{key,", stringWriter.toString().lines().findFirst().orElseThrow());
     }
 
     /// Naming the rule without a value goes by braces, as it did before the rule took one.
@@ -1602,7 +1643,8 @@ class BibDatabaseWriterTest {
 
         databaseWriter.writeDatabase(bibtexContext);
 
-        assertEquals("@Article{key,", stringWriter.toString().lines().findFirst().orElseThrow());
+        assertEquals(
+                "@Article{key,", stringWriter.toString().lines().findFirst().orElseThrow());
     }
 
     /// What a save wrote in parentheses is read back as the same entry, and has nothing left to report.
@@ -1624,7 +1666,9 @@ class BibDatabaseWriterTest {
 
     /// Marked changed, since a save only writes an entry anew that has changed, and a wither does not mark it.
     private static BibEntry changedEntry() {
-        BibEntry entry = new BibEntry(StandardEntryType.Article).withCitationKey("key").withField(StandardField.TITLE, "A title");
+        BibEntry entry = new BibEntry(StandardEntryType.Article)
+                .withCitationKey("key")
+                .withField(StandardField.TITLE, "A title");
         entry.setChanged(true);
         return entry;
     }
@@ -1632,7 +1676,9 @@ class BibDatabaseWriterTest {
     private void writeParsed(ParserResult result) throws IOException {
         bibWriter = new BibWriter(stringWriter, "\n");
         initializeDatabaseWriter();
-        databaseWriter.writePartOfDatabase(new BibDatabaseContext(result.getDatabase(), result.getMetaData()), result.getDatabase().getEntries());
+        databaseWriter.writePartOfDatabase(
+                new BibDatabaseContext(result.getDatabase(), result.getMetaData()),
+                result.getDatabase().getEntries());
     }
 
     @Test
@@ -1642,10 +1688,9 @@ class BibDatabaseWriterTest {
             scheduledMutations.incrementAndGet();
             mutation.run();
         });
-        metaData.setSaveActions(new FieldFormatterCleanupActions(true, List.of(
-                new FieldFormatterCleanup(StandardField.TITLE, new LowerCaseFormatter()))));
-        BibEntry entry = new BibEntry(StandardEntryType.Article)
-                .withField(StandardField.TITLE, "SOME TITLE");
+        metaData.setSaveActions(new FieldFormatterCleanupActions(
+                true, List.of(new FieldFormatterCleanup(StandardField.TITLE, new LowerCaseFormatter()))));
+        BibEntry entry = new BibEntry(StandardEntryType.Article).withField(StandardField.TITLE, "SOME TITLE");
         database.insertEntry(entry);
 
         databaseWriter.writeDatabase(bibtexContext);
@@ -1664,9 +1709,8 @@ class BibDatabaseWriterTest {
 
         databaseWriter.writeDatabase(bibtexContext);
 
-        assertEquals("@Article{," + OS.NEWLINE +
-                        "  abstract = {" + text + "}," + OS.NEWLINE +
-                        "}" + OS.NEWLINE,
+        assertEquals(
+                "@Article{," + OS.NEWLINE + "  abstract = {" + text + "}," + OS.NEWLINE + "}" + OS.NEWLINE,
                 stringWriter.toString());
     }
 
@@ -1689,15 +1733,15 @@ class BibDatabaseWriterTest {
     @Test
     void saveAlsoSavesSecondModification() throws IOException {
         // @formatter:off
-        String bibtexEntry = OS.NEWLINE + "@Article{test," + OS.NEWLINE +
-                "  Author                   = {Foo Bar}," + OS.NEWLINE +
-                "  Journal                  = {International Journal of Something}," + OS.NEWLINE +
-                "  Note                     = {some note}," + OS.NEWLINE +
-                "  Number                   = {1}," + OS.NEWLINE +
-                "}";
+        String bibtexEntry = OS.NEWLINE + "@Article{test," + OS.NEWLINE + "  Author                   = {Foo Bar},"
+                + OS.NEWLINE + "  Journal                  = {International Journal of Something},"
+                + OS.NEWLINE + "  Note                     = {some note},"
+                + OS.NEWLINE + "  Number                   = {1},"
+                + OS.NEWLINE + "}";
         // @formatter:on
 
-        ImportFormatPreferences importFormatPreferences = mock(ImportFormatPreferences.class, Answers.RETURNS_DEEP_STUBS);
+        ImportFormatPreferences importFormatPreferences =
+                mock(ImportFormatPreferences.class, Answers.RETURNS_DEEP_STUBS);
         ParserResult firstParse = new BibtexParser(importFormatPreferences).parse(Reader.of(bibtexEntry));
         Collection<BibEntry> entries = firstParse.getDatabase().getEntries();
         BibEntry entry = entries.iterator().next();
@@ -1717,35 +1761,35 @@ class BibDatabaseWriterTest {
         stringWriter = new StringWriter();
         bibWriter = new BibWriter(stringWriter, OS.NEWLINE);
         databaseWriter = new BibDatabaseWriter(
-                bibWriter,
-                saveConfiguration,
-                fieldPreferences,
-                citationKeyPatternPreferences,
-                entryTypesManager);
+                bibWriter, saveConfiguration, fieldPreferences, citationKeyPatternPreferences, entryTypesManager);
         databaseWriter.writePartOfDatabase(context, firstParse.getDatabase().getEntries());
 
-        assertEquals("@Article{test," + OS.NEWLINE +
-                "  author  = {Test}," + OS.NEWLINE +
-                "  journal = {International Journal of Something}," + OS.NEWLINE +
-                "  note    = {some note}," + OS.NEWLINE +
-                "  number  = {1}," + OS.NEWLINE +
-                "}" + OS.NEWLINE + OS.NEWLINE +
-                "@Comment{jabref-meta: databaseType:bibtex;}" + OS.NEWLINE, stringWriter.toString());
+        assertEquals(
+                "@Article{test," + OS.NEWLINE + "  author  = {Test},"
+                        + OS.NEWLINE + "  journal = {International Journal of Something},"
+                        + OS.NEWLINE + "  note    = {some note},"
+                        + OS.NEWLINE + "  number  = {1},"
+                        + OS.NEWLINE + "}"
+                        + OS.NEWLINE + OS.NEWLINE + "@Comment{jabref-meta: databaseType:bibtex;}"
+                        + OS.NEWLINE,
+                stringWriter.toString());
     }
 
     @Test
     void saveReturnsToOriginalEntryWhenEntryIsFlaggedUnchanged() throws IOException {
         // @formatter:off
-        String bibtexEntry = "@Article{test," + OS.NEWLINE +
-                "  Author                   = {Foo Bar}," + OS.NEWLINE +
-                "  Journal                  = {International Journal of Something}," + OS.NEWLINE +
-                "  Number                   = {1}," + OS.NEWLINE +
-                "  Note                     = {some note}," + OS.NEWLINE +
-                "}" + OS.NEWLINE;
+        String bibtexEntry = "@Article{test," + OS.NEWLINE + "  Author                   = {Foo Bar},"
+                + OS.NEWLINE + "  Journal                  = {International Journal of Something},"
+                + OS.NEWLINE + "  Number                   = {1},"
+                + OS.NEWLINE + "  Note                     = {some note},"
+                + OS.NEWLINE + "}"
+                + OS.NEWLINE;
         // @formatter:on
 
-        ImportFormatPreferences importFormatPreferences = mock(ImportFormatPreferences.class, Answers.RETURNS_DEEP_STUBS);
-        ParserResult firstParse = new BibtexParser(importFormatPreferences, new DummyFileUpdateMonitor()).parse(Reader.of(bibtexEntry));
+        ImportFormatPreferences importFormatPreferences =
+                mock(ImportFormatPreferences.class, Answers.RETURNS_DEEP_STUBS);
+        ParserResult firstParse =
+                new BibtexParser(importFormatPreferences, new DummyFileUpdateMonitor()).parse(Reader.of(bibtexEntry));
         Collection<BibEntry> entries = firstParse.getDatabase().getEntries();
         BibEntry entry = entries.iterator().next();
 
@@ -1763,18 +1807,21 @@ class BibDatabaseWriterTest {
     }
 
     @Test
-    void saveReturnsToOriginalEntryWhenEntryIsFlaggedUnchangedEvenInThePresenceOfSavedModifications() throws IOException {
+    void saveReturnsToOriginalEntryWhenEntryIsFlaggedUnchangedEvenInThePresenceOfSavedModifications()
+            throws IOException {
         // @formatter:off
-        String bibtexEntry = "@Article{test," + OS.NEWLINE +
-                "  Author                   = {Foo Bar}," + OS.NEWLINE +
-                "  Journal                  = {International Journal of Something}," + OS.NEWLINE +
-                "  Note                     = {some note}," + OS.NEWLINE +
-                "  Number                   = {1}," + OS.NEWLINE +
-                "}" + OS.NEWLINE;
+        String bibtexEntry = "@Article{test," + OS.NEWLINE + "  Author                   = {Foo Bar},"
+                + OS.NEWLINE + "  Journal                  = {International Journal of Something},"
+                + OS.NEWLINE + "  Note                     = {some note},"
+                + OS.NEWLINE + "  Number                   = {1},"
+                + OS.NEWLINE + "}"
+                + OS.NEWLINE;
         // @formatter:on
 
-        ImportFormatPreferences importFormatPreferences = mock(ImportFormatPreferences.class, Answers.RETURNS_DEEP_STUBS);
-        ParserResult firstParse = new BibtexParser(importFormatPreferences, new DummyFileUpdateMonitor()).parse(Reader.of(bibtexEntry));
+        ImportFormatPreferences importFormatPreferences =
+                mock(ImportFormatPreferences.class, Answers.RETURNS_DEEP_STUBS);
+        ParserResult firstParse =
+                new BibtexParser(importFormatPreferences, new DummyFileUpdateMonitor()).parse(Reader.of(bibtexEntry));
         Collection<BibEntry> entries = firstParse.getDatabase().getEntries();
         BibEntry entry = entries.iterator().next();
 
@@ -1794,11 +1841,7 @@ class BibDatabaseWriterTest {
         stringWriter = new StringWriter();
         bibWriter = new BibWriter(stringWriter, OS.NEWLINE);
         databaseWriter = new BibDatabaseWriter(
-                bibWriter,
-                saveConfiguration,
-                fieldPreferences,
-                citationKeyPatternPreferences,
-                entryTypesManager);
+                bibWriter, saveConfiguration, fieldPreferences, citationKeyPatternPreferences, entryTypesManager);
         databaseWriter.writePartOfDatabase(context, firstParse.getDatabase().getEntries());
 
         // returns tu original entry, not to the last saved one

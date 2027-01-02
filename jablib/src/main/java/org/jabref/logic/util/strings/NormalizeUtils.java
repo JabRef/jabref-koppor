@@ -12,7 +12,6 @@ public final class NormalizeUtils {
 
     /// Normalizes text by removing diacritical marks
     public static String normalize(String input) {
-        return Normalizer.normalize(input, Normalizer.Form.NFD)
-                         .replaceAll("\\p{InCombiningDiacriticalMarks}+", "");
+        return Normalizer.normalize(input, Normalizer.Form.NFD).replaceAll("\\p{InCombiningDiacriticalMarks}+", "");
     }
 }

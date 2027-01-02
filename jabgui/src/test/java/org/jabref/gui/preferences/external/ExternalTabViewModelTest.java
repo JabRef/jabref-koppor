@@ -1,11 +1,10 @@
 package org.jabref.gui.preferences.external;
 
-import java.util.List;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.util.List;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
 
 @NullMarked
 class ExternalTabViewModelTest {
@@ -15,9 +14,10 @@ class ExternalTabViewModelTest {
         assertEquals(
                 List.of("/usr/bin/gnome-terminal", "--title=O'Brien's Library", "--working-directory=%DIR%"),
                 ExternalTabViewModel.toCommandArguments("""
-                        /usr/bin/gnome-terminal
-                        --title=O'Brien's Library
-                        --working-directory=%DIR%"""));
+                    /usr/bin/gnome-terminal
+                    --title=O'Brien's Library
+                    --working-directory=%DIR%\
+                    """));
     }
 
     @Test
@@ -30,7 +30,8 @@ class ExternalTabViewModelTest {
 
     @Test
     void editingArgumentsPreservesExecutableAndArgumentBoundaries() {
-        assertEquals(List.of("C:\\Program Files\\terminal.exe", "--title=O'Brien's Library", "%DIR%"),
+        assertEquals(
+                List.of("C:\\Program Files\\terminal.exe", "--title=O'Brien's Library", "%DIR%"),
                 ExternalTabViewModel.toCommandArguments(ExternalTabViewModel.replaceArguments(
                         "C:\\Program Files\\terminal.exe\n/old", "--title=O'Brien's Library\r\n%DIR%")));
     }
@@ -47,20 +48,24 @@ class ExternalTabViewModelTest {
 
     @Test
     void confirmingUnchangedCommandWithoutArgumentsKeepsNoArguments() {
-        assertEquals(List.of("terminal"), ExternalTabViewModel.toCommandArguments(
-                ExternalTabViewModel.replaceArguments("terminal", "")));
+        assertEquals(
+                List.of("terminal"),
+                ExternalTabViewModel.toCommandArguments(ExternalTabViewModel.replaceArguments("terminal", "")));
     }
 
     @Test
     void clearingArgumentsRemovesStoredEmptyArgument() {
-        assertEquals(List.of("terminal"), ExternalTabViewModel.toCommandArguments(
-                ExternalTabViewModel.getExecutable(String.join("\n", List.of("terminal", "")))));
+        assertEquals(
+                List.of("terminal"),
+                ExternalTabViewModel.toCommandArguments(
+                        ExternalTabViewModel.getExecutable(String.join("\n", List.of("terminal", "")))));
     }
 
     @Test
     void deletingArgumentTextRemovesArguments() {
-        assertEquals(List.of("terminal"), ExternalTabViewModel.toCommandArguments(
-                ExternalTabViewModel.replaceArguments("terminal\n--old", "")));
+        assertEquals(
+                List.of("terminal"),
+                ExternalTabViewModel.toCommandArguments(ExternalTabViewModel.replaceArguments("terminal\n--old", "")));
     }
 
     @Test

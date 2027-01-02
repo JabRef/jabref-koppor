@@ -1,13 +1,12 @@
 package org.jabref.gui.entryeditor.fileannotationtab;
 
+import com.google.common.annotations.VisibleForTesting;
 import java.io.IOException;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
-
 import javafx.beans.binding.ObjectExpression;
-
 import org.jabref.gui.DialogService;
 import org.jabref.gui.StateManager;
 import org.jabref.gui.actions.SimpleCommand;
@@ -25,8 +24,6 @@ import org.jabref.logic.pdf.reader.ExternalPdfReaders;
 import org.jabref.logic.util.strings.StringUtil;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.LinkedFile;
-
-import com.google.common.annotations.VisibleForTesting;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -46,13 +43,14 @@ public class OpenAnnotationAction extends SimpleCommand {
     private final DialogService dialogService;
     private final NativeDesktop nativeDesktop;
 
-    public OpenAnnotationAction(ObjectExpression<@Nullable Path> currentFile,
-                                ObjectExpression<@Nullable FileAnnotationViewModel> currentAnnotation,
-                                BibEntry entry,
-                                StateManager stateManager,
-                                GuiPreferences preferences,
-                                DialogService dialogService,
-                                NativeDesktop nativeDesktop) {
+    public OpenAnnotationAction(
+            ObjectExpression<@Nullable Path> currentFile,
+            ObjectExpression<@Nullable FileAnnotationViewModel> currentAnnotation,
+            BibEntry entry,
+            StateManager stateManager,
+            GuiPreferences preferences,
+            DialogService dialogService,
+            NativeDesktop nativeDesktop) {
         this.currentFile = currentFile;
         this.currentAnnotation = currentAnnotation;
         this.entry = entry;
@@ -66,39 +64,43 @@ public class OpenAnnotationAction extends SimpleCommand {
 
     @Override
     public void execute() {
-        Optional.ofNullable(currentFile.get()).ifPresent(pdfFile ->
-                Optional.ofNullable(currentAnnotation.get()).ifPresent(annotation ->
-                        openAtAnnotation(pdfFile, annotation, new ProcessBuilder())));
+        Optional.ofNullable(currentFile.get())
+                .ifPresent(pdfFile -> Optional.ofNullable(currentAnnotation.get())
+                        .ifPresent(annotation -> openAtAnnotation(pdfFile, annotation, new ProcessBuilder())));
     }
 
     // [impl->feat~entry-editor.file-annotations.open-at-annotation~1]
     @VisibleForTesting
     void openAtAnnotation(Path pdfFile, FileAnnotationViewModel annotation, ProcessBuilder processBuilder) {
-        getConfiguredApplication().ifPresentOrElse(
-                executable -> openInConfiguredApplication(executable, pdfFile, annotation, processBuilder),
-                () -> {
-                    LOGGER.debug("No application configured for the PDF file type, using the document viewer");
-                    openInDocumentViewer(pdfFile, annotation);
-                });
+        getConfiguredApplication()
+                .ifPresentOrElse(
+                        executable -> openInConfiguredApplication(executable, pdfFile, annotation, processBuilder),
+                        () -> {
+                            LOGGER.debug("No application configured for the PDF file type, using the document viewer");
+                            openInDocumentViewer(pdfFile, annotation);
+                        });
     }
 
-    private void openInConfiguredApplication(Path executable, Path pdfFile, FileAnnotationViewModel annotation, ProcessBuilder processBuilder) {
+    private void openInConfiguredApplication(
+            Path executable, Path pdfFile, FileAnnotationViewModel annotation, ProcessBuilder processBuilder) {
         // On macOS no reader can be told a page at all: `open -a` drops the arguments.
         Optional<ExternalPdfReader> reader = OS.OS_X ? Optional.empty() : ExternalPdfReaders.getReader(executable);
-        LOGGER.debug("Configured PDF application '{}' matched reader {}", executable, reader.map(ExternalPdfReader::getDisplayName));
+        LOGGER.debug(
+                "Configured PDF application '{}' matched reader {}",
+                executable,
+                reader.map(ExternalPdfReader::getDisplayName));
         reader.ifPresentOrElse(
                 knownReader -> openExternally(
-                        knownReader.getCommandLine(executable, pdfFile, annotation.getPageNumber()),
-                        processBuilder),
+                        knownReader.getCommandLine(executable, pdfFile, annotation.getPageNumber()), processBuilder),
                 () -> openWithoutPage(pdfFile, executable));
     }
 
     private Optional<Path> getConfiguredApplication() {
-        return ExternalFileTypes.getExternalFileTypeByExt(StandardExternalFileType.PDF.getExtension(),
-                                        preferences.getExternalApplicationsPreferences())
-                                .map(ExternalFileType::getOpenWithApplication)
-                                .filter(StringUtil::isNotBlank)
-                                .flatMap(OpenAnnotationAction::toPath);
+        return ExternalFileTypes.getExternalFileTypeByExt(
+                        StandardExternalFileType.PDF.getExtension(), preferences.getExternalApplicationsPreferences())
+                .map(ExternalFileType::getOpenWithApplication)
+                .filter(StringUtil::isNotBlank)
+                .flatMap(OpenAnnotationAction::toPath);
     }
 
     private static Optional<Path> toPath(String application) {
@@ -136,12 +138,10 @@ public class OpenAnnotationAction extends SimpleCommand {
     }
 
     private void openInDocumentViewer(Path pdfFile, FileAnnotationViewModel annotation) {
-        findLinkedFile(pdfFile).ifPresentOrElse(
-                linkedFile -> showDocumentViewer(linkedFile, annotation),
-                () -> {
-                    LOGGER.debug("No linked file of {} resolves to '{}'", entry, pdfFile);
-                    dialogService.notify(Localization.lang("Could not find file '%0'.", pdfFile.toString()));
-                });
+        findLinkedFile(pdfFile).ifPresentOrElse(linkedFile -> showDocumentViewer(linkedFile, annotation), () -> {
+            LOGGER.debug("No linked file of {} resolves to '{}'", entry, pdfFile);
+            dialogService.notify(Localization.lang("Could not find file '%0'.", pdfFile.toString()));
+        });
     }
 
     private void showDocumentViewer(LinkedFile linkedFile, FileAnnotationViewModel annotation) {
@@ -152,17 +152,20 @@ public class OpenAnnotationAction extends SimpleCommand {
         // Shown before being targeted: the marker on the annotation fades out by animation, and
         // that animation only runs once the window is up. Targeting it first leaves the marker on.
         dialogService.showCustomDialog(viewer);
-        annotation.getArea().ifPresentOrElse(
-                area -> viewer.gotoArea(annotation.getPageNumber(), area),
-                () -> viewer.gotoPage(annotation.getPageNumber()));
+        annotation
+                .getArea()
+                .ifPresentOrElse(
+                        area -> viewer.gotoArea(annotation.getPageNumber(), area),
+                        () -> viewer.gotoPage(annotation.getPageNumber()));
     }
 
     private Optional<LinkedFile> findLinkedFile(Path pdfFile) {
-        return stateManager.getActiveDatabase()
-                           .flatMap(databaseContext -> entry.getFiles().stream()
-                                                            .filter(file -> file.findIn(databaseContext, preferences.getFilePreferences())
-                                                                                .filter(pdfFile::equals)
-                                                                                .isPresent())
-                                                            .findFirst());
+        return stateManager
+                .getActiveDatabase()
+                .flatMap(databaseContext -> entry.getFiles().stream()
+                        .filter(file -> file.findIn(databaseContext, preferences.getFilePreferences())
+                                .filter(pdfFile::equals)
+                                .isPresent())
+                        .findFirst());
     }
 }

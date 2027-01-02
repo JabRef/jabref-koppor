@@ -1,16 +1,14 @@
 package org.jabref.logic.lint.rules;
 
-import java.util.List;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.util.List;
 import org.jabref.logic.lint.rule.Finding;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.field.StandardField;
 import org.jabref.model.entry.types.StandardEntryType;
-
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.ResourceLock;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
 
 @ResourceLock("Localization.lang")
 class SurroundingWhitespaceRuleTest {
@@ -42,7 +40,9 @@ class SurroundingWhitespaceRuleTest {
 
         List<Finding> findings = rule.scan(entry);
 
-        assertEquals(List.of(StandardField.TITLE), findings.stream().map(finding -> finding.field().orElseThrow()).toList());
+        assertEquals(
+                List.of(StandardField.TITLE),
+                findings.stream().map(finding -> finding.field().orElseThrow()).toList());
     }
 
     /// Whitespace between words can be deliberate, so only the ends are touched.

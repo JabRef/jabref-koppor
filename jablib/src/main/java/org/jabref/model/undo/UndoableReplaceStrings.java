@@ -1,7 +1,6 @@
 package org.jabref.model.undo;
 
 import java.util.List;
-
 import org.jabref.model.database.BibDatabase;
 import org.jabref.model.entry.BibtexString;
 
@@ -11,7 +10,8 @@ import org.jabref.model.entry.BibtexString;
 /// Not to be confused with [UndoableStringChange], which changes the name or the content of a
 /// single constant and, being a single value, verifies it before writing. This one is a collection
 /// and applies unconditionally; see [BibChange#apply].
-public record UndoableReplaceStrings(BibDatabase database, List<BibtexString> before, List<BibtexString> after) implements BibChange {
+public record UndoableReplaceStrings(BibDatabase database, List<BibtexString> before, List<BibtexString> after)
+        implements BibChange {
 
     public UndoableReplaceStrings {
         before = List.copyOf(before);

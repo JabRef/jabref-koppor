@@ -1,11 +1,9 @@
 package org.jabref.model.undo;
 
 import java.util.Objects;
-
 import org.jabref.model.FieldChange;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.field.Field;
-
 import org.jspecify.annotations.Nullable;
 
 /// A change of one field of one entry. An empty value means the field is absent, as in [FieldChange].
@@ -25,7 +23,8 @@ public record UndoableFieldChange(BibEntry entry, Field field, String before, St
     public ApplyResult apply() {
         String current = entry.getField(field).orElse("");
         if (!current.equals(before)) {
-            return ApplyResult.of(this, "field %s holds '%s', not the recorded '%s'".formatted(field.getName(), current, before));
+            return ApplyResult.of(
+                    this, "field %s holds '%s', not the recorded '%s'".formatted(field.getName(), current, before));
         }
         entry.setField(field, after);
         return ApplyResult.SUCCESS;

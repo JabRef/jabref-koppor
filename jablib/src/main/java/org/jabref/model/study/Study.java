@@ -1,19 +1,27 @@
 package org.jabref.model.study;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import com.fasterxml.jackson.annotation.JsonProperty;
-import com.fasterxml.jackson.annotation.JsonPropertyOrder;
-
 /// This class represents a scientific study.
 ///
-/// This class defines all aspects of a scientific study relevant to the application. It is a proxy for the file based study definition.
+/// This class defines all aspects of a scientific study relevant to the application. It is a proxy for the file based
+/// study definition.
 ///
 /// The file is parsed using by [org.jabref.logic.crawler.StudyYamlParser]
-@JsonPropertyOrder({"version", "authors", "title", "research-questions", "queries", "catalogs", "max-results-per-catalog"})
+@JsonPropertyOrder({
+    "version",
+    "authors",
+    "title",
+    "research-questions",
+    "queries",
+    "catalogs",
+    "max-results-per-catalog"
+})
 // The user might add arbitrary content to the YAML
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class Study {
@@ -38,7 +46,12 @@ public class Study {
     @JsonProperty("max-results-per-catalog")
     private int maxResultsPerCatalog = DEFAULT_MAX_RESULTS_PER_CATALOG;
 
-    public Study(List<String> authors, String title, List<String> researchQuestions, List<StudyQuery> queryEntries, List<StudyCatalog> catalogs) {
+    public Study(
+            List<String> authors,
+            String title,
+            List<String> researchQuestions,
+            List<StudyQuery> queryEntries,
+            List<StudyCatalog> catalogs) {
         this.version = CURRENT_SCHEMA_VERSION;
         this.authors = authors;
         this.title = title;
@@ -115,15 +128,14 @@ public class Study {
 
     @Override
     public String toString() {
-        return "Study{" +
-                "version='" + version + '\'' +
-                ", authors=" + authors +
-                ", studyName='" + title + '\'' +
-                ", researchQuestions=" + researchQuestions +
-                ", queries=" + queries +
-                ", catalogs=" + catalogs +
-                ", maxResultsPerCatalog=" + maxResultsPerCatalog +
-                '}';
+        return "Study{version='"
+                + version + '\'' + ", authors="
+                + authors + ", studyName='"
+                + title + '\'' + ", researchQuestions="
+                + researchQuestions + ", queries="
+                + queries + ", catalogs="
+                + catalogs + ", maxResultsPerCatalog="
+                + maxResultsPerCatalog + '}';
     }
 
     @Override
@@ -137,13 +149,13 @@ public class Study {
 
         Study otherStudy = (Study) other;
 
-        return Objects.equals(version, otherStudy.version) &&
-                Objects.equals(authors, otherStudy.authors) &&
-                Objects.equals(title, otherStudy.title) &&
-                Objects.equals(researchQuestions, otherStudy.researchQuestions) &&
-                Objects.equals(queries, otherStudy.queries) &&
-                Objects.equals(catalogs, otherStudy.catalogs) &&
-                maxResultsPerCatalog == otherStudy.maxResultsPerCatalog;
+        return Objects.equals(version, otherStudy.version)
+                && Objects.equals(authors, otherStudy.authors)
+                && Objects.equals(title, otherStudy.title)
+                && Objects.equals(researchQuestions, otherStudy.researchQuestions)
+                && Objects.equals(queries, otherStudy.queries)
+                && Objects.equals(catalogs, otherStudy.catalogs)
+                && maxResultsPerCatalog == otherStudy.maxResultsPerCatalog;
     }
 
     @Override

@@ -9,11 +9,9 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
 import java.util.stream.Stream;
-
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.field.Field;
 import org.jabref.model.entry.field.FieldFactory;
-
 import org.jspecify.annotations.NullMarked;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -60,7 +58,8 @@ public record Suppressions(boolean wholeEntry, List<Token> tokens) {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(Suppressions.class);
 
-    private static final Pattern DISABLE_COMMENT = Pattern.compile("^\\s*%+\\s*jabref-format-ignore(?:\\s+(?<rules>.*?))?\\s*$");
+    private static final Pattern DISABLE_COMMENT =
+            Pattern.compile("^\\s*%+\\s*jabref-format-ignore(?:\\s+(?<rules>.*?))?\\s*$");
     private static final Pattern TOKEN_SEPARATOR = Pattern.compile("\\s+");
 
     /// What stands between the slashes of a regex; a backslash escapes the character after it.
@@ -119,10 +118,10 @@ public record Suppressions(boolean wholeEntry, List<Token> tokens) {
 
     private static List<String> tokensOf(Matcher comment) {
         return Optional.ofNullable(comment.group("rules"))
-                       .map(String::strip)
-                       .filter(rules -> !rules.isEmpty())
-                       .map(rules -> List.of(TOKEN_SEPARATOR.split(rules)))
-                       .orElse(List.of());
+                .map(String::strip)
+                .filter(rules -> !rules.isEmpty())
+                .map(rules -> List.of(TOKEN_SEPARATOR.split(rules)))
+                .orElse(List.of());
     }
 
     private static Token parseToken(String token, Syntax syntax) {
@@ -139,11 +138,14 @@ public record Suppressions(boolean wholeEntry, List<Token> tokens) {
 
         List<String> fieldRegexes = itemsOf(fields, "regex", syntax.fieldItem());
         List<String> ruleRegexes = itemsOf(rules, "regex", RULE_ITEM);
-        if (!allCompile(Stream.concat(fieldRegexes.stream(), ruleRegexes.stream()).toList())) {
+        if (!allCompile(
+                Stream.concat(fieldRegexes.stream(), ruleRegexes.stream()).toList())) {
             return Optional.empty();
         }
         return Optional.of(new Token(
-                itemsOf(fields, "name", syntax.fieldItem()).stream().map(FieldFactory::parseField).toList(),
+                itemsOf(fields, "name", syntax.fieldItem()).stream()
+                        .map(FieldFactory::parseField)
+                        .toList(),
                 fieldRegexes,
                 itemsOf(rules, "name", RULE_ITEM),
                 ruleRegexes));
@@ -151,10 +153,11 @@ public record Suppressions(boolean wholeEntry, List<Token> tokens) {
 
     /// @param kind `regex` or `name`, the kind of item to collect from `list`
     private static List<String> itemsOf(String list, String kind, Pattern item) {
-        return item.matcher(list).results()
-                   .filter(found -> found.start(kind) >= 0)
-                   .map(found -> found.group(kind))
-                   .toList();
+        return item.matcher(list)
+                .results()
+                .filter(found -> found.start(kind) >= 0)
+                .map(found -> found.group(kind))
+                .toList();
     }
 
     /// One list item: a regex between slashes, or a name as `name` describes it.
@@ -177,12 +180,12 @@ public record Suppressions(boolean wholeEntry, List<Token> tokens) {
 
         static Syntax forFields(Set<Field> fieldsOfEntry) {
             List<String> colonNames = fieldsOfEntry.stream()
-                                                   .map(Field::getName)
-                                                   .filter(name -> name.contains(":"))
-                                                   // longest first, so that `a:b:c` is not read as `a:b`
-                                                   .sorted(Comparator.comparingInt(String::length).reversed())
-                                                   .map(name -> "(?i:%s)".formatted(Pattern.quote(name)))
-                                                   .toList();
+                    .map(Field::getName)
+                    .filter(name -> name.contains(":"))
+                    // longest first, so that `a:b:c` is not read as `a:b`
+                    .sorted(Comparator.comparingInt(String::length).reversed())
+                    .map(name -> "(?i:%s)".formatted(Pattern.quote(name)))
+                    .toList();
             if (colonNames.isEmpty()) {
                 return WITHOUT_COLON_FIELDS;
             }
@@ -233,11 +236,14 @@ public record Suppressions(boolean wholeEntry, List<Token> tokens) {
 
         /// Whether `regex` matches the name of `field` as a whole, ignoring case as BibTeX does.
         static boolean fieldMatches(String regex, Field field) {
-            return Pattern.compile(regex, Pattern.CASE_INSENSITIVE).matcher(field.getName()).matches();
+            return Pattern.compile(regex, Pattern.CASE_INSENSITIVE)
+                    .matcher(field.getName())
+                    .matches();
         }
 
         private boolean suppresses(String ruleId, Optional<Field> field) {
-            return namesRule(ruleId) && (coversWholeEntry() || field.filter(this::namesField).isPresent());
+            return namesRule(ruleId)
+                    && (coversWholeEntry() || field.filter(this::namesField).isPresent());
         }
 
         private boolean namesRule(String ruleId) {

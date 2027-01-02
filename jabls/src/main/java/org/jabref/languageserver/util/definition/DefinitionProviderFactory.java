@@ -3,7 +3,6 @@ package org.jabref.languageserver.util.definition;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
-
 import org.jabref.languageserver.util.LspParserHandler;
 import org.jabref.logic.FilePreferences;
 
@@ -21,14 +20,10 @@ public class DefinitionProviderFactory {
 
     public Optional<DefinitionProvider> getDefinitionProvider(String languageId) {
         return Optional.ofNullable(providers.computeIfAbsent(languageId.toLowerCase(), key -> switch (key) {
-            case "markdown" ->
-                    new MarkdownDefinitionProvider(parserHandler);
-            case "latex" ->
-                    new LatexDefinitionProvider(parserHandler);
-            case "bibtex" ->
-                    new BibDefinitionProvider(preferences, parserHandler);
-            default ->
-                    null;
+            case "markdown" -> new MarkdownDefinitionProvider(parserHandler);
+            case "latex" -> new LatexDefinitionProvider(parserHandler);
+            case "bibtex" -> new BibDefinitionProvider(preferences, parserHandler);
+            default -> null;
         }));
     }
 }

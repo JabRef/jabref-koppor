@@ -2,23 +2,22 @@ package org.jabref.logic.openoffice.engine;
 
 import java.util.ArrayList;
 import java.util.List;
-
+import org.apache.commons.text.StringEscapeUtils;
 import org.jabref.model.openoffice.ootext.OOFormat;
 import org.jabref.model.openoffice.ootext.OOText;
-
-import org.apache.commons.text.StringEscapeUtils;
 import org.jspecify.annotations.NullMarked;
 
 @NullMarked
 final class BibliographyText {
 
-    private BibliographyText() {
-    }
+    private BibliographyText() {}
 
     static List<OOText> start(RenderOptions options) {
         List<OOText> paragraphs = new ArrayList<>();
         if (!options.bibliographyTitle().isEmpty()) {
-            paragraphs.add(OOFormat.paragraph(OOText.fromString(StringEscapeUtils.escapeHtml4(options.bibliographyTitle())), options.bibliographyHeaderFormat()));
+            paragraphs.add(OOFormat.paragraph(
+                    OOText.fromString(StringEscapeUtils.escapeHtml4(options.bibliographyTitle())),
+                    options.bibliographyHeaderFormat()));
         }
         return paragraphs;
     }

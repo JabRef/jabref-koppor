@@ -1,7 +1,6 @@
 package org.jabref.logic.layout.format;
 
 import java.util.List;
-
 import org.jabref.logic.layout.AbstractParamLayoutFormatter;
 
 /// Formatter that does regexp replacement.
@@ -45,7 +44,8 @@ public class Replace extends AbstractParamLayoutFormatter {
 
     @Override
     public String format(String fieldText) {
-        // Without a valid argument, both parts are empty and the text stays as it is. TODO: Print an error message here?
+        // Without a valid argument, both parts are empty and the text stays as it is. TODO: Print an error message
+        // here?
         return fieldText.replaceAll(regex, replaceWith);
     }
 }

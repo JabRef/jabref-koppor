@@ -12,7 +12,6 @@ import java.util.Optional;
 import java.util.ResourceBundle;
 import java.util.Set;
 import java.util.stream.Collectors;
-
 import org.slf4j.LoggerFactory;
 
 /// Provides handling for messages and menu entries in the preferred language of the user.
@@ -30,12 +29,12 @@ import org.slf4j.LoggerFactory;
 /// that developers should use whenever they use strings for the e.g. GUI that need to be translatable.
 public class Localization {
     static final String RESOURCE_PREFIX = "l10n/JabRef";
-    /// The keys are the English messages. Thus, an empty bundle provides English until [#setLanguage(Language)] is called.
+    /// The keys are the English messages. Thus, an empty bundle provides English until [#setLanguage(Language)] is
+    /// called.
     private static LocalizationBundle localizedMessages = new LocalizationBundle(Map.of());
     private static Locale locale = Locale.ENGLISH;
 
-    private Localization() {
-    }
+    private Localization() {}
 
     /// Public access to all messages that are not menu-entries
     ///
@@ -55,7 +54,8 @@ public class Localization {
         Optional<Locale> knownLanguage = Language.convertToSupportedLocale(language);
         final Locale defaultLocale = Locale.getDefault();
         if (knownLanguage.isEmpty()) {
-            LoggerFactory.getLogger(Localization.class).warn("Language {} is not supported by JabRef (Default: {})", language, defaultLocale);
+            LoggerFactory.getLogger(Localization.class)
+                    .warn("Language {} is not supported by JabRef (Default: {})", language, defaultLocale);
             setLanguage(Language.ENGLISH);
             return;
         }
@@ -71,7 +71,8 @@ public class Localization {
             createResourceBundles(locale);
         } catch (MissingResourceException ex) {
             // should not happen as we have scripts to enforce this
-            LoggerFactory.getLogger(Localization.class).warn("Could not find bundles for language {}, switching to full english language", locale, ex);
+            LoggerFactory.getLogger(Localization.class)
+                    .warn("Could not find bundles for language {}, switching to full english language", locale, ex);
             setLanguage(Language.ENGLISH);
         }
     }
@@ -99,15 +100,15 @@ public class Localization {
     /// @return Lookup map for the baseBundle.
     private static Map<String, String> createLookupMap(ResourceBundle baseBundle) {
         final ArrayList<String> baseKeys = Collections.list(baseBundle.getKeys());
-        return new HashMap<>(baseKeys.stream().collect(
-                Collectors.toMap(
+        return new HashMap<>(baseKeys.stream()
+                .collect(Collectors.toMap(
                         // not required to unescape content, because that is already done by the ResourceBundle itself
                         key -> key,
-                        baseBundle::getString)
-        ));
+                        baseBundle::getString)));
     }
 
-    /// This looks up a key in the bundle and replaces parameters %0, ..., %9 with the respective params given. Note that
+    /// This looks up a key in the bundle and replaces parameters %0, ..., %9 with the respective params given. Note
+    /// that
     /// the keys are the "unescaped" strings from the bundle property files.
     ///
     /// @param bundle The [LocalizationBundle] which is usually [Localization#localizedMessages].
@@ -117,7 +118,8 @@ public class Localization {
     private static String lookup(LocalizationBundle bundle, String key, String... params) {
         String translation = bundle.containsKey(key) ? bundle.getString(key) : "";
         if (translation.isEmpty()) {
-            LoggerFactory.getLogger(Localization.class).warn("Warning: could not get translation for \"{}\" for locale {}", key, Locale.getDefault());
+            LoggerFactory.getLogger(Localization.class)
+                    .warn("Warning: could not get translation for \"{}\" for locale {}", key, Locale.getDefault());
             translation = key;
         }
         return new LocalizationKeyParams(translation, params).replacePlaceholders();

@@ -1,11 +1,17 @@
 package org.jabref.gui.groups;
 
+import static org.jabref.gui.testutils.JavaFxExtension.invokeAndWait;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
 import java.util.EnumSet;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
-
 import javafx.animation.PauseTransition;
 import javafx.geometry.Orientation;
 import javafx.scene.Scene;
@@ -15,7 +21,6 @@ import javafx.scene.control.TreeTableView;
 import javafx.scene.input.DragEvent;
 import javafx.stage.Stage;
 import javafx.util.Duration;
-
 import org.jabref.gui.DialogService;
 import org.jabref.gui.JabRefGuiStateManager;
 import org.jabref.gui.collab.DatabaseChangeResolverFactory;
@@ -36,18 +41,10 @@ import org.jabref.model.groups.GroupTreeNode;
 import org.jabref.model.metadata.MetaData;
 import org.jabref.model.undo.CompoundEdit;
 import org.jabref.model.util.FileUpdateMonitor;
-
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-
-import static org.jabref.gui.testutils.JavaFxExtension.invokeAndWait;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
 @NullMarked
 @ExtendWith(JavaFxExtension.class)
@@ -72,10 +69,23 @@ class GroupTreeViewTest {
 
             GuiPreferences preferences = mock(GuiPreferences.class);
             when(preferences.getKeyBindingRepository()).thenReturn(mock(KeyBindingRepository.class));
-            when(preferences.getGroupsPreferences()).thenReturn(new GroupsPreferences(
-                    EnumSet.noneOf(GroupViewMode.class), false, false, false, GroupHierarchyType.INDEPENDENT, false));
-            view = new GroupTreeView(stateManager, mock(BibEntryTypesManager.class), preferences, mock(DialogService.class),
-                    mock(AiService.class), mock(FileUpdateMonitor.class), new CurrentThreadTaskExecutor(), mock(NativeDesktop.class));
+            when(preferences.getGroupsPreferences())
+                    .thenReturn(new GroupsPreferences(
+                            EnumSet.noneOf(GroupViewMode.class),
+                            false,
+                            false,
+                            false,
+                            GroupHierarchyType.INDEPENDENT,
+                            false));
+            view = new GroupTreeView(
+                    stateManager,
+                    mock(BibEntryTypesManager.class),
+                    preferences,
+                    mock(DialogService.class),
+                    mock(AiService.class),
+                    mock(FileUpdateMonitor.class),
+                    new CurrentThreadTaskExecutor(),
+                    mock(NativeDesktop.class));
             Stage stage = new Stage();
             stage.setScene(new Scene(view, 400, 300));
             stage.show();
@@ -107,24 +117,32 @@ class GroupTreeViewTest {
         });
 
         assertTrue(filterApplied.await(5, TimeUnit.SECONDS), "The final group filter was not applied");
-        assertTrue(elapsed.get() >= TimeUnit.MILLISECONDS.toNanos(350), "The group filter was applied before the debounce interval elapsed");
-        invokeAndWait(() -> assertEquals(List.of("Group 42"),
-                tree.getRoot().getChildren().stream().map(item -> ((GroupNodeViewModel) item.getValue()).getDisplayName()).toList()));
+        assertTrue(
+                elapsed.get() >= TimeUnit.MILLISECONDS.toNanos(350),
+                "The group filter was applied before the debounce interval elapsed");
+        invokeAndWait(() -> assertEquals(
+                List.of("Group 42"),
+                tree.getRoot().getChildren().stream()
+                        .map(item -> ((GroupNodeViewModel) item.getValue()).getDisplayName())
+                        .toList()));
     }
 
-    /// A new view model would determine the entries of the group again, which for a search group means running its query.
+    /// A new view model would determine the entries of the group again, which for a search group means running its
+    /// query.
     @Test
     void externallyReorderedGroupKeepsItsViewModel() {
         TreeTableView<?> tree = JavaFxExtension.lookup(view, "#group-tree", TreeTableView.class);
         MetaData onDisk = new MetaData();
-        GroupTreeNode rootOnDisk = library.getMetaData().getGroups().orElseThrow().copySubtree();
+        GroupTreeNode rootOnDisk =
+                library.getMetaData().getGroups().orElseThrow().copySubtree();
         rootOnDisk.getChildren().get(4).moveTo(rootOnDisk, 0);
         onDisk.setGroups(rootOnDisk);
         invokeAndWait(() -> {
             Object fifthGroup = tree.getRoot().getChildren().get(4).getValue();
 
             GroupDiff diff = GroupDiff.compare(library.getMetaData(), onDisk).orElseThrow();
-            new GroupChange(diff, library, mock(DatabaseChangeResolverFactory.class)).applyChange(new CompoundEdit("test"));
+            new GroupChange(diff, library, mock(DatabaseChangeResolverFactory.class))
+                    .applyChange(new CompoundEdit("test"));
 
             assertSame(fifthGroup, tree.getRoot().getChildren().getFirst().getValue());
         });
@@ -133,7 +151,8 @@ class GroupTreeViewTest {
     @Test
     void dragScrollRepeatsUntilTheDragExits() throws InterruptedException {
         TreeTableView<?> tree = JavaFxExtension.lookup(view, "#group-tree", TreeTableView.class);
-        ScrollBar scrollBar = JavaFxExtension.lookup(tree, ".scroll-bar", ScrollBar.class, bar -> bar.getOrientation() == Orientation.VERTICAL);
+        ScrollBar scrollBar = JavaFxExtension.lookup(
+                tree, ".scroll-bar", ScrollBar.class, bar -> bar.getOrientation() == Orientation.VERTICAL);
         CountDownLatch scrollTicks = new CountDownLatch(2);
         CountDownLatch afterExit = new CountDownLatch(1);
         AtomicLong firstTick = new AtomicLong();
@@ -152,7 +171,9 @@ class GroupTreeViewTest {
             assertEquals(0.0, scrollBar.getValue());
         });
         assertTrue(scrollTicks.await(5, TimeUnit.SECONDS), "The drag did not produce repeated scrolling");
-        assertTrue(firstTick.get() >= TimeUnit.MILLISECONDS.toNanos(75), "Scrolling began before the first timer interval");
+        assertTrue(
+                firstTick.get() >= TimeUnit.MILLISECONDS.toNanos(75),
+                "Scrolling began before the first timer interval");
 
         invokeAndWait(() -> {
             tree.getOnDragExited().handle(mock(DragEvent.class));

@@ -1,5 +1,8 @@
 package org.jabref.model.metadata;
 
+import com.google.common.eventbus.EventBus;
+import com.tobiasdiez.easybind.optional.OptionalBinding;
+import com.tobiasdiez.easybind.optional.OptionalWrapper;
 import java.nio.charset.Charset;
 import java.nio.file.Path;
 import java.util.Collections;
@@ -11,10 +14,8 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.SequencedMap;
 import java.util.SortedSet;
-
 import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.SimpleObjectProperty;
-
 import org.jabref.architecture.AllowedToUseLogic;
 import org.jabref.logic.citationkeypattern.AbstractCitationKeyPatterns;
 import org.jabref.logic.citationkeypattern.CitationKeyPattern;
@@ -31,10 +32,6 @@ import org.jabref.model.groups.GroupTreeNode;
 import org.jabref.model.groups.event.GroupUpdatedEvent;
 import org.jabref.model.metadata.event.MetaDataChangeSource;
 import org.jabref.model.metadata.event.MetaDataChangedEvent;
-
-import com.google.common.eventbus.EventBus;
-import com.tobiasdiez.easybind.optional.OptionalBinding;
-import com.tobiasdiez.easybind.optional.OptionalWrapper;
 import org.jspecify.annotations.Nullable;
 
 @AllowedToUseLogic("because it needs access to citation pattern and cleanups")
@@ -48,7 +45,8 @@ public class MetaData {
     public static final String META_FLAG_V1 = "jabref-meta-0.1.0";
     public static final String ENTRYTYPE_FLAG = "jabref-entrytype: ";
     public static final String ENTRYTYPE_FLAG_V2 = "jabref-entrytype-v2: ";
-    public static final String SAVE_ORDER_CONFIG = "saveOrderConfig"; // ToDo: Rename in next major version to saveOrder, adapt testbibs
+    public static final String SAVE_ORDER_CONFIG =
+            "saveOrderConfig"; // ToDo: Rename in next major version to saveOrder, adapt testbibs
     public static final String SAVE_ACTIONS = "saveActions";
 
     /// What the library asks JabFix to do, inside the embedded JSON metadata. Named after what it
@@ -106,20 +104,40 @@ public class MetaData {
     private final Map<String, Path> blgFilePathMap = new HashMap<>();
     private Optional<Version> groupSearchSyntaxVersion = Optional.empty();
 
-    @Nullable private Charset encoding;
-    @Nullable private SaveOrder saveOrder;
-    @Nullable private String defaultCiteKeyPattern;
-    @Nullable private FieldFormatterCleanupActions saveActions;
-    @Nullable private LintSettings formatting;
-    @Nullable private BibDatabaseMode mode;
-    @Nullable private AbbreviationType libraryAbbreviationType;
+    @Nullable
+    private Charset encoding;
+
+    @Nullable
+    private SaveOrder saveOrder;
+
+    @Nullable
+    private String defaultCiteKeyPattern;
+
+    @Nullable
+    private FieldFormatterCleanupActions saveActions;
+
+    @Nullable
+    private LintSettings formatting;
+
+    @Nullable
+    private BibDatabaseMode mode;
+
+    @Nullable
+    private AbbreviationType libraryAbbreviationType;
     /// Absent when the library follows the global preference
-    @Nullable private Boolean synchronizeWithFile;
+    @Nullable
+    private Boolean synchronizeWithFile;
     /// Absent when the library follows the global preference
-    @Nullable private Boolean mergeConflictedCopies;
-    @Nullable private Character keywordSeparator;
+    @Nullable
+    private Boolean mergeConflictedCopies;
+
+    @Nullable
+    private Character keywordSeparator;
+
     private boolean isProtected;
-    @Nullable private String librarySpecificFileDirectory;
+
+    @Nullable
+    private String librarySpecificFileDirectory;
 
     private final ContentSelectors contentSelectors = new ContentSelectors();
 
@@ -129,8 +147,13 @@ public class MetaData {
     private boolean encodingExplicitlySupplied;
     private boolean groupsInLegacyFormat;
     private List<String> skippedMigrations = List.of();
-    @Nullable private String versionDBStructure;
-    @Nullable private String aiLibraryId;
+
+    @Nullable
+    private String versionDBStructure;
+
+    @Nullable
+    private String aiLibraryId;
+
     private boolean containsSearchGroups;
 
     private boolean gitAutoPull;
@@ -281,14 +304,16 @@ public class MetaData {
 
     /// Updates the stored key patterns to the given key patterns.
     ///
-    /// @param bibtexKeyPatterns the key patterns to update to. A reference to this object is stored internally and is returned at getCiteKeyPattern();
+    /// @param bibtexKeyPatterns the key patterns to update to. A reference to this object is stored internally and is
+    /// returned at getCiteKeyPattern();
     public void setCiteKeyPattern(AbstractCitationKeyPatterns bibtexKeyPatterns) {
         CitationKeyPattern defaultValue = bibtexKeyPatterns.getDefaultValue();
         Map<EntryType, CitationKeyPattern> nonDefaultPatterns = bibtexKeyPatterns.getPatterns();
         setCiteKeyPattern(defaultValue, nonDefaultPatterns);
     }
 
-    public void setCiteKeyPattern(CitationKeyPattern defaultValue, Map<EntryType, CitationKeyPattern> nonDefaultPatterns) {
+    public void setCiteKeyPattern(
+            CitationKeyPattern defaultValue, Map<EntryType, CitationKeyPattern> nonDefaultPatterns) {
         // Remove all patterns from metadata
         citeKeyPatterns.clear();
 
@@ -409,7 +434,8 @@ public class MetaData {
         postChange();
     }
 
-    /// The separator used in this library's keyword fields; absent if the library does not declare one (then the global preference applies)
+    /// The separator used in this library's keyword fields; absent if the library does not declare one (then the global
+    /// preference applies)
     public Optional<Character> getKeywordSeparator() {
         return Optional.ofNullable(keywordSeparator);
     }
@@ -607,11 +633,12 @@ public class MetaData {
         groupsInLegacyFormat = other.groupsInLegacyFormat;
         skippedMigrations = other.skippedMigrations;
 
-        // Installing a copy of the tree already held would make the group panel rebuild it, which reruns the query of every search group
+        // Installing a copy of the tree already held would make the group panel rebuild it, which reruns the query of
+        // every search group
         if (!holdsSameGroups(groupsRoot.getValue(), other.groupsRoot.getValue())) {
             other.getGroups()
-                 .map(GroupTreeNode::copySubtree)
-                 .ifPresentOrElse(root -> setGroups(root, source), () -> clearGroups(source));
+                    .map(GroupTreeNode::copySubtree)
+                    .ifPresentOrElse(root -> setGroups(root, source), () -> clearGroups(source));
         }
 
         postChange(source);
@@ -620,7 +647,8 @@ public class MetaData {
     /// Whether both trees have the same structure and share the very same groups, as a tree and its copy do.
     /// Equality of the groups is not enough, because it leaves out details such as the color.
     private static boolean holdsSameGroups(@Nullable GroupTreeNode one, @Nullable GroupTreeNode other) {
-        if (one == null || other == null
+        if (one == null
+                || other == null
                 || one.getGroup() != other.getGroup()
                 || one.getNumberOfChildren() != other.getNumberOfChildren()) {
             return false;
@@ -781,13 +809,42 @@ public class MetaData {
 
     @Override
     public int hashCode() {
-        return Objects.hash(isProtected, groupsRoot.getValue(), encoding, encodingExplicitlySupplied, saveOrder, citeKeyPatterns, userFileDirectory,
-                latexFileDirectory, defaultCiteKeyPattern, saveActions, formatting, mode, keywordSeparator, librarySpecificFileDirectory, contentSelectors, versionDBStructure, aiLibraryId, skippedMigrations, gitAutoPull, gitAutoCommit, gitAutoPush);
+        return Objects.hash(
+                isProtected,
+                groupsRoot.getValue(),
+                encoding,
+                encodingExplicitlySupplied,
+                saveOrder,
+                citeKeyPatterns,
+                userFileDirectory,
+                latexFileDirectory,
+                defaultCiteKeyPattern,
+                saveActions,
+                formatting,
+                mode,
+                keywordSeparator,
+                librarySpecificFileDirectory,
+                contentSelectors,
+                versionDBStructure,
+                aiLibraryId,
+                skippedMigrations,
+                gitAutoPull,
+                gitAutoCommit,
+                gitAutoPush);
     }
 
     @Override
     public String toString() {
-        return "MetaData [citeKeyPatterns=" + citeKeyPatterns + ", userFileDirectory=" + userFileDirectory + ", laTexFileDirectory=" + latexFileDirectory + ", groupsRoot=" + groupsRoot + ", encoding=" + encoding + ", saveOrderConfig=" + saveOrder + ", defaultCiteKeyPattern=" + defaultCiteKeyPattern + ", saveActions=" + saveActions + ", formatting=" + formatting + ", mode=" + mode + ", keywordSeparator=" + keywordSeparator + ", isProtected=" + isProtected + ", librarySpecificFileDirectory=" + librarySpecificFileDirectory + ", contentSelectors=" + contentSelectors + ", encodingExplicitlySupplied=" + encodingExplicitlySupplied + ", VersionDBStructure=" + versionDBStructure + ", aiLibraryId=" + aiLibraryId + ", skippedMigrations=" + skippedMigrations + ", gitAutoPull=" + gitAutoPull + ", gitAutoCommit=" + gitAutoCommit + ", gitAutoPush=" + gitAutoPush + "]";
+        return "MetaData [citeKeyPatterns=" + citeKeyPatterns + ", userFileDirectory=" + userFileDirectory
+                + ", laTexFileDirectory=" + latexFileDirectory + ", groupsRoot=" + groupsRoot + ", encoding=" + encoding
+                + ", saveOrderConfig=" + saveOrder + ", defaultCiteKeyPattern=" + defaultCiteKeyPattern
+                + ", saveActions=" + saveActions + ", formatting=" + formatting + ", mode=" + mode
+                + ", keywordSeparator=" + keywordSeparator + ", isProtected=" + isProtected
+                + ", librarySpecificFileDirectory=" + librarySpecificFileDirectory + ", contentSelectors="
+                + contentSelectors + ", encodingExplicitlySupplied=" + encodingExplicitlySupplied
+                + ", VersionDBStructure=" + versionDBStructure + ", aiLibraryId=" + aiLibraryId + ", skippedMigrations="
+                + skippedMigrations + ", gitAutoPull=" + gitAutoPull + ", gitAutoCommit=" + gitAutoCommit
+                + ", gitAutoPush=" + gitAutoPush + "]";
     }
 
     public Optional<Path> getBlgFilePath(String user) {

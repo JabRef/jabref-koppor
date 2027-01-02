@@ -1,19 +1,16 @@
 package org.jabref.gui.preferences.external;
 
-import java.util.List;
-
-import javafx.beans.property.SimpleStringProperty;
-import javafx.scene.control.TextField;
-
-import org.jabref.gui.testutils.JavaFxTest;
-import org.jabref.logic.l10n.Localization;
-
-import org.jspecify.annotations.NullMarked;
-import org.junit.jupiter.api.Test;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.List;
+import javafx.beans.property.SimpleStringProperty;
+import javafx.scene.control.TextField;
+import org.jabref.gui.testutils.JavaFxTest;
+import org.jabref.logic.l10n.Localization;
+import org.jspecify.annotations.NullMarked;
+import org.junit.jupiter.api.Test;
 
 @NullMarked
 class ExternalTabTest extends JavaFxTest {
@@ -29,7 +26,9 @@ class ExternalTabTest extends JavaFxTest {
 
             assertEquals(storedCommand, ExternalTabViewModel.toCommandArguments(command.get()));
             assertFalse(field.isEditable());
-            assertEquals(Localization.lang("This path contains tab characters. Use Browse to change it."), field.getTooltip().getText());
+            assertEquals(
+                    Localization.lang("This path contains tab characters. Use Browse to change it."),
+                    field.getTooltip().getText());
         });
     }
 
@@ -41,7 +40,9 @@ class ExternalTabTest extends JavaFxTest {
 
             command.set(ExternalTabViewModel.replaceExecutable(command.get(), "/new\tpath/terminal"));
 
-            assertEquals(List.of("/new\tpath/terminal", "--argument"), ExternalTabViewModel.toCommandArguments(command.get()));
+            assertEquals(
+                    List.of("/new\tpath/terminal", "--argument"),
+                    ExternalTabViewModel.toCommandArguments(command.get()));
             assertFalse(field.isEditable());
 
             command.set(ExternalTabViewModel.replaceExecutable(command.get(), "/normal/terminal"));
@@ -75,7 +76,8 @@ class ExternalTabTest extends JavaFxTest {
             field.undo();
             assertEquals(List.of("/first/terminal", "--new"), ExternalTabViewModel.toCommandArguments(command.get()));
             field.undo();
-            assertEquals(List.of("/original/terminal", "--new"), ExternalTabViewModel.toCommandArguments(command.get()));
+            assertEquals(
+                    List.of("/original/terminal", "--new"), ExternalTabViewModel.toCommandArguments(command.get()));
         });
     }
 }

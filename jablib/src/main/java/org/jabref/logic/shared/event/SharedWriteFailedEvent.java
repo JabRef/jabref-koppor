@@ -6,6 +6,4 @@ import org.jabref.model.database.BibDatabaseContext;
 /// is still alive - the affected local changes are not synchronized.
 ///
 /// @param bibDatabaseContext Affected [BibDatabaseContext]
-public record SharedWriteFailedEvent(
-        BibDatabaseContext bibDatabaseContext) {
-}
+public record SharedWriteFailedEvent(BibDatabaseContext bibDatabaseContext) {}

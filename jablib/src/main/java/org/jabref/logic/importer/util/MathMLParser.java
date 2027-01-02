@@ -9,7 +9,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
-
 import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamReader;
 import javax.xml.transform.Result;
@@ -22,10 +21,8 @@ import javax.xml.transform.TransformerFactory;
 import javax.xml.transform.TransformerFactoryConfigurationError;
 import javax.xml.transform.stream.StreamResult;
 import javax.xml.transform.stream.StreamSource;
-
 import org.jabref.architecture.AllowedToUseClassGetResource;
 import org.jabref.logic.util.io.XmlParserFactory;
-
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -46,7 +43,8 @@ public final class MathMLParser {
         try {
             XmlParserFactory.hardenTransformerFactory(factory);
             factory.setURIResolver((href, _) -> {
-                if (!Set.of("tokens.xsl", "glayout.xsl", "scripts.xsl", "tables.xsl", "entities.xsl", "cmarkup.xsl").contains(href)) {
+                if (!Set.of("tokens.xsl", "glayout.xsl", "scripts.xsl", "tables.xsl", "entities.xsl", "cmarkup.xsl")
+                        .contains(href)) {
                     throw new TransformerException("Only bundled MathML stylesheets may be resolved");
                 }
                 return readStylesheet("/xslt/mathml_latex/" + href);
@@ -64,7 +62,8 @@ public final class MathMLParser {
 
     static @Nullable Templates createTemplates(String resourcePath, Supplier<TransformerFactory> factorySupplier) {
         try {
-            TransformerFactory factory = createTransformerFactory(factorySupplier.get()).orElse(null);
+            TransformerFactory factory =
+                    createTransformerFactory(factorySupplier.get()).orElse(null);
             if (factory == null) {
                 return null;
             }
@@ -81,7 +80,9 @@ public final class MathMLParser {
             throw new TransformerException("Bundled MathML stylesheet is missing: " + resourcePath);
         }
         try (InputStream resource = resourceUrl.openStream()) {
-            return new StreamSource(Reader.of(new String(resource.readAllBytes(), StandardCharsets.UTF_8)), resourceUrl.toExternalForm());
+            return new StreamSource(
+                    Reader.of(new String(resource.readAllBytes(), StandardCharsets.UTF_8)),
+                    resourceUrl.toExternalForm());
         } catch (IOException e) {
             throw new TransformerException("Could not read bundled MathML stylesheet", e);
         }
@@ -117,8 +118,7 @@ public final class MathMLParser {
             transformer.transform(xmlSource, result);
 
             latexResult = writer.getBuffer().toString();
-        } catch (XMLStreamException
-                 | TransformerException e) {
+        } catch (XMLStreamException | TransformerException e) {
             LOGGER.error("Could not transform", e);
             return "<Unsupported MathML expression>";
         }

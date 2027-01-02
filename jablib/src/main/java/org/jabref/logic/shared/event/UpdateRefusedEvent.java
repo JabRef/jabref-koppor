@@ -8,7 +8,4 @@ import org.jabref.model.entry.BibEntry;
 /// @param bibDatabaseContext Affected [BibDatabaseContext]
 /// @param localBibEntry      Affected [BibEntry]
 public record UpdateRefusedEvent(
-        BibDatabaseContext bibDatabaseContext,
-        BibEntry localBibEntry,
-        BibEntry sharedBibEntry) {
-}
+        BibDatabaseContext bibDatabaseContext, BibEntry localBibEntry, BibEntry sharedBibEntry) {}

@@ -1,5 +1,17 @@
 package org.jabref.logic.journals;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.CALLS_REAL_METHODS;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.times;
+
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -23,13 +35,11 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
-
 import org.jabref.logic.journals.ltwa.LtwaRepository;
 import org.jabref.logic.util.BackgroundTask;
 import org.jabref.logic.util.CurrentThreadTaskExecutor;
 import org.jabref.logic.util.DelayTaskThrottler;
 import org.jabref.logic.util.TaskExecutor;
-
 import org.jooq.lambda.Unchecked;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.BeforeEach;
@@ -37,18 +47,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assertions.fail;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.CALLS_REAL_METHODS;
-import static org.mockito.Mockito.mockStatic;
-import static org.mockito.Mockito.times;
 
 class AbbreviationsTest {
 
@@ -64,8 +62,10 @@ class AbbreviationsTest {
         AbbreviationPreferences preferences = AbbreviationPreferences.getDefault();
         preferences.setUseBuiltInJournalList(false);
         try (var loader = mockStatic(JournalAbbreviationLoader.class, CALLS_REAL_METHODS)) {
-            loader.when(() -> JournalAbbreviationLoader.loadRepository(any())).thenThrow(new IllegalArgumentException("Load failed"));
-            JournalAbbreviationRepository retained = JournalAbbreviationLoader.loadRepositoryInBackground(preferences, new CurrentThreadTaskExecutor());
+            loader.when(() -> JournalAbbreviationLoader.loadRepository(any()))
+                    .thenThrow(new IllegalArgumentException("Load failed"));
+            JournalAbbreviationRepository retained =
+                    JournalAbbreviationLoader.loadRepositoryInBackground(preferences, new CurrentThreadTaskExecutor());
             assertEquals(Optional.empty(), retained.get("Demonstration"));
             assertEquals(Optional.empty(), retained.get("2D Materials"));
             retained.addCustomAbbreviation(new Abbreviation("Custom Journal", "Custom J."));
@@ -85,13 +85,17 @@ class AbbreviationsTest {
     void failedWriteDoesNotPreventOtherFilesOrReload(@TempDir Path directory) throws IOException {
         Path failed = directory.resolve("missing").resolve("failed.csv");
         Path valid = directory.resolve("valid.csv");
-        AbbreviationPreferences preferences = new AbbreviationPreferences(List.of(failed.toString(), valid.toString()), true, false);
+        AbbreviationPreferences preferences =
+                new AbbreviationPreferences(List.of(failed.toString(), valid.toString()), true, false);
         preferences.setUseBuiltInJournalList(false);
         Abbreviation abbreviation = new Abbreviation("External Journal", "Ext. J.");
         AtomicReference<Set<Path>> reportedFailures = new AtomicReference<>(Set.of());
-        repository.saveJournalLists(Map.of(failed, List.of(abbreviation), valid, List.of(abbreviation)),
-                preferences, new CurrentThreadTaskExecutor(), () -> {
-                }, reportedFailures::set);
+        repository.saveJournalLists(
+                Map.of(failed, List.of(abbreviation), valid, List.of(abbreviation)),
+                preferences,
+                new CurrentThreadTaskExecutor(),
+                () -> {},
+                reportedFailures::set);
         assertEquals(List.of(abbreviation), List.copyOf(JournalAbbreviationLoader.readAbbreviationsFromCsvFile(valid)));
         assertEquals(Set.of(failed), reportedFailures.get());
         assertEquals(Optional.of(List.of(abbreviation)), repository.getPendingJournalList(failed));
@@ -106,10 +110,11 @@ class AbbreviationsTest {
         preferences.setUseBuiltInJournalList(false);
         CompletableFuture<Set<Path>> reported = new CompletableFuture<>();
         try (ExecutorService workers = Executors.newVirtualThreadPerTaskExecutor()) {
-            ParallelCsvExecutor executor = new ParallelCsvExecutor(workers, () -> {
-            }, _ -> {
-            });
-            repository.saveJournalLists(Map.of(failed, List.of(new Abbreviation("Journal", "J."))), preferences, executor,
+            ParallelCsvExecutor executor = new ParallelCsvExecutor(workers, () -> {}, _ -> {});
+            repository.saveJournalLists(
+                    Map.of(failed, List.of(new Abbreviation("Journal", "J."))),
+                    preferences,
+                    executor,
                     () -> fail("Failed writes must not report success"),
                     Unchecked.consumer(paths -> {
                         repository.reload(preferences, executor);
@@ -129,13 +134,10 @@ class AbbreviationsTest {
         Path removed = directory.resolve("removed.csv");
         AbbreviationPreferences preferences = new AbbreviationPreferences(List.of(removed.toString()), true, false);
         QueuedTaskExecutor executor = new QueuedTaskExecutor();
-        repository.saveJournalLists(Map.of(removed, List.of(new Abbreviation("Journal", "J."))), preferences, executor, () -> {
-        }, _ -> {
-        });
+        repository.saveJournalLists(
+                Map.of(removed, List.of(new Abbreviation("Journal", "J."))), preferences, executor, () -> {}, _ -> {});
         preferences.setExternalJournalLists(List.of());
-        repository.saveJournalLists(Map.of(), preferences, executor, () -> {
-        }, _ -> {
-        });
+        repository.saveJournalLists(Map.of(), preferences, executor, () -> {}, _ -> {});
         executor.runLast();
         executor.runNext();
         assertFalse(Files.exists(removed));
@@ -144,14 +146,16 @@ class AbbreviationsTest {
 
     @ParameterizedTest
     @ValueSource(booleans = {true, false})
-    void reloadAndSaveDoNotOverlapCsvAccess(boolean saveFirst, @TempDir Path directory) throws IOException, InterruptedException, ExecutionException, TimeoutException {
+    void reloadAndSaveDoNotOverlapCsvAccess(boolean saveFirst, @TempDir Path directory)
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
         // [utest->req~journals.coordinate-csv-access~1]
         Path external = directory.resolve("external.csv");
         Files.writeString(external, "External Journal;Old J.;Old J.");
         AbbreviationPreferences preferences = new AbbreviationPreferences(List.of(external.toString()), true, false);
         preferences.setUseBuiltInJournalList(false);
         repository = JournalAbbreviationLoader.loadRepository(preferences);
-        List<Abbreviation> saved = List.of(new Abbreviation("External Journal", "Updated J."), new Abbreviation("Second Journal", "Second J."));
+        List<Abbreviation> saved = List.of(
+                new Abbreviation("External Journal", "Updated J."), new Abbreviation("Second Journal", "Second J."));
         CountDownLatch firstStarted = new CountDownLatch(1);
         CompletableFuture<Boolean> releaseFirst = new CompletableFuture<>();
         AtomicBoolean callbackCompleted = new AtomicBoolean();
@@ -162,7 +166,8 @@ class AbbreviationsTest {
         };
 
         try (ExecutorService workers = Executors.newVirtualThreadPerTaskExecutor()) {
-            ParallelCsvExecutor executor = new ParallelCsvExecutor(workers,
+            ParallelCsvExecutor executor = new ParallelCsvExecutor(
+                    workers,
                     () -> {
                         csvAccesses.incrementAndGet();
                         if (!saveFirst) {
@@ -176,12 +181,16 @@ class AbbreviationsTest {
                             holdFirst.run();
                         }
                     }));
-            Runnable save = () -> repository.saveJournalLists(Map.of(external, saved), preferences, executor,
+            Runnable save = () -> repository.saveJournalLists(
+                    Map.of(external, saved),
+                    preferences,
+                    executor,
                     Unchecked.runnable(() -> {
                         repository.reload(preferences, executor);
                         executor.submitted.getLast().get(5, TimeUnit.SECONDS);
                         callbackCompleted.set(true);
-                    }), failures -> fail("Unexpected write failures: " + failures));
+                    }),
+                    failures -> fail("Unexpected write failures: " + failures));
             try {
                 if (saveFirst) {
                     save.run();
@@ -195,7 +204,8 @@ class AbbreviationsTest {
                     save.run();
                 }
                 assertTrue(executor.secondWorkerStarted.await(5, TimeUnit.SECONDS));
-                assertThrows(TimeoutException.class, () -> executor.submitted.get(1).get(100, TimeUnit.MILLISECONDS));
+                assertThrows(
+                        TimeoutException.class, () -> executor.submitted.get(1).get(100, TimeUnit.MILLISECONDS));
                 assertEquals(1, csvAccesses.get());
                 assertEquals(Optional.of("Old J."), repository.getDefaultAbbreviation("External Journal"));
             } finally {
@@ -228,7 +238,8 @@ class AbbreviationsTest {
         // [utest->req~journals.disable-built-in~1]
         Path externalList = tempDir.resolve("journals.csv");
         Files.writeString(externalList, "External Journal;Ext. J.;Ext. J.");
-        AbbreviationPreferences preferences = new AbbreviationPreferences(List.of(externalList.toString()), true, false);
+        AbbreviationPreferences preferences =
+                new AbbreviationPreferences(List.of(externalList.toString()), true, false);
 
         JournalAbbreviationRepository enabled = JournalAbbreviationLoader.loadRepository(preferences);
         assertEquals(Optional.of("2D Mater."), enabled.getDefaultAbbreviation("2D Materials"));
@@ -254,7 +265,8 @@ class AbbreviationsTest {
         Path second = directory.resolve("second.csv");
         Files.writeString(first, "External Journal;First abbreviation;First abbreviation");
         Files.writeString(second, "External Journal;Second abbreviation;Second abbreviation");
-        AbbreviationPreferences preferences = new AbbreviationPreferences(List.of(first.toString(), second.toString()), true, false);
+        AbbreviationPreferences preferences =
+                new AbbreviationPreferences(List.of(first.toString(), second.toString()), true, false);
         TaskExecutor executor = new CurrentThreadTaskExecutor();
 
         repository.reload(preferences, executor);
@@ -264,7 +276,9 @@ class AbbreviationsTest {
         repository.reload(preferences, executor);
         assertEquals(Optional.of("Second abbreviation"), repository.getDefaultAbbreviation("External Journal"));
         assertEquals(Optional.empty(), repository.get("First abbreviation"));
-        assertEquals(Optional.of("External Journal"), repository.get("Second abbreviation").map(Abbreviation::getName));
+        assertEquals(
+                Optional.of("External Journal"),
+                repository.get("Second abbreviation").map(Abbreviation::getName));
         assertEquals(Optional.of("2D Mater."), repository.getDefaultAbbreviation("2D Materials"));
 
         preferences.setDisabledExternalJournalLists(List.of(first.toString(), second.toString()));
@@ -290,7 +304,11 @@ class AbbreviationsTest {
         repository.reload(preferences, executor);
         preferences.setDisabledExternalJournalLists(List.of());
         executor.runNext();
-        assertEquals(List.of(), repository.getFullNames().stream().filter("External Journal"::equals).toList());
+        assertEquals(
+                List.of(),
+                repository.getFullNames().stream()
+                        .filter("External Journal"::equals)
+                        .toList());
 
         repository.reload(preferences, executor);
         executor.runNext();
@@ -300,12 +318,12 @@ class AbbreviationsTest {
     @Test
     void backgroundLoadedRepositoryReturnsBuiltInAbbreviations() {
         JournalAbbreviationRepository backgroundLoadedRepository = JournalAbbreviationLoader.loadRepositoryInBackground(
-                new AbbreviationPreferences(java.util.List.of(), true, false),
-                new CurrentThreadTaskExecutor()
-        );
+                new AbbreviationPreferences(java.util.List.of(), true, false), new CurrentThreadTaskExecutor());
 
         assertNotNull(backgroundLoadedRepository);
-        assertEquals("2D Mater.", backgroundLoadedRepository.getNextAbbreviation("2D Materials").get());
+        assertEquals(
+                "2D Mater.",
+                backgroundLoadedRepository.getNextAbbreviation("2D Materials").get());
     }
 
     @Test
@@ -313,14 +331,14 @@ class AbbreviationsTest {
         RecordingTaskExecutor taskExecutor = new RecordingTaskExecutor();
 
         JournalAbbreviationRepository backgroundLoadedRepository = JournalAbbreviationLoader.loadRepositoryInBackground(
-                new AbbreviationPreferences(java.util.List.of(), true, false),
-                taskExecutor
-        );
+                new AbbreviationPreferences(java.util.List.of(), true, false), taskExecutor);
 
         assertNotNull(backgroundLoadedRepository);
         assertEquals(0, taskExecutor.executionCount);
 
-        assertThrows(UnsupportedOperationException.class, () -> backgroundLoadedRepository.getNextAbbreviation("2D Materials"));
+        assertThrows(
+                UnsupportedOperationException.class,
+                () -> backgroundLoadedRepository.getNextAbbreviation("2D Materials"));
 
         assertEquals(1, taskExecutor.executionCount);
     }
@@ -329,7 +347,8 @@ class AbbreviationsTest {
     void savedToggleRefreshesExistingRepositoryReference() {
         AbbreviationPreferences preferences = AbbreviationPreferences.getDefault();
         TaskExecutor executor = new CurrentThreadTaskExecutor();
-        JournalAbbreviationRepository retained = JournalAbbreviationLoader.loadRepositoryInBackground(preferences, executor);
+        JournalAbbreviationRepository retained =
+                JournalAbbreviationLoader.loadRepositoryInBackground(preferences, executor);
         assertEquals(Optional.of("2D Mater."), retained.getDefaultAbbreviation("2D Materials"));
 
         preferences.setUseBuiltInJournalList(false);
@@ -346,7 +365,8 @@ class AbbreviationsTest {
     void olderInitialLoadCannotOverwriteSavedToggle() {
         AbbreviationPreferences preferences = AbbreviationPreferences.getDefault();
         QueuedTaskExecutor executor = new QueuedTaskExecutor();
-        JournalAbbreviationRepository retained = JournalAbbreviationLoader.loadRepositoryInBackground(preferences, executor);
+        JournalAbbreviationRepository retained =
+                JournalAbbreviationLoader.loadRepositoryInBackground(preferences, executor);
         assertEquals(Optional.empty(), retained.getDefaultAbbreviation("2D Materials"));
         preferences.setUseBuiltInJournalList(false);
         retained.reload(preferences, executor);
@@ -389,7 +409,7 @@ class AbbreviationsTest {
         QueuedTaskExecutor executor = new QueuedTaskExecutor();
         try (var loader = mockStatic(JournalAbbreviationLoader.class)) {
             loader.when(() -> JournalAbbreviationLoader.loadRepository(any()))
-                  .thenReturn(new JournalAbbreviationRepository(new LtwaRepository()));
+                    .thenReturn(new JournalAbbreviationRepository(new LtwaRepository()));
             repository.reload(AbbreviationPreferences.getDefault(), executor);
             BackgroundTask<?> completed = executor.queued.getFirst();
             executor.runNext();
@@ -405,8 +425,8 @@ class AbbreviationsTest {
         QueuedTaskExecutor executor = new QueuedTaskExecutor();
         try (var loader = mockStatic(JournalAbbreviationLoader.class)) {
             loader.when(() -> JournalAbbreviationLoader.loadRepository(any()))
-                  .thenThrow(new IllegalArgumentException("Load failed"))
-                  .thenReturn(new JournalAbbreviationRepository(new LtwaRepository()));
+                    .thenThrow(new IllegalArgumentException("Load failed"))
+                    .thenReturn(new JournalAbbreviationRepository(new LtwaRepository()));
             repository.reload(AbbreviationPreferences.getDefault(), executor);
             BackgroundTask<?> failed = executor.queued.getFirst();
             executor.runNext();
@@ -420,7 +440,8 @@ class AbbreviationsTest {
     }
 
     @Test
-    void canceledRunningReloadMustFinishBeforeAnotherLoadStarts() throws InterruptedException, ExecutionException, TimeoutException {
+    void canceledRunningReloadMustFinishBeforeAnotherLoadStarts()
+            throws InterruptedException, ExecutionException, TimeoutException {
         // [utest->req~journals.cancel-obsolete-reloads~1]
         CountDownLatch firstStarted = new CountDownLatch(1);
         CountDownLatch releaseFirst = new CountDownLatch(1);
@@ -450,7 +471,9 @@ class AbbreviationsTest {
                 repository.reload(AbbreviationPreferences.getDefault(), executor);
                 assertTrue(executor.secondWorkerStarted.await(5, TimeUnit.SECONDS));
 
-                assertThrows(TimeoutException.class, () -> executor.submitted.getLast().get(100, TimeUnit.MILLISECONDS));
+                assertThrows(
+                        TimeoutException.class,
+                        () -> executor.submitted.getLast().get(100, TimeUnit.MILLISECONDS));
             } finally {
                 releaseFirst.countDown();
             }
@@ -535,7 +558,9 @@ class AbbreviationsTest {
         AbbreviationPreferences preferences = AbbreviationPreferences.getDefault();
         preferences.setUseBuiltInJournalList(false);
         JournalAbbreviationRepository disabled = JournalAbbreviationLoader.loadRepository(preferences);
-        assertEquals(repository.getLtwaAbbreviation("Physical Review Letters"), disabled.getLtwaAbbreviation("Physical Review Letters"));
+        assertEquals(
+                repository.getLtwaAbbreviation("Physical Review Letters"),
+                disabled.getLtwaAbbreviation("Physical Review Letters"));
         assertFalse(disabled.getLtwaAbbreviation("Physical Review Letters").isEmpty());
     }
 
@@ -546,8 +571,10 @@ class AbbreviationsTest {
         AbbreviationPreferences preferences = new AbbreviationPreferences(List.of(external.toString()), true, false);
         preferences.setUseBuiltInJournalList(false);
         try (var loader = mockStatic(JournalAbbreviationLoader.class, CALLS_REAL_METHODS)) {
-            loader.when(JournalAbbreviationLoader::loadLtwaRepository).thenThrow(new UncheckedIOException(new IOException("Test LTWA loading failure")));
-            JournalAbbreviationRepository disabled = JournalAbbreviationLoader.loadRepositoryInBackground(preferences, new CurrentThreadTaskExecutor());
+            loader.when(JournalAbbreviationLoader::loadLtwaRepository)
+                    .thenThrow(new UncheckedIOException(new IOException("Test LTWA loading failure")));
+            JournalAbbreviationRepository disabled =
+                    JournalAbbreviationLoader.loadRepositoryInBackground(preferences, new CurrentThreadTaskExecutor());
             assertEquals(Optional.empty(), disabled.get("Demonstration"));
             assertEquals(Optional.empty(), disabled.get("2D Materials"));
             assertEquals(Optional.of("Ext. J."), disabled.getDefaultAbbreviation("External Journal"));
@@ -563,7 +590,9 @@ class AbbreviationsTest {
             preferences.setUseBuiltInJournalList(enabled);
             JournalAbbreviationRepository loaded = JournalAbbreviationLoader.loadRepository(preferences);
             assertEquals(Optional.of("Custom abbreviation"), loaded.getDefaultAbbreviation("2D Materials"));
-            assertEquals(Optional.of("2D Materials"), loaded.get("Custom abbreviation").map(Abbreviation::getName));
+            assertEquals(
+                    Optional.of("2D Materials"),
+                    loaded.get("Custom abbreviation").map(Abbreviation::getName));
             assertEquals(List.of(external.toString()), preferences.getExternalJournalLists());
         }
     }
@@ -608,15 +637,17 @@ class AbbreviationsTest {
             int index = executions.getAndIncrement();
             Future<V> future = workers.submit(() -> {
                 try (var loader = mockStatic(JournalAbbreviationLoader.class, CALLS_REAL_METHODS);
-                     var writer = mockStatic(AbbreviationWriter.class, CALLS_REAL_METHODS)) {
-                    loader.when(() -> JournalAbbreviationLoader.readAbbreviationsFromCsvFile(any())).thenAnswer(invocation -> {
-                        beforeRead.run();
-                        return invocation.callRealMethod();
-                    });
-                    writer.when(() -> AbbreviationWriter.writeOrCreate(any(), any())).thenAnswer(invocation -> {
-                        beforeWrite.accept(invocation.getArgument(0));
-                        return invocation.callRealMethod();
-                    });
+                        var writer = mockStatic(AbbreviationWriter.class, CALLS_REAL_METHODS)) {
+                    loader.when(() -> JournalAbbreviationLoader.readAbbreviationsFromCsvFile(any()))
+                            .thenAnswer(invocation -> {
+                                beforeRead.run();
+                                return invocation.callRealMethod();
+                            });
+                    writer.when(() -> AbbreviationWriter.writeOrCreate(any(), any()))
+                            .thenAnswer(invocation -> {
+                                beforeWrite.accept(invocation.getArgument(0));
+                                return invocation.callRealMethod();
+                            });
                     if (index == 1) {
                         secondWorkerStarted.countDown();
                     }
@@ -645,7 +676,8 @@ class AbbreviationsTest {
             int index = submitted.size();
             Future<V> future = workers.submit(() -> {
                 try (var loader = mockStatic(JournalAbbreviationLoader.class)) {
-                    loader.when(() -> JournalAbbreviationLoader.loadRepository(any())).thenAnswer(_ -> load.call());
+                    loader.when(() -> JournalAbbreviationLoader.loadRepository(any()))
+                            .thenAnswer(_ -> load.call());
                     if (index == 1) {
                         secondWorkerStarted.countDown();
                     }
@@ -672,8 +704,7 @@ class AbbreviationsTest {
         }
 
         @Override
-        public void shutdown() {
-        }
+        public void shutdown() {}
 
         @Override
         public DelayTaskThrottler createThrottler(int delay) {

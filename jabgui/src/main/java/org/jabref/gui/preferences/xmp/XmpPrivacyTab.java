@@ -11,10 +11,11 @@ import org.jabref.model.entry.field.FieldFactory;
 
 public class XmpPrivacyTab extends AbstractPreferenceTabView<XmpPrivacyTabViewModel> {
 
-    public XmpPrivacyTab(GuiPreferences preferences,
-                         DialogService dialogService,
-                         TaskExecutor taskExecutor,
-                         NativeDesktop nativeDesktop) {
+    public XmpPrivacyTab(
+            GuiPreferences preferences,
+            DialogService dialogService,
+            TaskExecutor taskExecutor,
+            NativeDesktop nativeDesktop) {
         super(preferences, dialogService, taskExecutor, nativeDesktop);
         this.viewModel = new XmpPrivacyTabViewModel(dialogService, preferences.getXmpPreferences());
         buildView();
@@ -31,12 +32,14 @@ public class XmpPrivacyTab extends AbstractPreferenceTabView<XmpPrivacyTabViewMo
     }
 
     private void buildView() {
-        setContent(form()
-                .checkbox(Localization.lang("Do not write the following fields to XMP Metadata"), viewModel.xmpFilterEnabledProperty(),
-                        filter -> filter.dependents(fields -> fields
-                                .tagsField(Localization.lang("Affected fields"),
-                                        TagsFieldEditor.createForFields(FieldFactory.getCommonFields(), viewModel.filterListProperty()),
-                                        filterList -> filterList.validate(viewModel.xmpFilterListValidationStatus()))))
+        setContent(form().checkbox(
+                        Localization.lang("Do not write the following fields to XMP Metadata"),
+                        viewModel.xmpFilterEnabledProperty(),
+                        filter -> filter.dependents(fields -> fields.tagsField(
+                                Localization.lang("Affected fields"),
+                                TagsFieldEditor.createForFields(
+                                        FieldFactory.getCommonFields(), viewModel.filterListProperty()),
+                                filterList -> filterList.validate(viewModel.xmpFilterListValidationStatus()))))
                 .build());
     }
 }

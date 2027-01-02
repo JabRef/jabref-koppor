@@ -1,16 +1,24 @@
 package org.jabref.gui;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.spy;
+
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
-
 import javafx.application.Platform;
 import javafx.scene.control.Button;
 import javafx.scene.control.ProgressIndicator;
-
 import org.jabref.gui.testutils.JavaFxExtension;
 import org.jabref.gui.util.ControlHelper;
 import org.jabref.gui.util.UiTaskExecutor;
@@ -24,21 +32,10 @@ import org.jabref.model.entry.BibtexString;
 import org.jabref.model.entry.field.StandardField;
 import org.jabref.model.entry.field.UnknownField;
 import org.jabref.model.entry.types.StandardEntryType;
-
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
-import static org.junit.jupiter.api.Assertions.assertNotSame;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doAnswer;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.spy;
 
 @NullMarked
 @ExtendWith(JavaFxExtension.class)
@@ -46,8 +43,10 @@ class SavedLibrarySnapshotTest {
     // [utest->req~ux.library-comparison.background~1]
     @Test
     void workerBuildUsesCapturedContentsDespiteLaterLiveEdits(@TempDir Path tempDir) throws Exception {
-        BibEntry entry = new BibEntry(StandardEntryType.Article).withCitationKey("captured")
-                                                                .withField(StandardField.TITLE, "Captured title").withUserComments("Captured comments");
+        BibEntry entry = new BibEntry(StandardEntryType.Article)
+                .withCitationKey("captured")
+                .withField(StandardField.TITLE, "Captured title")
+                .withUserComments("Captured comments");
         entry.getFieldMap().put(new UnknownField("blank"), "");
         entry.setParsedSerialization("@Article{captured, title={Captured title}}");
         BibtexString string = new BibtexString("journal", "Captured journal");
@@ -58,9 +57,12 @@ class SavedLibrarySnapshotTest {
         live.setDatabasePath(tempDir.resolve("captured.bib"));
         live.setMode(BibDatabaseMode.BIBLATEX);
 
-        SavedLibrarySnapshot snapshot = UiTaskExecutor.callAndWaitInJavaFXThread(() -> SavedLibrarySnapshot.capture(live));
+        SavedLibrarySnapshot snapshot =
+                UiTaskExecutor.callAndWaitInJavaFXThread(() -> SavedLibrarySnapshot.capture(live));
         UiTaskExecutor.runAndWaitInJavaFXThread(() -> {
-            entry.withCitationKey("edited").withField(StandardField.TITLE, "Edited title").withUserComments("Edited comments");
+            entry.withCitationKey("edited")
+                    .withField(StandardField.TITLE, "Edited title")
+                    .withUserComments("Edited comments");
             entry.setType(StandardEntryType.Book);
             string.setContent("Edited journal");
             source.setPreamble("Edited preamble");
@@ -71,14 +73,17 @@ class SavedLibrarySnapshotTest {
 
         try (var worker = Executors.newSingleThreadExecutor()) {
             BibDatabaseContext captured = worker.submit(() -> {
-                assertFalse(Platform.isFxApplicationThread());
-                return snapshot.toLibrary();
-            }).get(10, TimeUnit.SECONDS);
+                        assertFalse(Platform.isFxApplicationThread());
+                        return snapshot.toLibrary();
+                    })
+                    .get(10, TimeUnit.SECONDS);
 
             assertEquals(Optional.of(tempDir.resolve("captured.bib")), captured.getDatabasePath());
             assertEquals(BibDatabaseMode.BIBLATEX, captured.getMode());
-            assertEquals(Optional.of("Captured preamble"), captured.getDatabase().getPreamble());
-            BibEntry copy = captured.getDatabase().getEntryByCitationKey("captured").orElseThrow();
+            assertEquals(
+                    Optional.of("Captured preamble"), captured.getDatabase().getPreamble());
+            BibEntry copy =
+                    captured.getDatabase().getEntryByCitationKey("captured").orElseThrow();
             assertNotSame(entry, copy);
             assertEquals(StandardEntryType.Article, copy.getType());
             assertEquals(Optional.of("Captured title"), copy.getField(StandardField.TITLE));
@@ -87,7 +92,12 @@ class SavedLibrarySnapshotTest {
             assertFalse(copy.hasChanged());
             assertEquals("@Article{captured, title={Captured title}}", copy.getParsedSerialization());
             assertEquals(Optional.empty(), captured.getDatabase().getEntryByCitationKey("edited"));
-            assertEquals("Captured journal", captured.getDatabase().getStringByName("journal").orElseThrow().getContent());
+            assertEquals(
+                    "Captured journal",
+                    captured.getDatabase()
+                            .getStringByName("journal")
+                            .orElseThrow()
+                            .getContent());
             assertNotSame(live.getMetaData(), captured.getMetaData());
         }
     }
@@ -100,26 +110,31 @@ class SavedLibrarySnapshotTest {
         CompletableFuture<BibDatabaseContext> completed = new CompletableFuture<>();
         Button button = UiTaskExecutor.callAndWaitInJavaFXThread(() -> new Button("Show diff"));
         doAnswer(invocation -> {
-            assertTrue(Platform.isFxApplicationThread());
-            assertTrue(button.isDisabled());
-            assertInstanceOf(ProgressIndicator.class, button.getGraphic());
-            return invocation.callRealMethod();
-        }).when(entry).getFieldMap();
+                    assertTrue(Platform.isFxApplicationThread());
+                    assertTrue(button.isDisabled());
+                    assertInstanceOf(ProgressIndicator.class, button.getGraphic());
+                    return invocation.callRealMethod();
+                })
+                .when(entry)
+                .getFieldMap();
 
         try (var worker = Executors.newSingleThreadExecutor()) {
             TaskExecutor tasks = mock(TaskExecutor.class);
             doAnswer(invocation -> {
-                BackgroundTask<?> task = invocation.getArgument(0);
-                return worker.submit(UiTaskExecutor.getJavaFXTask(task));
-            }).when(tasks).execute(any());
+                        BackgroundTask<?> task = invocation.getArgument(0);
+                        return worker.submit(UiTaskExecutor.getJavaFXTask(task));
+                    })
+                    .when(tasks)
+                    .execute(any());
             var task = SavedLibrarySnapshot.createTask(live)
-                                           .then(library -> BackgroundTask.wrap(() -> {
-                                               assertFalse(Platform.isFxApplicationThread());
-                                               return library;
-                                           }))
-                                           .onSuccess(completed::complete)
-                                           .onFailure(completed::completeExceptionally);
-            UiTaskExecutor.runAndWaitInJavaFXThread(() -> ControlHelper.executeWithProgress(button, "Calculating", task, tasks));
+                    .then(library -> BackgroundTask.wrap(() -> {
+                        assertFalse(Platform.isFxApplicationThread());
+                        return library;
+                    }))
+                    .onSuccess(completed::complete)
+                    .onFailure(completed::completeExceptionally);
+            UiTaskExecutor.runAndWaitInJavaFXThread(
+                    () -> ControlHelper.executeWithProgress(button, "Calculating", task, tasks));
 
             assertEquals(1, completed.get(10, TimeUnit.SECONDS).getDatabase().getEntryCount());
             UiTaskExecutor.runAndWaitInJavaFXThread(() -> {

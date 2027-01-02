@@ -1,12 +1,15 @@
 package org.jabref.logic.openoffice.backend;
 
-import java.util.List;
-import java.util.Optional;
-
-import org.jabref.logic.openoffice.backend.WriterReferenceMark.BoundaryPolicy;
-import org.jabref.logic.openoffice.uno.NamedTextContentPlacement;
-import org.jabref.logic.openoffice.uno.WriterDocumentAccessException;
-import org.jabref.logic.openoffice.uno.WriterOperationException;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.withSettings;
 
 import com.sun.star.container.NoSuchElementException;
 import com.sun.star.container.XNameAccess;
@@ -19,6 +22,12 @@ import com.sun.star.text.XTextContent;
 import com.sun.star.text.XTextCursor;
 import com.sun.star.text.XTextDocument;
 import com.sun.star.text.XTextRange;
+import java.util.List;
+import java.util.Optional;
+import org.jabref.logic.openoffice.backend.WriterReferenceMark.BoundaryPolicy;
+import org.jabref.logic.openoffice.uno.NamedTextContentPlacement;
+import org.jabref.logic.openoffice.uno.WriterDocumentAccessException;
+import org.jabref.logic.openoffice.uno.WriterOperationException;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -27,23 +36,13 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.when;
-import static org.mockito.Mockito.withSettings;
-
 @NullMarked
 class WriterReferenceMarkTest {
     private static final String NAME = "uninterpreted name";
     private static final String BOUNDARY = "\u200b";
 
-    private final XTextDocument document = mock(XTextDocument.class, withSettings().extraInterfaces(XReferenceMarksSupplier.class));
+    private final XTextDocument document =
+            mock(XTextDocument.class, withSettings().extraInterfaces(XReferenceMarksSupplier.class));
     private final XNameAccess names = mock(XNameAccess.class);
     private final XTextContent content = mock(XTextContent.class);
     private final XTextRange anchor = mock(XTextRange.class);
@@ -70,9 +69,16 @@ class WriterReferenceMarkTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"PERSISTENT, '', false, false", "PERSISTENT, a, false, false", "PERSISTENT, ab, false, false",
-            "TEMPORARY, '', false, false", "TEMPORARY, a, false, true", "TEMPORARY, ab, true, true"})
-    void cleanupUsesExplicitPolicyAndRetainsSafeMinimumLength(BoundaryPolicy policy, String rendered, boolean removeLeft, boolean removeRight) throws Exception {
+    @CsvSource({
+        "PERSISTENT, '', false, false",
+        "PERSISTENT, a, false, false",
+        "PERSISTENT, ab, false, false",
+        "TEMPORARY, '', false, false",
+        "TEMPORARY, a, false, true",
+        "TEMPORARY, ab, true, true"
+    })
+    void cleanupUsesExplicitPolicyAndRetainsSafeMinimumLength(
+            BoundaryPolicy policy, String rendered, boolean removeLeft, boolean removeRight) throws Exception {
         when(full.getString()).thenReturn(BOUNDARY + rendered + BOUNDARY);
         WriterReferenceMark mark = marks.find(document, NAME, policy).orElseThrow();
 
@@ -101,9 +107,11 @@ class WriterReferenceMarkTest {
     @ValueSource(strings = {"", "a", "ab", "\u200b"})
     void persistentFillRejectsMissingBoundariesWithoutMutation(String raw) throws Exception {
         when(full.getString()).thenReturn(raw);
-        WriterReferenceMark mark = marks.find(document, NAME, BoundaryPolicy.PERSISTENT).orElseThrow();
+        WriterReferenceMark mark =
+                marks.find(document, NAME, BoundaryPolicy.PERSISTENT).orElseThrow();
 
-        WriterOperationException exception = assertThrows(WriterOperationException.class, () -> mark.getFillCursor(document));
+        WriterOperationException exception =
+                assertThrows(WriterOperationException.class, () -> mark.getFillCursor(document));
         assertEquals("Reference mark has lost its boundary characters: " + NAME, exception.getMessage());
         verify(full, never()).setString(anyString());
         verifyNoInteractions(left, right);
@@ -113,9 +121,11 @@ class WriterReferenceMarkTest {
     @ValueSource(strings = {"", "a", "ab", "\u200b"})
     void temporaryCleanupReportsDamagedBoundariesAsCheckedFailure(String raw) throws Exception {
         when(full.getString()).thenReturn(raw);
-        WriterReferenceMark mark = marks.find(document, NAME, BoundaryPolicy.TEMPORARY).orElseThrow();
+        WriterReferenceMark mark =
+                marks.find(document, NAME, BoundaryPolicy.TEMPORARY).orElseThrow();
 
-        WriterDocumentAccessException exception = assertThrows(WriterDocumentAccessException.class, () -> mark.cleanFillCursor(document));
+        WriterDocumentAccessException exception =
+                assertThrows(WriterDocumentAccessException.class, () -> mark.cleanFillCursor(document));
         assertEquals("Reference mark has lost its boundary characters: " + NAME, exception.getMessage());
         verifyNoInteractions(left, right);
     }
@@ -128,7 +138,8 @@ class WriterReferenceMarkTest {
 
         assertEquals(Optional.empty(), mark.getRawCursor(document));
         assertEquals(Optional.empty(), marks.find(document, NAME, policy));
-        WriterDocumentAccessException exception = assertThrows(WriterDocumentAccessException.class, () -> mark.getFillCursor(document));
+        WriterDocumentAccessException exception =
+                assertThrows(WriterDocumentAccessException.class, () -> mark.getFillCursor(document));
         assertEquals("Missing reference mark cursor: " + NAME, exception.getMessage());
     }
 
@@ -137,7 +148,11 @@ class WriterReferenceMarkTest {
         List<String> rawNames = List.of("JABREF_key NORMAL uid", "ZOTERO_ITEM CSL_CITATION native", NAME);
         when(names.getElementNames()).thenReturn(rawNames.toArray(String[]::new));
         assertEquals(rawNames, marks.names(document));
-        assertEquals(NAME, marks.find(document, NAME, BoundaryPolicy.PERSISTENT).orElseThrow().getRangeName());
+        assertEquals(
+                NAME,
+                marks.find(document, NAME, BoundaryPolicy.PERSISTENT)
+                        .orElseThrow()
+                        .getRangeName());
     }
 
     @Test
@@ -147,13 +162,16 @@ class WriterReferenceMarkTest {
 
     @Test
     void missingSupplierProducesCheckedFailure() {
-        assertThrows(WriterDocumentAccessException.class, () -> WriterReferenceMarks.getNameAccess(mock(XTextDocument.class)));
+        assertThrows(
+                WriterDocumentAccessException.class,
+                () -> WriterReferenceMarks.getNameAccess(mock(XTextDocument.class)));
     }
 
     @Test
     void rawCreationWithoutServiceFactoryProducesCheckedFailure() {
         XTextDocument unavailable = mock(XTextDocument.class);
-        WriterOperationException exception = assertThrows(WriterOperationException.class,
+        WriterOperationException exception = assertThrows(
+                WriterOperationException.class,
                 () -> WriterReferenceMarks.create(new NamedTextContentPlacement(unavailable, NAME, anchor, true)));
         assertEquals("Document does not supply a service factory", exception.getMessage());
     }
@@ -164,9 +182,12 @@ class WriterReferenceMarkTest {
         XTextDocument factory = mock(XTextDocument.class, withSettings().extraInterfaces(XMultiServiceFactory.class));
         when(((XMultiServiceFactory) factory).createInstance("com.sun.star.text.ReferenceMark"))
                 .thenReturn(named ? mock(XNamed.class) : new Object());
-        WriterOperationException exception = assertThrows(WriterOperationException.class,
+        WriterOperationException exception = assertThrows(
+                WriterOperationException.class,
                 () -> WriterReferenceMarks.create(new NamedTextContentPlacement(factory, NAME, anchor, true)));
-        assertEquals("Service is not an " + (named ? "XTextContent" : "XNamed") + ": com.sun.star.text.ReferenceMark", exception.getMessage());
+        assertEquals(
+                "Service is not an " + (named ? "XTextContent" : "XNamed") + ": com.sun.star.text.ReferenceMark",
+                exception.getMessage());
     }
 
     @Test
@@ -174,7 +195,8 @@ class WriterReferenceMarkTest {
         XTextDocument factory = mock(XTextDocument.class, withSettings().extraInterfaces(XMultiServiceFactory.class));
         when(((XMultiServiceFactory) factory).createInstance("com.sun.star.text.ReferenceMark"))
                 .thenThrow(new com.sun.star.uno.Exception("Unavailable service"));
-        WriterOperationException exception = assertThrows(WriterOperationException.class,
+        WriterOperationException exception = assertThrows(
+                WriterOperationException.class,
                 () -> WriterReferenceMarks.create(new NamedTextContentPlacement(factory, NAME, anchor, true)));
         assertEquals("Cannot create document service: com.sun.star.text.ReferenceMark", exception.getMessage());
     }

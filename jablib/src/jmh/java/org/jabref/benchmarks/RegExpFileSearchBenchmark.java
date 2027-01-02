@@ -6,7 +6,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
-
+import org.apache.commons.io.FileUtils;
 import org.jabref.logic.util.io.AutoLinkPreferences;
 import org.jabref.logic.util.io.FileFinder;
 import org.jabref.logic.util.io.FileFinders;
@@ -14,8 +14,6 @@ import org.jabref.model.database.BibDatabase;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.BibtexString;
 import org.jabref.model.entry.field.StandardField;
-
-import org.apache.commons.io.FileUtils;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.openjdk.jmh.annotations.Benchmark;
@@ -50,6 +48,7 @@ public class RegExpFileSearchBenchmark {
     // JMH calls setup before any benchmark.
     @SuppressWarnings("NullAway.Init")
     private FileFinder fileFinder;
+
     @SuppressWarnings("NullAway.Init")
     private FileFinder dateFileFinder;
 
@@ -83,7 +82,9 @@ public class RegExpFileSearchBenchmark {
             if (fileFinder.findAssociatedFiles(entry, directories, EXTENSIONS).size() != 1) {
                 throw new IOException("Expected one matching PDF for " + entry);
             }
-            if (!dateFileFinder.findAssociatedFiles(entry, directories, EXTENSIONS).isEmpty()) {
+            if (!dateFileFinder
+                    .findAssociatedFiles(entry, directories, EXTENSIONS)
+                    .isEmpty()) {
                 throw new IOException("Expected no date-specific PDF for " + entry);
             }
         }
@@ -98,9 +99,7 @@ public class RegExpFileSearchBenchmark {
             library.addString(new BibtexString(label, journal));
             journal = "#" + label + "#";
         }
-        return new BibEntry()
-                .withField(StandardField.JOURNAL, journal)
-                .withField(StandardField.DATE, "2024-07-14");
+        return new BibEntry().withField(StandardField.JOURNAL, journal).withField(StandardField.DATE, "2024-07-14");
     }
 
     @Benchmark

@@ -1,11 +1,15 @@
 package org.jabref.gui.preferences.appearance;
 
+import de.saxsys.mvvmfx.utils.validation.CompositeValidator;
+import de.saxsys.mvvmfx.utils.validation.FunctionBasedValidator;
+import de.saxsys.mvvmfx.utils.validation.ValidationMessage;
+import de.saxsys.mvvmfx.utils.validation.ValidationStatus;
+import de.saxsys.mvvmfx.utils.validation.Validator;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
-
 import javafx.beans.binding.Bindings;
 import javafx.beans.binding.StringBinding;
 import javafx.beans.property.BooleanProperty;
@@ -19,7 +23,6 @@ import javafx.beans.property.StringProperty;
 import javafx.collections.FXCollections;
 import javafx.scene.control.SpinnerValueFactory;
 import javafx.stage.Window;
-
 import org.jabref.gui.DialogService;
 import org.jabref.gui.WorkspacePreferences;
 import org.jabref.gui.desktop.os.NativeDesktop;
@@ -34,12 +37,6 @@ import org.jabref.logic.l10n.Localization;
 import org.jabref.logic.search.SearchPreferences;
 import org.jabref.logic.util.StandardFileType;
 import org.jabref.logic.util.strings.StringUtil;
-
-import de.saxsys.mvvmfx.utils.validation.CompositeValidator;
-import de.saxsys.mvvmfx.utils.validation.FunctionBasedValidator;
-import de.saxsys.mvvmfx.utils.validation.ValidationMessage;
-import de.saxsys.mvvmfx.utils.validation.ValidationStatus;
-import de.saxsys.mvvmfx.utils.validation.Validator;
 
 public class AppearanceTabViewModel implements PreferenceTabViewModel {
 
@@ -65,11 +62,13 @@ public class AppearanceTabViewModel implements PreferenceTabViewModel {
     /// in use. Themes that pair a dark and a light hue are named after the hue of the color scheme.
     private final StringBinding themeSummary = Bindings.createStringBinding(
             () -> customThemeEnabled.get()
-                  ? Localization.lang("Custom theme")
-                  : Optional.ofNullable(selectedThemeProperty.get())
+                    ? Localization.lang("Custom theme")
+                    : Optional.ofNullable(selectedThemeProperty.get())
                             .map(theme -> theme.getLocalizedName(selectedThemeColorSchemeProperty.get()))
                             .orElse(""),
-            selectedThemeProperty, selectedThemeColorSchemeProperty, customThemeEnabled);
+            selectedThemeProperty,
+            selectedThemeColorSchemeProperty,
+            customThemeEnabled);
 
     private final BooleanProperty fontOverrideProperty = new SimpleBooleanProperty();
     private final StringProperty fontSizeProperty = new SimpleStringProperty();
@@ -96,9 +95,8 @@ public class AppearanceTabViewModel implements PreferenceTabViewModel {
 
     private final List<String> restartWarning = new ArrayList<>();
 
-    public AppearanceTabViewModel(DialogService dialogService,
-                                  GuiPreferences preferences,
-                                  NativeDesktop nativeDesktop) {
+    public AppearanceTabViewModel(
+            DialogService dialogService, GuiPreferences preferences, NativeDesktop nativeDesktop) {
         this.dialogService = dialogService;
         this.preferences = preferences;
         this.nativeDesktop = nativeDesktop;
@@ -116,26 +114,29 @@ public class AppearanceTabViewModel implements PreferenceTabViewModel {
                     }
                     return fontSize >= 8 && fontSize <= 20;
                 },
-                ValidationMessage.error("%s > %s %n %n %s".formatted(
-                        Localization.lang("Appearance"),
-                        Localization.lang("Font settings"),
-                        Localization.lang("You must enter an integer value higher than 8."))));
+                ValidationMessage.error("%s > %s %n %n %s"
+                        .formatted(
+                                Localization.lang("Appearance"),
+                                Localization.lang("Font settings"),
+                                Localization.lang("You must enter an integer value higher than 8."))));
 
         themeValidator = new FunctionBasedValidator<>(
                 selectedThemeProperty,
                 Objects::nonNull,
-                ValidationMessage.error("%s > %s %n %n %s".formatted(
-                        Localization.lang("Appearance"),
-                        Localization.lang("Appearance"),
-                        Localization.lang("Please set a theme."))));
+                ValidationMessage.error("%s > %s %n %n %s"
+                        .formatted(
+                                Localization.lang("Appearance"),
+                                Localization.lang("Appearance"),
+                                Localization.lang("Please set a theme."))));
 
         themeColorSchemeValidator = new FunctionBasedValidator<>(
                 selectedThemeColorSchemeProperty,
                 Objects::nonNull,
-                ValidationMessage.error("%s > %s %n %n %s".formatted(
-                        Localization.lang("Appearance"),
-                        Localization.lang("Appearance"),
-                        Localization.lang("Please set a color scheme."))));
+                ValidationMessage.error("%s > %s %n %n %s"
+                        .formatted(
+                                Localization.lang("Appearance"),
+                                Localization.lang("Appearance"),
+                                Localization.lang("Please set a color scheme."))));
     }
 
     @Override
@@ -145,7 +146,8 @@ public class AppearanceTabViewModel implements PreferenceTabViewModel {
         selectedThemeProperty.setValue(workspacePreferences.getTheme());
         selectedThemeColorSchemeProperty.setValue(workspacePreferences.getColorScheme());
         customThemeEnabled.setValue(workspacePreferences.getCustomTheme().isPresent());
-        customPathToThemeProperty.setValue(workspacePreferences.getCustomTheme().map(StyleSheet::getName).orElse(""));
+        customPathToThemeProperty.setValue(
+                workspacePreferences.getCustomTheme().map(StyleSheet::getName).orElse(""));
 
         fontOverrideProperty.setValue(workspacePreferences.shouldOverrideDefaultFontSize());
         fontSizeProperty.setValue(String.valueOf(workspacePreferences.getMainFontSize()));
@@ -154,7 +156,8 @@ public class AppearanceTabViewModel implements PreferenceTabViewModel {
         showAdvancedHintsProperty.setValue(workspacePreferences.shouldShowAdvancedHints());
 
         confirmDeleteProperty.setValue(workspacePreferences.shouldConfirmDelete());
-        shouldAskForIncludingCrossReferencesProperty.setValue(preferences.getCopyToPreferences().getShouldAskForIncludingCrossReferences());
+        shouldAskForIncludingCrossReferencesProperty.setValue(
+                preferences.getCopyToPreferences().getShouldAskForIncludingCrossReferences());
         hideTabBarProperty.setValue(workspacePreferences.shouldHideTabBar());
         wrapMainTableTextProperty.setValue(workspacePreferences.shouldWrapMainTableText());
         showLibraryTabEntryCountProperty.setValue(workspacePreferences.shouldShowLibraryTabEntryCount());
@@ -188,7 +191,9 @@ public class AppearanceTabViewModel implements PreferenceTabViewModel {
         workspacePreferences.setShowAdvancedHints(showAdvancedHintsProperty.getValue());
 
         workspacePreferences.setConfirmDelete(confirmDeleteProperty.getValue());
-        preferences.getCopyToPreferences().setShouldAskForIncludingCrossReferences(shouldAskForIncludingCrossReferencesProperty.getValue());
+        preferences
+                .getCopyToPreferences()
+                .setShouldAskForIncludingCrossReferences(shouldAskForIncludingCrossReferencesProperty.getValue());
         workspacePreferences.setHideTabBar(confirmHideTabBarProperty().getValue());
         workspacePreferences.setWrapMainTableText(wrapMainTableTextProperty.getValue());
         workspacePreferences.setShowLibraryTabEntryCount(showLibraryTabEntryCountProperty.getValue());
@@ -215,8 +220,9 @@ public class AppearanceTabViewModel implements PreferenceTabViewModel {
 
         ValidationStatus validationStatus = validator.getValidationStatus();
         if (!validationStatus.isValid()) {
-            validationStatus.getHighestMessage().ifPresent(message ->
-                    dialogService.showErrorDialogAndWait(message.getMessage()));
+            validationStatus
+                    .getHighestMessage()
+                    .ifPresent(message -> dialogService.showErrorDialogAndWait(message.getMessage()));
             return false;
         }
         return true;
@@ -264,16 +270,23 @@ public class AppearanceTabViewModel implements PreferenceTabViewModel {
     }
 
     public void importCSSFile(Window owner) {
-        String fileDir = customPathToThemeProperty.getValue().isEmpty() ? preferences.getInternalPreferences().getLastPreferencesExportPath().toString()
-                                                                        : customPathToThemeProperty.getValue();
+        String fileDir = customPathToThemeProperty.getValue().isEmpty()
+                ? preferences
+                        .getInternalPreferences()
+                        .getLastPreferencesExportPath()
+                        .toString()
+                : customPathToThemeProperty.getValue();
 
         FileDialogConfiguration fileDialogConfiguration = new FileDialogConfiguration.Builder()
                 .addExtensionFilter(StandardFileType.CSS)
                 .withDefaultExtension(StandardFileType.CSS)
-                .withInitialDirectory(fileDir).build();
+                .withInitialDirectory(fileDir)
+                .build();
 
-        dialogService.showFileOpenDialog(fileDialogConfiguration, owner).ifPresent(file ->
-                customPathToThemeProperty.setValue(file.toAbsolutePath().toString()));
+        dialogService
+                .showFileOpenDialog(fileDialogConfiguration, owner)
+                .ifPresent(file ->
+                        customPathToThemeProperty.setValue(file.toAbsolutePath().toString()));
     }
 
     public BooleanProperty fontOverrideProperty() {

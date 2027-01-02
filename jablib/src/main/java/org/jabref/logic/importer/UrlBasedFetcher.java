@@ -1,7 +1,6 @@
 package org.jabref.logic.importer;
 
 import java.util.List;
-
 import org.jabref.model.entry.BibEntry;
 
 /// Searches web resources for bibliographic information based on a URL pointing to the resource.

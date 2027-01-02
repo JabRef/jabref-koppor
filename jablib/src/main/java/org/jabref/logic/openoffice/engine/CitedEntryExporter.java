@@ -7,18 +7,15 @@ import java.util.List;
 import java.util.Optional;
 import java.util.SequencedSet;
 import java.util.Set;
-
 import org.jabref.model.database.BibDatabase;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.field.StandardField;
-
 import org.jspecify.annotations.NullMarked;
 
 @NullMarked
 public class CitedEntryExporter {
 
-    private CitedEntryExporter() {
-    }
+    private CitedEntryExporter() {}
 
     public record ExportResult(List<String> unresolvedKeys, BibDatabase database) {
         public ExportResult {
@@ -53,14 +50,12 @@ public class CitedEntryExporter {
             BibEntry clonedEntry = new BibEntry(entry);
             entriesToInsert.add(clonedEntry);
 
-            clonedEntry.getField(StandardField.CROSSREF)
-                       .ifPresent(crossReference -> {
-                           boolean isNew = seenCrossReferences.add(crossReference);
-                           if (isNew) {
-                               loopDatabase.getEntryByCitationKey(crossReference)
-                                           .ifPresent(entriesToInsert::add);
-                           }
-                       });
+            clonedEntry.getField(StandardField.CROSSREF).ifPresent(crossReference -> {
+                boolean isNew = seenCrossReferences.add(crossReference);
+                if (isNew) {
+                    loopDatabase.getEntryByCitationKey(crossReference).ifPresent(entriesToInsert::add);
+                }
+            });
         }
 
         resultDatabase.insertEntries(entriesToInsert);
@@ -69,12 +64,11 @@ public class CitedEntryExporter {
 
     private static Optional<LookupResult> lookupByCitationKey(String citationKey, List<BibDatabase> databases) {
         return databases.stream()
-                        .map(database -> database.getEntryByCitationKey(citationKey)
-                                                 .map(entry -> new LookupResult(entry, database)))
-                        .flatMap(Optional::stream)
-                        .findFirst();
+                .map(database ->
+                        database.getEntryByCitationKey(citationKey).map(entry -> new LookupResult(entry, database)))
+                .flatMap(Optional::stream)
+                .findFirst();
     }
 
-    private record LookupResult(BibEntry entry, BibDatabase database) {
-    }
+    private record LookupResult(BibEntry entry, BibDatabase database) {}
 }

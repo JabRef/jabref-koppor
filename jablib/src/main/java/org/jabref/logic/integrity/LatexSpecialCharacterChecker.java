@@ -9,7 +9,6 @@ import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-
 import org.jabref.logic.l10n.Localization;
 import org.jabref.logic.util.strings.LatexSpecialCharacters;
 import org.jabref.logic.util.strings.LatexSpecialCharacters.LiteralIssue;
@@ -56,22 +55,25 @@ public class LatexSpecialCharacterChecker implements EntryChecker {
             boolean reportInlineUrls = checkInlineUrls.getAsBoolean();
             LatexSpecialCharacters.forEachFieldIssue(resolved, offsets::add, (issue, offset) -> {
                 if (reportInlineUrls || issue == LiteralIssue.KEY_PERCENT) {
-                    literalCounts.computeIfAbsent(issue, _ -> new LinkedHashMap<>())
-                                 .merge(resolved.charAt(offset), 1, Integer::sum);
+                    literalCounts
+                            .computeIfAbsent(issue, _ -> new LinkedHashMap<>())
+                            .merge(resolved.charAt(offset), 1, Integer::sum);
                 }
             });
             reportUndefinedStrings(resolved, offsets, entry, field, messages);
 
             Map<Character, Integer> counts = new LinkedHashMap<>();
             offsets.forEach(offset -> counts.merge(resolved.charAt(offset), 1, Integer::sum));
-            counts.forEach((character, count) -> messages.add(new IntegrityMessage(message(character, count), entry, field)));
+            counts.forEach(
+                    (character, count) -> messages.add(new IntegrityMessage(message(character, count), entry, field)));
             literalCounts.forEach((issue, issueCounts) -> issueCounts.forEach((character, count) ->
                     messages.add(new IntegrityMessage(literalMessage(issue, character, count), entry, field))));
         });
         return messages;
     }
 
-    private static void reportUndefinedStrings(String value, Set<Integer> offsets, BibEntry entry, Field field, List<IntegrityMessage> messages) {
+    private static void reportUndefinedStrings(
+            String value, Set<Integer> offsets, BibEntry entry, Field field, List<IntegrityMessage> messages) {
         Matcher references = STRING_REFERENCE.matcher(value);
         int nextStart = 0;
         while (references.find(nextStart)) {
@@ -106,23 +108,22 @@ public class LatexSpecialCharacterChecker implements EntryChecker {
 
     private static String message(char character, int count) {
         return switch (character) {
-            case '%' ->
-                    Localization.lang("Found %0 unescaped '%'", count);
-            case '&' ->
-                    Localization.lang("Found %0 unescaped '&'", count);
-            default ->
-                    Localization.lang("Found %0 unescaped '%1'", count, character);
+            case '%' -> Localization.lang("Found %0 unescaped '%'", count);
+            case '&' -> Localization.lang("Found %0 unescaped '&'", count);
+            default -> Localization.lang("Found %0 unescaped '%1'", count, character);
         };
     }
 
     private static String literalMessage(LiteralIssue issue, char character, int count) {
         return switch (issue) {
-            case INLINE_URL_CHARACTER ->
-                    Localization.lang("Found %0 unescaped '%1' in inline URLs", count, character);
+            case INLINE_URL_CHARACTER -> Localization.lang("Found %0 unescaped '%1' in inline URLs", count, character);
             case INLINE_URL_DELIMITER ->
-                    Localization.lang("Use braces or '|' instead of '%0' as an inline URL delimiter", character);
+                Localization.lang("Use braces or '|' instead of '%0' as an inline URL delimiter", character);
             case KEY_PERCENT ->
-                    Localization.lang("Percent signs in citation, reference, or label keys (%0). Rename the keys and update their references", count);
+                Localization.lang(
+                        "Percent signs in citation, reference, or label keys (%0). Rename the keys and update their"
+                                + " references",
+                        count);
         };
     }
 }

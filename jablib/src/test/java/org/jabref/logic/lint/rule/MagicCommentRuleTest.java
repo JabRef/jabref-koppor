@@ -1,19 +1,17 @@
 package org.jabref.logic.lint.rule;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.field.StandardField;
 import org.jabref.model.entry.field.UnknownField;
 import org.jabref.model.entry.types.StandardEntryType;
-
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.ResourceLock;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 
 @ResourceLock("Localization.lang")
 class MagicCommentRuleTest {
@@ -31,14 +29,17 @@ class MagicCommentRuleTest {
 
         assertEquals(1, findings.size());
         assertEquals(Optional.empty(), findings.getFirst().field());
-        assertEquals("the magic comment switches off \"surrounding-whitespaces\", which is no rule of this run",
+        assertEquals(
+                "the magic comment switches off \"surrounding-whitespaces\", which is no rule of this run",
                 findings.getFirst().message());
     }
 
     /// The person who wrote the comment is the only one who knows what was meant.
     @Test
     void theFindingCarriesNoFix() {
-        assertFalse(rule.scan(entryWithComment("% jabref-format-ignore surrounding-whitespaces")).getFirst().isFixable());
+        assertFalse(rule.scan(entryWithComment("% jabref-format-ignore surrounding-whitespaces"))
+                .getFirst()
+                .isFixable());
     }
 
     @Test
@@ -52,18 +53,22 @@ class MagicCommentRuleTest {
     /// A token the parser could not take apart stays one rule id, and so names no rule either.
     @Test
     void aTokenWithSeveralColonsIsReportedAsAWhole() {
-        List<Finding> findings = rule.scan(entryWithComment("% jabref-format-ignore author:title:surrounding-whitespace"));
+        List<Finding> findings =
+                rule.scan(entryWithComment("% jabref-format-ignore author:title:surrounding-whitespace"));
 
         assertEquals(1, findings.size());
-        assertEquals("the magic comment switches off \"author:title:surrounding-whitespace\", which is no rule of this run",
+        assertEquals(
+                "the magic comment switches off \"author:title:surrounding-whitespace\", which is no rule of this run",
                 findings.getFirst().message());
     }
 
     @Test
     void anIdOfNoRuleIsReportedOnEveryFieldTheTokenNames() {
-        List<Finding> findings = rule.scan(entryWithComment("% jabref-format-ignore author,title:surrounding-whitespaces"));
+        List<Finding> findings =
+                rule.scan(entryWithComment("% jabref-format-ignore author,title:surrounding-whitespaces"));
 
-        assertEquals(List.of(Optional.of(StandardField.AUTHOR), Optional.of(StandardField.TITLE)),
+        assertEquals(
+                List.of(Optional.of(StandardField.AUTHOR), Optional.of(StandardField.TITLE)),
                 findings.stream().map(Finding::field).toList());
     }
 
@@ -71,7 +76,8 @@ class MagicCommentRuleTest {
     void aRuleRegexThatMatchesNoRuleOfTheRunIsReported() {
         List<Finding> findings = rule.scan(entryWithComment("% jabref-format-ignore /surroundings-.*/"));
 
-        assertEquals(List.of("the magic comment switches off /surroundings-.*/, which matches no rule of this run"),
+        assertEquals(
+                List.of("the magic comment switches off /surroundings-.*/, which matches no rule of this run"),
                 findings.stream().map(Finding::message).toList());
     }
 
@@ -82,16 +88,20 @@ class MagicCommentRuleTest {
 
     @Test
     void aFieldRegexThatMatchesNoFieldIsReported() {
-        List<Finding> findings = rule.scan(entryWithComment("% jabref-format-ignore /authors.*/:surrounding-whitespace"));
+        List<Finding> findings =
+                rule.scan(entryWithComment("% jabref-format-ignore /authors.*/:surrounding-whitespace"));
 
-        assertEquals(List.of("the magic comment names the fields /authors.*/, which match neither a BibTeX field nor one this entry has"),
+        assertEquals(
+                List.of("the magic comment names the fields /authors.*/, which match neither a BibTeX field nor one"
+                        + " this entry has"),
                 findings.stream().map(Finding::message).toList());
     }
 
     /// Like a field named outright, it may be meant for what is added to the entry later.
     @Test
     void aFieldRegexThatMatchesABibTeXFieldIsLeftAlone() {
-        assertEquals(List.of(), rule.scan(entryWithComment("% jabref-format-ignore /(book)?title/:surrounding-whitespace")));
+        assertEquals(
+                List.of(), rule.scan(entryWithComment("% jabref-format-ignore /(book)?title/:surrounding-whitespace")));
     }
 
     @Test
@@ -109,7 +119,8 @@ class MagicCommentRuleTest {
         List<Finding> findings = rule.scan(entryWithComment("% jabref-format-ignore authors:surrounding-whitespace"));
 
         assertEquals(1, findings.size());
-        assertEquals("the magic comment names the field \"authors\", which is neither a BibTeX field nor one this entry has",
+        assertEquals(
+                "the magic comment names the field \"authors\", which is neither a BibTeX field nor one this entry has",
                 findings.getFirst().message());
     }
 

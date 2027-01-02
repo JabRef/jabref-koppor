@@ -3,7 +3,6 @@ package org.jabref.model.metadata;
 import java.util.Arrays;
 import java.util.Locale;
 import java.util.Optional;
-
 import org.jspecify.annotations.NullMarked;
 
 /// How far a library lets one JabFix rule go when it is saved.
@@ -30,8 +29,6 @@ public enum RuleMode {
     /// Only the lower-case spelling is read. Taking `FIX` as well would mean writing a file back
     /// differently from how it was read, for a library that did nothing wrong.
     public static Optional<RuleMode> fromKey(String key) {
-        return Arrays.stream(values())
-                     .filter(mode -> mode.asKey().equals(key))
-                     .findFirst();
+        return Arrays.stream(values()).filter(mode -> mode.asKey().equals(key)).findFirst();
     }
 }

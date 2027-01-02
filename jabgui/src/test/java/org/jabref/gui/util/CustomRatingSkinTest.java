@@ -1,5 +1,8 @@
 package org.jabref.gui.util;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import impl.org.controlsfx.skin.RatingSkin;
 import javafx.geometry.Point2D;
 import javafx.scene.Node;
 import javafx.scene.Scene;
@@ -8,18 +11,13 @@ import javafx.scene.input.MouseEvent;
 import javafx.scene.input.PickResult;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.StackPane;
-
-import org.jabref.gui.testutils.JavaFxExtension;
-
-import impl.org.controlsfx.skin.RatingSkin;
 import org.controlsfx.control.Rating;
+import org.jabref.gui.testutils.JavaFxExtension;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
 
 @NullMarked
 @ExtendWith(JavaFxExtension.class)
@@ -86,7 +84,9 @@ class CustomRatingSkinTest {
 
             HBox stars = (HBox) rating.lookup(".container");
             Node star = stars.getChildren().get(clickedStar - 1);
-            Point2D center = star.localToScene(star.getBoundsInLocal().getCenterX(), star.getBoundsInLocal().getCenterY());
+            Point2D center = star.localToScene(
+                    star.getBoundsInLocal().getCenterX(),
+                    star.getBoundsInLocal().getCenterY());
             click(star, center);
 
             assertEquals(expectedRating, rating.getRating());
@@ -96,15 +96,31 @@ class CustomRatingSkinTest {
     private static void clickStarWithoutChangingRating(Rating rating) {
         Node star = rating.lookup(".ikonli-font-icon");
         // Simulate ControlsFX leaving the rating unchanged when clicking the current star.
-        star.setOnMouseClicked(_ -> {
-        });
+        star.setOnMouseClicked(_ -> {});
         click(star, Point2D.ZERO);
     }
 
     private static void click(Node target, Point2D scenePoint) {
         double x = scenePoint.getX();
         double y = scenePoint.getY();
-        target.fireEvent(new MouseEvent(MouseEvent.MOUSE_CLICKED, x, y, x, y, MouseButton.PRIMARY, 1,
-                false, false, false, false, false, false, false, false, false, true, new PickResult(target, x, y)));
+        target.fireEvent(new MouseEvent(
+                MouseEvent.MOUSE_CLICKED,
+                x,
+                y,
+                x,
+                y,
+                MouseButton.PRIMARY,
+                1,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                true,
+                new PickResult(target, x, y)));
     }
 }

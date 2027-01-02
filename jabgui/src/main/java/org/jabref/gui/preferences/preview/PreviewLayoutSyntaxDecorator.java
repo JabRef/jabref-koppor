@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-
 import jfx.incubator.scene.control.richtext.SyntaxDecorator;
 import jfx.incubator.scene.control.richtext.TextPos;
 import jfx.incubator.scene.control.richtext.model.CodeTextModel;
@@ -16,9 +15,10 @@ final class PreviewLayoutSyntaxDecorator implements SyntaxDecorator {
     // The patterns are adapted from Carlos Martins's RichTextFX XML editor example.
     // https://github.com/FXMisc/RichTextFX/blob/master/richtextfx-demos/README.md#xml-editor
     // BSD-2-Clause: https://github.com/FXMisc/RichTextFX/blob/master/LICENSE
-    private static final Pattern XML_TAG = Pattern.compile("(?<open></?\\h*)(?<name>\\w+)(?<attributes>[^<>]*)(?<close>\\h*/?>)"
-            + "|(?<comment><!--[^<>]+-->)");
-    private static final Pattern XML_ATTRIBUTE = Pattern.compile("(?<name>\\w+\\h*)(?<equals>=)(?<value>\\h*\"[^\"]+\")");
+    private static final Pattern XML_TAG = Pattern.compile(
+            "(?<open></?\\h*)(?<name>\\w+)(?<attributes>[^<>]*)(?<close>\\h*/?>)|(?<comment><!--[^<>]+-->)");
+    private static final Pattern XML_ATTRIBUTE =
+            Pattern.compile("(?<name>\\w+\\h*)(?<equals>=)(?<value>\\h*\"[^\"]+\")");
 
     private int[] paragraphOffsets = new int[0];
     private List<Highlight> highlights = List.of();
@@ -56,7 +56,8 @@ final class PreviewLayoutSyntaxDecorator implements SyntaxDecorator {
     }
 
     @Override
-    public void handleChange(CodeTextModel model, TextPos start, TextPos end, int charsTop, int linesAdded, int charsBottom) {
+    public void handleChange(
+            CodeTextModel model, TextPos start, TextPos end, int charsTop, int linesAdded, int charsBottom) {
         // Comments and tags can span paragraphs, so parse the layout as a whole.
         StringBuilder text = new StringBuilder();
         paragraphOffsets = new int[model.size()];
@@ -93,6 +94,5 @@ final class PreviewLayoutSyntaxDecorator implements SyntaxDecorator {
         return highlights;
     }
 
-    private record Highlight(int start, int end, String styleClass) {
-    }
+    private record Highlight(int start, int end, String styleClass) {}
 }

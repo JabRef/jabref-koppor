@@ -1,5 +1,9 @@
 package org.jabref.logic.preferences;
 
+import com.github.javakeyring.BackendNotSupportedException;
+import com.github.javakeyring.Keyring;
+import com.github.javakeyring.KeyringStorageType;
+import com.github.javakeyring.PasswordAccessException;
 import java.io.UnsupportedEncodingException;
 import java.security.GeneralSecurityException;
 import java.util.ArrayList;
@@ -8,16 +12,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Supplier;
-
-import org.jabref.logic.shared.security.Password;
-import org.jabref.logic.util.strings.StringUtil;
-
-import com.github.javakeyring.BackendNotSupportedException;
-import com.github.javakeyring.Keyring;
-import com.github.javakeyring.KeyringStorageType;
-import com.github.javakeyring.PasswordAccessException;
 import net.minidev.json.JSONObject;
 import net.minidev.json.parser.JSONParser;
+import org.jabref.logic.shared.security.Password;
+import org.jabref.logic.util.strings.StringUtil;
 import org.jspecify.annotations.NullMarked;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -39,10 +37,13 @@ final class KeyringUtil {
     /// The secret is stored as plain text under `service`. Older versions stored it encrypted with [Password] under
     /// `legacyService` (same `account`); such values are migrated when they are read.
     ///
-    /// See [ADR 0081](https://devdocs.jabref.org/decisions/0081-store-keyring-secrets-without-application-encryption.html) for why no extra encryption is used.
+    /// See [ADR
+    /// 0081](https://devdocs.jabref.org/decisions/0081-store-keyring-secrets-without-application-encryption.html) for
+    /// why no extra encryption is used.
     record KeyringSlot(String service, String account, String legacyService) {
         // [impl->adr~keyring.no-application-encryption~1]
-        static final KeyringSlot CUSTOM_API_KEYS = new KeyringSlot("org.jabref.apikeys.bundle", "keys", "org.jabref.apikeys.bundle");
+        static final KeyringSlot CUSTOM_API_KEYS =
+                new KeyringSlot("org.jabref.apikeys.bundle", "keys", "org.jabref.apikeys.bundle");
         static final KeyringSlot PROXY_PASSWORD = new KeyringSlot("org.jabref.proxy", "proxy", "org.jabref");
         static final KeyringSlot GITHUB_PAT = new KeyringSlot("org.jabref.github", "github", "org.jabref");
 
@@ -53,8 +54,7 @@ final class KeyringUtil {
     }
 
     /// Individual entries may be cleared after the bundle is written when migration is ready.
-    record FetcherKeyRead(Map<String, String> keys, List<String> individualEntriesToClear, boolean readyToMigrate) {
-    }
+    record FetcherKeyRead(Map<String, String> keys, List<String> individualEntriesToClear, boolean readyToMigrate) {}
 
     /// Reads a nonblank secret, migrating an encrypted entry when needed.
     Optional<String> read(KeyringSlot slot) {
@@ -84,11 +84,13 @@ final class KeyringUtil {
         write(KeyringSlot.CUSTOM_API_KEYS, keys.isEmpty() ? "" : JSONObject.toJSONString(keys));
     }
 
-    void replaceFetcherKeyBundle(Map<String, String> expected, Map<String, String> keys) throws PasswordAccessException {
+    void replaceFetcherKeyBundle(Map<String, String> expected, Map<String, String> keys)
+            throws PasswordAccessException {
         KeyringSlot slot = KeyringSlot.CUSTOM_API_KEYS;
         try (Keyring keyring = Keyring.create()) {
-            Optional<Map<String, String>> current = Optional.ofNullable(keyring.getPassword(slot.service(), slot.account()))
-                                                            .flatMap(this::parseFetcherKeys);
+            Optional<Map<String, String>> current = Optional.ofNullable(
+                            keyring.getPassword(slot.service(), slot.account()))
+                    .flatMap(this::parseFetcherKeys);
             if (current.isEmpty() || !current.orElseThrow().equals(expected)) {
                 throw new PasswordAccessException("Saved custom API keys changed since they were loaded");
             }
@@ -156,7 +158,11 @@ final class KeyringUtil {
         try {
             secret = decryptLegacySecret(encrypted);
         } catch (GeneralSecurityException | UnsupportedEncodingException | IllegalArgumentException e) {
-            LOGGER.warn("Could not decrypt the stored secret for {}/{}. It is discarded and has to be entered again.", slot.legacyService(), slot.account(), e);
+            LOGGER.warn(
+                    "Could not decrypt the stored secret for {}/{}. It is discarded and has to be entered again.",
+                    slot.legacyService(),
+                    slot.account(),
+                    e);
             deleteFromKeyring(keyring, slot.legacyService(), slot.account());
             return "";
         }
@@ -164,7 +170,12 @@ final class KeyringUtil {
         try {
             keyring.setPassword(slot.service(), slot.account(), secret);
         } catch (PasswordAccessException e) {
-            LOGGER.warn("Could not move the secret for {}/{} to {}", slot.legacyService(), slot.account(), slot.service(), e);
+            LOGGER.warn(
+                    "Could not move the secret for {}/{} to {}",
+                    slot.legacyService(),
+                    slot.account(),
+                    slot.service(),
+                    e);
             return secret;
         }
         deleteFromKeyring(keyring, slot.legacyService(), slot.account());
@@ -193,7 +204,8 @@ final class KeyringUtil {
         writeKeyringEntries(secrets, false);
     }
 
-    private void writeKeyringEntries(Map<KeyringSlot, String> secrets, boolean confirmRemoval) throws PasswordAccessException {
+    private void writeKeyringEntries(Map<KeyringSlot, String> secrets, boolean confirmRemoval)
+            throws PasswordAccessException {
         Keyring keyring;
         try {
             keyring = Keyring.create();
@@ -212,7 +224,8 @@ final class KeyringUtil {
                         deleteIfPresent(keyring, slot.service(), slot.account());
                     }
                 } else if (StringUtil.isNotBlank(entry.getValue())) {
-                    keyring.setPassword(slot.service(), slot.account(), entry.getValue().trim());
+                    keyring.setPassword(
+                            slot.service(), slot.account(), entry.getValue().trim());
                     deleteFromKeyring(keyring, slot.legacyService(), slot.account());
                 } else {
                     // A nonempty blank value suppresses migration and works with keyrings that reject empty values.
@@ -242,7 +255,8 @@ final class KeyringUtil {
         boolean complete = true;
         try (Keyring keyring = Keyring.create()) {
             try {
-                String json = keyring.getPassword(KeyringSlot.CUSTOM_API_KEYS.service(), KeyringSlot.CUSTOM_API_KEYS.account());
+                String json = keyring.getPassword(
+                        KeyringSlot.CUSTOM_API_KEYS.service(), KeyringSlot.CUSTOM_API_KEYS.account());
                 if (StringUtil.isNotBlank(json)) {
                     Optional<Map<String, String>> bundle = parseFetcherKeys(json);
                     if (bundle.isPresent()) {
@@ -251,7 +265,8 @@ final class KeyringUtil {
                     complete = false;
                 }
             } catch (PasswordAccessException ex) {
-                complete = isKeyringEntryMissing(keyring, KeyringSlot.CUSTOM_API_KEYS.service(), KeyringSlot.CUSTOM_API_KEYS.account(), ex);
+                complete = isKeyringEntryMissing(
+                        keyring, KeyringSlot.CUSTOM_API_KEYS.service(), KeyringSlot.CUSTOM_API_KEYS.account(), ex);
                 if (!complete) {
                     LOGGER.debug("Could not confirm that the custom API key bundle is absent", ex);
                 }
@@ -290,10 +305,11 @@ final class KeyringUtil {
         return new FetcherKeyRead(keys, complete ? individualEntries : List.of(), complete);
     }
 
-    private Optional<String> readIndividualFetcherKey(Keyring keyring, KeyringSlot slot, List<String> individualEntries) throws PasswordAccessException {
+    private Optional<String> readIndividualFetcherKey(Keyring keyring, KeyringSlot slot, List<String> individualEntries)
+            throws PasswordAccessException {
         try {
             String secret = Optional.ofNullable(keyring.getPassword(slot.service(), slot.account()))
-                                    .orElseThrow(() -> new PasswordAccessException("Unconfirmed keyring response"));
+                    .orElseThrow(() -> new PasswordAccessException("Unconfirmed keyring response"));
             individualEntries.add(slot.account());
             return Optional.of(secret);
         } catch (PasswordAccessException ex) {
@@ -305,11 +321,12 @@ final class KeyringUtil {
         return readEncryptedFetcherKey(keyring, slot, individualEntries);
     }
 
-    private Optional<String> readEncryptedFetcherKey(Keyring keyring, KeyringSlot slot, List<String> individualEntries) throws PasswordAccessException {
+    private Optional<String> readEncryptedFetcherKey(Keyring keyring, KeyringSlot slot, List<String> individualEntries)
+            throws PasswordAccessException {
         String encrypted;
         try {
             encrypted = Optional.ofNullable(keyring.getPassword(slot.legacyService(), slot.account()))
-                                .orElseThrow(() -> new PasswordAccessException("Unconfirmed keyring response"));
+                    .orElseThrow(() -> new PasswordAccessException("Unconfirmed keyring response"));
         } catch (PasswordAccessException ex) {
             if (isKeyringEntryMissing(keyring, slot.legacyService(), slot.account(), ex)) {
                 return Optional.empty();
@@ -325,7 +342,8 @@ final class KeyringUtil {
         }
     }
 
-    private static void deleteIfPresent(Keyring keyring, String service, String account) throws PasswordAccessException {
+    private static void deleteIfPresent(Keyring keyring, String service, String account)
+            throws PasswordAccessException {
         try {
             keyring.deletePassword(service, account);
         } catch (PasswordAccessException deletionFailure) {
@@ -345,27 +363,26 @@ final class KeyringUtil {
         }
     }
 
-    private static boolean isKeyringEntryMissing(Keyring keyring, String service, String account, PasswordAccessException failure) {
+    private static boolean isKeyringEntryMissing(
+            Keyring keyring, String service, String account, PasswordAccessException failure) {
         KeyringStorageType backend = keyring.getKeyringStorageType();
         // java-keyring 1.0.4 exposes missing entries through these backend-specific messages.
         // KWallet can report a missing entry after opening the wallet failed. Legacy macOS discards the status code.
         return switch (backend) {
-            case OSX_KEYCHAIN,
-                 GNOME_KEYRING ->
-                    ("No stored credentials match " + service + " account: " + account).equals(failure.getMessage());
-            case WINDOWS_CREDENTIAL_STORE ->
-                    "Error code 1168".equals(failure.getMessage());
-            case KWALLET,
-                 LEGACY_OSX_KEYCHAIN ->
-                    false;
+            case OSX_KEYCHAIN, GNOME_KEYRING ->
+                ("No stored credentials match " + service + " account: " + account).equals(failure.getMessage());
+            case WINDOWS_CREDENTIAL_STORE -> "Error code 1168".equals(failure.getMessage());
+            case KWALLET, LEGACY_OSX_KEYCHAIN -> false;
         };
     }
 
     private Optional<Map<String, String>> parseFetcherKeys(String json) {
         try {
             Object parsed = new JSONParser(JSONParser.MODE_RFC4627).parse(json);
-            if (parsed instanceof Map<?, ?> values && values.entrySet().stream()
-                                                            .allMatch(entry -> entry.getKey() instanceof String && entry.getValue() instanceof String)) {
+            if (parsed instanceof Map<?, ?> values
+                    && values.entrySet().stream()
+                            .allMatch(
+                                    entry -> entry.getKey() instanceof String && entry.getValue() instanceof String)) {
                 Map<String, String> keys = new HashMap<>();
                 values.forEach((name, secret) -> keys.put((String) name, (String) secret));
                 return Optional.of(keys);

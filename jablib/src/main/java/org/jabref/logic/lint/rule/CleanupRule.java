@@ -2,11 +2,9 @@ package org.jabref.logic.lint.rule;
 
 import java.util.List;
 import java.util.Optional;
-
 import org.jabref.logic.cleanup.CleanupJob;
 import org.jabref.model.FieldChange;
 import org.jabref.model.entry.BibEntry;
-
 import org.jspecify.annotations.NullMarked;
 
 /// Runs one of JabRef's [CleanupJob]s as a [Rule].
@@ -31,14 +29,15 @@ public abstract class CleanupRule implements Rule {
     @Override
     public List<Finding> scan(BibEntry entry) {
         return cleanupJob().cleanup(new BibEntry(entry)).stream()
-                           .map(change -> Finding.of(this, entry, change.field(), message(change), target -> apply(change, target)))
-                           .toList();
+                .map(change ->
+                        Finding.of(this, entry, change.field(), message(change), target -> apply(change, target)))
+                .toList();
     }
 
     /// A cleanup removes a field whose value it formats to nothing, reported as a `null` new value.
     private static Optional<FieldChange> apply(FieldChange change, BibEntry target) {
         return Optional.ofNullable(change.newValue())
-                       .map(newValue -> target.setField(change.field(), newValue))
-                       .orElseGet(() -> target.clearField(change.field()));
+                .map(newValue -> target.setField(change.field(), newValue))
+                .orElseGet(() -> target.clearField(change.field()));
     }
 }

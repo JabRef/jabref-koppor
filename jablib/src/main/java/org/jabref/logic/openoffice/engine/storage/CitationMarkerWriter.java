@@ -1,19 +1,5 @@
 package org.jabref.logic.openoffice.engine.storage;
 
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.concurrent.atomic.AtomicInteger;
-
-import org.jabref.logic.openoffice.backend.ReferenceMarkTextWriter;
-import org.jabref.logic.openoffice.uno.UnoInterfaces;
-import org.jabref.logic.openoffice.uno.UnoUndo;
-import org.jabref.logic.openoffice.uno.WriterDocumentAccessException;
-import org.jabref.logic.openoffice.uno.WriterOperationException;
-import org.jabref.model.openoffice.ootext.OOText;
-import org.jabref.model.openoffice.style.CitationGroup;
-import org.jabref.model.openoffice.style.CitationGroupId;
-
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.sun.star.document.UndoManagerEvent;
@@ -26,6 +12,18 @@ import com.sun.star.text.XTextDocument;
 import com.sun.star.uno.XComponentContext;
 import com.sun.star.util.XModifyBroadcaster;
 import com.sun.star.util.XModifyListener;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicInteger;
+import org.jabref.logic.openoffice.backend.ReferenceMarkTextWriter;
+import org.jabref.logic.openoffice.uno.UnoInterfaces;
+import org.jabref.logic.openoffice.uno.UnoUndo;
+import org.jabref.logic.openoffice.uno.WriterDocumentAccessException;
+import org.jabref.logic.openoffice.uno.WriterOperationException;
+import org.jabref.model.openoffice.ootext.OOText;
+import org.jabref.model.openoffice.style.CitationGroup;
+import org.jabref.model.openoffice.style.CitationGroupId;
 import org.jspecify.annotations.NullMarked;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -41,7 +39,8 @@ public final class CitationMarkerWriter implements AutoCloseable {
 
     private final XTextDocument document;
     private final XComponentContext context;
-    private final Cache<String, OOText> lastWritten = Caffeine.newBuilder().maximumSize(2048).build();
+    private final Cache<String, OOText> lastWritten =
+            Caffeine.newBuilder().maximumSize(2048).build();
     private final AtomicInteger updateDepth = new AtomicInteger();
     private final DocumentListener listener = new DocumentListener();
     private final Optional<XModifyBroadcaster> modifications;
@@ -81,15 +80,19 @@ public final class CitationMarkerWriter implements AutoCloseable {
         requireOpen();
         for (CitationGroup group : groups) {
             if (!markers.containsKey(group.groupId) || store.getMarkData(group).isEmpty()) {
-                throw new WriterOperationException("Missing rendered text or stored range for citation group: " + group.groupId.citationGroupIdAsString());
+                throw new WriterOperationException("Missing rendered text or stored range for citation group: "
+                        + group.groupId.citationGroupIdAsString());
             }
         }
         beginUpdate();
         try {
             int changed = 0;
             for (CitationGroup group : groups) {
-                if (write(store, group, Optional.ofNullable(markers.get(group.groupId))
-                                                .orElseThrow(() -> new WriterOperationException("Missing rendered citation text")))) {
+                if (write(
+                        store,
+                        group,
+                        Optional.ofNullable(markers.get(group.groupId))
+                                .orElseThrow(() -> new WriterOperationException("Missing rendered citation text")))) {
                     changed++;
                 }
             }
@@ -105,10 +108,13 @@ public final class CitationMarkerWriter implements AutoCloseable {
         beginUpdate();
         try {
             String uid = store.getMarkData(group)
-                              .orElseThrow(() -> new WriterOperationException("Unknown canonical citation group"))
-                              .uniqueId();
+                    .orElseThrow(() -> new WriterOperationException("Unknown canonical citation group"))
+                    .uniqueId();
             OOText text = group.citationType.withText() ? marker : OOText.fromString("");
-            if (modifications.isPresent() && Optional.ofNullable(lastWritten.getIfPresent(uid)).filter(text::equals).isPresent()) {
+            if (modifications.isPresent()
+                    && Optional.ofNullable(lastWritten.getIfPresent(uid))
+                            .filter(text::equals)
+                            .isPresent()) {
                 return false;
             }
             lastWritten.invalidate(uid);
@@ -201,24 +207,19 @@ public final class CitationMarkerWriter implements AutoCloseable {
         }
 
         @Override
-        public void enteredContext(UndoManagerEvent event) {
-        }
+        public void enteredContext(UndoManagerEvent event) {}
 
         @Override
-        public void enteredHiddenContext(UndoManagerEvent event) {
-        }
+        public void enteredHiddenContext(UndoManagerEvent event) {}
 
         @Override
-        public void leftContext(UndoManagerEvent event) {
-        }
+        public void leftContext(UndoManagerEvent event) {}
 
         @Override
-        public void leftHiddenContext(UndoManagerEvent event) {
-        }
+        public void leftHiddenContext(UndoManagerEvent event) {}
 
         @Override
-        public void cancelledContext(UndoManagerEvent event) {
-        }
+        public void cancelledContext(UndoManagerEvent event) {}
 
         @Override
         public void disposing(EventObject event) {

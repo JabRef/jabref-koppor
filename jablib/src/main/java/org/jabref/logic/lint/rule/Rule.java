@@ -3,9 +3,7 @@ package org.jabref.logic.lint.rule;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-
 import org.jabref.model.entry.BibEntry;
-
 import org.jspecify.annotations.NullMarked;
 
 /// One independently configurable thing JabFix has an opinion about.

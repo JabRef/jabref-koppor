@@ -4,7 +4,6 @@ import java.nio.file.Path;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Stream;
-
 import org.jabref.logic.os.OS;
 
 /// Returns the base directory used for the packaged application.
@@ -13,11 +12,11 @@ public class JabRefBaseDirectoryLocator {
 
     private static Optional<Path> getMacAppBundle(Path path) {
         return Stream.iterate(path, Objects::nonNull, Path::getParent)
-                     .filter(candidate -> {
-                         Path fileName = candidate.getFileName();
-                         return fileName != null && fileName.toString().endsWith(".app");
-                     })
-                     .findFirst();
+                .filter(candidate -> {
+                    Path fileName = candidate.getFileName();
+                    return fileName != null && fileName.toString().endsWith(".app");
+                })
+                .findFirst();
     }
 
     public static Path getBaseDirectoryPath() {

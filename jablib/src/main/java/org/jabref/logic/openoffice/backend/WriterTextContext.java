@@ -11,8 +11,7 @@ public class WriterTextContext {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(WriterTextContext.class);
 
-    private WriterTextContext() {
-    }
+    private WriterTextContext() {}
 
     /// Get the text belonging to cursor with up to charBefore and charAfter characters of context.
     ///
@@ -21,10 +20,8 @@ public class WriterTextContext {
     /// @param charBefore Number of characters requested.
     /// @param charAfter  Number of characters requested.
     /// @param htmlMarkup If true, the text belonging to the reference mark is surrounded by bold html tag.
-    public static String getCursorStringWithContext(XTextCursor cursor,
-                                                    int charBefore,
-                                                    int charAfter,
-                                                    boolean htmlMarkup) {
+    public static String getCursorStringWithContext(
+            XTextCursor cursor, int charBefore, int charAfter, boolean htmlMarkup) {
 
         String citPart = cursor.getString();
 
@@ -64,9 +61,7 @@ public class WriterTextContext {
 
         String result = cursor.getString();
         if (htmlMarkup) {
-            result = result.substring(0, addedBefore)
-                    + "<b>" + citPart + "</b>"
-                    + result.substring(lengthWithBefore);
+            result = result.substring(0, addedBefore) + "<b>" + citPart + "</b>" + result.substring(lengthWithBefore);
         }
         return result.trim();
     }

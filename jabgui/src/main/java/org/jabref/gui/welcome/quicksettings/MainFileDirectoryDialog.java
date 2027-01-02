@@ -1,11 +1,11 @@
 package org.jabref.gui.welcome.quicksettings;
 
+import com.airhacks.afterburner.views.ViewLoader;
 import javafx.fxml.FXML;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.TextField;
-
 import org.jabref.gui.DialogService;
 import org.jabref.gui.FXDialog;
 import org.jabref.gui.preferences.GuiPreferences;
@@ -14,11 +14,12 @@ import org.jabref.gui.util.component.HelpButton;
 import org.jabref.gui.welcome.quicksettings.viewmodel.MainFileDirectoryDialogViewModel;
 import org.jabref.logic.l10n.Localization;
 
-import com.airhacks.afterburner.views.ViewLoader;
-
 public class MainFileDirectoryDialog extends FXDialog {
-    @FXML private TextField pathField;
-    @FXML private HelpButton helpButton;
+    @FXML
+    private TextField pathField;
+
+    @FXML
+    private HelpButton helpButton;
 
     private MainFileDirectoryDialogViewModel viewModel;
     private final GuiPreferences preferences;
@@ -32,9 +33,7 @@ public class MainFileDirectoryDialog extends FXDialog {
 
         setHeaderText(Localization.lang("Choose the default directory for storing attached files"));
 
-        ViewLoader.view(this)
-                  .load()
-                  .setAsDialogPane(this);
+        ViewLoader.view(this).load().setAsDialogPane(this);
 
         Button okButton = (Button) getDialogPane().lookupButton(ButtonType.OK);
         okButton.disableProperty().bind(viewModel.pathValidProperty().not());

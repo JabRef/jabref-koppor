@@ -1,14 +1,12 @@
 package org.jabref.logic.openoffice.uno;
 
-import java.util.Optional;
-
 import com.sun.star.uno.UnoRuntime;
+import java.util.Optional;
 
 /// Queries the interfaces supported by UNO objects without exposing nullable references.
 public class UnoInterfaces {
 
-    private UnoInterfaces() {
-    }
+    private UnoInterfaces() {}
 
     /// A UNO interface query can expose capabilities that are not available through a Java type cast.
     ///

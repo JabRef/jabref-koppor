@@ -2,7 +2,6 @@ package org.jabref.logic.lint;
 
 import java.util.LinkedHashMap;
 import java.util.SequencedMap;
-
 import org.jabref.logic.cleanup.FieldFormatterCleanupActions;
 import org.jabref.logic.lint.rule.SaveActionIds;
 import org.jabref.model.metadata.LintSettings;
@@ -10,7 +9,6 @@ import org.jabref.model.metadata.MetaData;
 import org.jabref.model.metadata.RuleMode;
 import org.jabref.model.metadata.RuleSelector;
 import org.jabref.model.metadata.RuleSettings;
-
 import org.jspecify.annotations.NullMarked;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -34,8 +32,7 @@ import org.slf4j.LoggerFactory;
 public final class JabFixConfiguration {
     private static final Logger LOGGER = LoggerFactory.getLogger(JabFixConfiguration.class);
 
-    private JabFixConfiguration() {
-    }
+    private JabFixConfiguration() {}
 
     /// What a run of the library applies, with the mode expanded into the rules it names.
     ///
@@ -46,20 +43,18 @@ public final class JabFixConfiguration {
                 .overriddenBy(metaData.getFormatting().orElse(LintSettings.NONE))
                 .overriddenBy(run);
         return stated.mode()
-                     .map(JabFixConfiguration::rulesOf)
-                     .orElse(LintSettings.NONE)
-                     .overriddenBy(stated);
+                .map(JabFixConfiguration::rulesOf)
+                .orElse(LintSettings.NONE)
+                .overriddenBy(stated);
     }
 
     /// A mode this JabFix does not know is passed over, like a rule it does not know, so that a
     /// library configured by a newer JabFix still saves.
     private static LintSettings rulesOf(String modeKey) {
-        return JabFixMode.fromKey(modeKey)
-                         .map(JabFixMode::getSettings)
-                         .orElseGet(() -> {
-                             LOGGER.warn("Passing over the JabFix mode '{}', which this JabRef does not know", modeKey);
-                             return LintSettings.NONE;
-                         });
+        return JabFixMode.fromKey(modeKey).map(JabFixMode::getSettings).orElseGet(() -> {
+            LOGGER.warn("Passing over the JabFix mode '{}', which this JabRef does not know", modeKey);
+            return LintSettings.NONE;
+        });
     }
 
     /// Sets what the library asks JabFix to do, and moves its Save Actions into it: they become
@@ -88,7 +83,8 @@ public final class JabFixConfiguration {
         metaData.getSaveActions()
                 .filter(FieldFormatterCleanupActions::isEnabled)
                 .ifPresent(item -> item.getConfiguredActions()
-                                       .forEach(saveAction -> stated.put(SaveActionIds.selectorOf(saveAction), new RuleSettings(RuleMode.FIX))));
+                        .forEach(saveAction ->
+                                stated.put(SaveActionIds.selectorOf(saveAction), new RuleSettings(RuleMode.FIX))));
         return new LintSettings(stated);
     }
 }

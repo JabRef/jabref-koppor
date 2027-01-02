@@ -1,5 +1,12 @@
 package org.jabref.gui.maintable;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.mockito.Answers.RETURNS_DEEP_STUBS;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
@@ -8,7 +15,6 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.IntStream;
-
 import javafx.application.Platform;
 import javafx.beans.InvalidationListener;
 import javafx.beans.property.SimpleIntegerProperty;
@@ -19,7 +25,6 @@ import javafx.beans.value.ObservableValue;
 import javafx.collections.FXCollections;
 import javafx.collections.ListChangeListener;
 import javafx.stage.Stage;
-
 import org.jabref.gui.collab.entrychange.EntryChange;
 import org.jabref.gui.groups.GroupViewMode;
 import org.jabref.gui.preferences.GuiPreferences;
@@ -36,7 +41,6 @@ import org.jabref.model.entry.field.OrFields;
 import org.jabref.model.entry.field.StandardField;
 import org.jabref.model.entry.types.StandardEntryType;
 import org.jabref.model.search.SearchDisplayMode;
-
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -44,24 +48,14 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.mockito.Answers.RETURNS_DEEP_STUBS;
-import static org.mockito.Mockito.doReturn;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
-
 @NullMarked
 class MainTableCrossrefTest extends JavaFxTest {
-    private final BibEntry parent = new BibEntry(StandardEntryType.Book)
-            .withCitationKey("parent")
-            .withField(StandardField.YEAR, "2020");
-    private final BibEntry otherParent = new BibEntry(StandardEntryType.Book)
-            .withCitationKey("other")
-            .withField(StandardField.YEAR, "2030");
-    private final BibEntry child = new BibEntry(StandardEntryType.InBook)
-            .withCitationKey("child")
-            .withField(StandardField.CROSSREF, "parent");
+    private final BibEntry parent =
+            new BibEntry(StandardEntryType.Book).withCitationKey("parent").withField(StandardField.YEAR, "2020");
+    private final BibEntry otherParent =
+            new BibEntry(StandardEntryType.Book).withCitationKey("other").withField(StandardField.YEAR, "2030");
+    private final BibEntry child =
+            new BibEntry(StandardEntryType.InBook).withCitationKey("child").withField(StandardField.CROSSREF, "parent");
     private final BibDatabase database = new BibDatabase(List.of(parent, otherParent, child));
     private MainTableDataModel tableModel;
     private BibEntryTableViewModel childRow;
@@ -73,18 +67,28 @@ class MainTableCrossrefTest extends JavaFxTest {
     public void start(Stage stage) {
         GuiPreferences preferences = mock(GuiPreferences.class, RETURNS_DEEP_STUBS);
         var groupsPreferences = preferences.getGroupsPreferences();
-        doReturn(EnumSet.of(GroupViewMode.INTERSECTION, GroupViewMode.FILTER)).when(groupsPreferences).getGroupViewMode();
-        when(preferences.getGroupsPreferences().groupViewModeProperty()).thenReturn(
-                new SimpleSetProperty<>(FXCollections.observableSet(GroupViewMode.INTERSECTION, GroupViewMode.FILTER)));
+        doReturn(EnumSet.of(GroupViewMode.INTERSECTION, GroupViewMode.FILTER))
+                .when(groupsPreferences)
+                .getGroupViewMode();
+        when(preferences.getGroupsPreferences().groupViewModeProperty())
+                .thenReturn(new SimpleSetProperty<>(
+                        FXCollections.observableSet(GroupViewMode.INTERSECTION, GroupViewMode.FILTER)));
         when(preferences.getSearchPreferences().getSearchDisplayMode()).thenReturn(SearchDisplayMode.FILTER);
-        when(preferences.getSearchPreferences().searchDisplayModeProperty()).thenReturn(new SimpleObjectProperty<>(SearchDisplayMode.FILTER));
-        when(preferences.getNameDisplayPreferences().getDisplayStyle()).thenReturn(NameDisplayPreferences.DisplayStyle.NATBIB);
-        when(preferences.getNameDisplayPreferences().getAbbreviationStyle()).thenReturn(NameDisplayPreferences.AbbreviationStyle.FULL);
+        when(preferences.getSearchPreferences().searchDisplayModeProperty())
+                .thenReturn(new SimpleObjectProperty<>(SearchDisplayMode.FILTER));
+        when(preferences.getNameDisplayPreferences().getDisplayStyle())
+                .thenReturn(NameDisplayPreferences.DisplayStyle.NATBIB);
+        when(preferences.getNameDisplayPreferences().getAbbreviationStyle())
+                .thenReturn(NameDisplayPreferences.AbbreviationStyle.FULL);
 
         tableModel = new MainTableDataModel(
-                new BibDatabaseContext(database), preferences, new CurrentThreadTaskExecutor(), mock(SearchContext.class),
+                new BibDatabaseContext(database),
+                preferences,
+                new CurrentThreadTaskExecutor(),
+                mock(SearchContext.class),
                 new SimpleListProperty<>(FXCollections.observableArrayList()),
-                OptionalObjectProperty.empty(), new SimpleIntegerProperty());
+                OptionalObjectProperty.empty(),
+                new SimpleIntegerProperty());
         childRow = tableModel.getViewModelByIndex(database.indexOf(child)).orElseThrow();
         yearCell = childRow.getFields(new OrFields(StandardField.YEAR));
         inheritedCell = yearCell;
@@ -99,12 +103,13 @@ class MainTableCrossrefTest extends JavaFxTest {
     // [utest->req~maintable.crossref.updates~1]
     @ParameterizedTest
     @CsvSource(textBlock = """
-            year, 2020,       2025,       2025
-            year, '',         2025,       2025
-            year, 2020,       '',         ''
-            date, 2020-01-01, 2025-02-01, 2025
-            """)
-    void updatesInheritedYearWhenParentFieldChanges(String fieldName, String initialValue, String newValue, String expected) {
+        year, 2020,       2025,       2025
+        year, '',         2025,       2025
+        year, 2020,       '',         ''
+        date, 2020-01-01, 2025-02-01, 2025
+        """)
+    void updatesInheritedYearWhenParentFieldChanges(
+            String fieldName, String initialValue, String newValue, String expected) {
         interact(() -> {
             var field = FieldFactory.parseField(fieldName);
             parent.clearField(StandardField.YEAR);
@@ -126,10 +131,11 @@ class MainTableCrossrefTest extends JavaFxTest {
 
     @ParameterizedTest
     @CsvSource(textBlock = """
-            author, author,    Alpha,    Beta
-            title,  booktitle, Old book, New book
-            """)
-    void updatesInheritedTextIncludingMappedFields(String sourceField, String targetField, String oldValue, String newValue) {
+        author, author,    Alpha,    Beta
+        title,  booktitle, Old book, New book
+        """)
+    void updatesInheritedTextIncludingMappedFields(
+            String sourceField, String targetField, String oldValue, String newValue) {
         interact(() -> {
             parent.setField(FieldFactory.parseField(sourceField), oldValue);
             inheritedCell = childRow.getFields(new OrFields(FieldFactory.parseField(targetField)));
@@ -178,9 +184,9 @@ class MainTableCrossrefTest extends JavaFxTest {
 
     @ParameterizedTest
     @CsvSource(textBlock = """
-            other, 2030
-            '',    ''
-            """)
+        other, 2030
+        '',    ''
+        """)
     void leavesCellValidWhenPreviousParentChanges(String crossref, String expected) {
         AtomicInteger invalidations = new AtomicInteger();
         interact(() -> child.setField(StandardField.CROSSREF, crossref));
@@ -225,8 +231,8 @@ class MainTableCrossrefTest extends JavaFxTest {
     void resolvesCrossrefWhenMissingParentIsInserted() {
         interact(() -> child.setField(StandardField.CROSSREF, "later"));
         assertYear("");
-        interact(() -> database.insertEntry(new BibEntry()
-                .withCitationKey("later").withField(StandardField.YEAR, "2040")));
+        interact(() ->
+                database.insertEntry(new BibEntry().withCitationKey("later").withField(StandardField.YEAR, "2040")));
 
         assertYear("2040");
     }
@@ -319,8 +325,10 @@ class MainTableCrossrefTest extends JavaFxTest {
         interact(() -> database.insertEntry(identicalChild));
         awaitEvents();
         interact(() -> {
-            inheritedCell = tableModel.getViewModelByIndex(database.indexOf(identicalChild)).orElseThrow()
-                                      .getFields(new OrFields(StandardField.YEAR));
+            inheritedCell = tableModel
+                    .getViewModelByIndex(database.indexOf(identicalChild))
+                    .orElseThrow()
+                    .getFields(new OrFields(StandardField.YEAR));
             assertEquals("2020", inheritedCell.getValue());
             parent.setField(StandardField.YEAR, "2025");
         });
@@ -335,8 +343,10 @@ class MainTableCrossrefTest extends JavaFxTest {
         interact(() -> database.insertEntry(sibling));
         awaitEvents();
         interact(() -> {
-            inheritedCell = tableModel.getViewModelByIndex(database.indexOf(sibling)).orElseThrow()
-                                      .getFields(new OrFields(StandardField.YEAR));
+            inheritedCell = tableModel
+                    .getViewModelByIndex(database.indexOf(sibling))
+                    .orElseThrow()
+                    .getFields(new OrFields(StandardField.YEAR));
             assertEquals("2020", inheritedCell.getValue());
             parent.setField(StandardField.YEAR, "2025");
         });
@@ -387,7 +397,8 @@ class MainTableCrossrefTest extends JavaFxTest {
             fxThreads.add(Platform.isFxApplicationThread());
         }));
 
-        CompletableFuture.runAsync(() -> parent.setField(StandardField.YEAR, "2025")).get(10, TimeUnit.SECONDS);
+        CompletableFuture.runAsync(() -> parent.setField(StandardField.YEAR, "2025"))
+                .get(10, TimeUnit.SECONDS);
         awaitEvents();
 
         interact(() -> {
@@ -414,10 +425,10 @@ class MainTableCrossrefTest extends JavaFxTest {
 
     @ParameterizedTest
     @CsvSource(textBlock = """
-            2020, 2025, 2025
-            '',   2025, 2025
-            2020, '',   ''
-            """)
+        2020, 2025, 2025
+        '',   2025, 2025
+        2020, '',   ''
+        """)
     void updatesYearInheritedThroughParentsXdata(String initialValue, String newValue, String expected) {
         BibEntry data = new BibEntry().withCitationKey("data").withField(StandardField.YEAR, initialValue);
         interact(() -> {
@@ -435,7 +446,8 @@ class MainTableCrossrefTest extends JavaFxTest {
     @ValueSource(strings = {"missing, data", " data , missing "})
     void followsNestedXdataIncludingCommaSeparatedKeys(String references) {
         BibEntry data = new BibEntry().withCitationKey("data").withField(StandardField.YEAR, "2040");
-        BibEntry intermediate = new BibEntry().withCitationKey("intermediate").withField(StandardField.XDATA, references);
+        BibEntry intermediate =
+                new BibEntry().withCitationKey("intermediate").withField(StandardField.XDATA, references);
         interact(() -> {
             database.insertEntries(List.of(data, intermediate));
             parent.clearField(StandardField.YEAR);
@@ -466,7 +478,8 @@ class MainTableCrossrefTest extends JavaFxTest {
             parent.setField(StandardField.XDATA, "later");
         });
         assertYear("");
-        interact(() -> database.insertEntry(new BibEntry().withCitationKey("later").withField(StandardField.YEAR, "2040")));
+        interact(() ->
+                database.insertEntry(new BibEntry().withCitationKey("later").withField(StandardField.YEAR, "2040")));
 
         assertYear("2040");
     }
@@ -645,7 +658,10 @@ class MainTableCrossrefTest extends JavaFxTest {
         interact(() -> database.insertEntry(sibling));
         awaitEvents();
         interact(() -> {
-            var siblingYear = tableModel.getViewModelByIndex(database.indexOf(sibling)).orElseThrow().getFields(new OrFields(StandardField.YEAR));
+            var siblingYear = tableModel
+                    .getViewModelByIndex(database.indexOf(sibling))
+                    .orElseThrow()
+                    .getFields(new OrFields(StandardField.YEAR));
             assertEquals("2020", siblingYear.getValue());
             siblingYear.addListener((InvalidationListener) _ -> invalidations.incrementAndGet());
             yearCell.addListener((_, _, value) -> {
@@ -665,8 +681,8 @@ class MainTableCrossrefTest extends JavaFxTest {
     @Test
     void bulkDeletingUnrelatedEntriesDoesNotInvalidateInheritedValues() {
         List<BibEntry> unrelatedEntries = IntStream.range(0, 11)
-                                                   .mapToObj(index -> new BibEntry().withCitationKey("unrelated" + index))
-                                                   .toList();
+                .mapToObj(index -> new BibEntry().withCitationKey("unrelated" + index))
+                .toList();
         AtomicInteger invalidations = new AtomicInteger();
         AtomicInteger replacements = new AtomicInteger();
         interact(() -> database.insertEntries(unrelatedEntries));
@@ -676,8 +692,10 @@ class MainTableCrossrefTest extends JavaFxTest {
                 while (change.next()) {
                     if (change.wasReplaced()) {
                         replacements.incrementAndGet();
-                        yearCell = tableModel.getViewModelByIndex(database.indexOf(child)).orElseThrow()
-                                             .getFields(new OrFields(StandardField.YEAR));
+                        yearCell = tableModel
+                                .getViewModelByIndex(database.indexOf(child))
+                                .orElseThrow()
+                                .getFields(new OrFields(StandardField.YEAR));
                         assertEquals("2020", yearCell.getValue());
                         yearCell.addListener((InvalidationListener) _ -> invalidations.incrementAndGet());
                     }
@@ -723,15 +741,19 @@ class MainTableCrossrefTest extends JavaFxTest {
         List<ObservableValue<String>> yearCells = new ArrayList<>();
         interact(() -> {
             tableModel.getEntriesFilteredAndSorted().stream()
-                      .filter(row -> row.getEntry().getId().equals(child.getId()))
-                      .map(row -> row.getFields(new OrFields(StandardField.YEAR)))
-                      .forEach(yearCells::add);
-            assertEquals(List.of("2020", "2020"), yearCells.stream().map(ObservableValue::getValue).toList());
+                    .filter(row -> row.getEntry().getId().equals(child.getId()))
+                    .map(row -> row.getFields(new OrFields(StandardField.YEAR)))
+                    .forEach(yearCells::add);
+            assertEquals(
+                    List.of("2020", "2020"),
+                    yearCells.stream().map(ObservableValue::getValue).toList());
             parent.setField(StandardField.YEAR, "2025");
         });
         awaitEvents();
 
-        interact(() -> assertEquals(List.of("2025", "2025"), yearCells.stream().map(ObservableValue::getValue).toList()));
+        interact(() -> assertEquals(
+                List.of("2025", "2025"),
+                yearCells.stream().map(ObservableValue::getValue).toList()));
     }
 
     private void assertYear(String expected) {

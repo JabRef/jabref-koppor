@@ -1,11 +1,9 @@
 package org.jabref.logic.exporter;
 
 import java.util.Optional;
-
 import org.jabref.model.metadata.LintSettings;
 import org.jabref.model.metadata.MetaData;
 import org.jabref.model.metadata.RuleSettings;
-
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -40,8 +38,7 @@ public class JsonMetaDataSerializer {
 
     private static final ObjectWriter WRITER = MAPPER.writer().with(PRINTER).with(new BraceEscapes());
 
-    private JsonMetaDataSerializer() {
-    }
+    private JsonMetaDataSerializer() {}
 
     /// The JSON object of everything `metaData` keeps this way, or nothing where it keeps nothing --
     /// which is what lets a library that has never had such a comment be written exactly as before.
@@ -54,8 +51,7 @@ public class JsonMetaDataSerializer {
         ObjectNode root = MAPPER.createObjectNode();
 
         // Even an empty block: it says the library is configured, and that nothing is enabled.
-        metaData.getFormatting()
-                .ifPresent(settings -> root.set(MetaData.FORMATTING, formatting(settings)));
+        metaData.getFormatting().ifPresent(settings -> root.set(MetaData.FORMATTING, formatting(settings)));
 
         // Whatever a newer JabRef wrote goes back as it came. That includes a `formatting` this
         // JabRef could not read as a block, unless the library has since been given one it can.

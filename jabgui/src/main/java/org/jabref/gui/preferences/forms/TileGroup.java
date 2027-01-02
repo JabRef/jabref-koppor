@@ -1,7 +1,6 @@
 package org.jabref.gui.preferences.forms;
 
 import javafx.scene.layout.VBox;
-
 import org.jspecify.annotations.NullMarked;
 
 /// A container whose elements are laid out as setting tiles: each tile a row of its own, the rows

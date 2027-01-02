@@ -11,7 +11,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Predicate;
-
 import org.jabref.logic.citationkeypattern.GlobalCitationKeyPatterns;
 import org.jabref.logic.exporter.MetaDataSerializer;
 import org.jabref.logic.git.merge.planning.util.ConflictRules;
@@ -24,7 +23,6 @@ import org.jabref.model.entry.field.InternalField;
 import org.jabref.model.entry.types.EntryType;
 import org.jabref.model.groups.GroupTreeNode;
 import org.jabref.model.metadata.MetaData;
-
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
@@ -100,7 +98,12 @@ public final class LibraryBaseline {
     private final Map<String, String> strings;
     private final GlobalCitationKeyPatterns citationKeyPatterns;
 
-    private LibraryBaseline(Map<String, EntrySnapshot> entriesById, Map<String, String> metaData, @Nullable String preamble, Map<String, String> strings, GlobalCitationKeyPatterns citationKeyPatterns) {
+    private LibraryBaseline(
+            Map<String, EntrySnapshot> entriesById,
+            Map<String, String> metaData,
+            @Nullable String preamble,
+            Map<String, String> strings,
+            GlobalCitationKeyPatterns citationKeyPatterns) {
         this.entriesById = entriesById;
         this.metaData = metaData;
         this.preamble = preamble;
@@ -117,7 +120,8 @@ public final class LibraryBaseline {
         for (BibtexString string : context.getDatabase().getStringValues()) {
             strings.put(string.getName(), string.getContent());
         }
-        return new LibraryBaseline(entries,
+        return new LibraryBaseline(
+                entries,
                 serialize(context.getMetaData(), citationKeyPatterns),
                 context.getDatabase().getPreamble().orElse(null),
                 strings,
@@ -129,14 +133,14 @@ public final class LibraryBaseline {
         MetaData metaData = context.getMetaData();
         Set<String> deleted = new TreeSet<>(metaData.getDeletedCopyItems());
         entriesById.values().stream()
-                   .flatMap(entry -> entry.citationKey().stream())
-                   .filter(key -> context.getDatabase().getEntryByCitationKey(key).isEmpty())
-                   .map(key -> "entry:" + key)
-                   .forEach(deleted::add);
+                .flatMap(entry -> entry.citationKey().stream())
+                .filter(key -> context.getDatabase().getEntryByCitationKey(key).isEmpty())
+                .map(key -> "entry:" + key)
+                .forEach(deleted::add);
         strings.keySet().stream()
-               .filter(name -> context.getDatabase().getStringByName(name).isEmpty())
-               .map(name -> "string:" + name)
-               .forEach(deleted::add);
+                .filter(name -> context.getDatabase().getStringByName(name).isEmpty())
+                .map(name -> "string:" + name)
+                .forEach(deleted::add);
         if (!deleted.isEmpty()) {
             metaData.putUnknownMetaDataItem(MetaData.DELETED_COPY_ITEMS, List.copyOf(deleted));
         }
@@ -151,16 +155,20 @@ public final class LibraryBaseline {
         /// The baseline entries gone from memory, the same for every disk entry of a pass; collected on first use
         private @Nullable List<String> goneFromMemory;
 
-        private Lookup() {
-        }
+        private Lookup() {}
 
         private void ensureIndexed() {
             if (indexed) {
                 return;
             }
             for (Map.Entry<String, EntrySnapshot> entry : entriesById.entrySet()) {
-                entry.getValue().citationKey().ifPresent(key -> byKey.computeIfAbsent(key, _ -> new ArrayList<>()).add(entry));
-                byContentExceptKey.computeIfAbsent(entry.getValue().withoutKey(), _ -> new ArrayList<>()).add(entry);
+                entry.getValue()
+                        .citationKey()
+                        .ifPresent(key -> byKey.computeIfAbsent(key, _ -> new ArrayList<>())
+                                .add(entry));
+                byContentExceptKey
+                        .computeIfAbsent(entry.getValue().withoutKey(), _ -> new ArrayList<>())
+                        .add(entry);
             }
             indexed = true;
         }
@@ -184,13 +192,18 @@ public final class LibraryBaseline {
         public List<String> deletedOriginsOf(BibEntry remote, Predicate<String> existsInMemory) {
             Optional<String> identified = baseIdOf(remote);
             if (identified.isPresent()) {
-                return identified.filter(id -> !existsInMemory.test(id)).stream().toList();
+                return identified.filter(id -> !existsInMemory.test(id)).stream()
+                        .toList();
             }
             if (goneFromMemory == null) {
-                goneFromMemory = entriesById.keySet().stream().filter(id -> !existsInMemory.test(id)).toList();
+                goneFromMemory = entriesById.keySet().stream()
+                        .filter(id -> !existsInMemory.test(id))
+                        .toList();
             }
             EntrySnapshot snapshot = EntrySnapshot.view(remote);
-            return goneFromMemory.stream().filter(id -> isClose(entriesById.get(id), snapshot)).toList();
+            return goneFromMemory.stream()
+                    .filter(id -> isClose(entriesById.get(id), snapshot))
+                    .toList();
         }
 
         /// Identical content under the same key is the entry itself; identical content under another key is the entry
@@ -198,19 +211,25 @@ public final class LibraryBaseline {
         private Optional<Map.Entry<String, EntrySnapshot>> find(BibEntry remote) {
             ensureIndexed();
             EntrySnapshot snapshot = EntrySnapshot.view(remote);
-            List<Map.Entry<String, EntrySnapshot>> byKeyCandidates = snapshot.citationKey().map(key -> byKey.getOrDefault(key, List.of())).orElse(List.of());
-            List<Map.Entry<String, EntrySnapshot>> identicalWithKey = byKeyCandidates.stream().filter(entry -> entry.getValue().equals(snapshot)).toList();
+            List<Map.Entry<String, EntrySnapshot>> byKeyCandidates = snapshot.citationKey()
+                    .map(key -> byKey.getOrDefault(key, List.of()))
+                    .orElse(List.of());
+            List<Map.Entry<String, EntrySnapshot>> identicalWithKey = byKeyCandidates.stream()
+                    .filter(entry -> entry.getValue().equals(snapshot))
+                    .toList();
             if (!identicalWithKey.isEmpty()) {
                 return single(identicalWithKey);
             }
-            List<Map.Entry<String, EntrySnapshot>> sameContent = byContentExceptKey.getOrDefault(snapshot.withoutKey(), List.of());
+            List<Map.Entry<String, EntrySnapshot>> sameContent =
+                    byContentExceptKey.getOrDefault(snapshot.withoutKey(), List.of());
             if (!sameContent.isEmpty()) {
                 return single(sameContent);
             }
             return single(byKeyCandidates);
         }
 
-        private static Optional<Map.Entry<String, EntrySnapshot>> single(List<Map.Entry<String, EntrySnapshot>> candidates) {
+        private static Optional<Map.Entry<String, EntrySnapshot>> single(
+                List<Map.Entry<String, EntrySnapshot>> candidates) {
             return candidates.size() == 1 ? Optional.of(candidates.getFirst()) : Optional.empty();
         }
     }
@@ -248,11 +267,12 @@ public final class LibraryBaseline {
 
     /// Result of a field-level merge.
     ///
-    /// @param merged      the in-memory entry with everything taken over that only the disk changed; what both sides changed differently keeps the in-memory value
-    /// @param ancestor    the common ancestor once `merged` is in the library: the disk version, except that conflicting items keep the ancestor they had
+    /// @param merged      the in-memory entry with everything taken over that only the disk changed; what both sides
+    /// changed differently keeps the in-memory value
+    /// @param ancestor    the common ancestor once `merged` is in the library: the disk version, except that
+    /// conflicting items keep the ancestor they had
     /// @param conflicting whether something was changed differently on both sides and is left for a review
-    public record EntryMerge(BibEntry merged, BibEntry ancestor, boolean conflicting) {
-    }
+    public record EntryMerge(BibEntry merged, BibEntry ancestor, boolean conflicting) {}
 
     /// Field-level merge of an entry modified on both sides: disk wins for every field memory left alone, memory wins
     /// where disk left the field alone or changed it differently.
@@ -283,9 +303,9 @@ public final class LibraryBaseline {
         }
 
         for (Field field : ConflictRules.conflictingFields(ancestor, local, remote)) {
-            ancestor.getField(field).ifPresentOrElse(
-                    value -> nextAncestor.setField(field, value),
-                    () -> nextAncestor.clearField(field));
+            ancestor.getField(field)
+                    .ifPresentOrElse(
+                            value -> nextAncestor.setField(field, value), () -> nextAncestor.clearField(field));
             conflicting = true;
         }
         FieldPatchComputer.computeAllFields(ancestor, local, remote).forEach((field, value) -> {
@@ -302,16 +322,23 @@ public final class LibraryBaseline {
 
     /// Whether the settings differ, leaving aside the groups, which are judged on their own ([#sideOfGroups]).
     public boolean hasDifferentSettings(MetaData local, MetaData remote) {
-        return !settingsOf(serialize(local, citationKeyPatterns)).equals(settingsOf(serialize(remote, citationKeyPatterns)));
+        return !settingsOf(serialize(local, citationKeyPatterns))
+                .equals(settingsOf(serialize(remote, citationKeyPatterns)));
     }
 
     /// The metadata without the groups.
     public Side sideOfSettings(MetaData local, MetaData remote) {
-        return sideOf(settingsOf(metaData), settingsOf(serialize(local, citationKeyPatterns)), settingsOf(serialize(remote, citationKeyPatterns)));
+        return sideOf(
+                settingsOf(metaData),
+                settingsOf(serialize(local, citationKeyPatterns)),
+                settingsOf(serialize(remote, citationKeyPatterns)));
     }
 
     public Side sideOfGroups(MetaData local, MetaData remote) {
-        return sideOf(groupsOf(metaData), groupsOf(serialize(local, citationKeyPatterns)), groupsOf(serialize(remote, citationKeyPatterns)));
+        return sideOf(
+                groupsOf(metaData),
+                groupsOf(serialize(local, citationKeyPatterns)),
+                groupsOf(serialize(remote, citationKeyPatterns)));
     }
 
     private static Map<String, String> settingsOf(Map<String, String> serialized) {
@@ -345,10 +372,11 @@ public final class LibraryBaseline {
         if (strings.containsKey(name)) {
             return sideOf(strings.get(name), null, content);
         }
-        // Only an unambiguous source counts: with several equal-valued strings gone from memory, nothing says which one was renamed
+        // Only an unambiguous source counts: with several equal-valued strings gone from memory, nothing says which one
+        // was renamed
         long deletedWithSameContent = strings.entrySet().stream()
-                                             .filter(base -> base.getValue().equals(content) && !existsInMemory.test(base.getKey()))
-                                             .count();
+                .filter(base -> base.getValue().equals(content) && !existsInMemory.test(base.getKey()))
+                .count();
         return deletedWithSameContent == 1 ? Side.BOTH : Side.DISK;
     }
 
@@ -356,7 +384,8 @@ public final class LibraryBaseline {
     /// name, nor deleted a string of that name.
     ///
     /// @param existsInMemory whether memory has a string of the given name
-    public Side sideOfStringRename(String oldName, String oldContent, String newName, Predicate<String> existsInMemory) {
+    public Side sideOfStringRename(
+            String oldName, String oldContent, String newName, Predicate<String> existsInMemory) {
         boolean oldUntouchedInMemory = Objects.equals(strings.get(oldName), oldContent);
         boolean newNameUnused = !strings.containsKey(newName) && !existsInMemory.test(newName);
         return oldUntouchedInMemory && newNameUnused ? Side.DISK : Side.BOTH;
@@ -368,9 +397,9 @@ public final class LibraryBaseline {
     public Optional<String> closestOf(Collection<String> candidateIds, BibEntry remote) {
         EntrySnapshot snapshot = EntrySnapshot.view(remote);
         List<String> closest = candidateIds.stream()
-                                           .filter(id -> isClose(entriesById.get(id), snapshot))
-                                           .limit(2)
-                                           .toList();
+                .filter(id -> isClose(entriesById.get(id), snapshot))
+                .limit(2)
+                .toList();
         return closest.size() == 1 ? Optional.of(closest.getFirst()) : Optional.empty();
     }
 
@@ -385,7 +414,9 @@ public final class LibraryBaseline {
         }
         int differences = one.comments().equals(other.comments()) ? 0 : 1;
         for (Map.Entry<Field, String> field : one.fields().entrySet()) {
-            if (field.getKey() != InternalField.KEY_FIELD && !field.getValue().equals(other.fields().get(field.getKey())) && ++differences > 1) {
+            if (field.getKey() != InternalField.KEY_FIELD
+                    && !field.getValue().equals(other.fields().get(field.getKey()))
+                    && ++differences > 1) {
                 return false;
             }
         }
@@ -413,7 +444,12 @@ public final class LibraryBaseline {
 
     /// A baseline to advance item by item, leaving this one as it is.
     public LibraryBaseline copy() {
-        return new LibraryBaseline(new HashMap<>(entriesById), new HashMap<>(metaData), preamble, new HashMap<>(strings), citationKeyPatterns);
+        return new LibraryBaseline(
+                new HashMap<>(entriesById),
+                new HashMap<>(metaData),
+                preamble,
+                new HashMap<>(strings),
+                citationKeyPatterns);
     }
 
     /// The disk version of the entry with the given in-memory id becomes its ancestor.
@@ -505,7 +541,8 @@ public final class LibraryBaseline {
     /// The encoding is not part of the serialized metadata (it is written as a file header instead), but it is part
     /// of what the two-way comparison reports.
     private static Map<String, String> serialize(MetaData metaData, GlobalCitationKeyPatterns citationKeyPatterns) {
-        Map<String, String> serialized = new HashMap<>(MetaDataSerializer.getSerializedStringMap(metaData, citationKeyPatterns));
+        Map<String, String> serialized =
+                new HashMap<>(MetaDataSerializer.getSerializedStringMap(metaData, citationKeyPatterns));
         serialized.put(ENCODING_KEY, metaData.getEncoding().map(Charset::name).orElse(""));
         // The synchronization setting itself is never synchronized: switching it on in memory must not be undone by
         // the older value in the file, nor must the file switch it off under a running synchronization

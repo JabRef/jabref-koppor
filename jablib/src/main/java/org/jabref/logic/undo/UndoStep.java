@@ -4,5 +4,4 @@ package org.jabref.logic.undo;
 ///
 /// @param name     the step, named as the user would recognise it — see [BibChangeDescriber]
 /// @param complete whether every change in the step could be applied
-public record UndoStep(String name, boolean complete) {
-}
+public record UndoStep(String name, boolean complete) {}

@@ -1,7 +1,6 @@
 package org.jabref.migrations;
 
 import java.util.List;
-
 import org.jabref.logic.importer.ParserResult;
 import org.jabref.logic.shared.DatabaseLocation;
 import org.jabref.model.database.BibDatabase;
@@ -13,19 +12,21 @@ public class PerformLoadDatabaseMigrations {
     // [impl->req~import.bibtex.legacy-migrations.only-when-needed~1]
     public static void performLoadDatabaseMigrations(ParserResult parserResult, List<PostOpenMigration> migrations) {
         List<PostOpenMigration> necessaryMigrations = migrations.stream()
-                                                                .filter(migration -> migration.isMigrationNecessary(parserResult))
-                                                                .toList();
+                .filter(migration -> migration.isMigrationNecessary(parserResult))
+                .toList();
         if (necessaryMigrations.isEmpty()) {
             return;
         }
 
-        List<PostOpenMigration> entryMigrations = necessaryMigrations.stream().filter(PostOpenMigration::modifiesEntries).toList();
+        List<PostOpenMigration> entryMigrations = necessaryMigrations.stream()
+                .filter(PostOpenMigration::modifiesEntries)
+                .toList();
         if (!entryMigrations.isEmpty()) {
             migrateEntries(parserResult, entryMigrations);
         }
         necessaryMigrations.stream()
-                           .filter(migration -> !migration.modifiesEntries())
-                           .forEach(migration -> migration.performMigration(parserResult, List.of()));
+                .filter(migration -> !migration.modifiesEntries())
+                .forEach(migration -> migration.performMigration(parserResult, List.of()));
         parserResult.setChangedOnMigration(true);
     }
 

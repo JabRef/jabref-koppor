@@ -1,23 +1,5 @@
 package org.jabref.logic.openoffice.bst;
 
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
-
-import javafx.collections.FXCollections;
-
-import org.jabref.logic.openoffice.OpenOfficePreferences;
-
-import org.jspecify.annotations.NullMarked;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -31,14 +13,26 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import javafx.collections.FXCollections;
+import org.jabref.logic.openoffice.OpenOfficePreferences;
+import org.jspecify.annotations.NullMarked;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
 @NullMarked
 class BstStyleLoaderTest {
 
-    private static final List<String> INTERNAL_STYLE_PATHS = List.of(
-            BstStyle.INTERNAL_IEEETRAN_PATH,
-            BstStyle.INTERNAL_ABBRV_PATH,
-            BstStyle.INTERNAL_APA_PATH
-    );
+    private static final List<String> INTERNAL_STYLE_PATHS =
+            List.of(BstStyle.INTERNAL_IEEETRAN_PATH, BstStyle.INTERNAL_ABBRV_PATH, BstStyle.INTERNAL_APA_PATH);
 
     private OpenOfficePreferences preferences;
     private BstStyleLoader loader;
@@ -55,7 +49,9 @@ class BstStyleLoaderTest {
 
     @Test
     void getStylesStartsWithBuiltinsWithoutWritingPreferences() {
-        assertEquals(INTERNAL_STYLE_PATHS, loader.getStyles().stream().map(BstStyle::getPath).toList());
+        assertEquals(
+                INTERNAL_STYLE_PATHS,
+                loader.getStyles().stream().map(BstStyle::getPath).toList());
         verify(preferences).getExternalBstStyles();
         verifyNoMoreInteractions(preferences);
     }
@@ -63,14 +59,17 @@ class BstStyleLoaderTest {
     @Test
     void loadingExternalStylesPreservesDuplicatesAndBuiltinNameWithoutPersisting() throws IOException {
         BstStyle style = createExternalStyle("apa.bst");
-        when(preferences.getExternalBstStyles()).thenReturn(FXCollections.observableArrayList(style.getPath(), style.getPath()));
+        when(preferences.getExternalBstStyles())
+                .thenReturn(FXCollections.observableArrayList(style.getPath(), style.getPath()));
 
         loader = new BstStyleLoader(preferences);
 
         List<String> expectedPaths = new ArrayList<>(INTERNAL_STYLE_PATHS);
         expectedPaths.add(style.getPath());
         expectedPaths.add(style.getPath());
-        assertEquals(expectedPaths, loader.getStyles().stream().map(BstStyle::getPath).toList());
+        assertEquals(
+                expectedPaths,
+                loader.getStyles().stream().map(BstStyle::getPath).toList());
         verify(preferences, times(2)).getExternalBstStyles();
         verifyNoMoreInteractions(preferences);
     }
@@ -165,7 +164,10 @@ class BstStyleLoaderTest {
         assertTrue(loader.addExternalStyle(style));
         assertTrue(loader.addExternalStyle(otherStyle));
 
-        assertEquals(List.of(style, otherStyle), loader.getStyles().subList(INTERNAL_STYLE_PATHS.size(), loader.getStyles().size()));
+        assertEquals(
+                List.of(style, otherStyle),
+                loader.getStyles()
+                        .subList(INTERNAL_STYLE_PATHS.size(), loader.getStyles().size()));
         verify(preferences).setExternalBstStyles(List.of(style.getPath()));
         verify(preferences).setExternalBstStyles(List.of(style.getPath(), otherStyle.getPath()));
         verify(preferences).getExternalBstStyles();
@@ -226,7 +228,8 @@ class BstStyleLoaderTest {
 
         assertTrue(loader.addExternalStyle(style));
 
-        assertEquals(INTERNAL_STYLE_PATHS, styles.stream().map(BstStyle::getPath).toList());
+        assertEquals(
+                INTERNAL_STYLE_PATHS, styles.stream().map(BstStyle::getPath).toList());
         assertSame(style, loader.getStyles().getLast());
     }
 
@@ -241,7 +244,9 @@ class BstStyleLoaderTest {
         List<String> expectedPaths = new ArrayList<>(INTERNAL_STYLE_PATHS);
         expectedPaths.add(style.getPath());
         assertEquals(expectedPaths, styles.stream().map(BstStyle::getPath).toList());
-        assertEquals(INTERNAL_STYLE_PATHS, loader.getStyles().stream().map(BstStyle::getPath).toList());
+        assertEquals(
+                INTERNAL_STYLE_PATHS,
+                loader.getStyles().stream().map(BstStyle::getPath).toList());
     }
 
     @ParameterizedTest

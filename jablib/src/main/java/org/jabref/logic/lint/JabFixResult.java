@@ -1,10 +1,8 @@
 package org.jabref.logic.lint;
 
 import java.util.List;
-
 import org.jabref.logic.lint.rule.Finding;
 import org.jabref.model.FieldChange;
-
 import org.jspecify.annotations.NullMarked;
 
 /// What a [JabFix] run reported and changed.

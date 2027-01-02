@@ -3,12 +3,10 @@ package org.jabref.logic.search.query;
 import java.util.List;
 import java.util.Optional;
 import java.util.regex.Pattern;
-
 import org.jabref.model.entry.field.Field;
 import org.jabref.model.search.query.SearchQuery;
 import org.jabref.model.search.query.SearchQueryNode;
 import org.jabref.model.search.query.SqlQueryNode;
-
 import org.jspecify.annotations.NullMarked;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -23,7 +21,10 @@ public class SearchQueryConversion {
     }
 
     public static String flagsToSearchExpression(SearchQuery searchQuery) {
-        LOGGER.debug("Converting search flags to search expression: {}, flags {}", searchQuery.getSearchExpression(), searchQuery.getSearchFlags());
+        LOGGER.debug(
+                "Converting search flags to search expression: {}, flags {}",
+                searchQuery.getSearchExpression(),
+                searchQuery.getSearchFlags());
         return new SearchFlagsToExpressionVisitor(searchQuery.getSearchFlags()).visit(searchQuery.getContext());
     }
 
@@ -44,12 +45,10 @@ public class SearchQueryConversion {
     }
 
     @NullMarked
-    public record HighlightTerms(List<SearchQueryNode> terms, List<ContainsTerm> containsTerms) {
-    }
+    public record HighlightTerms(List<SearchQueryNode> terms, List<ContainsTerm> containsTerms) {}
 
     @NullMarked
-    public record ContainsTerm(Optional<Field> field, String text, boolean caseSensitive) {
-    }
+    public record ContainsTerm(Optional<Field> field, String text, boolean caseSensitive) {}
 
     /// Escapes a literal term so it can be used as a regular expression in both Java and PostgreSQL.
     public static String escapeRegexLiteral(String term) {

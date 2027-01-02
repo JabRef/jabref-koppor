@@ -1,19 +1,16 @@
 package org.jabref.logic.search.sqlbased;
 
+import static org.jabref.model.search.PostgresConstants.BIB_FIELDS_SCHEME;
+
+import io.zonky.test.db.postgres.embedded.EmbeddedPostgres;
 import java.io.IOException;
 import java.sql.Connection;
 import java.sql.SQLException;
-
 import javax.sql.DataSource;
-
 import org.jabref.model.search.PostgresConstants;
-
-import io.zonky.test.db.postgres.embedded.EmbeddedPostgres;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-
-import static org.jabref.model.search.PostgresConstants.BIB_FIELDS_SCHEME;
 
 public class PostgresServer implements AutoCloseable {
     private static final Logger LOGGER = LoggerFactory.getLogger(PostgresServer.class);
@@ -24,8 +21,8 @@ public class PostgresServer implements AutoCloseable {
         EmbeddedPostgres embeddedPostgres;
         try {
             embeddedPostgres = EmbeddedPostgres.builder()
-                                               .setOutputRedirector(ProcessBuilder.Redirect.DISCARD)
-                                               .start();
+                    .setOutputRedirector(ProcessBuilder.Redirect.DISCARD)
+                    .start();
             LOGGER.debug("Postgres server started, connection port: {}", embeddedPostgres.getPort());
         } catch (IOException | IllegalStateException e) {
             // The library reports missing binaries and a failing initdb as IllegalStateException

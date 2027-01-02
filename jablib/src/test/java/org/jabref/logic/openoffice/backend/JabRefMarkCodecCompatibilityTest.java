@@ -1,19 +1,17 @@
 package org.jabref.logic.openoffice.backend;
 
-import java.util.List;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.util.List;
 import org.jabref.logic.openoffice.engine.JabRefMarkCodec;
 import org.jabref.logic.openoffice.engine.JabRefMarkCodecException;
 import org.jabref.logic.openoffice.engine.JabRefMarkData;
 import org.jabref.model.openoffice.style.CitationType;
-
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 
 @NullMarked
 class JabRefMarkCodecCompatibilityTest {

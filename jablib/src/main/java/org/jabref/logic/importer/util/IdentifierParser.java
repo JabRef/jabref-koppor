@@ -1,7 +1,6 @@
 package org.jabref.logic.importer.util;
 
 import java.util.Optional;
-
 import org.jabref.logic.util.strings.StringUtil;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.field.Field;

@@ -1,10 +1,18 @@
 package org.jabref.gui.fieldeditors;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Optional;
-
 import org.jabref.gui.DialogService;
 import org.jabref.gui.desktop.os.NativeDesktop;
 import org.jabref.gui.frame.ExternalApplicationsPreferences;
@@ -19,7 +27,6 @@ import org.jabref.model.database.BibDatabaseContext;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.LinkedFile;
 import org.jabref.model.entry.types.StandardEntryType;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledOnOs;
@@ -27,19 +34,11 @@ import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
-
 @ExtendWith(JavaFxExtension.class)
 class LinkedFileViewModelMoveFileTest {
 
-    @TempDir Path tempDir;
+    @TempDir
+    Path tempDir;
 
     private BibDatabaseContext databaseContext;
     private GuiPreferences preferences;
@@ -79,7 +78,14 @@ class LinkedFileViewModelMoveFileTest {
         Files.createFile(sourceFile);
 
         LinkedFile linkedFile = new LinkedFile("desc", sourceFile, "pdf");
-        LinkedFileViewModel viewModel = new LinkedFileViewModel(linkedFile, entry, databaseContext, taskExecutor, dialogService, preferences, mock(NativeDesktop.class));
+        LinkedFileViewModel viewModel = new LinkedFileViewModel(
+                linkedFile,
+                entry,
+                databaseContext,
+                taskExecutor,
+                dialogService,
+                preferences,
+                mock(NativeDesktop.class));
 
         viewModel.moveToDirectory(destinationDir);
 
@@ -96,18 +102,28 @@ class LinkedFileViewModelMoveFileTest {
 
         LinkedFile linkedFile = new LinkedFile("desc", sourceFile, "pdf");
 
-        LinkedFileViewModel viewModel = new LinkedFileViewModel(linkedFile, entry, databaseContext, taskExecutor, dialogService, preferences, mock(NativeDesktop.class));
+        LinkedFileViewModel viewModel = new LinkedFileViewModel(
+                linkedFile,
+                entry,
+                databaseContext,
+                taskExecutor,
+                dialogService,
+                preferences,
+                mock(NativeDesktop.class));
 
         viewModel.moveToDirectory(destinationDir);
 
-        String targetDirectoryName = FileUtil.createDirNameFromPattern(databaseContext.getDatabase(), entry, "[entrytype]");
+        String targetDirectoryName =
+                FileUtil.createDirNameFromPattern(databaseContext.getDatabase(), entry, "[entrytype]");
         Path movedFile = destinationDir.resolve(targetDirectoryName).resolve("test.pdf");
         assertTrue(Files.exists(movedFile));
         assertFalse(Files.exists(sourceFile));
     }
 
     @Test
-    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "Creating symbolic links can require additional privileges on Windows")
+    @DisabledOnOs(
+            value = OS.WINDOWS,
+            disabledReason = "Creating symbolic links can require additional privileges on Windows")
     void moveAndRenameKeepsSourceLinkWhenDestinationIsRejected() throws IOException {
         Path sourceFile = Files.writeString(sourceDir.resolve("original.pdf"), "article");
         Path otherDirectory = Files.createDirectory(tempDir.resolve("other"));
@@ -116,13 +132,22 @@ class LinkedFileViewModelMoveFileTest {
         when(filePreferences.getFileNamePattern()).thenReturn("[bibtexkey]");
         entry.withCitationKey("renamed");
         LinkedFile linkedFile = new LinkedFile("desc", sourceFile, "pdf");
-        LinkedFileViewModel viewModel = new LinkedFileViewModel(linkedFile, entry, databaseContext, taskExecutor, dialogService, preferences, mock(NativeDesktop.class));
+        LinkedFileViewModel viewModel = new LinkedFileViewModel(
+                linkedFile,
+                entry,
+                databaseContext,
+                taskExecutor,
+                dialogService,
+                preferences,
+                mock(NativeDesktop.class));
 
         viewModel.moveToDirectoryAndRename(destinationDir);
 
         assertEquals(Optional.of(sourceFile), linkedFile.findIn(databaseContext, filePreferences));
         assertEquals("article", Files.readString(sourceFile));
-        verify(dialogService).showErrorDialogAndWait(eq(Localization.lang("Could not move file '%0'.", sourceFile)), any(IOException.class));
+        verify(dialogService)
+                .showErrorDialogAndWait(
+                        eq(Localization.lang("Could not move file '%0'.", sourceFile)), any(IOException.class));
     }
 
     @Test
@@ -130,20 +155,28 @@ class LinkedFileViewModelMoveFileTest {
         Path missingFile = sourceDir.resolve("missing.pdf");
         LinkedFile linkedFile = new LinkedFile("desc", missingFile, "pdf");
 
-        LinkedFileViewModel viewModel = new LinkedFileViewModel(linkedFile, entry, databaseContext, taskExecutor, dialogService, preferences, mock(NativeDesktop.class));
+        LinkedFileViewModel viewModel = new LinkedFileViewModel(
+                linkedFile,
+                entry,
+                databaseContext,
+                taskExecutor,
+                dialogService,
+                preferences,
+                mock(NativeDesktop.class));
 
         viewModel.moveToDirectory(destinationDir);
 
-        verify(dialogService).showErrorDialogAndWait(
-                eq(Localization.lang("File not found")),
-                eq(Localization.lang("Could not find file '%0'.", linkedFile.getLink()))
-        );
+        verify(dialogService)
+                .showErrorDialogAndWait(
+                        eq(Localization.lang("File not found")),
+                        eq(Localization.lang("Could not find file '%0'.", linkedFile.getLink())));
     }
 
     @Test
     void isInDirectoryReturnsTrueForCurrentCurrentDirectoryAndPattern() throws IOException {
         when(filePreferences.getFileDirectoryPattern()).thenReturn("[entrytype]");
-        String targetDirectoryName = FileUtil.createDirNameFromPattern(databaseContext.getDatabase(), entry, "[entrytype]");
+        String targetDirectoryName =
+                FileUtil.createDirNameFromPattern(databaseContext.getDatabase(), entry, "[entrytype]");
 
         Path existingFile = destinationDir.resolve(targetDirectoryName).resolve("test.pdf");
         Files.createDirectories(existingFile.getParent());
@@ -151,7 +184,14 @@ class LinkedFileViewModelMoveFileTest {
 
         LinkedFile linkedFile = new LinkedFile("desc", existingFile, "pdf");
 
-        LinkedFileViewModel viewModel = new LinkedFileViewModel(linkedFile, entry, databaseContext, taskExecutor, dialogService, preferences, mock(NativeDesktop.class));
+        LinkedFileViewModel viewModel = new LinkedFileViewModel(
+                linkedFile,
+                entry,
+                databaseContext,
+                taskExecutor,
+                dialogService,
+                preferences,
+                mock(NativeDesktop.class));
 
         assertTrue(viewModel.isInCurrentDirectory(destinationDir));
     }
@@ -162,7 +202,14 @@ class LinkedFileViewModelMoveFileTest {
         Files.createFile(existingFile);
         LinkedFile linkedFile = new LinkedFile("desc", existingFile, "pdf");
 
-        LinkedFileViewModel viewModel = new LinkedFileViewModel(linkedFile, entry, databaseContext, taskExecutor, dialogService, preferences, mock(NativeDesktop.class));
+        LinkedFileViewModel viewModel = new LinkedFileViewModel(
+                linkedFile,
+                entry,
+                databaseContext,
+                taskExecutor,
+                dialogService,
+                preferences,
+                mock(NativeDesktop.class));
 
         assertFalse(viewModel.isInCurrentDirectory(destinationDir));
     }

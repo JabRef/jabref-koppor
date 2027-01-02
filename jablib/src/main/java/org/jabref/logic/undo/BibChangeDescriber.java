@@ -32,40 +32,31 @@ import org.jabref.model.undo.UndoableStringChange;
 /// until it has been given a description here.
 public class BibChangeDescriber {
 
-    private BibChangeDescriber() {
-    }
+    private BibChangeDescriber() {}
 
     public static String describe(BibChange change) {
         return switch (change) {
-            case ChangeSet changeSet ->
-                    changeSet.name();
+            case ChangeSet changeSet -> changeSet.name();
             case UndoableFieldChange fieldChange ->
-                    Localization.lang("Change field %0", FieldTextMapper.getDisplayName(fieldChange.field()));
-            case UndoableChangeType _ ->
-                    Localization.lang("Change entry type");
-            case UndoableCommentsChange _ ->
-                    Localization.lang("Change entry comments");
+                Localization.lang("Change field %0", FieldTextMapper.getDisplayName(fieldChange.field()));
+            case UndoableChangeType _ -> Localization.lang("Change entry type");
+            case UndoableCommentsChange _ -> Localization.lang("Change entry comments");
             case UndoableInsertEntries insert ->
-                    insert.entries().size() == 1 ? Localization.lang("Insert entry") : Localization.lang("Insert entries");
+                insert.entries().size() == 1 ? Localization.lang("Insert entry") : Localization.lang("Insert entries");
             case UndoableRemoveEntries remove ->
-                    remove.entries().size() == 1 ? Localization.lang("Remove entry") : Localization.lang("Remove entries");
-            case UndoableReplaceEntry _ ->
-                    Localization.lang("Replace entry");
-            case UndoableGroupTreeChange _ ->
-                    Localization.lang("Edit groups");
-            case UndoableMetaDataChange _,
-                 UndoableConflictedCopyReceipt _ ->
-                    Localization.lang("Change library settings");
-            case UndoablePreambleChange _ ->
-                    Localization.lang("Change preamble");
+                remove.entries().size() == 1 ? Localization.lang("Remove entry") : Localization.lang("Remove entries");
+            case UndoableReplaceEntry _ -> Localization.lang("Replace entry");
+            case UndoableGroupTreeChange _ -> Localization.lang("Edit groups");
+            case UndoableMetaDataChange _, UndoableConflictedCopyReceipt _ ->
+                Localization.lang("Change library settings");
+            case UndoablePreambleChange _ -> Localization.lang("Change preamble");
             case UndoableStringChange stringChange ->
-                    Localization.lang("Change string %0", stringChange.string().getName());
-            case UndoableReplaceStrings _ ->
-                    Localization.lang("Change string constants");
+                Localization.lang("Change string %0", stringChange.string().getName());
+            case UndoableReplaceStrings _ -> Localization.lang("Change string constants");
             case UndoableInsertString insert ->
-                    Localization.lang("Insert string %0", insert.string().getName());
+                Localization.lang("Insert string %0", insert.string().getName());
             case UndoableRemoveString remove ->
-                    Localization.lang("Remove string %0", remove.string().getName());
+                Localization.lang("Remove string %0", remove.string().getName());
         };
     }
 }

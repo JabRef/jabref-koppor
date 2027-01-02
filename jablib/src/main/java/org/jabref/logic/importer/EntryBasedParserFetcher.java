@@ -6,9 +6,7 @@ import java.net.MalformedURLException;
 import java.net.URISyntaxException;
 import java.net.URL;
 import java.util.List;
-
 import org.jabref.model.entry.BibEntry;
-
 import org.slf4j.LoggerFactory;
 
 /// Provides a convenient interface for entry-based fetcher, which follow the usual three-step procedure:

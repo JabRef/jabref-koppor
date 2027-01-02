@@ -3,14 +3,11 @@ package org.jabref.model.entry.field;
 import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.Optional;
-
 import org.jabref.model.entry.types.BiblatexSoftwareEntryType;
 import org.jabref.model.entry.types.StandardEntryType;
-
 import org.jspecify.annotations.Nullable;
 
 public enum BiblatexSoftwareField implements Field {
-
     HALID("hal_id"),
     HALVERSION("hal_version"),
     INTRODUCEDIN("introducedin"),
@@ -38,8 +35,8 @@ public enum BiblatexSoftwareField implements Field {
             return Optional.empty();
         }
         return Arrays.stream(BiblatexSoftwareField.values())
-                     .filter(field -> field.getName().equalsIgnoreCase(name))
-                     .findAny();
+                .filter(field -> field.getName().equalsIgnoreCase(name))
+                .findAny();
     }
 
     @Override

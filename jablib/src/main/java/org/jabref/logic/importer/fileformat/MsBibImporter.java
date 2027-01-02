@@ -3,11 +3,9 @@ package org.jabref.logic.importer.fileformat;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.Reader;
-
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.parsers.ParserConfigurationException;
-
 import org.jabref.logic.importer.Importer;
 import org.jabref.logic.importer.ParserResult;
 import org.jabref.logic.l10n.Localization;
@@ -15,7 +13,6 @@ import org.jabref.logic.msbib.MSBibDatabase;
 import org.jabref.logic.util.StandardFileType;
 import org.jabref.logic.util.io.XmlParserFactory;
 import org.jabref.logic.util.io.XmlParserFactory.DoctypePolicy;
-
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
@@ -32,7 +29,8 @@ import org.xml.sax.SAXParseException;
 public class MsBibImporter extends Importer {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(MsBibImporter.class);
-    private final @Nullable DocumentBuilderFactory documentBuilderFactory = XmlParserFactory.createDocumentBuilderFactory(DoctypePolicy.REJECT);
+    private final @Nullable DocumentBuilderFactory documentBuilderFactory =
+            XmlParserFactory.createDocumentBuilderFactory(DoctypePolicy.REJECT);
 
     /// The correct behavior is to return false if it is certain that the file is
     /// not of the MsBib type, and true otherwise. Returning true is the safe choice

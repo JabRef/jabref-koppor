@@ -10,13 +10,11 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
-
 import org.jabref.logic.util.strings.StringUtil;
 import org.jabref.model.entry.Author;
 import org.jabref.model.entry.AuthorList;
 import org.jabref.model.entry.Date;
 import org.jabref.model.entry.Month;
-
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
@@ -24,8 +22,11 @@ import org.w3c.dom.NodeList;
 
 /// MSBib entry representation
 ///
-/// @see <a href="http://mahbub.wordpress.com/2007/03/24/details-of-microsoft-office-2007-bibliographic-format-compared-to-bibtex/">ms office 2007 bibliography format compared to bibtex</a>
-/// @see <a href="http://mahbub.wordpress.com/2007/03/22/deciphering-microsoft-office-2007-bibliography-format/">deciphering ms office 2007 bibliography format</a>
+/// @see <a
+/// href="http://mahbub.wordpress.com/2007/03/24/details-of-microsoft-office-2007-bibliographic-format-compared-to-bibtex/">ms office 2007 bibliography format compared to bibtex</a>
+/// @see <a
+/// href="http://mahbub.wordpress.com/2007/03/22/deciphering-microsoft-office-2007-bibliography-format/">deciphering ms
+/// office 2007 bibliography format</a>
 /// @see <a href="http://www.ecma-international.org/publications/standards/Ecma-376.htm">ECMA Standard</a>
 class MSBibEntry {
 
@@ -117,7 +118,9 @@ class MSBibEntry {
         }
 
         // The export uses the LaTeX-free field content, which writes "--" as en dash and "---" as em dash
-        getXmlElementTextContent("Pages", entry).ifPresent(text -> pages = new PageNumbers(text.replace("\u2014", "---").replace("\u2013", "--")));
+        getXmlElementTextContent("Pages", entry)
+                .ifPresent(text ->
+                        pages = new PageNumbers(text.replace("\u2014", "---").replace("\u2013", "--")));
         standardNumber = getXmlElementTextContent("StandardNumber", entry).orElse("");
         conferenceName = getXmlElementTextContent("ConferenceName", entry).orElse("");
 
@@ -126,9 +129,9 @@ class MSBibEntry {
         String country = getXmlElementTextContent("CountryRegion", entry).orElse("");
 
         address = Stream.of(city, state, country)
-                        .map(String::trim)
-                        .filter(part -> !part.isEmpty())
-                        .collect(Collectors.joining(", "));
+                .map(String::trim)
+                .filter(part -> !part.isEmpty())
+                .collect(Collectors.joining(", "));
 
         if ("Patent".equalsIgnoreCase(getType())) {
             number = getXmlElementTextContent("PatentNumber", entry).orElse("");
@@ -140,7 +143,8 @@ class MSBibEntry {
         month = getXmlElementTextContent("Month", entry).orElse("");
         internetSiteTitle = getXmlElementTextContent("InternetSiteTitle", entry).orElse("");
 
-        Optional<Date> parsedDateAccessed = Date.parse(getXmlElementTextContent("YearAccessed", entry),
+        Optional<Date> parsedDateAccessed = Date.parse(
+                getXmlElementTextContent("YearAccessed", entry),
                 getXmlElementTextContent("MonthAccessed", entry),
                 getXmlElementTextContent("DayAccessed", entry));
 
@@ -176,7 +180,8 @@ class MSBibEntry {
             return List.of();
         }
         Element role = (Element) nodeLst.item(0);
-        String corporate = getXmlElementTextContent("Corporate", role).orElse("").trim();
+        String corporate =
+                getXmlElementTextContent("Corporate", role).orElse("").trim();
         if (!corporate.isEmpty()) {
             return List.of(new MsBibAuthor(new Author(null, null, null, "{" + corporate + "}", null), true));
         }
@@ -193,11 +198,14 @@ class MSBibEntry {
         for (int i = 0; i < person.getLength(); i++) {
             Element personElement = (Element) person.item(i);
             String firstName = getXmlElementTextContent("First", personElement).orElse("");
-            String middleName = getXmlElementTextContent("Middle", personElement).orElse("");
-            String lastName = getXmlElementTextContent("Last", personElement).orElse("").trim();
+            String middleName =
+                    getXmlElementTextContent("Middle", personElement).orElse("");
+            String lastName =
+                    getXmlElementTextContent("Last", personElement).orElse("").trim();
             String givenName = (firstName + " " + middleName).trim();
 
-            // Without a given name, only braces keep the words together. BibTeX cannot distinguish such a person from an
+            // Without a given name, only braces keep the words together. BibTeX cannot distinguish such a person from
+            // an
             // organization. Thus, a single author is exported as `Corporate` afterwards, which keeps the name itself.
             // A trailing comma ("García Márquez,") is no alternative, because it gets lost when names are normalized.
             if (givenName.isEmpty() && MULTI_WORD_NAME.matcher(lastName).matches()) {
@@ -291,13 +299,11 @@ class MSBibEntry {
         }
         Element authorTop = document.createElementNS(MSBibDatabase.NAMESPACE, MSBibDatabase.PREFIX + entryName);
 
-        Optional<MsBibAuthor> personName = authorsLst.stream()
-                                                     .filter(MsBibAuthor::isCorporate)
-                                                     .findFirst();
+        Optional<MsBibAuthor> personName =
+                authorsLst.stream().filter(MsBibAuthor::isCorporate).findFirst();
         if (personName.isPresent() && ROLES_ALLOWING_CORPORATE.contains(entryName)) {
             MsBibAuthor person = personName.get();
-            Element corporate = document.createElementNS(MSBibDatabase.NAMESPACE,
-                    MSBibDatabase.PREFIX + "Corporate");
+            Element corporate = document.createElementNS(MSBibDatabase.NAMESPACE, MSBibDatabase.PREFIX + "Corporate");
             corporate.setTextContent(person.getLastName());
             authorTop.appendChild(corporate);
         } else {
@@ -316,16 +322,19 @@ class MSBibEntry {
 
     private void addDateAccessedFields(Document document, Element rootNode) {
         Optional<Date> parsedDateAcesseField = Date.parse(dateAccessed);
-        parsedDateAcesseField.flatMap(Date::getYear)
-                             .map(Object::toString)
-                             .ifPresent(yearAccessed -> addField(document, rootNode, "Year" + "Accessed", yearAccessed));
+        parsedDateAcesseField
+                .flatMap(Date::getYear)
+                .map(Object::toString)
+                .ifPresent(yearAccessed -> addField(document, rootNode, "YearAccessed", yearAccessed));
 
-        parsedDateAcesseField.flatMap(Date::getMonth)
-                             .map(Month::getFullName)
-                             .ifPresent(monthAccessed -> addField(document, rootNode, "Month" + "Accessed", monthAccessed));
-        parsedDateAcesseField.flatMap(Date::getDay)
-                             .map(Object::toString)
-                             .ifPresent(dayAccessed -> addField(document, rootNode, "Day" + "Accessed", dayAccessed));
+        parsedDateAcesseField
+                .flatMap(Date::getMonth)
+                .map(Month::getFullName)
+                .ifPresent(monthAccessed -> addField(document, rootNode, "MonthAccessed", monthAccessed));
+        parsedDateAcesseField
+                .flatMap(Date::getDay)
+                .map(Object::toString)
+                .ifPresent(dayAccessed -> addField(document, rootNode, "DayAccessed", dayAccessed));
     }
 
     private void addAddress(Document document, Element parent, String addressToSplit) {

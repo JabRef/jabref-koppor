@@ -6,7 +6,6 @@ import java.nio.file.Path;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
-
 import org.jabref.logic.auxparser.DefaultAuxParser;
 import org.jabref.logic.groups.GroupsFactory;
 import org.jabref.logic.importer.ParseException;
@@ -34,7 +33,6 @@ import org.jabref.model.groups.WordKeywordGroup;
 import org.jabref.model.metadata.MetaData;
 import org.jabref.model.search.SearchFlags;
 import org.jabref.model.util.FileUpdateMonitor;
-
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -49,15 +47,15 @@ public class GroupsParser {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(GroupsParser.class);
 
-    private GroupsParser() {
-    }
+    private GroupsParser() {}
 
     /// @return the root of the group tree, or empty if the data contains no group of a known type
-    public static Optional<GroupTreeNode> importGroups(List<String> orderedData,
-                                                       Character keywordSeparator,
-                                                       FileUpdateMonitor fileMonitor,
-                                                       MetaData metaData,
-                                                       String userAndHost)
+    public static Optional<GroupTreeNode> importGroups(
+            List<String> orderedData,
+            Character keywordSeparator,
+            FileUpdateMonitor fileMonitor,
+            MetaData metaData,
+            String userAndHost)
             throws ParseException {
         try {
             GroupTreeNode cursor = null;
@@ -74,7 +72,8 @@ public class GroupsParser {
                     throw new ParseException("Expected \"" + string + "\" to contain whitespace");
                 }
                 int level = Integer.parseInt(string.substring(0, spaceIndex));
-                Optional<AbstractGroup> parsedGroup = GroupsParser.fromString(string.substring(spaceIndex + 1), keywordSeparator, fileMonitor, metaData, userAndHost);
+                Optional<AbstractGroup> parsedGroup = GroupsParser.fromString(
+                        string.substring(spaceIndex + 1), keywordSeparator, fileMonitor, metaData, userAndHost);
                 if (parsedGroup.isEmpty()) {
                     continue;
                 }
@@ -95,8 +94,9 @@ public class GroupsParser {
             metaData.setContainsSearchGroups(containsSearchGroups);
             return Optional.ofNullable(root);
         } catch (ParseException e) {
-            throw new ParseException(Localization
-                    .lang("Group tree could not be parsed. If you save the BibTeX library, all groups will be lost."),
+            throw new ParseException(
+                    Localization.lang(
+                            "Group tree could not be parsed. If you save the BibTeX library, all groups will be lost."),
                     e);
         }
     }
@@ -105,34 +105,38 @@ public class GroupsParser {
     ///
     /// @param input The result from the group's toString() method.
     /// @return New instance of the encoded group, or empty if the group type is unknown.
-    /// @throws ParseException If an error occurred and a group could not be created, e.g. due to a malformed regular expression.
-    public static Optional<AbstractGroup> fromString(String input, Character keywordSeparator, FileUpdateMonitor fileMonitor, MetaData metaData, String userAndHost)
+    /// @throws ParseException If an error occurred and a group could not be created, e.g. due to a malformed regular
+    /// expression.
+    public static Optional<AbstractGroup> fromString(
+            String input,
+            Character keywordSeparator,
+            FileUpdateMonitor fileMonitor,
+            MetaData metaData,
+            String userAndHost)
             throws ParseException {
         String groupId = input.substring(0, input.indexOf(MetadataSerializationConfiguration.GROUP_TYPE_SUFFIX) + 1);
         return switch (groupId) {
             case MetadataSerializationConfiguration.KEYWORD_GROUP_ID ->
-                    Optional.of(keywordGroupFromString(input, keywordSeparator));
+                Optional.of(keywordGroupFromString(input, keywordSeparator));
             case MetadataSerializationConfiguration.ALL_ENTRIES_GROUP_ID ->
-                    Optional.of(allEntriesGroupFromString(input));
+                Optional.of(allEntriesGroupFromString(input));
             // Migration: SmartGroup is replaced by ExplicitGroup
-            case SMART_GROUP_ID_FOR_MIGRATION ->
-                    Optional.of(smartGroupFromString(input, keywordSeparator));
-            case MetadataSerializationConfiguration.SEARCH_GROUP_ID ->
-                    Optional.of(searchGroupFromString(input));
+            case SMART_GROUP_ID_FOR_MIGRATION -> Optional.of(smartGroupFromString(input, keywordSeparator));
+            case MetadataSerializationConfiguration.SEARCH_GROUP_ID -> Optional.of(searchGroupFromString(input));
             case MetadataSerializationConfiguration.EXPLICIT_GROUP_ID ->
-                    Optional.of(explicitGroupFromString(input, keywordSeparator));
+                Optional.of(explicitGroupFromString(input, keywordSeparator));
             case MetadataSerializationConfiguration.LEGACY_EXPLICIT_GROUP_ID ->
-                    Optional.of(legacyExplicitGroupFromString(input, keywordSeparator));
+                Optional.of(legacyExplicitGroupFromString(input, keywordSeparator));
             case MetadataSerializationConfiguration.AUTOMATIC_PERSONS_GROUP_ID ->
-                    Optional.of(automaticPersonsGroupFromString(input));
+                Optional.of(automaticPersonsGroupFromString(input));
             case MetadataSerializationConfiguration.AUTOMATIC_KEYWORD_GROUP_ID ->
-                    Optional.of(automaticKeywordGroupFromString(input));
+                Optional.of(automaticKeywordGroupFromString(input));
             case MetadataSerializationConfiguration.AUTOMATIC_ENTRY_TYPE_GROUP_ID ->
-                    Optional.of(automaticEntryTypeGroupFromString(input));
+                Optional.of(automaticEntryTypeGroupFromString(input));
             case MetadataSerializationConfiguration.AUTOMATIC_DATE_GROUP_ID ->
-                    Optional.of(automaticDateGroupFromString(input));
+                Optional.of(automaticDateGroupFromString(input));
             case MetadataSerializationConfiguration.TEX_GROUP_ID ->
-                    Optional.of(texGroupFromString(input, fileMonitor, metaData, userAndHost));
+                Optional.of(texGroupFromString(input, fileMonitor, metaData, userAndHost));
             default -> {
                 LOGGER.warn("Unknown group type, skipping: {}", input);
                 yield Optional.empty();
@@ -140,24 +144,39 @@ public class GroupsParser {
         };
     }
 
-    private static AbstractGroup texGroupFromString(String input, FileUpdateMonitor fileMonitor, MetaData metaData, String userAndHost) throws ParseException {
+    private static AbstractGroup texGroupFromString(
+            String input, FileUpdateMonitor fileMonitor, MetaData metaData, String userAndHost) throws ParseException {
         assert input.startsWith(MetadataSerializationConfiguration.TEX_GROUP_ID);
 
-        QuotedStringTokenizer token = new QuotedStringTokenizer(input.substring(MetadataSerializationConfiguration.TEX_GROUP_ID
-                .length()), MetadataSerializationConfiguration.GROUP_UNIT_SEPARATOR, MetadataSerializationConfiguration.GROUP_QUOTE_CHAR);
+        QuotedStringTokenizer token = new QuotedStringTokenizer(
+                input.substring(MetadataSerializationConfiguration.TEX_GROUP_ID.length()),
+                MetadataSerializationConfiguration.GROUP_UNIT_SEPARATOR,
+                MetadataSerializationConfiguration.GROUP_QUOTE_CHAR);
 
         String name = StringUtil.unquote(token.nextToken(), MetadataSerializationConfiguration.GROUP_QUOTE_CHAR);
         GroupHierarchyType context = GroupHierarchyType.getByNumberOrDefault(Integer.parseInt(token.nextToken()));
         try {
             Path path = Path.of(token.nextToken());
             try {
-                TexGroup newGroup = TexGroup.create(name, context, path, new DefaultAuxParser(new BibDatabase()), fileMonitor, metaData, userAndHost);
+                TexGroup newGroup = TexGroup.create(
+                        name,
+                        context,
+                        path,
+                        new DefaultAuxParser(new BibDatabase()),
+                        fileMonitor,
+                        metaData,
+                        userAndHost);
                 addGroupDetails(token, newGroup);
                 return newGroup;
             } catch (IOException ex) {
-                LOGGER.warn("Could not access file {}. The group {} will not reflect changes to the aux file.", path, name, ex);
+                LOGGER.warn(
+                        "Could not access file {}. The group {} will not reflect changes to the aux file.",
+                        path,
+                        name,
+                        ex);
 
-                TexGroup newGroup = TexGroup.create(name, context, path, new DefaultAuxParser(new BibDatabase()), metaData, userAndHost);
+                TexGroup newGroup = TexGroup.create(
+                        name, context, path, new DefaultAuxParser(new BibDatabase()), metaData, userAndHost);
                 addGroupDetails(token, newGroup);
                 return newGroup;
             }
@@ -169,12 +188,15 @@ public class GroupsParser {
     private static AbstractGroup automaticPersonsGroupFromString(String input) {
         assert input.startsWith(MetadataSerializationConfiguration.AUTOMATIC_PERSONS_GROUP_ID);
 
-        QuotedStringTokenizer token = new QuotedStringTokenizer(input.substring(MetadataSerializationConfiguration.AUTOMATIC_PERSONS_GROUP_ID
-                .length()), MetadataSerializationConfiguration.GROUP_UNIT_SEPARATOR, MetadataSerializationConfiguration.GROUP_QUOTE_CHAR);
+        QuotedStringTokenizer token = new QuotedStringTokenizer(
+                input.substring(MetadataSerializationConfiguration.AUTOMATIC_PERSONS_GROUP_ID.length()),
+                MetadataSerializationConfiguration.GROUP_UNIT_SEPARATOR,
+                MetadataSerializationConfiguration.GROUP_QUOTE_CHAR);
 
         String name = StringUtil.unquote(token.nextToken(), MetadataSerializationConfiguration.GROUP_QUOTE_CHAR);
         GroupHierarchyType context = GroupHierarchyType.getByNumberOrDefault(Integer.parseInt(token.nextToken()));
-        Field field = FieldFactory.parseField(StringUtil.unquote(token.nextToken(), MetadataSerializationConfiguration.GROUP_QUOTE_CHAR));
+        Field field = FieldFactory.parseField(
+                StringUtil.unquote(token.nextToken(), MetadataSerializationConfiguration.GROUP_QUOTE_CHAR));
         AutomaticPersonsGroup newGroup = new AutomaticPersonsGroup(name, context, field);
         addGroupDetails(token, newGroup);
         return newGroup;
@@ -183,13 +205,17 @@ public class GroupsParser {
     private static AbstractGroup automaticDateGroupFromString(String input) {
         assert input.startsWith(MetadataSerializationConfiguration.AUTOMATIC_DATE_GROUP_ID);
 
-        QuotedStringTokenizer token = new QuotedStringTokenizer(input.substring(MetadataSerializationConfiguration.AUTOMATIC_DATE_GROUP_ID
-                .length()), MetadataSerializationConfiguration.GROUP_UNIT_SEPARATOR, MetadataSerializationConfiguration.GROUP_QUOTE_CHAR);
+        QuotedStringTokenizer token = new QuotedStringTokenizer(
+                input.substring(MetadataSerializationConfiguration.AUTOMATIC_DATE_GROUP_ID.length()),
+                MetadataSerializationConfiguration.GROUP_UNIT_SEPARATOR,
+                MetadataSerializationConfiguration.GROUP_QUOTE_CHAR);
 
         String name = StringUtil.unquote(token.nextToken(), MetadataSerializationConfiguration.GROUP_QUOTE_CHAR);
         GroupHierarchyType context = GroupHierarchyType.getByNumberOrDefault(Integer.parseInt(token.nextToken()));
-        Field field = FieldFactory.parseField(StringUtil.unquote(token.nextToken(), MetadataSerializationConfiguration.GROUP_QUOTE_CHAR));
-        String granularityString = StringUtil.unquote(token.nextToken(), MetadataSerializationConfiguration.GROUP_QUOTE_CHAR);
+        Field field = FieldFactory.parseField(
+                StringUtil.unquote(token.nextToken(), MetadataSerializationConfiguration.GROUP_QUOTE_CHAR));
+        String granularityString =
+                StringUtil.unquote(token.nextToken(), MetadataSerializationConfiguration.GROUP_QUOTE_CHAR);
         DateGranularity granularity = DateGranularity.valueOf(granularityString);
         AutomaticDateGroup newGroup = new AutomaticDateGroup(name, context, field, granularity);
         addGroupDetails(token, newGroup);
@@ -199,8 +225,10 @@ public class GroupsParser {
     private static AbstractGroup automaticEntryTypeGroupFromString(String input) {
         assert input.startsWith(MetadataSerializationConfiguration.AUTOMATIC_ENTRY_TYPE_GROUP_ID);
 
-        QuotedStringTokenizer token = new QuotedStringTokenizer(input.substring(MetadataSerializationConfiguration.AUTOMATIC_ENTRY_TYPE_GROUP_ID
-                .length()), MetadataSerializationConfiguration.GROUP_UNIT_SEPARATOR, MetadataSerializationConfiguration.GROUP_QUOTE_CHAR);
+        QuotedStringTokenizer token = new QuotedStringTokenizer(
+                input.substring(MetadataSerializationConfiguration.AUTOMATIC_ENTRY_TYPE_GROUP_ID.length()),
+                MetadataSerializationConfiguration.GROUP_UNIT_SEPARATOR,
+                MetadataSerializationConfiguration.GROUP_QUOTE_CHAR);
 
         String name = StringUtil.unquote(token.nextToken(), MetadataSerializationConfiguration.GROUP_QUOTE_CHAR);
         GroupHierarchyType context = GroupHierarchyType.getByNumberOrDefault(Integer.parseInt(token.nextToken()));
@@ -212,15 +240,22 @@ public class GroupsParser {
     private static AbstractGroup automaticKeywordGroupFromString(String input) {
         assert input.startsWith(MetadataSerializationConfiguration.AUTOMATIC_KEYWORD_GROUP_ID);
 
-        QuotedStringTokenizer token = new QuotedStringTokenizer(input.substring(MetadataSerializationConfiguration.AUTOMATIC_KEYWORD_GROUP_ID
-                .length()), MetadataSerializationConfiguration.GROUP_UNIT_SEPARATOR, MetadataSerializationConfiguration.GROUP_QUOTE_CHAR);
+        QuotedStringTokenizer token = new QuotedStringTokenizer(
+                input.substring(MetadataSerializationConfiguration.AUTOMATIC_KEYWORD_GROUP_ID.length()),
+                MetadataSerializationConfiguration.GROUP_UNIT_SEPARATOR,
+                MetadataSerializationConfiguration.GROUP_QUOTE_CHAR);
 
         String name = StringUtil.unquote(token.nextToken(), MetadataSerializationConfiguration.GROUP_QUOTE_CHAR);
         GroupHierarchyType context = GroupHierarchyType.getByNumberOrDefault(Integer.parseInt(token.nextToken()));
-        Field field = FieldFactory.parseField(StringUtil.unquote(token.nextToken(), MetadataSerializationConfiguration.GROUP_QUOTE_CHAR));
-        Character delimiter = StringUtil.unquote(token.nextToken(), MetadataSerializationConfiguration.GROUP_QUOTE_CHAR).charAt(0);
-        Character hierarchicalDelimiter = StringUtil.unquote(token.nextToken(), MetadataSerializationConfiguration.GROUP_QUOTE_CHAR).charAt(0);
-        AutomaticKeywordGroup newGroup = new AutomaticKeywordGroup(name, context, field, delimiter, hierarchicalDelimiter);
+        Field field = FieldFactory.parseField(
+                StringUtil.unquote(token.nextToken(), MetadataSerializationConfiguration.GROUP_QUOTE_CHAR));
+        Character delimiter = StringUtil.unquote(token.nextToken(), MetadataSerializationConfiguration.GROUP_QUOTE_CHAR)
+                .charAt(0);
+        Character hierarchicalDelimiter = StringUtil.unquote(
+                        token.nextToken(), MetadataSerializationConfiguration.GROUP_QUOTE_CHAR)
+                .charAt(0);
+        AutomaticKeywordGroup newGroup =
+                new AutomaticKeywordGroup(name, context, field, delimiter, hierarchicalDelimiter);
         addGroupDetails(token, newGroup);
         return newGroup;
     }
@@ -231,12 +266,15 @@ public class GroupsParser {
     private static KeywordGroup keywordGroupFromString(String input, Character keywordSeparator) {
         assert input.startsWith(MetadataSerializationConfiguration.KEYWORD_GROUP_ID);
 
-        QuotedStringTokenizer token = new QuotedStringTokenizer(input.substring(MetadataSerializationConfiguration.KEYWORD_GROUP_ID
-                .length()), MetadataSerializationConfiguration.GROUP_UNIT_SEPARATOR, MetadataSerializationConfiguration.GROUP_QUOTE_CHAR);
+        QuotedStringTokenizer token = new QuotedStringTokenizer(
+                input.substring(MetadataSerializationConfiguration.KEYWORD_GROUP_ID.length()),
+                MetadataSerializationConfiguration.GROUP_UNIT_SEPARATOR,
+                MetadataSerializationConfiguration.GROUP_QUOTE_CHAR);
 
         String name = StringUtil.unquote(token.nextToken(), MetadataSerializationConfiguration.GROUP_QUOTE_CHAR);
         GroupHierarchyType context = GroupHierarchyType.getByNumberOrDefault(Integer.parseInt(token.nextToken()));
-        Field field = FieldFactory.parseField(StringUtil.unquote(token.nextToken(), MetadataSerializationConfiguration.GROUP_QUOTE_CHAR));
+        Field field = FieldFactory.parseField(
+                StringUtil.unquote(token.nextToken(), MetadataSerializationConfiguration.GROUP_QUOTE_CHAR));
         String expression = StringUtil.unquote(token.nextToken(), MetadataSerializationConfiguration.GROUP_QUOTE_CHAR);
         boolean caseSensitive = Integer.parseInt(token.nextToken()) == 1;
         boolean regExp = Integer.parseInt(token.nextToken()) == 1;
@@ -251,7 +289,8 @@ public class GroupsParser {
     }
 
     /// Migration method: Converts old SmartGroup serializations to ExplicitGroup.
-    /// SmartGroup has been replaced by ExplicitGroup for the "Imported Entries" group <a href="https://github.com/JabRef/jabref/issues/14143">Issue 14143</a>.
+    /// SmartGroup has been replaced by ExplicitGroup for the "Imported Entries" group <a
+    /// href="https://github.com/JabRef/jabref/issues/14143">Issue 14143</a>.
     private static ExplicitGroup smartGroupFromString(String input, Character keywordSeparator) throws ParseException {
         assert input.startsWith(SMART_GROUP_ID_FOR_MIGRATION);
 
@@ -259,16 +298,20 @@ public class GroupsParser {
         return explicitGroupFromString(input, keywordSeparator);
     }
 
-    private static ExplicitGroup explicitGroupFromString(String input, Character keywordSeparator) throws ParseException {
+    private static ExplicitGroup explicitGroupFromString(String input, Character keywordSeparator)
+            throws ParseException {
         assert input.startsWith(MetadataSerializationConfiguration.EXPLICIT_GROUP_ID);
 
-        QuotedStringTokenizer token = new QuotedStringTokenizer(input.substring(MetadataSerializationConfiguration.EXPLICIT_GROUP_ID.length()),
-                MetadataSerializationConfiguration.GROUP_UNIT_SEPARATOR, MetadataSerializationConfiguration.GROUP_QUOTE_CHAR);
+        QuotedStringTokenizer token = new QuotedStringTokenizer(
+                input.substring(MetadataSerializationConfiguration.EXPLICIT_GROUP_ID.length()),
+                MetadataSerializationConfiguration.GROUP_UNIT_SEPARATOR,
+                MetadataSerializationConfiguration.GROUP_QUOTE_CHAR);
 
         String name = StringUtil.unquote(token.nextToken(), MetadataSerializationConfiguration.GROUP_QUOTE_CHAR);
         try {
             int context = Integer.parseInt(token.nextToken());
-            ExplicitGroup newGroup = new ExplicitGroup(name, GroupHierarchyType.getByNumberOrDefault(context), keywordSeparator);
+            ExplicitGroup newGroup =
+                    new ExplicitGroup(name, GroupHierarchyType.getByNumberOrDefault(context), keywordSeparator);
             addGroupDetails(token, newGroup);
             return newGroup;
         } catch (NumberFormatException _) {
@@ -276,16 +319,20 @@ public class GroupsParser {
         }
     }
 
-    private static ExplicitGroup legacyExplicitGroupFromString(String input, Character keywordSeparator) throws ParseException {
+    private static ExplicitGroup legacyExplicitGroupFromString(String input, Character keywordSeparator)
+            throws ParseException {
         assert input.startsWith(MetadataSerializationConfiguration.LEGACY_EXPLICIT_GROUP_ID);
 
-        QuotedStringTokenizer token = new QuotedStringTokenizer(input.substring(MetadataSerializationConfiguration.LEGACY_EXPLICIT_GROUP_ID.length()),
-                MetadataSerializationConfiguration.GROUP_UNIT_SEPARATOR, MetadataSerializationConfiguration.GROUP_QUOTE_CHAR);
+        QuotedStringTokenizer token = new QuotedStringTokenizer(
+                input.substring(MetadataSerializationConfiguration.LEGACY_EXPLICIT_GROUP_ID.length()),
+                MetadataSerializationConfiguration.GROUP_UNIT_SEPARATOR,
+                MetadataSerializationConfiguration.GROUP_QUOTE_CHAR);
 
         String name = StringUtil.unquote(token.nextToken(), MetadataSerializationConfiguration.GROUP_QUOTE_CHAR);
         try {
             int context = Integer.parseInt(token.nextToken());
-            ExplicitGroup newGroup = new ExplicitGroup(name, GroupHierarchyType.getByNumberOrDefault(context), keywordSeparator);
+            ExplicitGroup newGroup =
+                    new ExplicitGroup(name, GroupHierarchyType.getByNumberOrDefault(context), keywordSeparator);
             GroupsParser.addLegacyEntryKeys(token, newGroup);
             return newGroup;
         } catch (NumberFormatException _) {
@@ -315,8 +362,10 @@ public class GroupsParser {
     /// @param input The String representation obtained from SearchGroup.toString()
     private static AbstractGroup searchGroupFromString(String input) {
         assert input.startsWith(MetadataSerializationConfiguration.SEARCH_GROUP_ID);
-        QuotedStringTokenizer token = new QuotedStringTokenizer(input.substring(MetadataSerializationConfiguration.SEARCH_GROUP_ID.length()),
-                MetadataSerializationConfiguration.GROUP_UNIT_SEPARATOR, MetadataSerializationConfiguration.GROUP_QUOTE_CHAR);
+        QuotedStringTokenizer token = new QuotedStringTokenizer(
+                input.substring(MetadataSerializationConfiguration.SEARCH_GROUP_ID.length()),
+                MetadataSerializationConfiguration.GROUP_UNIT_SEPARATOR,
+                MetadataSerializationConfiguration.GROUP_QUOTE_CHAR);
 
         String name = StringUtil.unquote(token.nextToken(), MetadataSerializationConfiguration.GROUP_QUOTE_CHAR);
         int context = Integer.parseInt(token.nextToken());
@@ -330,9 +379,8 @@ public class GroupsParser {
         }
         // version 0 contained 4 additional booleans to specify search
         // fields; these are ignored now, all fields are always searched
-        SearchGroup searchGroup = new SearchGroup(name,
-                GroupHierarchyType.getByNumberOrDefault(context), expression, searchFlags
-        );
+        SearchGroup searchGroup =
+                new SearchGroup(name, GroupHierarchyType.getByNumberOrDefault(context), expression, searchFlags);
         addGroupDetails(token, searchGroup);
         return searchGroup;
     }

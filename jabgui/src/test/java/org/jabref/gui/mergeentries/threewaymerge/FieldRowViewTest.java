@@ -1,7 +1,13 @@
 package org.jabref.gui.mergeentries.threewaymerge;
 
-import java.util.List;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
+import com.airhacks.afterburner.injection.Injector;
+import java.util.List;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.ScrollPane;
@@ -11,7 +17,9 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import javafx.scene.text.Text;
 import javafx.stage.Stage;
-
+import jfx.incubator.scene.control.richtext.RichTextArea;
+import jfx.incubator.scene.control.richtext.TextPos;
+import jfx.incubator.scene.control.richtext.model.StyleAttributeMap;
 import org.jabref.gui.DialogService;
 import org.jabref.gui.StateManager;
 import org.jabref.gui.clipboard.ClipBoardManager;
@@ -29,22 +37,11 @@ import org.jabref.logic.util.OptionalObjectProperty;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.Keyword;
 import org.jabref.model.entry.field.StandardField;
-
-import com.airhacks.afterburner.injection.Injector;
-import jfx.incubator.scene.control.richtext.RichTextArea;
-import jfx.incubator.scene.control.richtext.TextPos;
-import jfx.incubator.scene.control.richtext.model.StyleAttributeMap;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
 @NullMarked
 class FieldRowViewTest extends JavaFxTest {
@@ -67,12 +64,31 @@ class FieldRowViewTest extends JavaFxTest {
         StateManager stateManager = mock(StateManager.class);
         when(stateManager.activeTabProperty()).thenReturn(OptionalObjectProperty.empty());
 
-        groupsRow = new FieldRowView(StandardField.GROUPS, leftEntry, rightEntry, new BibEntry(), new FieldMergerFactory(','), preferences, mock(NativeDesktop.class), stateManager, 0);
+        groupsRow = new FieldRowView(
+                StandardField.GROUPS,
+                leftEntry,
+                rightEntry,
+                new BibEntry(),
+                new FieldMergerFactory(','),
+                preferences,
+                mock(NativeDesktop.class),
+                stateManager,
+                0);
 
         BibEntry leftTitle = new BibEntry().withField(StandardField.TITLE, "same old\nalpha done");
         BibEntry rightTitle = new BibEntry().withField(StandardField.TITLE, "same new\nomega done");
-        titleRow = new FieldRowView(StandardField.TITLE, leftTitle, rightTitle, new BibEntry(), new FieldMergerFactory(','), preferences, mock(NativeDesktop.class), stateManager, 0);
-        HBox titleCells = new HBox(titleRow.getLeftValueCell(), titleRow.getRightValueCell(), titleRow.getMergedValueCell());
+        titleRow = new FieldRowView(
+                StandardField.TITLE,
+                leftTitle,
+                rightTitle,
+                new BibEntry(),
+                new FieldMergerFactory(','),
+                preferences,
+                mock(NativeDesktop.class),
+                stateManager,
+                0);
+        HBox titleCells =
+                new HBox(titleRow.getLeftValueCell(), titleRow.getRightValueCell(), titleRow.getMergedValueCell());
         titleScrollPane = new ScrollPane(titleCells);
         titleScrollPane.setFitToWidth(true);
         titleScrollPane.setPrefViewportHeight(160);
@@ -123,14 +139,24 @@ class FieldRowViewTest extends JavaFxTest {
             titleRow.showDiff(new ShowDiffConfig(DiffView.SPLIT, BasicDiffMethod.WORDS));
             assertEquals("same old\nalpha done", left.getText());
             assertEquals("same new\nomega done", right.getText());
-            assertEquals(StyleAttributeMap.of(StyleAttributeMap.TEXT_HIGHLIGHT_1, true), left.getStyleAttributeMap(TextPos.ofLeading(0, 5), false));
-            assertEquals(StyleAttributeMap.of(StyleAttributeMap.TEXT_HIGHLIGHT_1, true), left.getStyleAttributeMap(TextPos.ofLeading(1, 0), false));
-            assertEquals(StyleAttributeMap.of(StyleAttributeMap.TEXT_HIGHLIGHT_2, true), right.getStyleAttributeMap(TextPos.ofLeading(1, 0), false));
+            assertEquals(
+                    StyleAttributeMap.of(StyleAttributeMap.TEXT_HIGHLIGHT_1, true),
+                    left.getStyleAttributeMap(TextPos.ofLeading(0, 5), false));
+            assertEquals(
+                    StyleAttributeMap.of(StyleAttributeMap.TEXT_HIGHLIGHT_1, true),
+                    left.getStyleAttributeMap(TextPos.ofLeading(1, 0), false));
+            assertEquals(
+                    StyleAttributeMap.of(StyleAttributeMap.TEXT_HIGHLIGHT_2, true),
+                    right.getStyleAttributeMap(TextPos.ofLeading(1, 0), false));
 
             titleRow.showDiff(new ShowDiffConfig(DiffView.UNIFIED, BasicDiffMethod.WORDS));
             assertEquals("same old\nalphanew\nomega done", right.getText());
-            assertEquals(StyleAttributeMap.of(StyleAttributeMap.TEXT_HIGHLIGHT_1, true), right.getStyleAttributeMap(TextPos.ofLeading(1, 0), false));
-            assertEquals(StyleAttributeMap.of(StyleAttributeMap.TEXT_HIGHLIGHT_3, true), right.getStyleAttributeMap(TextPos.ofLeading(1, 5), false));
+            assertEquals(
+                    StyleAttributeMap.of(StyleAttributeMap.TEXT_HIGHLIGHT_1, true),
+                    right.getStyleAttributeMap(TextPos.ofLeading(1, 0), false));
+            assertEquals(
+                    StyleAttributeMap.of(StyleAttributeMap.TEXT_HIGHLIGHT_3, true),
+                    right.getStyleAttributeMap(TextPos.ofLeading(1, 5), false));
             assertEquals(StyleAttributeMap.EMPTY, right.getStyleAttributeMap(TextPos.ofLeading(2, 6), false));
 
             titleRow.hideDiff();
@@ -170,11 +196,32 @@ class FieldRowViewTest extends JavaFxTest {
         area.moveDocumentStart();
         titleScrollPane.getScene().getRoot().layout();
         Node text = area.lookupAll("*").stream()
-                        .filter(node -> node instanceof Text rendered && !rendered.getText().isBlank())
-                        .findFirst().orElseThrow();
-        text.fireEvent(new ScrollEvent(ScrollEvent.SCROLL, 10, 10, 10, 10, false, false, false, false,
-                false, false, 0, -80, 0, -80, ScrollEvent.HorizontalTextScrollUnits.NONE, 0,
-                ScrollEvent.VerticalTextScrollUnits.NONE, 0, 0, new PickResult(text, 10, 10)));
+                .filter(node ->
+                        node instanceof Text rendered && !rendered.getText().isBlank())
+                .findFirst()
+                .orElseThrow();
+        text.fireEvent(new ScrollEvent(
+                ScrollEvent.SCROLL,
+                10,
+                10,
+                10,
+                10,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                0,
+                -80,
+                0,
+                -80,
+                ScrollEvent.HorizontalTextScrollUnits.NONE,
+                0,
+                ScrollEvent.VerticalTextScrollUnits.NONE,
+                0,
+                0,
+                new PickResult(text, 10, 10)));
         assertTrue(titleScrollPane.getVvalue() > 0);
     }
 

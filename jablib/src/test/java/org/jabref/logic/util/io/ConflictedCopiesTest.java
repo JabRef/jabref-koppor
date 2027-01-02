@@ -1,19 +1,18 @@
 package org.jabref.logic.util.io;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
-
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 // [utest->req~ux.external-library-changes.conflicted-copies~2]
 class ConflictedCopiesTest {
@@ -21,28 +20,30 @@ class ConflictedCopiesTest {
     private static final Path LIBRARY = Path.of("papers", "library.bib");
 
     @ParameterizedTest
-    @ValueSource(strings = {
-            "library (Alice's conflicted copy 2026-09-03).bib",
-            "library (conflicted copy 2026-09-03).bib",
-            "library (conflicted copy 2026-09-03 143015).bib",
-            "library (Alice's conflicted copy 2026-09-03 (1)).bib",
-            "library.sync-conflict-20260903-143015-ABCDEFG.bib"
-    })
+    @ValueSource(
+            strings = {
+                "library (Alice's conflicted copy 2026-09-03).bib",
+                "library (conflicted copy 2026-09-03).bib",
+                "library (conflicted copy 2026-09-03 143015).bib",
+                "library (Alice's conflicted copy 2026-09-03 (1)).bib",
+                "library.sync-conflict-20260903-143015-ABCDEFG.bib"
+            })
     void recognizesSyncClientNames(String fileName) {
         assertTrue(ConflictedCopies.isConflictedCopy(LIBRARY, LIBRARY.resolveSibling(fileName)));
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {
-            "library.bib",
-            "library (1).bib",
-            "library-old.bib",
-            "other (conflicted copy 2026-09-03).bib",
-            "library (my conflicted copy notes).bib",
-            "library (conflicted copy).bib",
-            "library (conflicted copy 2026-09-03 extra).bib",
-            "library (conflicted copy 2026-09-03).bib.bak"
-    })
+    @ValueSource(
+            strings = {
+                "library.bib",
+                "library (1).bib",
+                "library-old.bib",
+                "other (conflicted copy 2026-09-03).bib",
+                "library (my conflicted copy notes).bib",
+                "library (conflicted copy).bib",
+                "library (conflicted copy 2026-09-03 extra).bib",
+                "library (conflicted copy 2026-09-03).bib.bak"
+            })
     void ignoresOtherNames(String fileName) {
         assertFalse(ConflictedCopies.isConflictedCopy(LIBRARY, LIBRARY.resolveSibling(fileName)));
     }
@@ -63,9 +64,13 @@ class ConflictedCopiesTest {
     void recognizesOneDriveCopyOfTheLocalComputerOnly() {
         Optional<String> computerName = Optional.of("DESKTOP-AB12CD");
 
-        assertTrue(ConflictedCopies.isConflictedCopy(LIBRARY, LIBRARY.resolveSibling("library-DESKTOP-AB12CD.bib"), computerName));
-        assertTrue(ConflictedCopies.isConflictedCopy(LIBRARY, LIBRARY.resolveSibling("library-DESKTOP-AB12CD-2.bib"), computerName));
-        assertFalse(ConflictedCopies.isConflictedCopy(LIBRARY, LIBRARY.resolveSibling("library-OTHER-PC.bib"), computerName));
-        assertFalse(ConflictedCopies.isConflictedCopy(LIBRARY, LIBRARY.resolveSibling("library-DESKTOP-AB12CD.bib"), Optional.empty()));
+        assertTrue(ConflictedCopies.isConflictedCopy(
+                LIBRARY, LIBRARY.resolveSibling("library-DESKTOP-AB12CD.bib"), computerName));
+        assertTrue(ConflictedCopies.isConflictedCopy(
+                LIBRARY, LIBRARY.resolveSibling("library-DESKTOP-AB12CD-2.bib"), computerName));
+        assertFalse(ConflictedCopies.isConflictedCopy(
+                LIBRARY, LIBRARY.resolveSibling("library-OTHER-PC.bib"), computerName));
+        assertFalse(ConflictedCopies.isConflictedCopy(
+                LIBRARY, LIBRARY.resolveSibling("library-DESKTOP-AB12CD.bib"), Optional.empty()));
     }
 }

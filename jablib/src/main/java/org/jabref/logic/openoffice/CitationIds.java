@@ -8,8 +8,7 @@ import org.jspecify.annotations.NullMarked;
 @NullMarked
 public final class CitationIds {
 
-    private CitationIds() {
-    }
+    private CitationIds() {}
 
     public static String newId() {
         return newId(10);

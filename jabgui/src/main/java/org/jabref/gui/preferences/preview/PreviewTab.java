@@ -1,5 +1,6 @@
 package org.jabref.gui.preferences.preview;
 
+import com.tobiasdiez.easybind.EasyBind;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
@@ -11,7 +12,9 @@ import javafx.scene.control.TabPane;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.AnchorPane;
 import javafx.scene.layout.HBox;
-
+import jfx.incubator.scene.control.richtext.CodeArea;
+import jfx.incubator.scene.control.richtext.LineEnding;
+import jfx.incubator.scene.control.richtext.TextPos;
 import org.jabref.gui.DialogService;
 import org.jabref.gui.StateManager;
 import org.jabref.gui.actions.ActionFactory;
@@ -30,11 +33,6 @@ import org.jabref.logic.util.TestEntry;
 import org.jabref.model.database.BibDatabaseContext;
 import org.jabref.model.entry.BibEntryTypesManager;
 
-import com.tobiasdiez.easybind.EasyBind;
-import jfx.incubator.scene.control.richtext.CodeArea;
-import jfx.incubator.scene.control.richtext.LineEnding;
-import jfx.incubator.scene.control.richtext.TextPos;
-
 public class PreviewTab extends AbstractPreferenceTabView<PreviewTabViewModel> {
 
     private Label readOnlyLabel;
@@ -45,13 +43,14 @@ public class PreviewTab extends AbstractPreferenceTabView<PreviewTabViewModel> {
 
     private final ContextMenu contextMenu = new ContextMenu();
 
-    public PreviewTab(GuiPreferences preferences,
-                      DialogService dialogService,
-                      TaskExecutor taskExecutor,
-                      NativeDesktop nativeDesktop,
-                      StateManager stateManager,
-                      JournalAbbreviationRepository abbreviationRepository,
-                      BibEntryTypesManager entryTypesManager) {
+    public PreviewTab(
+            GuiPreferences preferences,
+            DialogService dialogService,
+            TaskExecutor taskExecutor,
+            NativeDesktop nativeDesktop,
+            StateManager stateManager,
+            JournalAbbreviationRepository abbreviationRepository,
+            BibEntryTypesManager entryTypesManager) {
         super(preferences, dialogService, taskExecutor, nativeDesktop);
         this.viewModel = new PreviewTabViewModel(
                 dialogService,
@@ -62,29 +61,44 @@ public class PreviewTab extends AbstractPreferenceTabView<PreviewTabViewModel> {
                 abbreviationRepository,
                 entryTypesManager);
 
-        PreviewStyleSelector styleSelector = new PreviewStyleSelector(viewModel, dialogService, preferences.getFilePreferences(), preferences.getKeyBindingRepository());
+        PreviewStyleSelector styleSelector = new PreviewStyleSelector(
+                viewModel, dialogService, preferences.getFilePreferences(), preferences.getKeyBindingRepository());
         Node editorRegion = buildEditorRegion();
 
-        setContent(form()
-                .section(Localization.lang("General"), general -> general
-                        .checkbox(Localization.lang("Show preview as a tab in entry editor"), viewModel.showAsExtraTabProperty())
-                        .checkbox(Localization.lang("Show preview in entry table tooltip"), viewModel.showPreviewInEntryTableTooltip())
-                        // Applies to every entry table tooltip, also the plain one shown while the preview is off.
-                        .field(Localization.lang("Entry table tooltip duration in seconds (0 keeps it open)"), buildTooltipDurationSpinner())
-                        .checkbox(Localization.lang("Download cover images"), viewModel.shouldDownloadCoversProperty()))
-                .section(Localization.lang("Preview styles"), styles -> styles
-                        .custom(styleSelector, selector -> selector
-                                .validate(viewModel.chosenListValidationStatus(), styleSelector.chosenListView())))
-                .section(Localization.lang("Preview"), preview -> preview
-                        .custom(editorRegion))
+        setContent(form().section(
+                        Localization.lang("General"),
+                        general -> general.checkbox(
+                                        Localization.lang("Show preview as a tab in entry editor"),
+                                        viewModel.showAsExtraTabProperty())
+                                .checkbox(
+                                        Localization.lang("Show preview in entry table tooltip"),
+                                        viewModel.showPreviewInEntryTableTooltip())
+                                // Applies to every entry table tooltip, also the plain one shown while the preview is
+                                // off.
+                                .field(
+                                        Localization.lang("Entry table tooltip duration in seconds (0 keeps it open)"),
+                                        buildTooltipDurationSpinner())
+                                .checkbox(
+                                        Localization.lang("Download cover images"),
+                                        viewModel.shouldDownloadCoversProperty()))
+                .section(
+                        Localization.lang("Preview styles"),
+                        styles -> styles.custom(
+                                styleSelector,
+                                selector -> selector.validate(
+                                        viewModel.chosenListValidationStatus(), styleSelector.chosenListView())))
+                .section(Localization.lang("Preview"), preview -> preview.custom(editorRegion))
                 .build());
 
         wireEditor();
     }
 
     private Spinner<Integer> buildTooltipDurationSpinner() {
-        Spinner<Integer> spinner = new Spinner<>(0, 300, viewModel.tooltipDurationProperty().get());
-        spinner.getValueFactory().valueProperty().bindBidirectional(viewModel.tooltipDurationProperty().asObject());
+        Spinner<Integer> spinner =
+                new Spinner<>(0, 300, viewModel.tooltipDurationProperty().get());
+        spinner.getValueFactory()
+                .valueProperty()
+                .bindBidirectional(viewModel.tooltipDurationProperty().asObject());
         spinner.setMaxWidth(100);
         return spinner;
     }
@@ -127,8 +141,7 @@ public class PreviewTab extends AbstractPreferenceTabView<PreviewTabViewModel> {
         resetDefaultButton.setPrefSize(20.0, 20.0);
         resetDefaultButton.setTooltip(new Tooltip(Localization.lang("Reset to default")));
         resetDefaultButton.setOnAction(_ -> resetDefaultButtonAction());
-        HBox topRight = new HBox(10, readOnlyLabel,
-                resetDefaultButton);
+        HBox topRight = new HBox(10, readOnlyLabel, resetDefaultButton);
 
         topRight.setAlignment(Pos.CENTER_RIGHT);
         AnchorPane.setTopAnchor(topRight, 2.0);
@@ -149,14 +162,10 @@ public class PreviewTab extends AbstractPreferenceTabView<PreviewTabViewModel> {
         public void execute() {
             if (editArea != null) {
                 switch (command) {
-                    case COPY ->
-                            editArea.copy();
-                    case CUT ->
-                            editArea.cut();
-                    case PASTE ->
-                            editArea.paste();
-                    case SELECT_ALL ->
-                            editArea.selectAll();
+                    case COPY -> editArea.copy();
+                    case CUT -> editArea.cut();
+                    case PASTE -> editArea.paste();
+                    case SELECT_ALL -> editArea.selectAll();
                 }
                 editArea.requestFocus();
             }
@@ -165,12 +174,13 @@ public class PreviewTab extends AbstractPreferenceTabView<PreviewTabViewModel> {
 
     private void wireEditor() {
         ActionFactory factory = new ActionFactory();
-        contextMenu.getItems().addAll(
-                factory.createMenuItem(StandardActions.CUT, new EditAction(StandardActions.CUT)),
-                factory.createMenuItem(StandardActions.COPY, new EditAction(StandardActions.COPY)),
-                factory.createMenuItem(StandardActions.PASTE, new EditAction(StandardActions.PASTE)),
-                factory.createMenuItem(StandardActions.SELECT_ALL, new EditAction(StandardActions.SELECT_ALL))
-        );
+        contextMenu
+                .getItems()
+                .addAll(
+                        factory.createMenuItem(StandardActions.CUT, new EditAction(StandardActions.CUT)),
+                        factory.createMenuItem(StandardActions.COPY, new EditAction(StandardActions.COPY)),
+                        factory.createMenuItem(StandardActions.PASTE, new EditAction(StandardActions.PASTE)),
+                        factory.createMenuItem(StandardActions.SELECT_ALL, new EditAction(StandardActions.SELECT_ALL)));
         contextMenu.getItems().forEach(item -> item.setGraphic(null));
         contextMenu.getStyleClass().add("context-menu");
 
@@ -198,10 +208,22 @@ public class PreviewTab extends AbstractPreferenceTabView<PreviewTabViewModel> {
             }
         });
 
-        readOnlyLabel.visibleProperty().bind(viewModel.selectedIsEditableProperty().not());
-        resetDefaultButton.disableProperty().bind(viewModel.selectedIsEditableProperty().not());
-        contextMenu.getItems().getFirst().disableProperty().bind(viewModel.selectedIsEditableProperty().not());
-        contextMenu.getItems().get(2).disableProperty().bind(viewModel.selectedIsEditableProperty().not());
+        readOnlyLabel
+                .visibleProperty()
+                .bind(viewModel.selectedIsEditableProperty().not());
+        resetDefaultButton
+                .disableProperty()
+                .bind(viewModel.selectedIsEditableProperty().not());
+        contextMenu
+                .getItems()
+                .getFirst()
+                .disableProperty()
+                .bind(viewModel.selectedIsEditableProperty().not());
+        contextMenu
+                .getItems()
+                .get(2)
+                .disableProperty()
+                .bind(viewModel.selectedIsEditableProperty().not());
         editArea.editableProperty().bind(viewModel.selectedIsEditableProperty());
     }
 

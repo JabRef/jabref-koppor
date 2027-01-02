@@ -4,7 +4,6 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
-
 import org.jabref.logic.citationstyle.CSLStyleUtils;
 import org.jabref.logic.journals.JournalAbbreviationRepository;
 import org.jabref.logic.layout.LayoutFormatterPreferences;
@@ -32,27 +31,29 @@ public sealed interface PreviewLayout permits BstPreviewLayout, CitationStylePre
                 || this.getShortTitle().toLowerCase(Locale.ROOT).contains(searchTerm.toLowerCase(Locale.ROOT));
     }
 
-    static Optional<PreviewLayout> of(String layoutIdentifier,
-                                      List<CustomizedPreviewStyle> customizedPreviewLayouts,
-                                      List<Path> bstLayoutPaths,
-                                      LayoutFormatterPreferences preferences,
-                                      JournalAbbreviationRepository abbreviationRepository,
-                                      BibEntryTypesManager entryTypesManager) {
+    static Optional<PreviewLayout> of(
+            String layoutIdentifier,
+            List<CustomizedPreviewStyle> customizedPreviewLayouts,
+            List<Path> bstLayoutPaths,
+            LayoutFormatterPreferences preferences,
+            JournalAbbreviationRepository abbreviationRepository,
+            BibEntryTypesManager entryTypesManager) {
         if (CSLStyleUtils.isCitationStyleFile(layoutIdentifier)) {
             return CSLStyleUtils.createCitationStyleFromFile(layoutIdentifier)
-                                .map(file -> (PreviewLayout) new CitationStylePreviewLayout(file, entryTypesManager));
+                    .map(file -> (PreviewLayout) new CitationStylePreviewLayout(file, entryTypesManager));
         }
         if (BstPreviewLayout.isBstStyleFile(layoutIdentifier)) {
             return bstLayoutPaths.stream()
-                                 .filter(path -> path.endsWith(layoutIdentifier))
-                                 .map(path -> (PreviewLayout) new BstPreviewLayout(path))
-                                 .findFirst();
+                    .filter(path -> path.endsWith(layoutIdentifier))
+                    .map(path -> (PreviewLayout) new BstPreviewLayout(path))
+                    .findFirst();
         }
 
         // Text-based (customized) styles are resolved by stable id, not display name — names are user-editable.
         return customizedPreviewLayouts.stream()
-                                       .filter(c -> c.id().equals(layoutIdentifier))
-                                       .findFirst()
-                                       .map(style -> (PreviewLayout) TextBasedPreviewLayout.fromStyle(style, preferences, abbreviationRepository));
+                .filter(c -> c.id().equals(layoutIdentifier))
+                .findFirst()
+                .map(style ->
+                        (PreviewLayout) TextBasedPreviewLayout.fromStyle(style, preferences, abbreviationRepository));
     }
 }

@@ -1,5 +1,10 @@
 package org.jabref.toolkit.service;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.when;
+
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
@@ -7,7 +12,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
-
 import org.jabref.logic.FilePreferences;
 import org.jabref.logic.exporter.BibDatabaseWriter;
 import org.jabref.logic.exporter.ExportPreferences;
@@ -24,7 +28,6 @@ import org.jabref.model.metadata.SaveOrder;
 import org.jabref.model.metadata.SelfContainedSaveOrder;
 import org.jabref.toolkit.commands.AbstractJabKitTest;
 import org.jabref.toolkit.exception.ExportServiceException;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -33,22 +36,21 @@ import org.junit.jupiter.api.parallel.Resources;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.Mockito.when;
-
 class ExportServiceTest extends AbstractJabKitTest {
 
     // [utest->req~jabkit.cli.convert-bibtex-context~1]
     @ParameterizedTest
     @CsvSource({"0, false", "1, false", "2, false", "0, true", "1, true", "2, true"})
-    void bibtexExportPreservesContextAndEntrySelection(int selectedEntryCount, boolean shared, @TempDir Path tempDir) throws Exception {
+    void bibtexExportPreservesContextAndEntrySelection(int selectedEntryCount, boolean shared, @TempDir Path tempDir)
+            throws Exception {
         Path source = getClassResourceAsPath("/org/jabref/toolkit/commands/strings-and-preamble.bib");
-        BibDatabase database = ImportService.importBibTexFile(source, preferences, true).getDatabase();
+        BibDatabase database =
+                ImportService.importBibTexFile(source, preferences, true).getDatabase();
         BibEntry selected = database.getEntries().getFirst();
         BibEntry excluded = ImportService.importBibTexFile(getClassResourceAsPath("origin.bib"), preferences, true)
-                                         .getDatabase().getEntries().getFirst();
+                .getDatabase()
+                .getEntries()
+                .getFirst();
         database.insertEntry(excluded);
         String librarySpecificFileDirectory = "/source-library-files";
         BibDatabaseContext databaseContext = new BibDatabaseContext(database);
@@ -58,20 +60,23 @@ class ExportServiceTest extends AbstractJabKitTest {
         List<BibEntry> entries = database.getEntries().subList(0, selectedEntryCount);
         Path output = tempDir.resolve("selected.bib");
 
-        new ExportService(preferences, true).exportBibDatabaseContextToFile(
-                databaseContext, entries, output, "bibtex");
+        new ExportService(preferences, true).exportBibDatabaseContextToFile(databaseContext, entries, output, "bibtex");
 
-        BibDatabaseContext actualContext = ImportService.importBibTexFile(output, preferences, true).getDatabaseContext();
+        BibDatabaseContext actualContext =
+                ImportService.importBibTexFile(output, preferences, true).getDatabaseContext();
         BibDatabase actual = actualContext.getDatabase();
         assertEquals(entries, actual.getEntries());
         assertEquals(database.getPreamble(), actual.getPreamble());
-        assertEquals("Journal of Reproducible Tests", actual.getStringByName("journalname").orElseThrow().getContent());
+        assertEquals(
+                "Journal of Reproducible Tests",
+                actual.getStringByName("journalname").orElseThrow().getContent());
         assertEquals(List.of(selected, excluded), database.getEntries());
-        Optional<String> expectedSharedDatabaseId = selectedEntryCount == database.getEntryCount() ? sharedDatabaseId : Optional.empty();
+        Optional<String> expectedSharedDatabaseId =
+                selectedEntryCount == database.getEntryCount() ? sharedDatabaseId : Optional.empty();
         assertEquals(expectedSharedDatabaseId, actual.getSharedDatabaseID());
         Optional<String> expectedFileDirectory = selectedEntryCount == database.getEntryCount()
-                                                 ? Optional.of(librarySpecificFileDirectory)
-                                                 : Optional.empty();
+                ? Optional.of(librarySpecificFileDirectory)
+                : Optional.empty();
         assertEquals(expectedFileDirectory, actualContext.getMetaData().getLibrarySpecificFileDirectory());
         assertEquals(sharedDatabaseId, database.getSharedDatabaseID());
     }
@@ -80,24 +85,30 @@ class ExportServiceTest extends AbstractJabKitTest {
     @Test
     void saveDatabaseContextPreservesSharedDatabaseId(@TempDir Path tempDir) throws Exception {
         Path source = getClassResourceAsPath("/org/jabref/toolkit/commands/strings-and-preamble.bib");
-        BibDatabaseContext context = ImportService.importBibTexFile(source, preferences, true).getDatabaseContext();
+        BibDatabaseContext context =
+                ImportService.importBibTexFile(source, preferences, true).getDatabaseContext();
         context.getDatabase().setSharedDatabaseID("source-library");
         Path output = tempDir.resolve("saved.bib");
 
         new ExportService(preferences, true).saveDatabaseContext(context, output);
 
-        BibDatabase actual = ImportService.importBibTexFile(output, preferences, true).getDatabase();
+        BibDatabase actual =
+                ImportService.importBibTexFile(output, preferences, true).getDatabase();
         assertEquals(Optional.of("source-library"), actual.getSharedDatabaseID());
         assertEquals(context.getDatabase().getEntries(), actual.getEntries());
         assertEquals(context.getDatabase().getPreamble(), actual.getPreamble());
-        assertEquals("Journal of Reproducible Tests", actual.getStringByName("journalname").orElseThrow().getContent());
+        assertEquals(
+                "Journal of Reproducible Tests",
+                actual.getStringByName("journalname").orElseThrow().getContent());
         assertEquals(Optional.of("source-library"), context.getDatabase().getSharedDatabaseID());
     }
 
     @BeforeEach
     void setup() {
-        SelfContainedSaveOrder selfContainedSaveOrder = new SelfContainedSaveOrder(SaveOrder.OrderType.ORIGINAL, List.of());
-        SelfContainedSaveConfiguration selfContainedSaveConfiguration = new SelfContainedSaveConfiguration(selfContainedSaveOrder, false, BibDatabaseWriter.SaveType.WITH_JABREF_META_DATA, false);
+        SelfContainedSaveOrder selfContainedSaveOrder =
+                new SelfContainedSaveOrder(SaveOrder.OrderType.ORIGINAL, List.of());
+        SelfContainedSaveConfiguration selfContainedSaveConfiguration = new SelfContainedSaveConfiguration(
+                selfContainedSaveOrder, false, BibDatabaseWriter.SaveType.WITH_JABREF_META_DATA, false);
         when(preferences.getSelfContainedExportConfiguration()).thenReturn(selfContainedSaveConfiguration);
     }
 
@@ -132,7 +143,8 @@ class ExportServiceTest extends AbstractJabKitTest {
 
         String invalidFormat = "Klingon";
 
-        assertThrows(ExportServiceException.class,
+        assertThrows(
+                ExportServiceException.class,
                 () -> new ExportService(preferences, false)
                         .exportParserResultToFile(parserResult, output, invalidFormat));
     }
@@ -173,15 +185,15 @@ class ExportServiceTest extends AbstractJabKitTest {
         }
 
         assertEquals("""
-                ## Recent publications
+            ## Recent publications
 
-                * Example paper. 2025
+            * Example paper. 2025
 
-                ## All publications
+            ## All publications
 
-                ### Article
+            ### Article
 
-                * Example paper. 2025
-                """, output.toString(StandardCharsets.UTF_8).replace("\r\n", "\n"));
+            * Example paper. 2025
+            """, output.toString(StandardCharsets.UTF_8).replace("\r\n", "\n"));
     }
 }

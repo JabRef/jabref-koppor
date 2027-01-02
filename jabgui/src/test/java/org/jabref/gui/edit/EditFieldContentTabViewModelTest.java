@@ -1,11 +1,18 @@
 package org.jabref.gui.edit;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import com.dlsc.gemsfx.infocenter.Notification;
+import com.dlsc.gemsfx.infocenter.NotificationGroup;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
-
 import javafx.collections.FXCollections;
-
 import org.jabref.gui.DialogService;
 import org.jabref.gui.Notifications;
 import org.jabref.gui.StateManager;
@@ -16,9 +23,6 @@ import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.field.Field;
 import org.jabref.model.entry.field.StandardField;
 import org.jabref.model.undo.CompoundEdit;
-
-import com.dlsc.gemsfx.infocenter.Notification;
-import com.dlsc.gemsfx.infocenter.NotificationGroup;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -26,13 +30,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Answers;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doAnswer;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
 @ExtendWith(JavaFxExtension.class)
 class EditFieldContentTabViewModelTest {
@@ -61,16 +58,14 @@ class EditFieldContentTabViewModelTest {
 
         when(dialogService.getNotificationGroups()).thenReturn(List.of(notificationGroup));
         doAnswer(invocation -> {
-            notificationGroup.getNotifications().add(invocation.getArgument(0));
-            return null;
-        }).when(dialogService).notify(any(Notifications.UiNotification.class));
+                    notificationGroup.getNotifications().add(invocation.getArgument(0));
+                    return null;
+                })
+                .when(dialogService)
+                .notify(any(Notifications.UiNotification.class));
 
         editFieldContentViewModel = new EditFieldContentViewModel(
-                bibDatabase,
-                List.of(entryA, entryB),
-                mock(CompoundEdit.class),
-                dialogService,
-                stateManager);
+                bibDatabase, List.of(entryA, entryB), mock(CompoundEdit.class), dialogService, stateManager);
     }
 
     @Test
@@ -135,7 +130,8 @@ class EditFieldContentTabViewModelTest {
 
     @ParameterizedTest
     @MethodSource("setFieldValueAffectedEntriesCases")
-    void setFieldValueShouldReportCorrectAffectedEntriesCount(boolean secondEntryAlreadyHasValue, String expectedAffectedEntries) {
+    void setFieldValueShouldReportCorrectAffectedEntriesCount(
+            boolean secondEntryAlreadyHasValue, String expectedAffectedEntries) {
         if (secondEntryAlreadyHasValue) {
             entryB.setField(StandardField.YEAR, "2015");
         }
@@ -149,9 +145,7 @@ class EditFieldContentTabViewModelTest {
     }
 
     private static Stream<Arguments> setFieldValueAffectedEntriesCases() {
-        return Stream.of(
-                Arguments.of(true, "0 / 2 affected entries"),
-                Arguments.of(false, "1 / 2 affected entries"));
+        return Stream.of(Arguments.of(true, "0 / 2 affected entries"), Arguments.of(false, "1 / 2 affected entries"));
     }
 
     @Test
@@ -167,7 +161,11 @@ class EditFieldContentTabViewModelTest {
 
     @ParameterizedTest
     @MethodSource("setFieldValueClearingCases")
-    void setFieldValueShouldClearFieldValueAfterExecution(Field field, boolean overwriteFieldContent, Optional<String> expectedEntryAValue, Optional<String> expectedEntryBValue) {
+    void setFieldValueShouldClearFieldValueAfterExecution(
+            Field field,
+            boolean overwriteFieldContent,
+            Optional<String> expectedEntryAValue,
+            Optional<String> expectedEntryBValue) {
         editFieldContentViewModel.overwriteFieldContentProperty().set(overwriteFieldContent);
         editFieldContentViewModel.selectedFieldProperty().set(field);
         editFieldContentViewModel.fieldValueProperty().set("2024");

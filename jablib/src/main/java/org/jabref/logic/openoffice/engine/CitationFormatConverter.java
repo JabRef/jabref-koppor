@@ -1,5 +1,15 @@
 package org.jabref.logic.openoffice.engine;
 
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.sun.star.lang.WrappedTargetException;
+import com.sun.star.text.XText;
+import com.sun.star.text.XTextContent;
+import com.sun.star.text.XTextCursor;
+import com.sun.star.text.XTextDocument;
+import com.sun.star.text.XTextRange;
+import com.sun.star.uno.XComponentContext;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -9,7 +19,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-
 import org.jabref.logic.citationstyle.CitationStyle;
 import org.jabref.logic.l10n.Localization;
 import org.jabref.logic.openoffice.CitationIds;
@@ -50,17 +59,6 @@ import org.jabref.model.openoffice.style.CitationGroupId;
 import org.jabref.model.openoffice.style.CitationType;
 import org.jabref.model.openoffice.style.PageInfo;
 import org.jabref.model.openoffice.util.OOResult;
-
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
-import com.sun.star.lang.WrappedTargetException;
-import com.sun.star.text.XText;
-import com.sun.star.text.XTextContent;
-import com.sun.star.text.XTextCursor;
-import com.sun.star.text.XTextDocument;
-import com.sun.star.text.XTextRange;
-import com.sun.star.uno.XComponentContext;
 import org.jspecify.annotations.NullMarked;
 
 /// Prepares insertion-triggered conversion of canonical, native, or legacy JStyle citations.
@@ -75,8 +73,12 @@ final class CitationFormatConverter {
     private final ZoteroCitationStrategy zotero;
     private final WriterReferenceMarks ranges = new WriterReferenceMarks();
 
-    CitationFormatConverter(XTextDocument document, XComponentContext context, OpenOfficePreferences preferences,
-                            BibEntryTypesManager entryTypes, ZoteroCitationStrategy zotero) {
+    CitationFormatConverter(
+            XTextDocument document,
+            XComponentContext context,
+            OpenOfficePreferences preferences,
+            BibEntryTypesManager entryTypes,
+            ZoteroCitationStrategy zotero) {
         this.document = document;
         this.context = context;
         this.preferences = preferences;
@@ -87,50 +89,76 @@ final class CitationFormatConverter {
     static boolean required(List<String> names, OOStyle style, boolean zoteroMode) {
         boolean targetZotero = style instanceof CitationStyle && zoteroMode;
         return names.stream()
-                    .filter(name -> JabRefMarkCodec.isCanonicalMarkName(name)
-                            || LegacyJStyleMark.isLegacyMarkName(name)
-                            || ZoteroReferenceMark.isZoteroReferenceMarkName(name))
-                    .findFirst()
-                    .map(name -> {
-                        if (targetZotero) {
-                            return JabRefMarkCodec.isCanonicalMarkName(name);
-                        }
-                        return LegacyJStyleMark.isLegacyMarkName(name)
-                                || (style instanceof CitationStyle && ZoteroReferenceMark.isZoteroReferenceMarkName(name));
-                    })
-                    .orElse(false);
+                .filter(name -> JabRefMarkCodec.isCanonicalMarkName(name)
+                        || LegacyJStyleMark.isLegacyMarkName(name)
+                        || ZoteroReferenceMark.isZoteroReferenceMarkName(name))
+                .findFirst()
+                .map(name -> {
+                    if (targetZotero) {
+                        return JabRefMarkCodec.isCanonicalMarkName(name);
+                    }
+                    return LegacyJStyleMark.isLegacyMarkName(name)
+                            || (style instanceof CitationStyle && ZoteroReferenceMark.isZoteroReferenceMarkName(name));
+                })
+                .orElse(false);
     }
 
-    PreparedInsertion prepare(List<BibEntry> entries, List<BibDatabase> databases, OOStyle style,
-                              CitationType requestedType, String pageInfo, XTextCursor cursor, boolean synchronizeBibliography)
-            throws WriterDocumentAccessException, com.sun.star.uno.Exception, RenderException, JabRefMarkCodecException, IOException,
-            ZoteroCitationStrategy.StrategyException {
+    PreparedInsertion prepare(
+            List<BibEntry> entries,
+            List<BibDatabase> databases,
+            OOStyle style,
+            CitationType requestedType,
+            String pageInfo,
+            XTextCursor cursor,
+            boolean synchronizeBibliography)
+            throws WriterDocumentAccessException, com.sun.star.uno.Exception, RenderException, JabRefMarkCodecException,
+                    IOException, ZoteroCitationStrategy.StrategyException {
         boolean targetZotero = style instanceof CitationStyle && preferences.getZoteroCompatibilityMode();
         CitationRenderer renderer = new RendererFactory(entryTypes, preferences.getPandocPath()).create(style);
 
-        boolean rebuildBibliography = synchronizeBibliography && renderer.capabilities().hasBibliography();
+        boolean rebuildBibliography =
+                synchronizeBibliography && renderer.capabilities().hasBibliography();
         if (targetZotero) {
             ZoteroCitationStrategy.requireType(requestedType);
             if (!pageInfo.isEmpty()) {
-                throw new ConversionException("Cannot add page information in Zotero mode", Localization.lang("Problem modifying citation"));
+                throw new ConversionException(
+                        "Cannot add page information in Zotero mode", Localization.lang("Problem modifying citation"));
             }
         }
         if (entries.isEmpty()) {
-            throw new ConversionException("No entries to insert", Localization.lang("No entries selected for citation"));
+            throw new ConversionException(
+                    "No entries to insert", Localization.lang("No entries selected for citation"));
         }
         List<String> keys = new ArrayList<>();
         for (BibEntry entry : entries) {
-            keys.add(entry.getCitationKey().filter(key -> !key.isBlank()).orElseThrow(() -> new ConversionException(
-                    "A selected entry has no stable citation key", Localization.lang("This operation requires all selected entries to have citation keys defined."))));
+            keys.add(entry.getCitationKey()
+                    .filter(key -> !key.isBlank())
+                    .orElseThrow(() -> new ConversionException(
+                            "A selected entry has no stable citation key",
+                            Localization.lang(
+                                    "This operation requires all selected entries to have citation keys defined."))));
         }
         List<BibDatabase> selected = new ArrayList<>(databases);
         selected.add(new BibDatabase(entries.stream().map(BibEntry::new).toList()));
         ReadPlan source = read(selected, style instanceof CitationStyle, !targetZotero);
         List<PlannedCitation> citations = source.citations();
-        boolean legacyMigration = !targetZotero && citations.stream().findFirst().map(citation -> LegacyJStyleMark.isLegacyMarkName(citation.oldName())).orElse(false);
-        zotero.validateRanges(citations.stream().map(citation -> new RangeForOverlapCheck<>(citation.anchor(), citation.oldName(),
-                        RangeForOverlapCheck.REFERENCE_MARK_KIND, citation.oldName())).toList(), Optional.of(cursor),
-                rebuildBibliography ? Set.of(targetZotero ? ZoteroCitationStrategy.BIBLIOGRAPHY_PREFIX : BibliographySection.NAME) : Set.of());
+        boolean legacyMigration = !targetZotero
+                && citations.stream()
+                        .findFirst()
+                        .map(citation -> LegacyJStyleMark.isLegacyMarkName(citation.oldName()))
+                        .orElse(false);
+        zotero.validateRanges(
+                citations.stream()
+                        .map(citation -> new RangeForOverlapCheck<>(
+                                citation.anchor(),
+                                citation.oldName(),
+                                RangeForOverlapCheck.REFERENCE_MARK_KIND,
+                                citation.oldName()))
+                        .toList(),
+                Optional.of(cursor),
+                rebuildBibliography
+                        ? Set.of(targetZotero ? ZoteroCitationStrategy.BIBLIOGRAPHY_PREFIX : BibliographySection.NAME)
+                        : Set.of());
         for (PlannedCitation citation : citations) {
             if (JabRefMarkCodec.isCanonicalMarkName(citation.oldName())) {
                 String raw = citation.anchor().getString();
@@ -140,7 +168,8 @@ final class CitationFormatConverter {
             }
         }
 
-        CitationGroup inserted = group(new JabRefMarkData(keys, CitationIds.newId(), renderer.capabilities().coerceForInsert(requestedType)));
+        CitationGroup inserted = group(new JabRefMarkData(
+                keys, CitationIds.newId(), renderer.capabilities().coerceForInsert(requestedType)));
         if (!pageInfo.isEmpty()) {
             inserted.citationsInStorageOrder.getLast().setPageInfo(Optional.of(OOText.fromString(pageInfo)));
         }
@@ -148,23 +177,35 @@ final class CitationFormatConverter {
         position.collapseToEnd();
         citations.add(new PlannedCitation(inserted, "", position, ""));
         citations = order(citations);
-        RenderOptions options = new RenderOptions(preferences.getBstCitationFormat(), rebuildBibliography,
-                targetZotero || style instanceof JStyle ? "" : preferences.getCslBibliographyTitle(), preferences.getCslBibliographyHeaderFormat(),
-                preferences.getCslBibliographyBodyFormat(), !targetZotero && preferences.getAlwaysAddCitedOnPages());
-        RenderRequest request = new RenderRequest(citations.stream().map(PlannedCitation::group).toList(), selected, options);
+        RenderOptions options = new RenderOptions(
+                preferences.getBstCitationFormat(),
+                rebuildBibliography,
+                targetZotero || style instanceof JStyle ? "" : preferences.getCslBibliographyTitle(),
+                preferences.getCslBibliographyHeaderFormat(),
+                preferences.getCslBibliographyBodyFormat(),
+                !targetZotero && preferences.getAlwaysAddCitedOnPages());
+        RenderRequest request =
+                new RenderRequest(citations.stream().map(PlannedCitation::group).toList(), selected, options);
         CitationKeyResolution resolved = new CitationKeyResolution(request);
         if (!legacyMigration && !resolved.unresolvedKeys().isEmpty()) {
-            throw new ConversionException("Conversion has unresolved keys: " + resolved.unresolvedKeys(),
-                    Localization.lang("Cannot convert citations because these citation keys could not be resolved: %0. Select the matching libraries and try again.", String.join(", ", resolved.unresolvedKeys())));
+            throw new ConversionException(
+                    "Conversion has unresolved keys: " + resolved.unresolvedKeys(),
+                    Localization.lang(
+                            "Cannot convert citations because these citation keys could not be resolved: %0. Select"
+                                    + " the matching libraries and try again.",
+                            String.join(", ", resolved.unresolvedKeys())));
         }
-        Optional<BibDatabaseContext> nativeSources = targetZotero ? Optional.of(prepareNativeSources(citations, resolved)) : Optional.empty();
+        Optional<BibDatabaseContext> nativeSources =
+                targetZotero ? Optional.of(prepareNativeSources(citations, resolved)) : Optional.empty();
         Map<String, String> uris = source.uris();
         Set<String> usedItemIds = targetZotero ? usedItemIds(citations) : Set.of();
         List<PlannedCitation> complete = new ArrayList<>();
         int itemId = 1;
         Set<String> plannedNames = new HashSet<>();
         for (PlannedCitation citation : citations) {
-            List<String> groupKeys = citation.group().citationsInStorageOrder.stream().map(cited -> cited.citationKey).toList();
+            List<String> groupKeys = citation.group().citationsInStorageOrder.stream()
+                    .map(cited -> cited.citationKey)
+                    .toList();
             String name;
             if (targetZotero) {
                 if (ZoteroReferenceMark.isZoteroReferenceMarkName(citation.newName())) {
@@ -173,14 +214,23 @@ final class CitationFormatConverter {
                     BibDatabaseContext sources = nativeSources.orElseThrow();
                     List<BibEntry> groupEntries = new ArrayList<>();
                     for (String key : groupKeys) {
-                        groupEntries.add(sources.getDatabase().getEntryByCitationKey(key).orElseThrow());
+                        groupEntries.add(
+                                sources.getDatabase().getEntryByCitationKey(key).orElseThrow());
                     }
                     itemId = reserveItemIds(usedItemIds, itemId, groupKeys.size());
-                    name = ZoteroReferenceMark.buildReferenceMark(groupEntries, groupKeys, itemId,
-                            citation.group().citationType, sources, entryTypes, uris).name();
+                    name = ZoteroReferenceMark.buildReferenceMark(
+                                    groupEntries,
+                                    groupKeys,
+                                    itemId,
+                                    citation.group().citationType,
+                                    sources,
+                                    entryTypes,
+                                    uris)
+                            .name();
                 }
             } else {
-                name = JabRefMarkCodec.encode(new JabRefMarkData(groupKeys, citation.group().groupId.citationGroupIdAsString(), citation.group().citationType));
+                name = JabRefMarkCodec.encode(new JabRefMarkData(
+                        groupKeys, citation.group().groupId.citationGroupIdAsString(), citation.group().citationType));
             }
             if (!plannedNames.add(name)) {
                 throw invalidReferenceMark();
@@ -188,31 +238,45 @@ final class CitationFormatConverter {
             complete.add(new PlannedCitation(citation.group(), citation.oldName(), citation.anchor(), name));
         }
         Map<String, Optional<String>> styleProperties = targetZotero && style instanceof CitationStyle csl
-                                                        ? ZoteroDocumentPreferences.prepareCitationStyle(document, csl) : Map.of();
+                ? ZoteroDocumentPreferences.prepareCitationStyle(document, csl)
+                : Map.of();
         Map<String, Optional<String>> propertyChanges = propertyChanges(complete, styleProperties, targetZotero, style);
         try {
             UndoableDocumentProperties.preflight(document, propertyChanges);
-        } catch (com.sun.star.beans.IllegalTypeException | com.sun.star.beans.PropertyVetoException | com.sun.star.beans.NotRemoveableException exception) {
-            ConversionException failure = new ConversionException("Cannot safely write conversion properties",
-                    Localization.lang("Cannot convert citations because a required document property is not a writable string or cannot be removed. Check the document's custom properties and try again."));
+        } catch (com.sun.star.beans.IllegalTypeException
+                | com.sun.star.beans.PropertyVetoException
+                | com.sun.star.beans.NotRemoveableException exception) {
+            ConversionException failure = new ConversionException(
+                    "Cannot safely write conversion properties",
+                    Localization.lang(
+                            "Cannot convert citations because a required document property is not a writable string or"
+                                    + " cannot be removed. Check the document's custom properties and try again."));
             failure.initCause(exception);
             throw failure;
         }
-        RenderResult rendered = targetZotero && renderer instanceof CslRenderer csl ? csl.renderNative(request) : renderer.render(request);
+        RenderResult rendered = targetZotero && renderer instanceof CslRenderer csl
+                ? csl.renderNative(request)
+                : renderer.render(request);
         for (PlannedCitation citation : complete) {
             if (!rendered.markers().containsKey(citation.group().groupId)) {
                 throw new RenderException("Renderer omitted a prepared conversion group");
             }
         }
-        return new PreparedInsertion(List.copyOf(complete), rendered, targetZotero,
+        return new PreparedInsertion(
+                List.copyOf(complete),
+                rendered,
+                targetZotero,
                 Collections.unmodifiableMap(new LinkedHashMap<>(propertyChanges)));
     }
 
-    private static BibDatabaseContext prepareNativeSources(List<PlannedCitation> citations, CitationKeyResolution resolved) throws RenderException {
+    private static BibDatabaseContext prepareNativeSources(
+            List<PlannedCitation> citations, CitationKeyResolution resolved) throws RenderException {
         List<String> keys = citations.stream()
-                                     .filter(citation -> !ZoteroReferenceMark.isZoteroReferenceMarkName(citation.newName()))
-                                     .flatMap(citation -> citation.group().citationsInStorageOrder.stream().map(Citation::getCitationKey))
-                                     .distinct().toList();
+                .filter(citation -> !ZoteroReferenceMark.isZoteroReferenceMarkName(citation.newName()))
+                .flatMap(citation ->
+                        citation.group().citationsInStorageOrder.stream().map(Citation::getCitationKey))
+                .distinct()
+                .toList();
         return new BibDatabaseContext(new BibDatabase(resolved.flattenedEntries(keys)));
     }
 
@@ -229,18 +293,24 @@ final class CitationFormatConverter {
                     throw invalidReferenceMark();
                 }
                 WriterReferenceMark mark = store.referenceMark(group);
-                result.add(new PlannedCitation(group, name, mark.getMarkRange(document).orElseThrow(), name));
+                result.add(new PlannedCitation(
+                        group, name, mark.getMarkRange(document).orElseThrow(), name));
             } else if (includeLegacy && LegacyJStyleMark.isLegacyMarkName(name)) {
                 CitationGroup group = readLegacyGroup(name);
                 if (!ids.add(group.groupId.citationGroupIdAsString())) {
                     throw invalidReferenceMark();
                 }
                 XTextRange anchor = WriterReferenceMarks.getAnchor(document, name)
-                                                        .orElseThrow(() -> new WriterDocumentAccessException("Missing legacy JStyle citation range"));
+                        .orElseThrow(() -> new WriterDocumentAccessException("Missing legacy JStyle citation range"));
                 result.add(new PlannedCitation(group, name, anchor, ""));
             } else if (includeZotero && ZoteroReferenceMark.isZoteroReferenceMarkName(name)) {
-                ZoteroReferenceMark mark = ZoteroReferenceMark.parse(name).orElseThrow(CitationFormatConverter::invalidReferenceMark);
-                if (JsonParser.parseString(ZoteroReferenceMark.getCSLJson(name)).getAsJsonObject().getAsJsonArray("citationItems").size() != mark.citationKeys().size()) {
+                ZoteroReferenceMark mark =
+                        ZoteroReferenceMark.parse(name).orElseThrow(CitationFormatConverter::invalidReferenceMark);
+                if (JsonParser.parseString(ZoteroReferenceMark.getCSLJson(name))
+                                .getAsJsonObject()
+                                .getAsJsonArray("citationItems")
+                                .size()
+                        != mark.citationKeys().size()) {
                     throw invalidReferenceMark();
                 }
             }
@@ -255,11 +325,16 @@ final class CitationFormatConverter {
         LinkPlan links = zotero.planLinks(original, selected);
         List<ZoteroCitationStrategy.StoredCitation> linked = ZoteroCitationStrategy.prepareLinks(original, links);
         for (ZoteroCitationStrategy.StoredCitation citation : linked) {
-            CitationGroup group = group(new JabRefMarkData(citation.mark().citationKeys(), CitationIds.newId(), citation.group().citationType));
+            CitationGroup group = group(new JabRefMarkData(
+                    citation.mark().citationKeys(), CitationIds.newId(), citation.group().citationType));
             if (!ids.add(group.groupId.citationGroupIdAsString())) {
                 throw invalidReferenceMark();
             }
-            result.add(new PlannedCitation(group, citation.originalName(), citation.anchor(), citation.mark().name()));
+            result.add(new PlannedCitation(
+                    group,
+                    citation.originalName(),
+                    citation.anchor(),
+                    citation.mark().name()));
         }
         return new ReadPlan(result, links.zoteroUriByCitationKey());
     }
@@ -268,13 +343,15 @@ final class CitationFormatConverter {
     private CitationGroup readLegacyGroup(String name) throws JabRefMarkCodecException, WrappedTargetException {
         LegacyJStyleMark mark = LegacyJStyleMark.decode(name);
         CitationGroup group = group(new JabRefMarkData(mark.citationKeys(), CitationIds.newId(), mark.citationType()));
-        group.citationsInStorageOrder.getLast().setPageInfo(PageInfo.normalizePageInfo(
-                UnoUserDefinedProperty.getStringValue(document, name).map(OOText::fromString)));
+        group.citationsInStorageOrder
+                .getLast()
+                .setPageInfo(PageInfo.normalizePageInfo(
+                        UnoUserDefinedProperty.getStringValue(document, name).map(OOText::fromString)));
         return group;
     }
 
-    private static Map<String, Optional<String>> propertyChanges(List<PlannedCitation> citations, Map<String, Optional<String>> styles,
-                                                                 boolean targetZotero, OOStyle style)
+    private static Map<String, Optional<String>> propertyChanges(
+            List<PlannedCitation> citations, Map<String, Optional<String>> styles, boolean targetZotero, OOStyle style)
             throws JabRefMarkCodecException, RenderException {
         Map<String, Optional<String>> changes = new LinkedHashMap<>();
         for (PlannedCitation citation : citations) {
@@ -287,22 +364,28 @@ final class CitationFormatConverter {
                     changes.put(MarkStore.pageInfoProperty(old.uniqueId(), index), Optional.empty());
                 }
             } else if (!targetZotero) {
-                for (int index = 0; index < citation.group().citationsInStorageOrder.size(); index++) {
-                    changes.put(MarkStore.pageInfoProperty(citation.group().groupId.citationGroupIdAsString(), index),
-                            citation.group().citationsInStorageOrder.get(index).getPageInfo().map(text -> text.toString()));
+                for (int index = 0;
+                        index < citation.group().citationsInStorageOrder.size();
+                        index++) {
+                    changes.put(
+                            MarkStore.pageInfoProperty(citation.group().groupId.citationGroupIdAsString(), index),
+                            citation.group()
+                                    .citationsInStorageOrder
+                                    .get(index)
+                                    .getPageInfo()
+                                    .map(text -> text.toString()));
                 }
             }
         }
         changes.putAll(styles);
         String styleState = switch (style) {
-            case CitationStyle csl ->
-                    DocumentStyleStore.Family.CSL.name() + "\n" + csl.getStyleId();
-            case JStyle jStyle ->
-                    DocumentStyleStore.Family.JSTYLE.name() + "\n" + jStyle.getPath();
-            case BstStyle bst ->
-                    DocumentStyleStore.Family.BST.name() + "\n" + bst.getPath();
+            case CitationStyle csl -> DocumentStyleStore.Family.CSL.name() + "\n" + csl.getStyleId();
+            case JStyle jStyle -> DocumentStyleStore.Family.JSTYLE.name() + "\n" + jStyle.getPath();
+            case BstStyle bst -> DocumentStyleStore.Family.BST.name() + "\n" + bst.getPath();
             default ->
-                    throw new ConversionException("Unsupported citation style", Localization.lang("Cannot generate citation based on selected citation style."));
+                throw new ConversionException(
+                        "Unsupported citation style",
+                        Localization.lang("Cannot generate citation based on selected citation style."));
         };
         changes.put(DocumentStyleStore.PROPERTY_NAME, Optional.of(styleState));
         return changes;
@@ -315,12 +398,16 @@ final class CitationFormatConverter {
             if (!ZoteroReferenceMark.isZoteroReferenceMarkName(nativeName)) {
                 continue;
             }
-            for (JsonElement item : JsonParser.parseString(ZoteroReferenceMark.getCSLJson(nativeName)).getAsJsonObject().getAsJsonArray("citationItems")) {
+            for (JsonElement item : JsonParser.parseString(ZoteroReferenceMark.getCSLJson(nativeName))
+                    .getAsJsonObject()
+                    .getAsJsonArray("citationItems")) {
                 JsonObject json = item.getAsJsonObject();
                 if (json.has("id")) {
                     used.add(json.get("id").getAsString());
                 }
-                if (json.has("itemData") && json.get("itemData").isJsonObject() && json.getAsJsonObject("itemData").has("id")) {
+                if (json.has("itemData")
+                        && json.get("itemData").isJsonObject()
+                        && json.getAsJsonObject("itemData").has("id")) {
                     used.add(json.getAsJsonObject("itemData").get("id").getAsString());
                 }
             }
@@ -354,48 +441,63 @@ final class CitationFormatConverter {
     }
 
     @NullMarked
-    private record ReadPlan(List<PlannedCitation> citations, Map<String, String> uris) {
-    }
+    private record ReadPlan(List<PlannedCitation> citations, Map<String, String> uris) {}
 
     private static CitationGroup group(JabRefMarkData data) throws JabRefMarkCodecException {
-        List<Citation> citations = data.citationKeys().stream().map(Citation::new).toList();
-        return new CitationGroup(new CitationGroupId(data.uniqueId()), data.citationType(), citations, Optional.of(JabRefMarkCodec.encode(data)));
+        List<Citation> citations =
+                data.citationKeys().stream().map(Citation::new).toList();
+        return new CitationGroup(
+                new CitationGroupId(data.uniqueId()),
+                data.citationType(),
+                citations,
+                Optional.of(JabRefMarkCodec.encode(data)));
     }
 
     private List<PlannedCitation> order(List<PlannedCitation> citations) throws WriterDocumentAccessException {
         Map<XText, List<RangeSortEntry<PlannedCitation>>> partitions = new LinkedHashMap<>();
         for (PlannedCitation citation : citations) {
-            partitions.computeIfAbsent(citation.anchor().getText(), _ -> new ArrayList<>()).add(new RangeSortEntry<>(citation.anchor(), 0, citation));
+            partitions
+                    .computeIfAbsent(citation.anchor().getText(), _ -> new ArrayList<>())
+                    .add(new RangeSortEntry<>(citation.anchor(), 0, citation));
         }
         List<RangeSortable<PlannedCitation>> mapped = new ArrayList<>();
         for (List<RangeSortEntry<PlannedCitation>> partition : partitions.values()) {
             RangeSort.sortWithinPartition(partition);
             for (int index = 0; index < partition.size(); index++) {
                 RangeSortEntry<PlannedCitation> entry = partition.get(index);
-                mapped.add(new RangeSortEntry<>(UnoTextRange.getFootnoteMarkRange(entry.getRange()).orElse(entry.getRange()), index, entry.getContent()));
+                mapped.add(new RangeSortEntry<>(
+                        UnoTextRange.getFootnoteMarkRange(entry.getRange()).orElse(entry.getRange()),
+                        index,
+                        entry.getContent()));
             }
         }
         OOResult<RestorableTextViewCursor, String> view = RestorableTextViewCursor.get(document);
         if (!view.isError()) {
             try {
-                return RangeSortVisual.visualSort(mapped, document, view.get()).stream().map(RangeSortable::getContent).toList();
+                return RangeSortVisual.visualSort(mapped, document, view.get()).stream()
+                        .map(RangeSortable::getContent)
+                        .toList();
             } finally {
                 view.get().restore(document);
             }
         }
         Map<XText, List<RangeSortable<PlannedCitation>>> textOrder = new LinkedHashMap<>();
         for (RangeSortable<PlannedCitation> entry : mapped) {
-            textOrder.computeIfAbsent(entry.getRange().getText(), _ -> new ArrayList<>()).add(entry);
+            textOrder
+                    .computeIfAbsent(entry.getRange().getText(), _ -> new ArrayList<>())
+                    .add(entry);
         }
         for (List<RangeSortable<PlannedCitation>> partition : textOrder.values()) {
             RangeSort.sortWithinPartition(partition);
         }
-        return textOrder.values().stream().flatMap(List::stream).map(RangeSortable::getContent).toList();
+        return textOrder.values().stream()
+                .flatMap(List::stream)
+                .map(RangeSortable::getContent)
+                .toList();
     }
 
     @NullMarked
-    record PlannedCitation(CitationGroup group, String oldName, XTextRange anchor, String newName) {
-    }
+    record PlannedCitation(CitationGroup group, String oldName, XTextRange anchor, String newName) {}
 
     @NullMarked
     final class PreparedInsertion {
@@ -404,8 +506,11 @@ final class CitationFormatConverter {
         private final boolean targetZotero;
         private final Map<String, Optional<String>> propertyChanges;
 
-        private PreparedInsertion(List<PlannedCitation> citations, RenderResult rendered, boolean targetZotero,
-                                  Map<String, Optional<String>> propertyChanges) {
+        private PreparedInsertion(
+                List<PlannedCitation> citations,
+                RenderResult rendered,
+                boolean targetZotero,
+                Map<String, Optional<String>> propertyChanges) {
             this.citations = citations;
             this.rendered = rendered;
             this.targetZotero = targetZotero;
@@ -416,7 +521,9 @@ final class CitationFormatConverter {
             return rendered;
         }
 
-        void applyCitations(CitationMarkerWriter writer, XTextCursor insertion) throws WriterDocumentAccessException, WriterOperationException, com.sun.star.uno.Exception, JabRefMarkCodecException {
+        void applyCitations(CitationMarkerWriter writer, XTextCursor insertion)
+                throws WriterDocumentAccessException, WriterOperationException, com.sun.star.uno.Exception,
+                        JabRefMarkCodecException {
             writer.clear();
             MarkStore store = new MarkStore();
             for (PlannedCitation citation : citations) {
@@ -428,29 +535,56 @@ final class CitationFormatConverter {
                 }
                 WriterReferenceMark range;
                 if (citation.oldName().equals(citation.newName())) {
-                    range = ranges.find(document, citation.oldName(), targetZotero ? BoundaryPolicy.TEMPORARY : BoundaryPolicy.PERSISTENT).orElseThrow();
+                    range = ranges.find(
+                                    document,
+                                    citation.oldName(),
+                                    targetZotero ? BoundaryPolicy.TEMPORARY : BoundaryPolicy.PERSISTENT)
+                            .orElseThrow();
                 } else {
                     if (!citation.oldName().isEmpty()) {
                         OOTextWriter.removeEscapementFormatting(position);
-                        XTextContent content = WriterReferenceMarks.getAsTextContent(document, citation.oldName()).orElseThrow();
+                        XTextContent content = WriterReferenceMarks.getAsTextContent(document, citation.oldName())
+                                .orElseThrow();
                         citation.anchor().getText().removeTextContent(content);
                         position.collapseToStart();
                     }
                     if (targetZotero) {
-                        range = ranges.create(document, context, citation.newName(), position,
-                                citation.oldName().isEmpty() && preferences.getAddSpaceBefore() && !hasAdjacentSpace(position, false),
-                                citation.oldName().isEmpty() && preferences.getAddSpaceAfter() && !hasAdjacentSpace(position, true), BoundaryPolicy.TEMPORARY);
+                        range = ranges.create(
+                                document,
+                                context,
+                                citation.newName(),
+                                position,
+                                citation.oldName().isEmpty()
+                                        && preferences.getAddSpaceBefore()
+                                        && !hasAdjacentSpace(position, false),
+                                citation.oldName().isEmpty()
+                                        && preferences.getAddSpaceAfter()
+                                        && !hasAdjacentSpace(position, true),
+                                BoundaryPolicy.TEMPORARY);
                     } else {
-                        CitationGroup stored = store.createCitationGroup(document, context,
-                                citation.group().citationsInStorageOrder.stream().map(cited -> cited.citationKey).toList(),
-                                citation.group().citationsInStorageOrder.stream().map(Citation::getPageInfo).toList(), citation.group().citationType,
-                                position, citation.oldName().isEmpty() && preferences.getAddSpaceBefore(), citation.oldName().isEmpty() && preferences.getAddSpaceAfter(),
+                        CitationGroup stored = store.createCitationGroup(
+                                document,
+                                context,
+                                citation.group().citationsInStorageOrder.stream()
+                                        .map(cited -> cited.citationKey)
+                                        .toList(),
+                                citation.group().citationsInStorageOrder.stream()
+                                        .map(Citation::getPageInfo)
+                                        .toList(),
+                                citation.group().citationType,
+                                position,
+                                citation.oldName().isEmpty() && preferences.getAddSpaceBefore(),
+                                citation.oldName().isEmpty() && preferences.getAddSpaceAfter(),
                                 citation.group().groupId.citationGroupIdAsString());
                         range = store.referenceMark(stored);
                     }
                 }
-                ReferenceMarkTextWriter.write(document, context, range, Optional.ofNullable(rendered.markers().get(citation.group().groupId))
-                                                                                .orElseThrow(() -> new WriterOperationException("Missing prepared conversion text")));
+                ReferenceMarkTextWriter.write(
+                        document,
+                        context,
+                        range,
+                        Optional.ofNullable(rendered.markers().get(citation.group().groupId))
+                                .orElseThrow(() -> new WriterOperationException("Missing prepared conversion text")));
             }
 
             for (Map.Entry<String, Optional<String>> property : propertyChanges.entrySet()) {
@@ -466,8 +600,11 @@ final class CitationFormatConverter {
     }
 
     private static ConversionException invalidReferenceMark() {
-        return new ConversionException("Invalid citation reference mark",
-                Localization.lang("Cannot convert citations because a citation reference mark is invalid. Repair the citation and try again."));
+        return new ConversionException(
+                "Invalid citation reference mark",
+                Localization.lang(
+                        "Cannot convert citations because a citation reference mark is invalid. Repair the citation"
+                                + " and try again."));
     }
 
     @NullMarked

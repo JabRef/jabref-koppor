@@ -1,10 +1,9 @@
 package org.jabref.gui.maintable.columns;
 
+import com.google.common.collect.MoreCollectors;
 import java.text.Collator;
-
 import javafx.beans.value.ObservableValue;
 import javafx.scene.control.Tooltip;
-
 import org.jabref.gui.maintable.BibEntryTableViewModel;
 import org.jabref.gui.maintable.MainTableColumnModel;
 import org.jabref.gui.maintable.MainTableTooltip;
@@ -16,8 +15,6 @@ import org.jabref.model.entry.field.FieldFactory;
 import org.jabref.model.entry.field.FieldTextMapper;
 import org.jabref.model.entry.field.OrFields;
 import org.jabref.model.entry.field.UnknownField;
-
-import com.google.common.collect.MoreCollectors;
 
 /// A column that displays the text-value of the field
 public class FieldColumn extends MainTableColumn<String> {

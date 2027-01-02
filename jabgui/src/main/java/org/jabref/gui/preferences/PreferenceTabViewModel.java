@@ -2,7 +2,6 @@ package org.jabref.gui.preferences;
 
 import java.util.List;
 import java.util.Optional;
-
 import org.jabref.logic.preferences.CliPreferences.CredentialSave;
 
 public interface PreferenceTabViewModel {

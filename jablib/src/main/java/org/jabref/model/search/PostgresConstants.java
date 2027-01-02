@@ -14,54 +14,53 @@ public enum PostgresConstants {
     public static final List<String> POSTGRES_FUNCTIONS = List.of(
             // HTML highlighting function
             """
-                        CREATE OR REPLACE FUNCTION regexp_mark(string text, pattern text)
-                            RETURNS text
-                            LANGUAGE plpgsql
-                        AS
-                        $$
-                        BEGIN
-                            RETURN regexp_replace(string, format('(%s)', pattern), '<mark style="background: orange">\\1</mark>', 'gi');
-                        END
-                        $$;
-                    """,
+                CREATE OR REPLACE FUNCTION regexp_mark(string text, pattern text)
+                    RETURNS text
+                    LANGUAGE plpgsql
+                AS
+                $$
+                BEGIN
+                    RETURN regexp_replace(string, format('(%s)', pattern), '<mark style="background: orange">\\1</mark>', 'gi');
+                END
+                $$;
+            """,
 
             // [impl->req~entry-editor.source-tab.postgres-match-positions~1]
             """
-                        CREATE OR REPLACE FUNCTION regexp_positions(string text, pattern text, OUT start_pos integer, OUT end_pos integer)
-                            RETURNS SETOF RECORD
-                            LANGUAGE plpgsql
-                            STRICT
-                        AS
-                        $$
-                        DECLARE
-                            marker text := chr(1) || chr(2);
-                            piece text;
-                            piece_length integer;
-                            chars_before integer := 0;
-                            is_match boolean := true;
-                        BEGIN
-                            -- Choose a marker absent from the source with no self-overlap across piece boundaries.
-                            WHILE strpos(string, marker) > 0 LOOP
-                                marker := marker || repeat(chr(2), char_length(marker) - 1);
-                            END LOOP;
+                CREATE OR REPLACE FUNCTION regexp_positions(string text, pattern text, OUT start_pos integer, OUT end_pos integer)
+                    RETURNS SETOF RECORD
+                    LANGUAGE plpgsql
+                    STRICT
+                AS
+                $$
+                DECLARE
+                    marker text := chr(1) || chr(2);
+                    piece text;
+                    piece_length integer;
+                    chars_before integer := 0;
+                    is_match boolean := true;
+                BEGIN
+                    -- Choose a marker absent from the source with no self-overlap across piece boundaries.
+                    WHILE strpos(string, marker) > 0 LOOP
+                        marker := marker || repeat(chr(2), char_length(marker) - 1);
+                    END LOOP;
 
-                            -- Mark the exact matches in a single regex pass, preserving the original text.
-                            FOREACH piece IN ARRAY string_to_array(regexp_replace(string, pattern, marker || E'\\\\&' || marker, 'gi'), marker) LOOP
-                                -- The first piece precedes the first match. Consecutive matches have an empty gap.
-                                is_match := NOT is_match;
-                                CONTINUE WHEN piece = '';
-                                piece_length := char_length(piece);
-                                IF is_match THEN
-                                    start_pos := chars_before + 1;
-                                    end_pos := chars_before + piece_length;
-                                    RETURN NEXT;
-                                END IF;
-                                chars_before := chars_before + piece_length;
-                            END LOOP;
-                        END
-                        $$;
-                    """
-    );
+                    -- Mark the exact matches in a single regex pass, preserving the original text.
+                    FOREACH piece IN ARRAY string_to_array(regexp_replace(string, pattern, marker || E'\\\\&' || marker, 'gi'), marker) LOOP
+                        -- The first piece precedes the first match. Consecutive matches have an empty gap.
+                        is_match := NOT is_match;
+                        CONTINUE WHEN piece = '';
+                        piece_length := char_length(piece);
+                        IF is_match THEN
+                            start_pos := chars_before + 1;
+                            end_pos := chars_before + piece_length;
+                            RETURN NEXT;
+                        END IF;
+                        chars_before := chars_before + piece_length;
+                    END LOOP;
+                END
+                $$;
+            """);
 
     private final String value;
 
@@ -73,7 +72,8 @@ public enum PostgresConstants {
         return BIB_FIELDS_SCHEME + ".\"" + mainTable + "\"";
     }
 
-    /// Generates the schema reference for the split table, which is used to store multi-value fields (e.g., authors, keywords)
+    /// Generates the schema reference for the split table, which is used to store multi-value fields (e.g., authors,
+    /// keywords)
     /// in a normalized form to facilitate efficient querying and indexing of the data.
     public static String getSplitTableSchemaReference(String mainTable) {
         return BIB_FIELDS_SCHEME + ".\"" + mainTable + SPLIT_TABLE_SUFFIX + "\"";

@@ -5,10 +5,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-
 import org.jabref.logic.util.strings.HTMLUnicodeConversionMaps;
 import org.jabref.logic.util.strings.StringUtil;
-
 import org.jspecify.annotations.NullMarked;
 
 /// Converts the supported LaTeX formatting subset with one traversal and output-specific vocabulary.
@@ -18,13 +16,18 @@ import org.jspecify.annotations.NullMarked;
 @NullMarked
 final class LatexMarkupConverter {
 
-    private static final Pattern HTML_ENTITY_PATTERN = Pattern.compile("&(?:[a-zA-Z0-9]+|#[0-9]{1,6}|#x[0-9a-fA-F]{1,6});");
+    private static final Pattern HTML_ENTITY_PATTERN =
+            Pattern.compile("&(?:[a-zA-Z0-9]+|#[0-9]{1,6}|#x[0-9a-fA-F]{1,6});");
 
     enum Dialect {
-        HTML(HTMLUnicodeConversionMaps.LATEX_HTML_CONVERSION_MAP,
-                new Tags("<em>", "</em>"), new Tags("<span style=\"font-variant: small-caps\">", "</span>")),
-        WRITER(HTMLUnicodeConversionMaps.LATEX_UNICODE_CONVERSION_MAP,
-                new Tags("<i>", "</i>"), new Tags("<smallcaps>", "</smallcaps>"));
+        HTML(
+                HTMLUnicodeConversionMaps.LATEX_HTML_CONVERSION_MAP,
+                new Tags("<em>", "</em>"),
+                new Tags("<span style=\"font-variant: small-caps\">", "</span>")),
+        WRITER(
+                HTMLUnicodeConversionMaps.LATEX_UNICODE_CONVERSION_MAP,
+                new Tags("<i>", "</i>"),
+                new Tags("<smallcaps>", "</smallcaps>"));
 
         private final Map<String, String> characters;
         private final Tags emphasis;
@@ -34,7 +37,8 @@ final class LatexMarkupConverter {
         Dialect(Map<String, String> characters, Tags emphasis, Tags smallCaps) {
             this.characters = characters;
             this.emphasis = emphasis;
-            this.maxKeyLength = characters.keySet().stream().mapToInt(String::length).max().orElse(0);
+            this.maxKeyLength =
+                    characters.keySet().stream().mapToInt(String::length).max().orElse(0);
             this.smallCaps = smallCaps;
         }
 
@@ -56,11 +60,10 @@ final class LatexMarkupConverter {
         SCOPE
     }
 
-    private record Tags(String opening, String closing) {
-    }
+    private record Tags(String opening, String closing) {}
 
-    private record Frame(FrameKind kind, String command, Optional<Tags> tags, int sourceArgumentStart, int outputStart) {
-    }
+    private record Frame(
+            FrameKind kind, String command, Optional<Tags> tags, int sourceArgumentStart, int outputStart) {}
 
     private final Dialect dialect;
     private final ArrayDeque<Frame> frames = new ArrayDeque<>();
@@ -151,8 +154,7 @@ final class LatexMarkupConverter {
         } else if (tags.isPresent() && hasWhitespace) {
             skipWhitespace();
             openFrame(FrameKind.SCOPE, command, tags);
-        } else if (isSymbolAccent(command) && index < text.length()
-                && (openGroups == 0 || text.charAt(index) != '}')) {
+        } else if (isSymbolAccent(command) && index < text.length() && (openGroups == 0 || text.charAt(index) != '}')) {
             String argument = text.substring(index, index + 1);
             output.append(dialect.characters.getOrDefault(command + argument, dialect.accentFallback(argument)));
             index++;
@@ -179,25 +181,13 @@ final class LatexMarkupConverter {
     /// Unicode spaces approximate TeX widths without adding layout machinery or requiring HTML5 entity support.
     private boolean convertControlSymbol(char symbol) {
         switch (symbol) {
-            case ' ',
-                 '#',
-                 '%',
-                 '\\',
-                 '_',
-                 '{',
-                 '}' ->
-                    output.append(symbol);
-            case '&' ->
-                    output.append("&amp;");
-            case ',' ->
-                    output.append('\u2009');
-            case ':' ->
-                    output.append('\u205F');
-            case ';' ->
-                    output.append('\u2005');
+            case ' ', '#', '%', '\\', '_', '{', '}' -> output.append(symbol);
+            case '&' -> output.append("&amp;");
+            case ',' -> output.append('\u2009');
+            case ':' -> output.append('\u205F');
+            case ';' -> output.append('\u2005');
             // Negative spacing has no representation in the supported markup.
-            case '!' -> {
-            }
+            case '!' -> {}
             default -> {
                 return false;
             }
@@ -229,10 +219,8 @@ final class LatexMarkupConverter {
                     output.append('}');
                 }
             }
-            case SCOPE ->
-                    frame.tags().ifPresent(pair -> output.append(pair.closing()));
-            case ROOT -> {
-            }
+            case SCOPE -> frame.tags().ifPresent(pair -> output.append(pair.closing()));
+            case ROOT -> {}
         }
     }
 
@@ -243,7 +231,8 @@ final class LatexMarkupConverter {
         // Bound the raw-source copy even when a long unknown argument encloses many other arguments.
         if (frame.command().length() <= dialect.maxKeyLength
                 && rawLength <= dialect.maxKeyLength - frame.command().length()) {
-            mapped = Optional.ofNullable(dialect.characters.get(frame.command() + text.substring(frame.sourceArgumentStart(), index)));
+            mapped = Optional.ofNullable(
+                    dialect.characters.get(frame.command() + text.substring(frame.sourceArgumentStart(), index)));
         }
         // Unknown wrappers retain converted argument text; unsupported accents keep their dialect-specific fallback.
         if (mapped.isPresent()) {
@@ -268,44 +257,23 @@ final class LatexMarkupConverter {
 
     private boolean isLegacySwitch(String command) {
         return switch (command) {
-            case "bf",
-                 "em",
-                 "it",
-                 "sc",
-                 "scshape" ->
-                    true;
-            default ->
-                    false;
+            case "bf", "em", "it", "sc", "scshape" -> true;
+            default -> false;
         };
     }
 
     private Optional<Tags> tags(String command) {
         return switch (command) {
-            case "em",
-                 "emph" ->
-                    Optional.of(dialect.emphasis);
-            case "it",
-                 "textit" ->
-                    Optional.of(new Tags("<i>", "</i>"));
-            case "bf",
-                 "textbf" ->
-                    Optional.of(new Tags("<b>", "</b>"));
-            case "sc",
-                 "scshape",
-                 "textsc" ->
-                    Optional.of(dialect.smallCaps);
-            case "underline" ->
-                    Optional.of(new Tags("<u>", "</u>"));
-            case "sout" ->
-                    Optional.of(new Tags("<s>", "</s>"));
-            case "texttt" ->
-                    Optional.of(new Tags("<tt>", "</tt>"));
-            case "textsuperscript" ->
-                    Optional.of(new Tags("<sup>", "</sup>"));
-            case "textsubscript" ->
-                    Optional.of(new Tags("<sub>", "</sub>"));
-            default ->
-                    Optional.empty();
+            case "em", "emph" -> Optional.of(dialect.emphasis);
+            case "it", "textit" -> Optional.of(new Tags("<i>", "</i>"));
+            case "bf", "textbf" -> Optional.of(new Tags("<b>", "</b>"));
+            case "sc", "scshape", "textsc" -> Optional.of(dialect.smallCaps);
+            case "underline" -> Optional.of(new Tags("<u>", "</u>"));
+            case "sout" -> Optional.of(new Tags("<s>", "</s>"));
+            case "texttt" -> Optional.of(new Tags("<tt>", "</tt>"));
+            case "textsuperscript" -> Optional.of(new Tags("<sup>", "</sup>"));
+            case "textsubscript" -> Optional.of(new Tags("<sub>", "</sub>"));
+            default -> Optional.empty();
         };
     }
 }

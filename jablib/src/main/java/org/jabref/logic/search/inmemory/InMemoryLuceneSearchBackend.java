@@ -4,7 +4,6 @@ import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-
 import org.jabref.logic.FilePreferences;
 import org.jabref.logic.search.LinkedFilesIndexManager;
 import org.jabref.logic.search.SearchBackend;
@@ -18,7 +17,6 @@ import org.jabref.model.search.SearchFlags;
 import org.jabref.model.search.event.SearchMetadataChangedEvent;
 import org.jabref.model.search.query.SearchQuery;
 import org.jabref.model.search.query.SearchResults;
-
 import org.jspecify.annotations.NullMarked;
 
 /// A search backend that evaluates metadata in memory and searches linked files with Lucene.
@@ -34,10 +32,11 @@ public class InMemoryLuceneSearchBackend implements SearchBackend {
     private final Map<String, BibEntry> pendingRemovals = new LinkedHashMap<>();
     private boolean closed;
 
-    public InMemoryLuceneSearchBackend(BibDatabaseContext databaseContext,
-                                       BibEntryPreferences bibEntryPreferences,
-                                       FilePreferences filePreferences,
-                                       TaskExecutor taskExecutor) {
+    public InMemoryLuceneSearchBackend(
+            BibDatabaseContext databaseContext,
+            BibEntryPreferences bibEntryPreferences,
+            FilePreferences filePreferences,
+            TaskExecutor taskExecutor) {
         this.databaseContext = databaseContext;
         this.taskExecutor = taskExecutor;
         inMemorySearchBackend = new InMemorySearchBackend(databaseContext, bibEntryPreferences);
@@ -100,10 +99,7 @@ public class InMemoryLuceneSearchBackend implements SearchBackend {
     // [impl->req~groups.search-membership-updates~1]
     private void scheduleMetadataNotification() {
         // The metadata is already searchable. Publish once on the model thread after the current batch of edits.
-        BackgroundTask.wrap(() -> {
-                      })
-                      .onSuccess(_ -> publishMetadataChanges())
-                      .executeWith(taskExecutor);
+        BackgroundTask.wrap(() -> {}).onSuccess(_ -> publishMetadataChanges()).executeWith(taskExecutor);
     }
 
     private void publishMetadataChanges() {
@@ -112,7 +108,8 @@ public class InMemoryLuceneSearchBackend implements SearchBackend {
             if (closed) {
                 return;
             }
-            event = new SearchMetadataChangedEvent(List.copyOf(pendingUpdates.values()), List.copyOf(pendingRemovals.values()));
+            event = new SearchMetadataChangedEvent(
+                    List.copyOf(pendingUpdates.values()), List.copyOf(pendingRemovals.values()));
             pendingUpdates.clear();
             pendingRemovals.clear();
         }

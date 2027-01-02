@@ -1,17 +1,15 @@
 package org.jabref.logic.layout.format;
 
-import java.util.stream.Stream;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.util.stream.Stream;
 import org.jabref.logic.layout.LayoutFormatter;
 import org.jabref.logic.layout.ParamLayoutFormatter;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class HTMLCharsTest {
 
@@ -43,8 +41,7 @@ class HTMLCharsTest {
                 Arguments.of("&Ccedil;", "{\\c{C}}"),
                 Arguments.of("&Ccedil;", "\\c{C}"),
                 Arguments.of("&Oogon;&imath;", "\\k{O}\\i"),
-                Arguments.of("&ntilde; &ntilde; &iacute; &imath; &imath;", "\\~{n} \\~n \\'i \\i \\i")
-        );
+                Arguments.of("&ntilde; &ntilde; &iacute; &imath; &imath;", "\\~{n} \\~n \\'i \\i \\i"));
     }
 
     @ParameterizedTest
@@ -58,32 +55,25 @@ class HTMLCharsTest {
                 Arguments.of("<em>hallo</em>", "\\emph{hallo}"),
                 Arguments.of("<em>hallo</em>", "{\\emph hallo}"),
                 Arguments.of("<em>hallo</em>", "{\\em hallo}"),
-
                 Arguments.of("<i>hallo</i>", "\\textit{hallo}"),
                 Arguments.of("<i>hallo</i>", "{\\textit hallo}"),
                 Arguments.of("<i>hallo</i>", "{\\it hallo}"),
-
                 Arguments.of("<b>hallo</b>", "\\textbf{hallo}"),
                 Arguments.of("<b>hallo</b>", "{\\textbf hallo}"),
                 Arguments.of("<b>hallo</b>", "{\\bf hallo}"),
-
                 Arguments.of("<sup>hallo</sup>", "\\textsuperscript{hallo}"),
                 Arguments.of("<sub>hallo</sub>", "\\textsubscript{hallo}"),
-
                 Arguments.of("<u>hallo</u>", "\\underline{hallo}"),
                 Arguments.of("<s>hallo</s>", "\\sout{hallo}"),
                 Arguments.of("<tt>hallo</tt>", "\\texttt{hallo}"),
-
                 Arguments.of("<span style=\"font-variant: small-caps\">hallo</span>", "\\textsc{hallo}"),
                 Arguments.of("<span style=\"font-variant: small-caps\">hallo</span>", "{\\sc hallo}"),
                 Arguments.of("<span style=\"font-variant: small-caps\">hallo</span>", "{\\scshape hallo}"),
                 Arguments.of("<span style=\"font-variant: small-caps\">hallo</span>", "\\textsc {hallo}"),
-
                 Arguments.of("<em>L&oacute;pez</em>", "\\emph{L{\\'o}pez}"),
                 Arguments.of("<em>The TeX Book</em>", "{\\em The {\\TeX} Book}"),
                 Arguments.of("<b>a <i>b</i> c</b>", "\\textbf{a \\textit{b} c}"),
-                Arguments.of("hallo", "\\textsc\\hallo")
-        );
+                Arguments.of("hallo", "\\textsc\\hallo"));
     }
 
     @ParameterizedTest
@@ -96,8 +86,7 @@ class HTMLCharsTest {
         return Stream.of(
                 Arguments.of("&dollar;", "\\$"),
                 Arguments.of("&sigma;", "$\\sigma$"),
-                Arguments.of("A 32&nbsp;mA &Sigma;&Delta;-modulator", "A 32~{mA} {$\\Sigma\\Delta$}-modulator")
-        );
+                Arguments.of("A 32&nbsp;mA &Sigma;&Delta;-modulator", "A 32~{mA} {$\\Sigma\\Delta$}-modulator"));
     }
 
     @ParameterizedTest
@@ -107,10 +96,7 @@ class HTMLCharsTest {
     }
 
     private static Stream<Arguments> provideNewLineTestData() {
-        return Stream.of(
-                Arguments.of("a<br>b", "a\nb"),
-                Arguments.of("a<p>b", "a\n\nb")
-        );
+        return Stream.of(Arguments.of("a<br>b", "a\nb"), Arguments.of("a<p>b", "a\n\nb"));
     }
 
     @ParameterizedTest
@@ -154,8 +140,7 @@ class HTMLCharsTest {
                 Arguments.of("&amp;", "\\&"),
                 Arguments.of("\\&amp;", "\\\\&"),
                 Arguments.of("&lt;", "&lt;"),
-                Arguments.of("&gt;", "&gt;")
-        );
+                Arguments.of("&gt;", "&gt;"));
     }
 
     @ParameterizedTest
@@ -173,8 +158,7 @@ class HTMLCharsTest {
                 Arguments.of("{<b>hallo</b>}", "{\\textbf hallo}"),
                 Arguments.of("{<b>hallo</b>}", "{\\bf hallo}"),
                 Arguments.of("{&#39;}", "{\\textquotesingle}"),
-                Arguments.of("{{ test }}", "{{ test }}")
-        );
+                Arguments.of("{{ test }}", "{{ test }}"));
     }
 
     @ParameterizedTest
@@ -195,11 +179,9 @@ class HTMLCharsTest {
                 Arguments.of(
                         "<span style=\"font-variant: small-caps\">{Small} <b>caps</b></span> tail",
                         "\\textsc{{Small} \\textbf{caps}} tail"),
+                Arguments.of("{<span style=\"font-variant: small-caps\">Small caps</span>}", "{\\scshape Small caps}"),
                 Arguments.of(
-                        "{<span style=\"font-variant: small-caps\">Small caps</span>}",
-                        "{\\scshape Small caps}"),
-                Arguments.of("<i>M{&uuml;}ller <b>caf&eacute;</b></i>", "\\textit{M{\\\"{u}}ller \\textbf{caf\\'{e}}}")
-        );
+                        "<i>M{&uuml;}ller <b>caf&eacute;</b></i>", "\\textit{M{\\\"{u}}ller \\textbf{caf\\'{e}}}"));
     }
 
     @ParameterizedTest
@@ -217,8 +199,7 @@ class HTMLCharsTest {
                 Arguments.of("<i>a {literal} z</i> tail", "\\textit{a \\{literal\\} z} tail"),
                 Arguments.of("<i>a {literal z</i> tail", "\\textit{a \\{literal z} tail"),
                 Arguments.of("<i>a }literal z</i> tail", "\\textit{a \\}literal z} tail"),
-                Arguments.of("<i>a {<b>literal</b>} z</i>", "\\textit{a \\{\\textbf{literal}\\} z}")
-        );
+                Arguments.of("<i>a {<b>literal</b>} z</i>", "\\textit{a \\{\\textbf{literal}\\} z}"));
     }
 
     @ParameterizedTest

@@ -1,13 +1,16 @@
 package org.jabref.gui.preferences.network;
 
+import de.saxsys.mvvmfx.utils.validation.CompositeValidator;
+import de.saxsys.mvvmfx.utils.validation.FunctionBasedValidator;
+import de.saxsys.mvvmfx.utils.validation.ValidationMessage;
+import de.saxsys.mvvmfx.utils.validation.ValidationStatus;
+import de.saxsys.mvvmfx.utils.validation.Validator;
 import java.net.URI;
 import java.util.Optional;
-
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.StringProperty;
-
 import org.jabref.gui.StateManager;
 import org.jabref.gui.preferences.GuiPreferences;
 import org.jabref.gui.remote.CLIMessageHandler;
@@ -19,12 +22,6 @@ import org.jabref.logic.l10n.Localization;
 import org.jabref.logic.remote.RemotePreferences;
 import org.jabref.logic.remote.RemoteUtil;
 import org.jabref.logic.remote.server.RemoteListenerServerManager;
-
-import de.saxsys.mvvmfx.utils.validation.CompositeValidator;
-import de.saxsys.mvvmfx.utils.validation.FunctionBasedValidator;
-import de.saxsys.mvvmfx.utils.validation.ValidationMessage;
-import de.saxsys.mvvmfx.utils.validation.ValidationStatus;
-import de.saxsys.mvvmfx.utils.validation.Validator;
 import org.jspecify.annotations.NullMarked;
 
 /// The servers JabRef runs on this machine: the single-instance listener (remote operation), the
@@ -54,13 +51,14 @@ public class LocalServersViewModel {
     private final RemoteListenerServerManager remoteListenerServerManager;
     private final StateManager stateManager;
 
-    public LocalServersViewModel(GuiPreferences preferences,
-                                 HttpServerManager httpServerManager,
-                                 LanguageServerController languageServerController,
-                                 UiMessageHandler uiMessageHandler,
-                                 OAuthSessionRegistry oAuthSessionRegistry,
-                                 RemoteListenerServerManager remoteListenerServerManager,
-                                 StateManager stateManager) {
+    public LocalServersViewModel(
+            GuiPreferences preferences,
+            HttpServerManager httpServerManager,
+            LanguageServerController languageServerController,
+            UiMessageHandler uiMessageHandler,
+            OAuthSessionRegistry oAuthSessionRegistry,
+            RemoteListenerServerManager remoteListenerServerManager,
+            StateManager stateManager) {
         this.preferences = preferences;
         this.remotePreferences = preferences.getRemotePreferences();
         this.httpServerManager = httpServerManager;
@@ -73,20 +71,23 @@ public class LocalServersViewModel {
         remotePortValidator = new FunctionBasedValidator<>(
                 remotePortProperty,
                 RemoteUtil::isStringUserPort,
-                ValidationMessage.error("%s > %s %n %n %s".formatted(
-                        Localization.lang("Network"),
-                        Localization.lang("Remote operation"),
-                        Localization.lang("You must enter an integer value in the interval 1025-65535"))));
+                ValidationMessage.error("%s > %s %n %n %s"
+                        .formatted(
+                                Localization.lang("Network"),
+                                Localization.lang("Remote operation"),
+                                Localization.lang("You must enter an integer value in the interval 1025-65535"))));
 
         httpPortValidator = new FunctionBasedValidator<>(
                 httpPortProperty,
                 RemoteUtil::isStringUserPort,
-                ValidationMessage.error(Localization.lang("You must enter an integer value in the interval 1025-65535")));
+                ValidationMessage.error(
+                        Localization.lang("You must enter an integer value in the interval 1025-65535")));
 
         languageServerPortValidator = new FunctionBasedValidator<>(
                 languageServerPortProperty,
                 RemoteUtil::isStringUserPort,
-                ValidationMessage.error(Localization.lang("You must enter an integer value in the interval 1025-65535")));
+                ValidationMessage.error(
+                        Localization.lang("You must enter an integer value in the interval 1025-65535")));
     }
 
     public void setValues() {
@@ -144,7 +145,8 @@ public class LocalServersViewModel {
             httpServerManager.stop();
         }
 
-        // stop in all cases, because the port might have changed (or other settings that can't be easily tracked https://github.com/JabRef/jabref/pull/13697#discussion_r2285997003)
+        // stop in all cases, because the port might have changed (or other settings that can't be easily tracked
+        // https://github.com/JabRef/jabref/pull/13697#discussion_r2285997003)
         languageServerController.stop();
         if (enableLanguageServerProperty.getValue()) {
             remotePreferences.setEnableLanguageServer(true);

@@ -1,23 +1,21 @@
 package org.jabref.logic.ai.models;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
-
 import org.jabref.model.ai.llm.AiProvider;
-
-import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class AiModelServiceTest {
 
@@ -30,7 +28,8 @@ class AiModelServiceTest {
 
     @Test
     void isModelNotFoundDetectsOllamaMessage() {
-        assertTrue(AiModelService.isModelNotFound(new RuntimeException("404 - message: model 'gpt-oss20b' not found, type: not_found_error")));
+        assertTrue(AiModelService.isModelNotFound(
+                new RuntimeException("404 - message: model 'gpt-oss20b' not found, type: not_found_error")));
     }
 
     @Test
@@ -42,21 +41,15 @@ class AiModelServiceTest {
     @ParameterizedTest
     @ValueSource(strings = {"", "   "})
     void fetchModelsSynchronouslyReturnsEmptyListForBlankApiKey(String apiKey) {
-        List<String> models = aiModelService.fetchModelsSynchronously(
-                AiProvider.OPEN_AI,
-                "https://api.openai.com",
-                apiKey
-        );
+        List<String> models =
+                aiModelService.fetchModelsSynchronously(AiProvider.OPEN_AI, "https://api.openai.com", apiKey);
         assertEquals(List.of(), models);
     }
 
     @Test
     void fetchModelsSynchronouslyReturnsEmptyListForInvalidUrl() {
         List<String> models = aiModelService.fetchModelsSynchronously(
-                AiProvider.OPEN_AI,
-                "https://invalid-url-that-does-not-exist-12345.com",
-                "test-key"
-        );
+                AiProvider.OPEN_AI, "https://invalid-url-that-does-not-exist-12345.com", "test-key");
         assertEquals(List.of(), models);
     }
 
@@ -68,9 +61,8 @@ class AiModelServiceTest {
 
         List<String> models = aiModelService.fetchModelsSynchronously(
                 AiProvider.OPEN_AI,
-                "https://192.0.2.1",  // Non-routable IP address (TEST-NET-1)
-                "test-key"
-        );
+                "https://192.0.2.1", // Non-routable IP address (TEST-NET-1)
+                "test-key");
 
         long duration = System.currentTimeMillis() - startTime;
 
@@ -84,11 +76,8 @@ class AiModelServiceTest {
         // Since we can't easily mock the internal provider without dependency injection,
         // we test the fallback behavior
         // When fetch fails, it should return static models
-        List<String> models = aiModelService.getAvailableModels(
-                AiProvider.OPEN_AI,
-                "https://invalid-url.com",
-                "test-key"
-        );
+        List<String> models =
+                aiModelService.getAvailableModels(AiProvider.OPEN_AI, "https://invalid-url.com", "test-key");
 
         assertNotNull(models);
         // Should fall back to static models
@@ -98,11 +87,8 @@ class AiModelServiceTest {
 
     @Test
     void getAvailableModelsFallsBackToStaticModelsWhenFetchFails() {
-        List<String> models = aiModelService.getAvailableModels(
-                AiProvider.OPEN_AI,
-                "https://invalid-url.com",
-                "invalid-key"
-        );
+        List<String> models =
+                aiModelService.getAvailableModels(AiProvider.OPEN_AI, "https://invalid-url.com", "invalid-key");
 
         assertNotNull(models);
         // Should return static models as fallback
@@ -112,11 +98,7 @@ class AiModelServiceTest {
 
     @Test
     void getAvailableModelsFallsBackToStaticModelsWhenApiKeyIsBlank() {
-        List<String> models = aiModelService.getAvailableModels(
-                AiProvider.OPEN_AI,
-                "https://api.openai.com",
-                ""
-        );
+        List<String> models = aiModelService.getAvailableModels(AiProvider.OPEN_AI, "https://api.openai.com", "");
 
         assertNotNull(models);
         // Should return static models as fallback
@@ -128,20 +110,14 @@ class AiModelServiceTest {
     void fetchModelsSynchronouslyReturnsEmptyListForUnsupportedProvider() {
         // HUGGING_FACE is not supported by OpenAiCompatibleModelProvider
         List<String> models = aiModelService.fetchModelsSynchronously(
-                AiProvider.HUGGING_FACE,
-                "https://api.huggingface.co",
-                "test-key"
-        );
+                AiProvider.HUGGING_FACE, "https://api.huggingface.co", "test-key");
         assertEquals(List.of(), models);
     }
 
     @Test
     void getAvailableModelsFallsBackForUnsupportedProvider() {
-        List<String> models = aiModelService.getAvailableModels(
-                AiProvider.HUGGING_FACE,
-                "https://api.huggingface.co",
-                "test-key"
-        );
+        List<String> models =
+                aiModelService.getAvailableModels(AiProvider.HUGGING_FACE, "https://api.huggingface.co", "test-key");
 
         assertNotNull(models);
         // Should return static models for HUGGING_FACE
@@ -154,20 +130,20 @@ class AiModelServiceTest {
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/v1/models", exchange -> {
             byte[] bytes = """
+                {
+                  "object": "list",
+                  "data": [
                     {
-                      "object": "list",
-                      "data": [
-                        {
-                          "id": "gpt-4o",
-                          "object": "model"
-                        },
-                        {
-                          "id": "gpt-4o-mini",
-                          "object": "model"
-                        }
-                      ]
+                      "id": "gpt-4o",
+                      "object": "model"
+                    },
+                    {
+                      "id": "gpt-4o-mini",
+                      "object": "model"
                     }
-                    """.getBytes(StandardCharsets.UTF_8);
+                  ]
+                }
+                """.getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().add("Content-Type", "application/json");
             exchange.sendResponseHeaders(200, bytes.length);
             try (OutputStream os = exchange.getResponseBody()) {
@@ -190,22 +166,22 @@ class AiModelServiceTest {
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/v1/models", exchange -> {
             byte[] bytes = """
+                {
+                  "data": [
                     {
-                      "data": [
-                        {
-                          "id": "claude-sonnet-4-6",
-                          "type": "model",
-                          "display_name": "Claude Sonnet 4.6"
-                        },
-                        {
-                          "id": "claude-haiku-4-5-20251001",
-                          "type": "model",
-                          "display_name": "Claude Haiku 4.5"
-                        }
-                      ],
-                      "has_more": false
+                      "id": "claude-sonnet-4-6",
+                      "type": "model",
+                      "display_name": "Claude Sonnet 4.6"
+                    },
+                    {
+                      "id": "claude-haiku-4-5-20251001",
+                      "type": "model",
+                      "display_name": "Claude Haiku 4.5"
                     }
-                    """.getBytes(StandardCharsets.UTF_8);
+                  ],
+                  "has_more": false
+                }
+                """.getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().add("Content-Type", "application/json");
             exchange.sendResponseHeaders(200, bytes.length);
             try (OutputStream os = exchange.getResponseBody()) {

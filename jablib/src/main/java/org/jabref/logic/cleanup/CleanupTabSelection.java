@@ -13,12 +13,16 @@ public record CleanupTabSelection(
         selectedJobs = EnumSet.copyOf(selectedJobs);
     }
 
-    public static CleanupTabSelection ofJobs(EnumSet<CleanupPreferences.CleanupStep> allJobs, EnumSet<CleanupPreferences.CleanupStep> selectedJobs) {
+    public static CleanupTabSelection ofJobs(
+            EnumSet<CleanupPreferences.CleanupStep> allJobs, EnumSet<CleanupPreferences.CleanupStep> selectedJobs) {
         return new CleanupTabSelection(allJobs, selectedJobs, Optional.empty());
     }
 
     public static CleanupTabSelection ofFormatters(FieldFormatterCleanupActions cleanups) {
-        return new CleanupTabSelection(EnumSet.noneOf(CleanupPreferences.CleanupStep.class), EnumSet.noneOf(CleanupPreferences.CleanupStep.class), Optional.of(cleanups));
+        return new CleanupTabSelection(
+                EnumSet.noneOf(CleanupPreferences.CleanupStep.class),
+                EnumSet.noneOf(CleanupPreferences.CleanupStep.class),
+                Optional.of(cleanups));
     }
 
     public boolean isFormatterTab() {

@@ -1,21 +1,19 @@
 package org.jabref.logic.openoffice;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import java.util.List;
 import java.util.regex.Pattern;
 import java.util.stream.IntStream;
-
 import org.jabref.logic.openoffice.engine.JabRefMarkCodec;
 import org.jabref.logic.openoffice.engine.JabRefMarkCodecException;
 import org.jabref.logic.openoffice.engine.JabRefMarkData;
 import org.jabref.model.openoffice.style.CitationType;
-
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @NullMarked
 class CitationIdsTest {
@@ -48,7 +46,12 @@ class CitationIdsTest {
 
     @Test
     void separateCallsProduceDistinctIdentities() {
-        assertEquals(100L, IntStream.range(0, 100).mapToObj(_ -> CitationIds.newId()).distinct().count());
+        assertEquals(
+                100L,
+                IntStream.range(0, 100)
+                        .mapToObj(_ -> CitationIds.newId())
+                        .distinct()
+                        .count());
     }
 
     @Test

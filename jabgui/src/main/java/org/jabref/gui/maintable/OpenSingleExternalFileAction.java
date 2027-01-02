@@ -9,7 +9,6 @@ import org.jabref.gui.preferences.GuiPreferences;
 import org.jabref.logic.util.TaskExecutor;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.LinkedFile;
-
 import org.jspecify.annotations.NonNull;
 
 public class OpenSingleExternalFileAction extends SimpleCommand {
@@ -22,13 +21,14 @@ public class OpenSingleExternalFileAction extends SimpleCommand {
     private final StateManager stateManager;
     private final NativeDesktop nativeDesktop;
 
-    public OpenSingleExternalFileAction(@NonNull DialogService dialogService,
-                                        @NonNull GuiPreferences preferences,
-                                        @NonNull BibEntry entry,
-                                        @NonNull LinkedFile linkedFile,
-                                        @NonNull TaskExecutor taskExecutor,
-                                        @NonNull StateManager stateManager,
-                                        @NonNull NativeDesktop nativeDesktop) {
+    public OpenSingleExternalFileAction(
+            @NonNull DialogService dialogService,
+            @NonNull GuiPreferences preferences,
+            @NonNull BibEntry entry,
+            @NonNull LinkedFile linkedFile,
+            @NonNull TaskExecutor taskExecutor,
+            @NonNull StateManager stateManager,
+            @NonNull NativeDesktop nativeDesktop) {
         this.dialogService = dialogService;
         this.preferences = preferences;
         this.entry = entry;
@@ -42,9 +42,16 @@ public class OpenSingleExternalFileAction extends SimpleCommand {
 
     @Override
     public void execute() {
-        stateManager.getActiveDatabase()
-                    .ifPresent(databaseContext -> new LinkedFileViewModel(
-                            linkedFile, entry, databaseContext, taskExecutor, dialogService, preferences, nativeDesktop)
-                            .open());
+        stateManager
+                .getActiveDatabase()
+                .ifPresent(databaseContext -> new LinkedFileViewModel(
+                                linkedFile,
+                                entry,
+                                databaseContext,
+                                taskExecutor,
+                                dialogService,
+                                preferences,
+                                nativeDesktop)
+                        .open());
     }
 }

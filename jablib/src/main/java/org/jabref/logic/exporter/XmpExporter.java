@@ -4,7 +4,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-
 import org.jabref.logic.util.StandardFileType;
 import org.jabref.logic.xmp.XmpPreferences;
 import org.jabref.logic.xmp.XmpUtilWriter;
@@ -27,12 +26,11 @@ public class XmpExporter extends Exporter {
     }
 
     /// @param databaseContext the database to export from
-    /// @param file            the file to write to. If it contains "split", then the output is split into different files
+    /// @param file            the file to write to. If it contains "split", then the output is split into different
+    /// files
     /// @param entries         a list containing all entries that should be exported
     @Override
-    public void export(BibDatabaseContext databaseContext,
-                       Path file,
-                       List<BibEntry> entries) throws IOException {
+    public void export(BibDatabaseContext databaseContext, Path file, List<BibEntry> entries) throws IOException {
         if (entries.isEmpty()) {
             return;
         }
@@ -42,7 +40,8 @@ public class XmpExporter extends Exporter {
         if (XMP_SPLIT_DIRECTORY_INDICATOR.equals(file.getFileName().toString().trim())) {
             for (BibEntry entry : entries) {
                 // Avoid situations, where two citation keys are null
-                String suffix = entry.getId() + "_" + entry.getField(InternalField.KEY_FIELD).orElse("null") + ".xmp";
+                String suffix = entry.getId() + "_"
+                        + entry.getField(InternalField.KEY_FIELD).orElse("null") + ".xmp";
                 this.writeBibToXmp(file.resolveSibling(suffix), List.of(entry));
             }
         } else {

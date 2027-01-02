@@ -1,13 +1,11 @@
 package org.jabref.logic.biblog;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
 import java.nio.file.Path;
 import java.util.Optional;
-
 import org.jabref.model.metadata.MetaData;
-
 import org.junit.jupiter.api.Test;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class BibLogPathResolverTest {
     private static final String TEST_USER = "testUser";
@@ -42,7 +40,8 @@ class BibLogPathResolverTest {
 
     @Test
     void returnsEmptyWhenUserIsUnknown() {
-        Optional<Path> result = BibLogPathResolver.resolve(new MetaData(), Optional.of(Path.of("/home/user/MyLibrary.bib")), null);
+        Optional<Path> result =
+                BibLogPathResolver.resolve(new MetaData(), Optional.of(Path.of("/home/user/MyLibrary.bib")), null);
         assertEquals(Optional.empty(), result);
     }
 }

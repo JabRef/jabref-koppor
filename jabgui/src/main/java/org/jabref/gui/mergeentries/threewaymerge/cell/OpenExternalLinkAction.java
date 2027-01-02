@@ -2,11 +2,9 @@ package org.jabref.gui.mergeentries.threewaymerge.cell;
 
 import java.io.IOException;
 import java.net.URI;
-
 import org.jabref.gui.actions.SimpleCommand;
 import org.jabref.gui.desktop.os.NativeDesktop;
 import org.jabref.model.entry.identifier.DOI;
-
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -27,12 +25,10 @@ public class OpenExternalLinkAction extends SimpleCommand {
     public void execute() {
         try {
             if (DOI.isValid(urlOrDoi)) {
-                nativeDesktop.openBrowser(
-                        DOI.parse(urlOrDoi)
-                           .flatMap(DOI::getExternalURI)
-                           .map(URI::toString)
-                           .orElse("")
-                );
+                nativeDesktop.openBrowser(DOI.parse(urlOrDoi)
+                        .flatMap(DOI::getExternalURI)
+                        .map(URI::toString)
+                        .orElse(""));
             } else {
                 nativeDesktop.openBrowser(urlOrDoi);
             }

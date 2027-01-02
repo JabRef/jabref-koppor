@@ -1,5 +1,10 @@
 package org.jabref.gui.desktop.os;
 
+import static org.jabref.model.entry.field.StandardField.PDF;
+import static org.jabref.model.entry.field.StandardField.PS;
+import static org.jabref.model.entry.field.StandardField.URL;
+
+import com.dlsc.gemsfx.infocenter.Notification.OnClickBehaviour;
 import java.awt.Desktop;
 import java.io.IOException;
 import java.net.URI;
@@ -10,10 +15,8 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.regex.Pattern;
-
 import javafx.application.HostServices;
 import javafx.util.Duration;
-
 import org.jabref.architecture.AllowedToUseAwt;
 import org.jabref.gui.DialogService;
 import org.jabref.gui.clipboard.ClipBoardManager;
@@ -35,19 +38,14 @@ import org.jabref.model.entry.field.Field;
 import org.jabref.model.entry.field.StandardField;
 import org.jabref.model.entry.identifier.DOI;
 import org.jabref.model.entry.identifier.Identifier;
-
-import com.dlsc.gemsfx.infocenter.Notification.OnClickBehaviour;
 import org.jspecify.annotations.NullMarked;
 import org.slf4j.LoggerFactory;
-
-import static org.jabref.model.entry.field.StandardField.PDF;
-import static org.jabref.model.entry.field.StandardField.PS;
-import static org.jabref.model.entry.field.StandardField.URL;
 
 /// This class bundles OS specific implementations for file/application open handling methods.
 /// In case the default does not work, subclasses provide the correct behavior.
 ///
-/// We cannot use a static logger instance here in this class as the Logger first needs to be configured in the [JabKit#initLogging].
+/// We cannot use a static logger instance here in this class as the Logger first needs to be configured in the
+/// [JabKit#initLogging].
 /// The configuration of tinylog will become immutable as soon as the first log entry is issued.
 /// https://tinylog.org/v2/configuration/
 ///
@@ -77,11 +75,12 @@ public abstract class NativeDesktop {
     /// Open a http/pdf/ps viewer for the given link string.
     ///
     /// Opening a PDF file at the file field is done at [org.jabref.gui.fieldeditors.LinkedFileViewModel#open]
-    public void openExternalViewer(BibDatabaseContext databaseContext,
-                                   String initialLink,
-                                   Field initialField,
-                                   DialogService dialogService,
-                                   BibEntry entry)
+    public void openExternalViewer(
+            BibDatabaseContext databaseContext,
+            String initialLink,
+            Field initialField,
+            DialogService dialogService,
+            BibEntry entry)
             throws IOException {
         String link = initialLink;
         Field field = initialField;
@@ -116,18 +115,22 @@ public abstract class NativeDesktop {
         } else if (StandardField.EPRINT == field) {
             IdentifierParser identifierParser = new IdentifierParser(entry);
 
-            link = identifierParser.parse(StandardField.EPRINT)
-                                   .flatMap(Identifier::getExternalURI)
-                                   .map(URI::toASCIIString)
-                                   .orElse(link);
+            link = identifierParser
+                    .parse(StandardField.EPRINT)
+                    .flatMap(Identifier::getExternalURI)
+                    .map(URI::toASCIIString)
+                    .orElse(link);
 
             if (Objects.equals(link, initialLink)) {
                 Optional<String> eprintTypeOpt = entry.getField(StandardField.EPRINTTYPE);
                 Optional<String> archivePrefixOpt = entry.getField(StandardField.ARCHIVEPREFIX);
                 if (eprintTypeOpt.isEmpty() && archivePrefixOpt.isEmpty()) {
-                    dialogService.showErrorDialogAndWait(Localization.lang("Unable to open linked eprint. Please set the eprinttype field"));
+                    dialogService.showErrorDialogAndWait(
+                            Localization.lang("Unable to open linked eprint. Please set the eprinttype field"));
                 } else {
-                    dialogService.showErrorDialogAndWait(Localization.lang("Unable to open linked eprint. Please verify that the eprint field has a valid '%0' id", link));
+                    dialogService.showErrorDialogAndWait(Localization.lang(
+                            "Unable to open linked eprint. Please verify that the eprint field has a valid '%0' id",
+                            link));
                 }
             }
             // should be opened in browser
@@ -135,14 +138,11 @@ public abstract class NativeDesktop {
         }
 
         switch (field) {
-            case URL ->
-                    openBrowser(link);
-            case PS,
-                 PDF ->
-                    openFile(link, field.getName());
-            case null,
-                 default ->
-                    LoggerFactory.getLogger(NativeDesktop.class).info("Message: currently only PDF, PS and HTML files can be opened by double clicking");
+            case URL -> openBrowser(link);
+            case PS, PDF -> openFile(link, field.getName());
+            case null, default ->
+                LoggerFactory.getLogger(NativeDesktop.class)
+                        .info("Message: currently only PDF, PS and HTML files can be opened by double clicking");
         }
     }
 
@@ -153,14 +153,15 @@ public abstract class NativeDesktop {
 
     public void openCustomDoi(String link, DialogService dialogService) {
         DOI.parse(link)
-           .flatMap(doi -> doi.getExternalURIWithCustomBase(preferences.getDOIPreferences().getDefaultBaseURI()))
-           .ifPresent(uri -> {
-               try {
-                   openBrowser(uri);
-               } catch (IOException e) {
-                   dialogService.showErrorDialogAndWait(Localization.lang("Unable to open link."), e);
-               }
-           });
+                .flatMap(doi -> doi.getExternalURIWithCustomBase(
+                        preferences.getDOIPreferences().getDefaultBaseURI()))
+                .ifPresent(uri -> {
+                    try {
+                        openBrowser(uri);
+                    } catch (IOException e) {
+                        dialogService.showErrorDialogAndWait(Localization.lang("Unable to open link."), e);
+                    }
+                });
     }
 
     private void openIsbn(String isbn) throws IOException {
@@ -174,9 +175,9 @@ public abstract class NativeDesktop {
     /// @param databaseContext The database this file belongs to.
     /// @param link            The filename.
     /// @return false if the link couldn't be resolved, true otherwise.
-    public boolean openExternalFileAnyFormat(final BibDatabaseContext databaseContext,
-                                             String link,
-                                             final Optional<ExternalFileType> type) throws IOException {
+    public boolean openExternalFileAnyFormat(
+            final BibDatabaseContext databaseContext, String link, final Optional<ExternalFileType> type)
+            throws IOException {
         if (REMOTE_LINK_PATTERN.matcher(link.toLowerCase(Locale.ROOT)).matches()) {
             openBrowser(link);
             return true;
@@ -186,7 +187,9 @@ public abstract class NativeDesktop {
             return false;
         }
 
-        openFileWithApplication(file.get().toString(), type.map(ExternalFileType::getOpenWithApplication).orElse(""));
+        openFileWithApplication(
+                file.get().toString(),
+                type.map(ExternalFileType::getOpenWithApplication).orElse(""));
         return true;
     }
 
@@ -196,8 +199,10 @@ public abstract class NativeDesktop {
     /// @throws IOException if the default file browser cannot be opened
     public void openFolderAndSelectFile(Path fileLink, DialogService dialogService) throws IOException {
         Path file = fileLink.toAbsolutePath();
-        ExternalApplicationsPreferences externalApplicationsPreferences = preferences.getExternalApplicationsPreferences();
-        startCustomOrDefault(externalApplicationsPreferences.useCustomFileBrowser(),
+        ExternalApplicationsPreferences externalApplicationsPreferences =
+                preferences.getExternalApplicationsPreferences();
+        startCustomOrDefault(
+                externalApplicationsPreferences.useCustomFileBrowser(),
                 externalApplicationsPreferences.getCustomFileBrowserCommand(),
                 file.getParent(),
                 () -> openFolderAndSelectFileWithDefaultFileBrowser(file),
@@ -218,8 +223,10 @@ public abstract class NativeDesktop {
     public void openConsole(Path fileOrDirectory, DialogService dialogService) throws IOException {
         Path absolute = fileOrDirectory.toAbsolutePath();
         Path directory = Files.isDirectory(absolute) ? absolute : absolute.getParent();
-        ExternalApplicationsPreferences externalApplicationsPreferences = preferences.getExternalApplicationsPreferences();
-        startCustomOrDefault(externalApplicationsPreferences.useCustomTerminal(),
+        ExternalApplicationsPreferences externalApplicationsPreferences =
+                preferences.getExternalApplicationsPreferences();
+        startCustomOrDefault(
+                externalApplicationsPreferences.useCustomTerminal(),
                 externalApplicationsPreferences.getCustomTerminalCommand(),
                 directory,
                 () -> openConsoleWithDefaultTerminal(directory),
@@ -232,11 +239,13 @@ public abstract class NativeDesktop {
     }
 
     /// Starts the custom program if it is enabled and defined, otherwise the default program of the OS.
-    private static void startCustomOrDefault(boolean useCustomProgram,
-                                             List<String> customCommand,
-                                             Path directory,
-                                             DefaultProgram defaultProgram,
-                                             DialogService dialogService) throws IOException {
+    private static void startCustomOrDefault(
+            boolean useCustomProgram,
+            List<String> customCommand,
+            Path directory,
+            DefaultProgram defaultProgram,
+            DialogService dialogService)
+            throws IOException {
         if (!useCustomProgram) {
             defaultProgram.start();
             return;
@@ -256,10 +265,12 @@ public abstract class NativeDesktop {
         dialogService.notify(Localization.lang("Executing command \"%0\"...", String.join(" ", subcommands)));
 
         try {
-            ProcessLauncher.startDetached(new ProcessBuilder(subcommands).directory(Path.of(absolutePath).toFile()));
+            ProcessLauncher.startDetached(new ProcessBuilder(subcommands)
+                    .directory(Path.of(absolutePath).toFile()));
         } catch (IOException exception) {
             LoggerFactory.getLogger(NativeDesktop.class).error("Error during command execution", exception);
-            dialogService.notify(Localization.lang("Error occurred while executing the command \"%0\".", String.join(" ", subcommands)));
+            dialogService.notify(Localization.lang(
+                    "Error occurred while executing the command \"%0\".", String.join(" ", subcommands)));
         }
     }
 
@@ -285,12 +296,14 @@ public abstract class NativeDesktop {
             uri = URLUtil.createUri(url);
         } catch (IllegalArgumentException e) {
             // Not URI-parseable (e.g. unencoded spaces); the OS URL handlers accept the raw string
-            LoggerFactory.getLogger(NativeDesktop.class).debug("Could not parse {} as URI, falling back to the OS URL handler", url, e);
+            LoggerFactory.getLogger(NativeDesktop.class)
+                    .debug("Could not parse {} as URI, falling back to the OS URL handler", url, e);
             openUrlWithSystemHandler(url);
             return true;
         }
         // On Windows, HostServices hands every URI to the web browser, also mailto: and links to other programs.
-        // The OS handler dispatches by scheme. createUri also produces relative URIs, which only the OS handler can resolve.
+        // The OS handler dispatches by scheme. createUri also produces relative URIs, which only the OS handler can
+        // resolve.
         if ("http".equalsIgnoreCase(uri.getScheme()) || "https".equalsIgnoreCase(uri.getScheme())) {
             showDocument(uri.toASCIIString());
             return false;
@@ -308,7 +321,8 @@ public abstract class NativeDesktop {
         openUrlWithSystemHandler(mailto.toASCIIString());
     }
 
-    /// Opens the url with the users standard Browser. If that fails a popup will be shown to instruct the user to open the link manually and the link gets copied to the clipboard
+    /// Opens the url with the users standard Browser. If that fails a popup will be shown to instruct the user to open
+    /// the link manually and the link gets copied to the clipboard
     ///
     /// @param url the URL to open
     public void openBrowserShowPopup(String url, DialogService dialogService) {
@@ -316,9 +330,12 @@ public abstract class NativeDesktop {
             if (!launchBrowser(url)) {
                 // A failure would go unnoticed, so the link stays reachable for a while
                 dialogService.notify(new LinkNotification(
-                        Localization.lang("Opening link in the browser"),
-                        Localization.lang("If no browser opened, copy the link and open it manually."),
-                        url, dialogService, clipBoardManager, OnClickBehaviour.REMOVE)
+                                Localization.lang("Opening link in the browser"),
+                                Localization.lang("If no browser opened, copy the link and open it manually."),
+                                url,
+                                dialogService,
+                                clipBoardManager,
+                                OnClickBehaviour.REMOVE)
                         .withAutoClose(Duration.seconds(10)));
             }
         } catch (IOException exception) {
@@ -333,10 +350,12 @@ public abstract class NativeDesktop {
         String openManually = Localization.lang("Please open %0 manually.", url);
         String copiedToClipboard = Localization.lang("The link has been copied to the clipboard.");
         dialogService.notify(couldNotOpenBrowser);
-        dialogService.showErrorDialogAndWait(couldNotOpenBrowser, couldNotOpenBrowser + "\n" + openManually + "\n" + copiedToClipboard);
+        dialogService.showErrorDialogAndWait(
+                couldNotOpenBrowser, couldNotOpenBrowser + "\n" + openManually + "\n" + copiedToClipboard);
     }
 
-    public static NativeDesktop create(HostServices hostServices, GuiPreferences preferences, ClipBoardManager clipBoardManager) {
+    public static NativeDesktop create(
+            HostServices hostServices, GuiPreferences preferences, ClipBoardManager clipBoardManager) {
         if (OS.WINDOWS) {
             return new Windows(hostServices, preferences, clipBoardManager);
         } else if (OS.OS_X) {
@@ -354,13 +373,14 @@ public abstract class NativeDesktop {
     /// @return the application configured for the file type, or an empty string for the OS default application
     private String configuredApplication(String extension) {
         return ExternalFileTypes.getExternalFileTypeByExt(extension, preferences.getExternalApplicationsPreferences())
-                                .map(ExternalFileType::getOpenWithApplication)
-                                .orElse("");
+                .map(ExternalFileType::getOpenWithApplication)
+                .orElse("");
     }
 
     /// Does not report failures, so callers cannot detect that no browser could be started.
     protected final void showDocument(String uri) {
-        // On Linux, JavaFX probes the browser candidates with blocking `which` calls; keep them off the calling (often FX) thread
+        // On Linux, JavaFX probes the browser candidates with blocking `which` calls; keep them off the calling (often
+        // FX) thread
         HeadlessExecutorService.INSTANCE.execute(() -> hostServices.showDocument(uri));
     }
 
@@ -400,7 +420,8 @@ public abstract class NativeDesktop {
     /// Moves the given file to the trash.
     ///
     /// @throws IOException                   if the file could not be moved; it then stays where it is
-    /// @throws UnsupportedOperationException if the current platform does not support the [Desktop.Action#MOVE_TO_TRASH] action
+    /// @throws UnsupportedOperationException if the current platform does not support the
+    /// [Desktop.Action#MOVE_TO_TRASH] action
     /// @see Desktop#moveToTrash(java.io.File)
     public void moveToTrash(Path path) throws IOException {
         if (!Desktop.getDesktop().moveToTrash(path.toFile())) {

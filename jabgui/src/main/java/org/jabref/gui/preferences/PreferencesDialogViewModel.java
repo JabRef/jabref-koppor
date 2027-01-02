@@ -7,7 +7,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.SequencedMap;
 import java.util.prefs.BackingStoreException;
-
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.ReadOnlyBooleanProperty;
 import javafx.beans.property.ReadOnlyBooleanWrapper;
@@ -16,7 +15,6 @@ import javafx.beans.property.SimpleBooleanProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.stage.Window;
-
 import org.jabref.gui.AbstractViewModel;
 import org.jabref.gui.DialogService;
 import org.jabref.gui.util.FileDialogConfiguration;
@@ -30,7 +28,6 @@ import org.jabref.logic.util.BackgroundTask;
 import org.jabref.logic.util.StandardFileType;
 import org.jabref.logic.util.TaskExecutor;
 import org.jabref.model.entry.BibEntryTypesManager;
-
 import org.jspecify.annotations.NullMarked;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -54,11 +51,12 @@ public class PreferencesDialogViewModel extends AbstractViewModel {
     private final ObservableList<PreferencesTab> preferenceTabs = FXCollections.observableArrayList();
     private final SequencedMap<PreferencesGroup, List<PreferencesTab>> groupedTabs;
 
-    public PreferencesDialogViewModel(GuiPreferences preferences,
-                                      DialogService dialogService,
-                                      TaskExecutor taskExecutor,
-                                      BibEntryTypesManager entryTypesManager,
-                                      PreferencesTabFactory tabFactory) {
+    public PreferencesDialogViewModel(
+            GuiPreferences preferences,
+            DialogService dialogService,
+            TaskExecutor taskExecutor,
+            BibEntryTypesManager entryTypesManager,
+            PreferencesTabFactory tabFactory) {
         this.dialogService = dialogService;
         this.preferences = preferences;
         this.taskExecutor = taskExecutor;
@@ -72,15 +70,15 @@ public class PreferencesDialogViewModel extends AbstractViewModel {
         groupedTabs.values().forEach(preferenceTabs::addAll);
 
         BackgroundTask.wrap(OS::isKeyringAvailable)
-                      .onSuccess(available -> {
-                          keyringAvailable.set(available);
-                          checkingKeyring.set(false);
-                      })
-                      .onFailure(ex -> {
-                          LOGGER.warn("Could not check keyring availability", ex);
-                          checkingKeyring.set(false);
-                      })
-                      .executeWith(taskExecutor);
+                .onSuccess(available -> {
+                    keyringAvailable.set(available);
+                    checkingKeyring.set(false);
+                })
+                .onFailure(ex -> {
+                    LOGGER.warn("Could not check keyring availability", ex);
+                    checkingKeyring.set(false);
+                })
+                .executeWith(taskExecutor);
     }
 
     /// The groups of the side pane in their order, each with its tabs in their order.
@@ -96,7 +94,8 @@ public class PreferencesDialogViewModel extends AbstractViewModel {
         FileDialogConfiguration fileDialogConfiguration = new FileDialogConfiguration.Builder()
                 .addExtensionFilter(StandardFileType.XML)
                 .withDefaultExtension(StandardFileType.XML)
-                .withInitialDirectory(preferences.getInternalPreferences().getLastPreferencesExportPath()).build();
+                .withInitialDirectory(preferences.getInternalPreferences().getLastPreferencesExportPath())
+                .build();
 
         Optional<Path> importFileOpt = dialogService.showFileOpenDialog(fileDialogConfiguration, owner);
         if (importFileOpt.isPresent()) {
@@ -124,16 +123,17 @@ public class PreferencesDialogViewModel extends AbstractViewModel {
                 .withInitialDirectory(preferences.getInternalPreferences().getLastPreferencesExportPath())
                 .build();
 
-        dialogService.showFileSaveDialog(fileDialogConfiguration, owner)
-                     .ifPresent(exportFile -> storeAllSettings(() -> {
-                         try {
-                             preferences.exportPreferences(exportFile);
-                             preferences.getInternalPreferences().setLastPreferencesExportPath(exportFile);
-                         } catch (JabRefException ex) {
-                             LOGGER.warn(ex.getMessage(), ex);
-                             dialogService.showErrorDialogAndWait(Localization.lang("Export preferences"), ex);
-                         }
-                     }));
+        dialogService
+                .showFileSaveDialog(fileDialogConfiguration, owner)
+                .ifPresent(exportFile -> storeAllSettings(() -> {
+                    try {
+                        preferences.exportPreferences(exportFile);
+                        preferences.getInternalPreferences().setLastPreferencesExportPath(exportFile);
+                    } catch (JabRefException ex) {
+                        LOGGER.warn(ex.getMessage(), ex);
+                        dialogService.showErrorDialogAndWait(Localization.lang("Export preferences"), ex);
+                    }
+                }));
     }
 
     public void showPreferences() {
@@ -191,19 +191,19 @@ public class PreferencesDialogViewModel extends AbstractViewModel {
         }
 
         List<CredentialUpdate> credentialSaves = preferenceTabs.stream()
-                                                               .flatMap(tab -> tab.prepareCredentialSave().stream()
-                                                                                  .map(save -> new CredentialUpdate(tab.getTabName(), save)))
-                                                               .toList();
+                .flatMap(tab ->
+                        tab.prepareCredentialSave().stream().map(save -> new CredentialUpdate(tab.getTabName(), save)))
+                .toList();
         saving.set(true);
         saveNextCredential(credentialSaves.iterator(), new ArrayList<>(), onSaved);
     }
 
     @NullMarked
-    private record CredentialUpdate(String tabName, CredentialSave save) {
-    }
+    private record CredentialUpdate(String tabName, CredentialSave save) {}
 
     /// Applies each credential update on JavaFX before starting the next keyring operation.
-    private void saveNextCredential(Iterator<CredentialUpdate> saves, List<String> credentialWarnings, Runnable onSaved) {
+    private void saveNextCredential(
+            Iterator<CredentialUpdate> saves, List<String> credentialWarnings, Runnable onSaved) {
         if (!saves.hasNext()) {
             storeTabsAndFlush(() -> {
                 if (credentialWarnings.isEmpty()) {
@@ -219,29 +219,41 @@ public class PreferencesDialogViewModel extends AbstractViewModel {
         saveCredential(saves.next(), saves, credentialWarnings, onSaved);
     }
 
-    private void saveCredential(CredentialUpdate update, Iterator<CredentialUpdate> saves, List<String> credentialWarnings, Runnable onSaved) {
+    private void saveCredential(
+            CredentialUpdate update,
+            Iterator<CredentialUpdate> saves,
+            List<String> credentialWarnings,
+            Runnable onSaved) {
         BackgroundTask.wrap(update.save()::writeKeyring)
-                      .onSuccess(commit -> {
-                          try {
-                              commit.apply().ifPresentOrElse(
-                                      retry -> saveCredential(new CredentialUpdate(update.tabName(), retry), saves, credentialWarnings, onSaved),
-                                      () -> saveNextCredential(saves, credentialWarnings, onSaved));
-                          } catch (RuntimeException ex) {
-                              saving.set(false);
-                              throw ex;
-                          }
-                      })
-                      .onFailure(ex -> {
-                          LOGGER.warn("Could not update saved credentials for {}", update.tabName(), ex);
-                          if (ex instanceof CredentialSaveException credentialFailure) {
-                              credentialFailure.applySessionUpdate();
-                              credentialWarnings.add(Localization.lang("%0: Could not update saved credentials. The changes are available for this session.", update.tabName()));
-                          } else {
-                              credentialWarnings.add(Localization.lang("%0: Could not update saved credentials.", update.tabName()));
-                          }
-                          saveNextCredential(saves, credentialWarnings, onSaved);
-                      })
-                      .executeWith(taskExecutor);
+                .onSuccess(commit -> {
+                    try {
+                        commit.apply()
+                                .ifPresentOrElse(
+                                        retry -> saveCredential(
+                                                new CredentialUpdate(update.tabName(), retry),
+                                                saves,
+                                                credentialWarnings,
+                                                onSaved),
+                                        () -> saveNextCredential(saves, credentialWarnings, onSaved));
+                    } catch (RuntimeException ex) {
+                        saving.set(false);
+                        throw ex;
+                    }
+                })
+                .onFailure(ex -> {
+                    LOGGER.warn("Could not update saved credentials for {}", update.tabName(), ex);
+                    if (ex instanceof CredentialSaveException credentialFailure) {
+                        credentialFailure.applySessionUpdate();
+                        credentialWarnings.add(Localization.lang(
+                                "%0: Could not update saved credentials. The changes are available for this session.",
+                                update.tabName()));
+                    } else {
+                        credentialWarnings.add(
+                                Localization.lang("%0: Could not update saved credentials.", update.tabName()));
+                    }
+                    saveNextCredential(saves, credentialWarnings, onSaved);
+                })
+                .executeWith(taskExecutor);
     }
 
     private void storeTabsAndFlush(Runnable onSaved) {
@@ -253,19 +265,19 @@ public class PreferencesDialogViewModel extends AbstractViewModel {
                 restartWarnings.addAll(tab.getRestartWarnings());
             }
             BackgroundTask.wrap(preferences.prepareFlush())
-                          .onSuccess(_ -> {
-                              try {
-                                  finishSave(restartWarnings);
-                              } finally {
-                                  saving.set(false);
-                              }
-                              onSaved.run();
-                          })
-                          .onFailure(ex -> {
-                              saving.set(false);
-                              dialogService.showErrorDialogAndWait(Localization.lang("Save"), ex);
-                          })
-                          .executeWith(taskExecutor);
+                    .onSuccess(_ -> {
+                        try {
+                            finishSave(restartWarnings);
+                        } finally {
+                            saving.set(false);
+                        }
+                        onSaved.run();
+                    })
+                    .onFailure(ex -> {
+                        saving.set(false);
+                        dialogService.showErrorDialogAndWait(Localization.lang("Save"), ex);
+                    })
+                    .executeWith(taskExecutor);
         } catch (RuntimeException ex) {
             saving.set(false);
             throw ex;
@@ -274,7 +286,8 @@ public class PreferencesDialogViewModel extends AbstractViewModel {
 
     private void finishSave(List<String> restartWarnings) {
         if (!restartWarnings.isEmpty()) {
-            dialogService.showWarningDialogAndWait(Localization.lang("Restart required"),
+            dialogService.showWarningDialogAndWait(
+                    Localization.lang("Restart required"),
                     String.join(",\n", restartWarnings)
                             + "\n\n"
                             + Localization.lang("You must restart JabRef for this to come into effect."));

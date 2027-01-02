@@ -3,7 +3,6 @@ package org.jabref.logic.layout.format;
 import java.util.List;
 import java.util.Locale;
 import java.util.StringJoiner;
-
 import org.jabref.logic.layout.LayoutFormatter;
 import org.jabref.logic.util.strings.StringUtil;
 import org.jabref.model.entry.Author;

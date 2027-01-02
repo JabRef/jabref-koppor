@@ -4,7 +4,8 @@
 /// convert and normalize LaTeX output. The BST interpreter lives in [org.jabref.logic.bst].
 /// Document-wide rendering and actions belong to [org.jabref.logic.openoffice.engine].
 ///
-/// @see <a href="https://devdocs.jabref.org/code-howtos/openoffice/code-reorganization.html">Writer package ownership</a>
+/// @see <a href="https://devdocs.jabref.org/code-howtos/openoffice/code-reorganization.html">Writer package
+/// ownership</a>
 @NullMarked
 package org.jabref.logic.openoffice.bst;
 

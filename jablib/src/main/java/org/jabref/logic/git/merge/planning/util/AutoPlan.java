@@ -2,10 +2,8 @@ package org.jabref.logic.git.merge.planning.util;
 
 import java.util.List;
 import java.util.Map;
-
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.field.Field;
-
 import org.jspecify.annotations.Nullable;
 
 public final class AutoPlan {
@@ -26,13 +24,14 @@ public final class AutoPlan {
     ///
     ///  - We mutate the supplied collections (fieldPatches/newEntries/deletedEntryKeys).
     ///  - This method is side-effect free for all other state.
-    public static void generateAutoPlanForKey(String key,
-                                              @Nullable BibEntry baseEntry,
-                                              @Nullable BibEntry localEntry,
-                                              @Nullable BibEntry remoteEntry,
-                                              Map<String, Map<Field, @Nullable String>> fieldPatches,
-                                              List<BibEntry> newEntries,
-                                              List<String> deletedEntryKeys) {
+    public static void generateAutoPlanForKey(
+            String key,
+            @Nullable BibEntry baseEntry,
+            @Nullable BibEntry localEntry,
+            @Nullable BibEntry remoteEntry,
+            Map<String, Map<Field, @Nullable String>> fieldPatches,
+            List<BibEntry> newEntries,
+            List<String> deletedEntryKeys) {
 
         // base == null cases:
         if (baseEntry == null) {
@@ -66,7 +65,8 @@ public final class AutoPlan {
         }
     }
 
-    private static void addPatch(String key, Map<Field, @Nullable String> patch, Map<String, Map<Field, @Nullable String>> fieldPatches) {
+    private static void addPatch(
+            String key, Map<Field, @Nullable String> patch, Map<String, Map<Field, @Nullable String>> fieldPatches) {
         if (!patch.isEmpty()) {
             fieldPatches.put(key, patch);
         }

@@ -1,28 +1,25 @@
 package org.jabref.gui.util;
 
-import java.io.IOException;
-import java.util.concurrent.atomic.AtomicInteger;
-
-import javafx.scene.control.Button;
-import javafx.scene.control.Label;
-import javafx.scene.control.ProgressIndicator;
-
-import org.jabref.gui.testutils.JavaFxExtension;
-import org.jabref.logic.util.BackgroundTask;
-import org.jabref.logic.util.CurrentThreadTaskExecutor;
-
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.NullAndEmptySource;
-import org.junit.jupiter.params.provider.NullSource;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.util.concurrent.atomic.AtomicInteger;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import javafx.scene.control.ProgressIndicator;
+import org.jabref.gui.testutils.JavaFxExtension;
+import org.jabref.logic.util.BackgroundTask;
+import org.jabref.logic.util.CurrentThreadTaskExecutor;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.NullSource;
 
 @ExtendWith(JavaFxExtension.class)
 class ControlHelperTest {
@@ -42,26 +39,30 @@ class ControlHelperTest {
 
     @Test
     void truncateWithDefaultMaxCharactersReturnsText() {
-        String truncatedText = ControlHelper.truncateString(TEXT, DEFAULT_MAX_CHARACTERS, ELLIPSIS_STRING, ELLIPSIS_POSITION);
+        String truncatedText =
+                ControlHelper.truncateString(TEXT, DEFAULT_MAX_CHARACTERS, ELLIPSIS_STRING, ELLIPSIS_POSITION);
         assertEquals(TEXT, truncatedText);
     }
 
     @Test
     void truncateWithEllipsisPositionBeginningReturnsTruncatedText() {
-        String truncatedText = ControlHelper.truncateString(TEXT, MAX_CHARACTERS, ELLIPSIS_STRING, ControlHelper.EllipsisPosition.BEGINNING);
+        String truncatedText = ControlHelper.truncateString(
+                TEXT, MAX_CHARACTERS, ELLIPSIS_STRING, ControlHelper.EllipsisPosition.BEGINNING);
         assertEquals("***ef", truncatedText);
     }
 
     @Test
     void truncateWithEllipsisPositionCenterReturnsTruncatedText() {
-        String truncatedText = ControlHelper.truncateString(TEXT, MAX_CHARACTERS, ELLIPSIS_STRING, ControlHelper.EllipsisPosition.CENTER);
+        String truncatedText = ControlHelper.truncateString(
+                TEXT, MAX_CHARACTERS, ELLIPSIS_STRING, ControlHelper.EllipsisPosition.CENTER);
         assertEquals("a***f", truncatedText);
     }
 
     @Test
     void truncateWithDefaultMaxCharactersAndNullEllipsisAndPositionEndingReturnsTruncatedText() {
         String text = "a".repeat(75) + "b".repeat(25);
-        String truncatedText = ControlHelper.truncateString(text, DEFAULT_MAX_CHARACTERS, null, ControlHelper.EllipsisPosition.ENDING);
+        String truncatedText =
+                ControlHelper.truncateString(text, DEFAULT_MAX_CHARACTERS, null, ControlHelper.EllipsisPosition.ENDING);
         assertEquals("a".repeat(75), truncatedText);
     }
 
@@ -70,8 +71,7 @@ class ControlHelperTest {
     void truncateWithNullEllipsisPositionThrowsNullPointerException(ControlHelper.EllipsisPosition ellipsisPosition) {
         assertThrows(
                 NullPointerException.class,
-                () -> ControlHelper.truncateString(TEXT, MAX_CHARACTERS, ELLIPSIS_STRING, ellipsisPosition)
-        );
+                () -> ControlHelper.truncateString(TEXT, MAX_CHARACTERS, ELLIPSIS_STRING, ellipsisPosition));
     }
 
     // [utest->req~ux.library-comparison.progress~1]
@@ -85,14 +85,19 @@ class ControlHelperTest {
             AtomicInteger result = new AtomicInteger();
             var executor = new CurrentThreadTaskExecutor();
             var task = BackgroundTask.wrap(() -> {
-                assertTrue(button.isDisabled());
-                assertEquals("Calculating differences...", button.getText());
-                assertInstanceOf(ProgressIndicator.class, button.getGraphic());
-                ControlHelper.executeWithProgress(button, "Duplicate", BackgroundTask.wrap(() -> {
-                    duplicateRuns.incrementAndGet();
-                }), executor);
-                return 42;
-            }).onSuccess(result::set);
+                        assertTrue(button.isDisabled());
+                        assertEquals("Calculating differences...", button.getText());
+                        assertInstanceOf(ProgressIndicator.class, button.getGraphic());
+                        ControlHelper.executeWithProgress(
+                                button,
+                                "Duplicate",
+                                BackgroundTask.wrap(() -> {
+                                    duplicateRuns.incrementAndGet();
+                                }),
+                                executor);
+                        return 42;
+                    })
+                    .onSuccess(result::set);
 
             ControlHelper.executeWithProgress(button, "Calculating differences...", task, executor);
 
@@ -112,15 +117,17 @@ class ControlHelperTest {
             IOException failure = new IOException("Comparison failed");
             AtomicInteger errors = new AtomicInteger();
             var task = BackgroundTask.wrap(() -> {
-                assertTrue(button.isDisabled());
-                throw failure;
-            }).onFailure(error -> {
-                assertSame(failure, error);
-                assertFalse(button.isDisabled());
-                errors.incrementAndGet();
-            });
+                        assertTrue(button.isDisabled());
+                        throw failure;
+                    })
+                    .onFailure(error -> {
+                        assertSame(failure, error);
+                        assertFalse(button.isDisabled());
+                        errors.incrementAndGet();
+                    });
 
-            ControlHelper.executeWithProgress(button, "Calculating differences...", task, new CurrentThreadTaskExecutor());
+            ControlHelper.executeWithProgress(
+                    button, "Calculating differences...", task, new CurrentThreadTaskExecutor());
 
             assertEquals(1, errors.get());
             assertEquals("Show diff", button.getText());

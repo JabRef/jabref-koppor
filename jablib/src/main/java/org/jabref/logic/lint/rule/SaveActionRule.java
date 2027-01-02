@@ -1,13 +1,11 @@
 package org.jabref.logic.lint.rule;
 
 import java.util.Optional;
-
 import org.jabref.logic.cleanup.CleanupJob;
 import org.jabref.logic.cleanup.FieldFormatterCleanup;
 import org.jabref.logic.l10n.Localization;
 import org.jabref.logic.util.strings.StringUtil;
 import org.jabref.model.FieldChange;
-
 import org.jspecify.annotations.NullMarked;
 
 /// Runs one of JabRef's Save Actions as a [Rule].
@@ -56,11 +54,13 @@ public class SaveActionRule extends CleanupRule {
     @Override
     protected String message(FieldChange change) {
         String oldValue = Optional.ofNullable(change.oldValue())
-                                  .map(value -> StringUtil.limitStringLength(value, MAX_REPORTED_VALUE_LENGTH))
-                                  .orElse("");
+                .map(value -> StringUtil.limitStringLength(value, MAX_REPORTED_VALUE_LENGTH))
+                .orElse("");
         return Optional.ofNullable(change.newValue())
-                       .filter(newValue -> !newValue.isEmpty())
-                       .map(newValue -> Localization.lang("\"%0\", should be \"%1\"", oldValue, StringUtil.limitStringLength(newValue, MAX_REPORTED_VALUE_LENGTH)))
-                       .orElse(Localization.lang("\"%0\", should be removed", oldValue));
+                .filter(newValue -> !newValue.isEmpty())
+                .map(newValue -> Localization.lang(
+                        "\"%0\", should be \"%1\"",
+                        oldValue, StringUtil.limitStringLength(newValue, MAX_REPORTED_VALUE_LENGTH)))
+                .orElse(Localization.lang("\"%0\", should be removed", oldValue));
     }
 }

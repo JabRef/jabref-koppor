@@ -1,10 +1,9 @@
 package org.jabref.logic.msbib;
 
-import org.jabref.model.entry.Author;
-
-import org.junit.jupiter.api.Test;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import org.jabref.model.entry.Author;
+import org.junit.jupiter.api.Test;
 
 class MsBibAuthorTest {
 

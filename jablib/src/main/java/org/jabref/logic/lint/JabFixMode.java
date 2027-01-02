@@ -4,7 +4,6 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.Optional;
 import java.util.SequencedMap;
-
 import org.jabref.logic.cleanup.FieldFormatterCleanupActions;
 import org.jabref.logic.l10n.Localization;
 import org.jabref.logic.lint.rule.MagicCommentRule;
@@ -15,7 +14,6 @@ import org.jabref.model.metadata.LintSettings;
 import org.jabref.model.metadata.RuleMode;
 import org.jabref.model.metadata.RuleSelector;
 import org.jabref.model.metadata.RuleSettings;
-
 import org.jspecify.annotations.NullMarked;
 
 /// A set of rules JabFix ships, each with how far it goes, which a library or a run names by its key
@@ -27,18 +25,26 @@ import org.jspecify.annotations.NullMarked;
 /// These modes are placeholders that show the shape; which ones JabFix ships with is still open.
 @NullMarked
 public enum JabFixMode {
-    WHITESPACE("whitespace", Localization.lang("Repairs whitespace around and inside field values."),
+    WHITESPACE(
+            "whitespace",
+            Localization.lang("Repairs whitespace around and inside field values."),
             LintSettings.of(RuleSelector.of(SurroundingWhitespaceRule.ID), RuleMode.FIX)
-                        .and(RuleSelector.of(RepeatedWhitespaceRule.ID), RuleMode.FIX)
-                        .and(RuleSelector.of(MagicCommentRule.ID), RuleMode.CHECK)),
+                    .and(RuleSelector.of(RepeatedWhitespaceRule.ID), RuleMode.FIX)
+                    .and(RuleSelector.of(MagicCommentRule.ID), RuleMode.CHECK)),
 
-    REPORT("report", Localization.lang("Reports whitespace around and inside field values without repairing it."),
+    REPORT(
+            "report",
+            Localization.lang("Reports whitespace around and inside field values without repairing it."),
             LintSettings.of(RuleSelector.of(SurroundingWhitespaceRule.ID), RuleMode.CHECK)
-                        .and(RuleSelector.of(RepeatedWhitespaceRule.ID), RuleMode.CHECK)
-                        .and(RuleSelector.of(MagicCommentRule.ID), RuleMode.CHECK)),
+                    .and(RuleSelector.of(RepeatedWhitespaceRule.ID), RuleMode.CHECK)
+                    .and(RuleSelector.of(MagicCommentRule.ID), RuleMode.CHECK)),
 
-    DEFAULT_SAVE_ACTIONS("default-save-actions", Localization.lang("Repairs what JabRef's default Save Actions repair."),
-            repairing(FieldFormatterCleanupActions.DEFAULT_SAVE_ACTIONS.stream().map(SaveActionIds::selectorOf).toList())
+    DEFAULT_SAVE_ACTIONS(
+            "default-save-actions",
+            Localization.lang("Repairs what JabRef's default Save Actions repair."),
+            repairing(FieldFormatterCleanupActions.DEFAULT_SAVE_ACTIONS.stream()
+                            .map(SaveActionIds::selectorOf)
+                            .toList())
                     .and(RuleSelector.of(MagicCommentRule.ID), RuleMode.CHECK));
 
     private final String key;
@@ -68,9 +74,7 @@ public enum JabFixMode {
 
     /// The mode named so, or nothing for a key this JabFix does not know -- which a newer one may.
     public static Optional<JabFixMode> fromKey(String key) {
-        return Arrays.stream(values())
-                     .filter(mode -> mode.key.equals(key))
-                     .findFirst();
+        return Arrays.stream(values()).filter(mode -> mode.key.equals(key)).findFirst();
     }
 
     private static LintSettings repairing(Iterable<RuleSelector> selectors) {

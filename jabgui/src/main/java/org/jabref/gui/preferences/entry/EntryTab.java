@@ -1,11 +1,10 @@
 package org.jabref.gui.preferences.entry;
 
+import com.dlsc.gemsfx.TagsField;
 import java.util.function.UnaryOperator;
-
 import javafx.geometry.Pos;
 import javafx.scene.control.TextField;
 import javafx.scene.control.TextFormatter;
-
 import org.jabref.gui.DialogService;
 import org.jabref.gui.desktop.os.NativeDesktop;
 import org.jabref.gui.preferences.AbstractPreferenceTabView;
@@ -18,14 +17,13 @@ import org.jabref.logic.util.TaskExecutor;
 import org.jabref.model.entry.field.Field;
 import org.jabref.model.entry.field.FieldFactory;
 
-import com.dlsc.gemsfx.TagsField;
-
 public class EntryTab extends AbstractPreferenceTabView<EntryTabViewModel> {
 
-    public EntryTab(GuiPreferences preferences,
-                    DialogService dialogService,
-                    TaskExecutor taskExecutor,
-                    NativeDesktop nativeDesktop) {
+    public EntryTab(
+            GuiPreferences preferences,
+            DialogService dialogService,
+            TaskExecutor taskExecutor,
+            NativeDesktop nativeDesktop) {
         super(preferences, dialogService, taskExecutor, nativeDesktop);
         this.viewModel = new EntryTabViewModel(
                 preferences.getBibEntryPreferences(),
@@ -41,36 +39,54 @@ public class EntryTab extends AbstractPreferenceTabView<EntryTabViewModel> {
     }
 
     private void buildView() {
-        TagsField<Field> resolvableTags = TagsFieldEditor.createForFields(FieldFactory.getAllFieldsWithOutInternal(), viewModel.resolvableTagsFieldProperty());
-        TagsField<Field> nonWrappableTags = TagsFieldEditor.createForFields(FieldFactory.getAllFieldsWithOutInternal(), viewModel.nonWrappableTagsFieldProperty());
+        TagsField<Field> resolvableTags = TagsFieldEditor.createForFields(
+                FieldFactory.getAllFieldsWithOutInternal(), viewModel.resolvableTagsFieldProperty());
+        TagsField<Field> nonWrappableTags = TagsFieldEditor.createForFields(
+                FieldFactory.getAllFieldsWithOutInternal(), viewModel.nonWrappableTagsFieldProperty());
 
-        setContent(form()
-
-                .section(Localization.lang("Field"), field -> field
-                        .field(Localization.lang("Keyword separator"), buildKeywordSeparatorField())
-                        .stringField(Localization.lang("Accepted keyword delimiters on import"), viewModel.importKeywordDelimitersProperty())
-                        .combo(Localization.lang("Delimiter parsing strategy"),
-                                viewModel.importDelimiterParsingStrategies(),
-                                viewModel.importDelimiterParsingStrategyProperty(),
-                                viewModel::getImportDelimiterParsingStrategyDisplayName)
-                        .checkbox(Localization.lang("Resolve BibTeX strings"), viewModel.resolveStringsProperty(),
-                                resolve -> resolve.dependents(strings -> strings
-                                        .tagsField(Localization.lang("Affected fields"), resolvableTags)))
-                        .tagsField(Localization.lang("Do not wrap when saving"), nonWrappableTags))
-
-                .section(Localization.lang("Entry owner"), owner -> owner
-                        .checkbox(Localization.lang("Mark new entries with owner name"), viewModel.markOwnerProperty(),
+        setContent(form().section(
+                        Localization.lang("Field"),
+                        field -> field.field(Localization.lang("Keyword separator"), buildKeywordSeparatorField())
+                                .stringField(
+                                        Localization.lang("Accepted keyword delimiters on import"),
+                                        viewModel.importKeywordDelimitersProperty())
+                                .combo(
+                                        Localization.lang("Delimiter parsing strategy"),
+                                        viewModel.importDelimiterParsingStrategies(),
+                                        viewModel.importDelimiterParsingStrategyProperty(),
+                                        viewModel::getImportDelimiterParsingStrategyDisplayName)
+                                .checkbox(
+                                        Localization.lang("Resolve BibTeX strings"),
+                                        viewModel.resolveStringsProperty(),
+                                        resolve -> resolve.dependents(strings -> strings.tagsField(
+                                                Localization.lang("Affected fields"), resolvableTags)))
+                                .tagsField(Localization.lang("Do not wrap when saving"), nonWrappableTags))
+                .section(
+                        Localization.lang("Entry owner"),
+                        owner -> owner.checkbox(
+                                Localization.lang("Mark new entries with owner name"),
+                                viewModel.markOwnerProperty(),
                                 markOwner -> markOwner
-                                        .attachField(viewModel.markOwnerNameProperty(), PreferencesFormBuilder.InputElement::grow)
+                                        .attachField(
+                                                viewModel.markOwnerNameProperty(),
+                                                PreferencesFormBuilder.InputElement::grow)
                                         .help(HelpFile.OWNER)
-                                        .dependents(ownerSettings -> ownerSettings
-                                                .checkbox(Localization.lang("Overwrite"), viewModel.markOwnerOverwriteProperty(),
-                                                        overwrite -> overwrite.description(Localization.lang("If a pasted or imported entry already has the field set, overwrite."))))))
-
-                .section(Localization.lang("Time stamp"), timeStamp -> timeStamp
-                        .checkbox(Localization.lang("Add timestamp to new entries (field \"creationdate\")"), viewModel.addCreationDateProperty())
-                        .checkbox(Localization.lang("Add timestamp to modified entries (field \"modificationdate\")"), viewModel.addModificationDateProperty()))
-
+                                        .dependents(ownerSettings -> ownerSettings.checkbox(
+                                                Localization.lang("Overwrite"),
+                                                viewModel.markOwnerOverwriteProperty(),
+                                                overwrite -> overwrite.description(Localization.lang(
+                                                        "If a pasted or imported entry already has the"
+                                                                + " field set, overwrite."))))))
+                .section(
+                        Localization.lang("Time stamp"),
+                        timeStamp -> timeStamp
+                                .checkbox(
+                                        Localization.lang("Add timestamp to new entries (field \"creationdate\")"),
+                                        viewModel.addCreationDateProperty())
+                                .checkbox(
+                                        Localization.lang(
+                                                "Add timestamp to modified entries (field \"modificationdate\")"),
+                                        viewModel.addModificationDateProperty()))
                 .build());
     }
 

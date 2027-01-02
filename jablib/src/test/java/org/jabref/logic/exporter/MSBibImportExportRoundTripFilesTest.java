@@ -1,5 +1,10 @@
 package org.jabref.logic.exporter;
 
+import static org.hamcrest.MatcherAssert.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+import static org.xmlunit.matchers.CompareMatcher.isSimilarTo;
+
 import java.io.IOException;
 import java.net.URISyntaxException;
 import java.nio.charset.Charset;
@@ -8,14 +13,12 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.stream.Stream;
-
 import org.jabref.logic.importer.ImportFormatPreferences;
 import org.jabref.logic.importer.fileformat.BibtexImporter;
 import org.jabref.logic.importer.fileformat.MsBibImporter;
 import org.jabref.model.database.BibDatabaseContext;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.util.DummyFileUpdateMonitor;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.parallel.Execution;
@@ -26,11 +29,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Answers;
 import org.xmlunit.diff.DefaultNodeMatcher;
 import org.xmlunit.diff.ElementSelectors;
-
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
-import static org.xmlunit.matchers.CompareMatcher.isSimilarTo;
 
 @Execution(ExecutionMode.SAME_THREAD)
 @ResourceLock("exporter")
@@ -45,13 +43,18 @@ public class MSBibImportExportRoundTripFilesTest {
 
     static Stream<String> fileNames() throws IOException, URISyntaxException {
         // we have to point it to one existing file, otherwise it will return the default class path
-        resourceDir = Path.of(MSBibImportExportRoundTripFilesTest.class.getResource("MsBibImportExportRoundTripTest1.bib").toURI()).getParent();
+        resourceDir = Path.of(MSBibImportExportRoundTripFilesTest.class
+                        .getResource("MsBibImportExportRoundTripTest1.bib")
+                        .toURI())
+                .getParent();
         try (Stream<Path> stream = Files.list(resourceDir)) {
-            return stream.map(n -> n.getFileName().toString())
-                         .filter(n -> n.endsWith(".bib"))
-                         .filter(n -> n.startsWith("MsBibImportExportRoundTripTest"))
-                         // mapping required, because we get "source already consumed or closed" otherwise
-                         .toList().stream();
+            return stream
+                    .map(n -> n.getFileName().toString())
+                    .filter(n -> n.endsWith(".bib"))
+                    .filter(n -> n.startsWith("MsBibImportExportRoundTripTest"))
+                    // mapping required, because we get "source already consumed or closed" otherwise
+                    .toList()
+                    .stream();
         }
     }
 
@@ -75,7 +78,8 @@ public class MSBibImportExportRoundTripFilesTest {
         Path expectedFile = resourceDir.resolve(xmlFileName);
         Path importFile = resourceDir.resolve(filename);
 
-        BibDatabaseContext contextFromImport = testImporter.importDatabase(importFile).getDatabaseContext();
+        BibDatabaseContext contextFromImport =
+                testImporter.importDatabase(importFile).getDatabaseContext();
         List<BibEntry> entries = contextFromImport.getEntries();
 
         contextFromImport.getDatabase().getStringValues().forEach(this.databaseContext.getDatabase()::addString);
@@ -87,27 +91,35 @@ public class MSBibImportExportRoundTripFilesTest {
         // The order of the XML elements changes from Windows to Travis environment somehow
         // The order does not really matter, so we ignore it.
         // Source: https://stackoverflow.com/a/16540679/873282
-        assertThat(expected, isSimilarTo(actual)
-                .ignoreWhitespace()
-                .normalizeWhitespace()
-                .withNodeMatcher(new DefaultNodeMatcher(ElementSelectors.byNameAndText)));
+        assertThat(
+                expected,
+                isSimilarTo(actual)
+                        .ignoreWhitespace()
+                        .normalizeWhitespace()
+                        .withNodeMatcher(new DefaultNodeMatcher(ElementSelectors.byNameAndText)));
     }
 
     /// Compares the names only, because the format does not keep all other data, such as the original entry type.
     @ParameterizedTest(name = "{index} file={0}")
     @MethodSource("fileNames")
     void namesSurviveExportAndReimport(String filename) throws IOException, SaveException {
-        BibDatabaseContext contextFromImport = testImporter.importDatabase(resourceDir.resolve(filename)).getDatabaseContext();
+        BibDatabaseContext contextFromImport =
+                testImporter.importDatabase(resourceDir.resolve(filename)).getDatabaseContext();
         exporter.export(contextFromImport, exportedFile, contextFromImport.getEntries());
         String firstExport = Files.readString(exportedFile);
 
-        BibDatabaseContext reimported = new MsBibImporter().importDatabase(exportedFile).getDatabaseContext();
+        BibDatabaseContext reimported =
+                new MsBibImporter().importDatabase(exportedFile).getDatabaseContext();
         exporter.export(reimported, exportedFile, reimported.getEntries());
 
-        assertThat(Files.readString(exportedFile), isSimilarTo(firstExport)
-                .ignoreWhitespace()
-                .normalizeWhitespace()
-                .withNodeFilter(node -> !"Source".equals(node.getParentNode().getLocalName()) || "Author".equals(node.getLocalName()))
-                .withNodeMatcher(new DefaultNodeMatcher(ElementSelectors.byNameAndText)));
+        assertThat(
+                Files.readString(exportedFile),
+                isSimilarTo(firstExport)
+                        .ignoreWhitespace()
+                        .normalizeWhitespace()
+                        .withNodeFilter(
+                                node -> !"Source".equals(node.getParentNode().getLocalName())
+                                        || "Author".equals(node.getLocalName()))
+                        .withNodeMatcher(new DefaultNodeMatcher(ElementSelectors.byNameAndText)));
     }
 }

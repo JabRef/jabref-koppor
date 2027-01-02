@@ -1,22 +1,19 @@
 package org.jabref.gui.theme;
 
-import java.util.List;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.scene.control.ToggleButton;
-
 import org.jabref.gui.testutils.JavaFxExtension;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @ExtendWith(JavaFxExtension.class)
 class ThemeGalleryViewTest {
@@ -28,7 +25,10 @@ class ThemeGalleryViewTest {
     @BeforeEach
     void setUp() {
         gallery = new ThemeGalleryView();
-        gallery.bind(List.of(ThemePreset.JABREF, ThemePreset.NORD), theme, customThemeEnabled,
+        gallery.bind(
+                List.of(ThemePreset.JABREF, ThemePreset.NORD),
+                theme,
+                customThemeEnabled,
                 new SimpleObjectProperty<>(ThemeColorScheme.LIGHT));
     }
 

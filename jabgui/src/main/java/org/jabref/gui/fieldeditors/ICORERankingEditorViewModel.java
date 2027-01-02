@@ -2,7 +2,6 @@ package org.jabref.gui.fieldeditors;
 
 import java.io.IOException;
 import java.util.Optional;
-
 import org.jabref.gui.DialogService;
 import org.jabref.gui.autocompleter.SuggestionProvider;
 import org.jabref.gui.desktop.os.NativeDesktop;
@@ -15,7 +14,6 @@ import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.field.Field;
 import org.jabref.model.entry.field.StandardField;
 import org.jabref.model.icore.ConferenceEntry;
-
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -37,8 +35,7 @@ public class ICORERankingEditorViewModel extends AbstractEditorViewModel {
             UndoManager undoManager,
             GuiPreferences preferences,
             ConferenceRepository conferenceRepository,
-            NativeDesktop nativeDesktop
-    ) {
+            NativeDesktop nativeDesktop) {
         super(field, suggestionProvider, fieldCheckers, undoManager);
         this.dialogService = dialogService;
         this.preferences = preferences;

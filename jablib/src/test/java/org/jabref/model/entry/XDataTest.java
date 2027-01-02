@@ -1,20 +1,18 @@
 package org.jabref.model.entry;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-
 import org.jabref.model.database.BibDatabase;
 import org.jabref.model.entry.field.StandardField;
 import org.jabref.model.entry.types.StandardEntryType;
 import org.jabref.model.entry.types.UnknownEntryType;
-
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class XDataTest {
 
@@ -149,9 +147,8 @@ class XDataTest {
                 .withCitationKey("xdata2")
                 .withField(StandardField.XDATA, "xdata1");
 
-        BibEntry book = new BibEntry(StandardEntryType.Book)
-                .withCitationKey("Knuth")
-                .withField(StandardField.XDATA, "xdata1");
+        BibEntry book =
+                new BibEntry(StandardEntryType.Book).withCitationKey("Knuth").withField(StandardField.XDATA, "xdata1");
 
         BibDatabase db = new BibDatabase(List.of(xdata1, xdata2, book));
 
@@ -160,15 +157,16 @@ class XDataTest {
     }
 
     @ParameterizedTest
-    @EnumSource(value = StandardField.class, names = {"IDS", "CROSSREF", "XREF", "ENTRYSET", "RELATED", "SORTKEY"})
+    @EnumSource(
+            value = StandardField.class,
+            names = {"IDS", "CROSSREF", "XREF", "ENTRYSET", "RELATED", "SORTKEY"})
     void forbiddenFieldsAreNotInheritedFromXData(StandardField field) {
         BibEntry xdata = new BibEntry(new UnknownEntryType("xdata"))
                 .withCitationKey("CAT")
                 .withField(field, "xdata-value");
 
-        BibEntry book = new BibEntry(StandardEntryType.Book)
-                .withCitationKey("Knuth")
-                .withField(StandardField.XDATA, "CAT");
+        BibEntry book =
+                new BibEntry(StandardEntryType.Book).withCitationKey("Knuth").withField(StandardField.XDATA, "CAT");
 
         BibDatabase db = new BibDatabase(List.of(xdata, book));
 
@@ -181,9 +179,8 @@ class XDataTest {
                 .withCitationKey("CAT")
                 .withField(StandardField.SORTKEY, "xdata-sortkey");
 
-        BibEntry book = new BibEntry(StandardEntryType.Book)
-                .withCitationKey("Knuth")
-                .withField(StandardField.XDATA, "CAT");
+        BibEntry book =
+                new BibEntry(StandardEntryType.Book).withCitationKey("Knuth").withField(StandardField.XDATA, "CAT");
 
         BibDatabase db = new BibDatabase(List.of(xdataWithSortkey, book));
 
@@ -207,8 +204,7 @@ class XDataTest {
         List<BibEntry> entries = new ArrayList<>();
         int chainLength = 64;
         for (int i = 0; i < chainLength; i++) {
-            BibEntry xdata = new BibEntry(new UnknownEntryType("xdata"))
-                    .withCitationKey("xdata-" + i);
+            BibEntry xdata = new BibEntry(new UnknownEntryType("xdata")).withCitationKey("xdata-" + i);
             if (i < (chainLength - 1)) {
                 xdata.withField(StandardField.XDATA, "xdata-" + (i + 1));
             } else {
@@ -217,9 +213,8 @@ class XDataTest {
             entries.add(xdata);
         }
 
-        BibEntry book = new BibEntry(StandardEntryType.Book)
-                .withCitationKey("Knuth")
-                .withField(StandardField.XDATA, "xdata-0");
+        BibEntry book =
+                new BibEntry(StandardEntryType.Book).withCitationKey("Knuth").withField(StandardField.XDATA, "xdata-0");
         entries.add(book);
 
         BibDatabase db = new BibDatabase(entries);
@@ -251,8 +246,11 @@ class XDataTest {
 
         BibDatabase db = new BibDatabase(List.of(journalXData, issueXData, article));
 
-        assertEquals(Optional.of("Journal of XData Testing"), article.getResolvedFieldOrAlias(StandardField.JOURNALTITLE, db));
-        assertEquals(Optional.of("Journal of XData Testing"), article.getResolvedFieldOrAlias(StandardField.JOURNAL, db));
+        assertEquals(
+                Optional.of("Journal of XData Testing"),
+                article.getResolvedFieldOrAlias(StandardField.JOURNALTITLE, db));
+        assertEquals(
+                Optional.of("Journal of XData Testing"), article.getResolvedFieldOrAlias(StandardField.JOURNAL, db));
         assertEquals(Optional.of("Macmillan"), article.getResolvedFieldOrAlias(StandardField.PUBLISHER, db));
         assertEquals(Optional.of("New York and London"), article.getResolvedFieldOrAlias(StandardField.LOCATION, db));
         assertEquals(Optional.of("New York and London"), article.getResolvedFieldOrAlias(StandardField.ADDRESS, db));
@@ -343,4 +341,3 @@ class XDataTest {
         assertTrue(article.getResolvedFieldOrAlias(StandardField.PUBLISHER, db).isEmpty());
     }
 }
-

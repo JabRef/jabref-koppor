@@ -1,5 +1,9 @@
 package org.jabref.logic.openoffice.engine;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -8,7 +12,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-
 import org.jabref.logic.openoffice.bst.BstCitationFormat;
 import org.jabref.model.database.BibDatabase;
 import org.jabref.model.openoffice.ootext.OOText;
@@ -16,13 +19,8 @@ import org.jabref.model.openoffice.style.Citation;
 import org.jabref.model.openoffice.style.CitationGroup;
 import org.jabref.model.openoffice.style.CitationGroupId;
 import org.jabref.model.openoffice.style.CitationType;
-
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 
 @NullMarked
 class RenderContractTest {
@@ -40,7 +38,9 @@ class RenderContractTest {
     void capabilitiesExposeImmutableSupportedTypes() {
         StyleCapabilities capabilities = new StyleCapabilities(Set.of(CitationType.AUTHORYEAR_PAR), true, false, false);
 
-        assertThrows(UnsupportedOperationException.class, () -> capabilities.supportedTypes().add(CitationType.YEAR_ONLY));
+        assertThrows(
+                UnsupportedOperationException.class,
+                () -> capabilities.supportedTypes().add(CitationType.YEAR_ONLY));
     }
 
     @Test
@@ -53,32 +53,46 @@ class RenderContractTest {
         groups.clear();
         databases.clear();
 
-        assertEquals(List.of(List.of(group), List.of(database)), List.of(request.groupsInDocumentOrder(), request.databases()));
+        assertEquals(
+                List.of(List.of(group), List.of(database)),
+                List.of(request.groupsInDocumentOrder(), request.databases()));
     }
 
     @Test
     void requestExposesImmutableGroups() {
-        RenderRequest request = new RenderRequest(List.of(group()), List.of(), new RenderOptions(BstCitationFormat.AUTHOR_YEAR));
+        RenderRequest request =
+                new RenderRequest(List.of(group()), List.of(), new RenderOptions(BstCitationFormat.AUTHOR_YEAR));
 
-        assertThrows(UnsupportedOperationException.class, () -> request.groupsInDocumentOrder().clear());
+        assertThrows(
+                UnsupportedOperationException.class,
+                () -> request.groupsInDocumentOrder().clear());
     }
 
     @Test
     void requestExposesImmutableDatabases() {
-        RenderRequest request = new RenderRequest(List.of(), List.of(new BibDatabase()), new RenderOptions(BstCitationFormat.NUMERIC));
+        RenderRequest request =
+                new RenderRequest(List.of(), List.of(new BibDatabase()), new RenderOptions(BstCitationFormat.NUMERIC));
 
-        assertThrows(UnsupportedOperationException.class, () -> request.databases().clear());
+        assertThrows(
+                UnsupportedOperationException.class, () -> request.databases().clear());
     }
 
     @Test
     void requestRetainsPerCitationPageInfoAndStoredType() {
         CitationGroup group = group();
         group.citationsInStorageOrder.getFirst().setPageInfo(Optional.of(OOText.fromString("p. 5")));
-        RenderRequest request = new RenderRequest(List.of(group), List.of(), new RenderOptions(BstCitationFormat.STYLE_DEFINED));
+        RenderRequest request =
+                new RenderRequest(List.of(group), List.of(), new RenderOptions(BstCitationFormat.STYLE_DEFINED));
 
-        assertEquals(List.of(CitationType.AUTHOR_ONLY, Optional.of(OOText.fromString("p. 5"))),
-                List.of(request.groupsInDocumentOrder().getFirst().citationType,
-                        request.groupsInDocumentOrder().getFirst().citationsInStorageOrder.getFirst().getPageInfo()));
+        assertEquals(
+                List.of(CitationType.AUTHOR_ONLY, Optional.of(OOText.fromString("p. 5"))),
+                List.of(
+                        request.groupsInDocumentOrder().getFirst().citationType,
+                        request.groupsInDocumentOrder()
+                                .getFirst()
+                                .citationsInStorageOrder
+                                .getFirst()
+                                .getPageInfo()));
     }
 
     @Test
@@ -92,7 +106,12 @@ class RenderContractTest {
         bibliography.clear();
         unresolvedKeys.clear();
 
-        assertEquals(new RenderResult(Map.of(groupId, OOText.fromString("<sup>1</sup>")), List.of(OOText.fromString("<i>Title</i>")), List.of("missing")), result);
+        assertEquals(
+                new RenderResult(
+                        Map.of(groupId, OOText.fromString("<sup>1</sup>")),
+                        List.of(OOText.fromString("<i>Title</i>")),
+                        List.of("missing")),
+                result);
     }
 
     @Test
@@ -107,21 +126,26 @@ class RenderContractTest {
     void resultExposesImmutableMarkers() {
         RenderResult result = new RenderResult(Map.of(), List.of(), List.of());
 
-        assertThrows(UnsupportedOperationException.class, () -> result.markers().put(new CitationGroupId("uid"), OOText.fromString("text")));
+        assertThrows(
+                UnsupportedOperationException.class,
+                () -> result.markers().put(new CitationGroupId("uid"), OOText.fromString("text")));
     }
 
     @Test
     void resultExposesImmutableBibliography() {
         RenderResult result = new RenderResult(Map.of(), List.of(OOText.fromString("text")), List.of());
 
-        assertThrows(UnsupportedOperationException.class, () -> result.bibliography().clear());
+        assertThrows(
+                UnsupportedOperationException.class, () -> result.bibliography().clear());
     }
 
     @Test
     void resultExposesImmutableUnresolvedKeys() {
         RenderResult result = new RenderResult(Map.of(), List.of(), List.of("missing"));
 
-        assertThrows(UnsupportedOperationException.class, () -> result.unresolvedKeys().clear());
+        assertThrows(
+                UnsupportedOperationException.class,
+                () -> result.unresolvedKeys().clear());
     }
 
     @Test
@@ -139,14 +163,16 @@ class RenderContractTest {
             }
         };
 
-        RenderException error = assertThrows(RenderException.class,
-                () -> renderer.render(new RenderRequest(List.of(), List.of(), new RenderOptions(BstCitationFormat.NUMERIC))));
+        RenderException error = assertThrows(
+                RenderException.class,
+                () -> renderer.render(
+                        new RenderRequest(List.of(), List.of(), new RenderOptions(BstCitationFormat.NUMERIC))));
 
         assertSame(cause, error.getCause());
     }
 
     private static CitationGroup group() {
-        return new CitationGroup(new CitationGroupId("uid"), CitationType.AUTHOR_ONLY,
-                List.of(new Citation("key")), Optional.empty());
+        return new CitationGroup(
+                new CitationGroupId("uid"), CitationType.AUTHOR_ONLY, List.of(new Citation("key")), Optional.empty());
     }
 }

@@ -4,7 +4,6 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.SequencedMap;
-
 import org.jabref.logic.importer.ParseException;
 import org.jabref.logic.l10n.Localization;
 import org.jabref.model.metadata.LintSettings;
@@ -12,7 +11,6 @@ import org.jabref.model.metadata.MetaData;
 import org.jabref.model.metadata.RuleMode;
 import org.jabref.model.metadata.RuleSelector;
 import org.jabref.model.metadata.RuleSettings;
-
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -58,7 +56,8 @@ public class JsonMetaDataParser {
             if (MetaData.FORMATTING.equals(item.getKey()) && item.getValue().isObject()) {
                 metaData.setFormatting(formatting(item.getValue()));
             } else {
-                metaData.putUnknownJsonMetaDataItem(item.getKey(), item.getValue().toString());
+                metaData.putUnknownJsonMetaDataItem(
+                        item.getKey(), item.getValue().toString());
             }
         }));
     }
@@ -71,7 +70,8 @@ public class JsonMetaDataParser {
             throw new ParseException(Localization.lang("Ill-formed JSON metadata comment in BIB file"), e);
         }
         if (!(parsed instanceof ObjectNode object)) {
-            throw new ParseException(Localization.lang("The JSON metadata comment in the BIB file does not hold an object"));
+            throw new ParseException(
+                    Localization.lang("The JSON metadata comment in the BIB file does not hold an object"));
         }
         return object;
     }
@@ -88,13 +88,18 @@ public class JsonMetaDataParser {
         SequencedMap<String, String> unreadKeys = new LinkedHashMap<>();
 
         for (Map.Entry<String, JsonNode> item : block.properties()) {
-            if (MetaData.FORMATTING_MODE.equals(item.getKey()) && item.getValue().isString()) {
+            if (MetaData.FORMATTING_MODE.equals(item.getKey())
+                    && item.getValue().isString()) {
                 mode = Optional.of(item.getValue().stringValue());
-            } else if (MetaData.FORMATTING_RULES.equals(item.getKey()) && item.getValue().isObject()) {
-                item.getValue().properties().forEach(rule -> read(rule.getKey(), rule.getValue())
-                        .ifPresentOrElse(
-                                read -> rules.put(read.getKey(), read.getValue()),
-                                () -> unreadRules.put(rule.getKey(), rule.getValue().toString())));
+            } else if (MetaData.FORMATTING_RULES.equals(item.getKey())
+                    && item.getValue().isObject()) {
+                item.getValue()
+                        .properties()
+                        .forEach(rule -> read(rule.getKey(), rule.getValue())
+                                .ifPresentOrElse(
+                                        read -> rules.put(read.getKey(), read.getValue()),
+                                        () -> unreadRules.put(
+                                                rule.getKey(), rule.getValue().toString())));
             } else {
                 unreadKeys.put(item.getKey(), item.getValue().toString());
             }
@@ -109,9 +114,10 @@ public class JsonMetaDataParser {
     /// quietly mean one thing now and another later.
     private static Optional<Map.Entry<RuleSelector, RuleSettings>> read(String key, JsonNode value) {
         return RuleSelector.parse(key)
-                           .flatMap(selector -> ruleSettings(value)
-                                   .filter(settings -> selector.field().isEmpty() || settings.values().isEmpty())
-                                   .map(settings -> Map.entry(selector, settings)));
+                .flatMap(selector -> ruleSettings(value)
+                        .filter(settings ->
+                                selector.field().isEmpty() || settings.values().isEmpty())
+                        .map(settings -> Map.entry(selector, settings)));
     }
 
     /// An entry is a mode, or an object holding a mode beside the values the rule takes.

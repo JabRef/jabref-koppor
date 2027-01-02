@@ -2,7 +2,6 @@ package org.jabref.model.openoffice;
 
 import java.util.Objects;
 import java.util.Optional;
-
 import org.jspecify.annotations.Nullable;
 
 public class CitationEntry implements Comparable<CitationEntry> {

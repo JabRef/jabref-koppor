@@ -1,16 +1,14 @@
 package org.jabref.logic.pdf;
 
+import com.github.benmanes.caffeine.cache.Caffeine;
+import com.github.benmanes.caffeine.cache.LoadingCache;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
-
 import org.jabref.logic.FilePreferences;
 import org.jabref.model.database.BibDatabaseContext;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.pdf.FileAnnotation;
-
-import com.github.benmanes.caffeine.cache.Caffeine;
-import com.github.benmanes.caffeine.cache.LoadingCache;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -25,8 +23,9 @@ public class FileAnnotationCache {
 
     public FileAnnotationCache(BibDatabaseContext context, FilePreferences filePreferences) {
         annotationCache = Caffeine.newBuilder()
-                                  .maximumSize(CACHE_SIZE)
-                                  .build(entry -> new EntryAnnotationImporter(entry).importAnnotationsFromFiles(context, filePreferences));
+                .maximumSize(CACHE_SIZE)
+                .build(entry ->
+                        new EntryAnnotationImporter(entry).importAnnotationsFromFiles(context, filePreferences));
     }
 
     /// Note that entry becomes the most recent entry in the cache

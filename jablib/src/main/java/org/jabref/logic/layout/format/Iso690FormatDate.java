@@ -21,7 +21,11 @@ public class Iso690FormatDate implements LayoutFormatter {
         } else if (date.length == 3) {
             // First part is day, second part is month, third part is year
             // Convert to year-month-day format
-            sb.append(date[2].trim()).append('-').append(date[1].trim()).append('-').append(date[0].trim());
+            sb.append(date[2].trim())
+                    .append('-')
+                    .append(date[1].trim())
+                    .append('-')
+                    .append(date[0].trim());
         } else {
             return s.trim();
         }

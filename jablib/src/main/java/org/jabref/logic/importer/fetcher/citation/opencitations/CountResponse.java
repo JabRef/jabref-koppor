@@ -3,7 +3,8 @@ package org.jabref.logic.importer.fetcher.citation.opencitations;
 import org.jspecify.annotations.Nullable;
 
 class CountResponse {
-    @Nullable String count;
+    @Nullable
+    String count;
 
     int countAsInt() {
         if (count == null) {

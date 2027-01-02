@@ -4,9 +4,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Optional;
 import java.util.SequencedMap;
-
 import org.jabref.model.entry.field.Field;
-
 import org.jspecify.annotations.NullMarked;
 
 /// What a library, or one run, asks JabFix to do.
@@ -35,10 +33,11 @@ import org.jspecify.annotations.NullMarked;
 ///                    each as the JSON text of its value. They are written back as they came.
 /// @param unreadKeys  what stood beside the mode and the rules in the block, kept the same way
 @NullMarked
-public record LintSettings(Optional<String> mode,
-                           SequencedMap<RuleSelector, RuleSettings> rules,
-                           SequencedMap<String, String> unreadRules,
-                           SequencedMap<String, String> unreadKeys) {
+public record LintSettings(
+        Optional<String> mode,
+        SequencedMap<RuleSelector, RuleSettings> rules,
+        SequencedMap<String, String> unreadRules,
+        SequencedMap<String, String> unreadKeys) {
     /// Settings that ask for nothing.
     public static final LintSettings NONE = new LintSettings(new LinkedHashMap<>());
 
@@ -94,15 +93,20 @@ public record LintSettings(Optional<String> mode,
                 overridden.put(selector, ruleSettings);
             }
         });
-        other.rules.forEach((selector, ruleSettings) -> overridden.put(selector,
+        other.rules.forEach((selector, ruleSettings) -> overridden.put(
+                selector,
                 new RuleSettings(ruleSettings.mode(), merged(valuesStatedBy(selector), ruleSettings.values()))));
-        return new LintSettings(other.mode.or(() -> mode), overridden, merged(unreadRules, other.unreadRules), merged(unreadKeys, other.unreadKeys));
+        return new LintSettings(
+                other.mode.or(() -> mode),
+                overridden,
+                merged(unreadRules, other.unreadRules),
+                merged(unreadKeys, other.unreadKeys));
     }
 
     private SequencedMap<String, String> valuesStatedBy(RuleSelector selector) {
         return Optional.ofNullable(rules.get(selector))
-                       .map(RuleSettings::values)
-                       .orElseGet(LinkedHashMap::new);
+                .map(RuleSettings::values)
+                .orElseGet(LinkedHashMap::new);
     }
 
     private boolean speaksFor(RuleSelector selector) {
@@ -111,7 +115,8 @@ public record LintSettings(Optional<String> mode,
                         .anyMatch(named -> named.ruleId().equals(selector.ruleId()) && named.coversEveryField());
     }
 
-    private static SequencedMap<String, String> merged(SequencedMap<String, String> under, SequencedMap<String, String> over) {
+    private static SequencedMap<String, String> merged(
+            SequencedMap<String, String> under, SequencedMap<String, String> over) {
         SequencedMap<String, String> merged = new LinkedHashMap<>(under);
         merged.putAll(over);
         return merged;
@@ -132,17 +137,17 @@ public record LintSettings(Optional<String> mode,
     /// @param field the field a finding is about, or empty for one that is about the whole entry
     public RuleMode modeOf(String ruleId, Optional<Field> field) {
         return field.flatMap(named -> Optional.ofNullable(rules.get(RuleSelector.on(named, ruleId))))
-                    .map(RuleSettings::mode)
-                    .or(() -> modeEverywhere(ruleId))
-                    .orElse(RuleMode.OFF);
+                .map(RuleSettings::mode)
+                .or(() -> modeEverywhere(ruleId))
+                .orElse(RuleMode.OFF);
     }
 
     private Optional<RuleMode> modeEverywhere(String ruleId) {
         return rules.entrySet().stream()
-                    .filter(named -> ruleId.equals(named.getKey().ruleId())
-                            && named.getKey().coversEveryField())
-                    .map(named -> named.getValue().mode())
-                    .reduce((_, later) -> later);
+                .filter(named ->
+                        ruleId.equals(named.getKey().ruleId()) && named.getKey().coversEveryField())
+                .map(named -> named.getValue().mode())
+                .reduce((_, later) -> later);
     }
 
     /// Whether any selector lets this rule do anything, on any field.
@@ -151,8 +156,8 @@ public record LintSettings(Optional<String> mode,
     /// on no field.
     public boolean runs(String ruleId) {
         return rules.entrySet().stream()
-                    .anyMatch(named -> ruleId.equals(named.getKey().ruleId())
-                            && (named.getValue().mode() != RuleMode.OFF));
+                .anyMatch(named -> ruleId.equals(named.getKey().ruleId())
+                        && (named.getValue().mode() != RuleMode.OFF));
     }
 
     /// The values the rule takes in a run: those of the entry naming no field, since a rule is built

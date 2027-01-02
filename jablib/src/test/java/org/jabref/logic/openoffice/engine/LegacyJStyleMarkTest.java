@@ -1,27 +1,26 @@
 package org.jabref.logic.openoffice.engine;
 
-import java.util.List;
-import java.util.stream.Stream;
-
-import org.jabref.model.openoffice.style.CitationType;
-
-import org.jspecify.annotations.NullMarked;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.Arguments;
-import org.junit.jupiter.params.provider.MethodSource;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
+import java.util.stream.Stream;
+import org.jabref.model.openoffice.style.CitationType;
+import org.jspecify.annotations.NullMarked;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+
 @NullMarked
-        // [utest->req~openoffice.legacy-jstyle-migration~1]
+// [utest->req~openoffice.legacy-jstyle-migration~1]
 class LegacyJStyleMarkTest {
 
     @ParameterizedTest
     @MethodSource("citationTypes")
-    void decodesEveryLegacyCitationTypeIgnoringRepetitionIndex(int code, CitationType citationType) throws JabRefMarkCodecException {
+    void decodesEveryLegacyCitationTypeIgnoringRepetitionIndex(int code, CitationType citationType)
+            throws JabRefMarkCodecException {
         for (String repetitionIndex : List.of("", "0", "1", "42", "0007", "999999999999999999999999999999")) {
             String name = "JR_cite" + repetitionIndex + "_" + code + "_Smith2020,Doe2021";
 
@@ -53,7 +52,8 @@ class LegacyJStyleMarkTest {
         return Stream.of(
                 Arguments.of("JR_cite_1_key", List.of("key")),
                 Arguments.of("JR_cite17_1_z,a,z", List.of("z", "a", "z")),
-                Arguments.of("JR_cite_1_first_key,__second__,first_key", List.of("first_key", "__second__", "first_key")),
+                Arguments.of(
+                        "JR_cite_1_first_key,__second__,first_key", List.of("first_key", "__second__", "first_key")),
                 Arguments.of("JR_cite_1_β2020:一/2–3—4.foo+bar?{x},日本語", List.of("β2020:一/2–3—4.foo+bar?{x}", "日本語")),
                 Arguments.of("JR_cite_1_JR_cite42_6_key,1_NORMAL", List.of("JR_cite42_6_key", "1_NORMAL")));
     }

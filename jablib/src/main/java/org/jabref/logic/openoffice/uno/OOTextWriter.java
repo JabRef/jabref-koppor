@@ -1,24 +1,5 @@
 package org.jabref.logic.openoffice.uno;
 
-import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Deque;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-
-import org.jabref.architecture.AllowedToUseAwt;
-import org.jabref.architecture.AllowedToUseLogic;
-import org.jabref.logic.util.strings.StringUtil;
-import org.jabref.model.openoffice.ootext.OOText;
-import org.jabref.model.openoffice.util.OOPair;
-
 import com.sun.star.awt.FontSlant;
 import com.sun.star.awt.FontStrikeout;
 import com.sun.star.awt.FontUnderline;
@@ -42,7 +23,24 @@ import com.sun.star.text.XParagraphCursor;
 import com.sun.star.text.XText;
 import com.sun.star.text.XTextCursor;
 import com.sun.star.text.XTextDocument;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Deque;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.apache.commons.text.StringEscapeUtils;
+import org.jabref.architecture.AllowedToUseAwt;
+import org.jabref.architecture.AllowedToUseLogic;
+import org.jabref.logic.util.strings.StringUtil;
+import org.jabref.model.openoffice.ootext.OOText;
+import org.jabref.model.openoffice.util.OOPair;
 import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -80,23 +78,20 @@ public class OOTextWriter {
     private static final String TAG_NAME_REGEXP =
             "(?:b|i|em|tt|smallcaps|sup|sub|u|s|p|span|oo:referenceToPageNumberOfReferenceMark)";
 
-    private static final String ATTRIBUTE_NAME_REGEXP =
-            "(?:oo:ParaStyleName|oo:CharStyleName|lang|style|target)";
+    private static final String ATTRIBUTE_NAME_REGEXP = "(?:oo:ParaStyleName|oo:CharStyleName|lang|style|target)";
 
     private static final String ATTRIBUTE_VALUE_REGEXP = "\"([^\"]*)\"";
 
-    private static final Pattern HTML_TAG =
-            Pattern.compile("<(/" + TAG_NAME_REGEXP + ")>"
-                    + "|"
-                    + "<(" + TAG_NAME_REGEXP + ")"
-                    + "((?:\\s+(" + ATTRIBUTE_NAME_REGEXP + ")=" + ATTRIBUTE_VALUE_REGEXP + ")*)"
-                    + ">");
+    private static final Pattern HTML_TAG = Pattern.compile("<(/" + TAG_NAME_REGEXP + ")>"
+            + "|"
+            + "<(" + TAG_NAME_REGEXP + ")"
+            + "((?:\\s+(" + ATTRIBUTE_NAME_REGEXP + ")=" + ATTRIBUTE_VALUE_REGEXP + ")*)"
+            + ">");
 
     private static final Pattern ATTRIBUTE_PATTERN =
             Pattern.compile("\\s+(" + ATTRIBUTE_NAME_REGEXP + ")=" + ATTRIBUTE_VALUE_REGEXP);
 
-    private OOTextWriter() {
-    }
+    private OOTextWriter() {}
 
     /// Insert a text with formatting indicated by HTML-like tags, into a text at the position given by a cursor.
     ///
@@ -112,18 +107,15 @@ public class OOTextWriter {
     /// - `<tt>` to apply the `Example` character style.
     /// - Self-closing `<oo:referenceToPageNumberOfReferenceMark target="name"/>` to insert a page reference.
     ///
-    /// Closing tags restore the preceding formatting layer, including inherited properties, rather than forcing properties off.
+    /// Closing tags restore the preceding formatting layer, including inherited properties, rather than forcing
+    /// properties off.
     /// For example, ending a bold year span in a bold bibliography paragraph restores the paragraph's bold state.
     /// Properties not overridden by the markup preserve the formatting at the insertion point.
     ///
     /// @param position The cursor giving the insert location. Not modified.
     /// @param ootext   The marked-up text to insert.
-    public static void write(@NonNull XTextDocument doc,
-                             @NonNull XTextCursor position,
-                             @NonNull OOText ootext)
-            throws
-            WrappedTargetException,
-            WriterOperationException {
+    public static void write(@NonNull XTextDocument doc, @NonNull XTextCursor position, @NonNull OOText ootext)
+            throws WrappedTargetException, WriterOperationException {
 
         String lText = OOText.toString(ootext);
 
@@ -163,8 +155,7 @@ public class OOTextWriter {
                     formatStack.pushLayer(setCharWeight(FontWeight.BOLD));
                     expectEnd.push("/" + tagName);
                     break;
-                case "i",
-                     "em":
+                case "i", "em":
                     formatStack.pushLayer(setCharPosture(FontSlant.ITALIC));
                     expectEnd.push("/" + tagName);
                     break;
@@ -220,10 +211,8 @@ public class OOTextWriter {
                         String key = pair.a();
                         String value = pair.b();
                         switch (key) {
-                            case "target" ->
-                                    UnoCrossRef.insertReferenceToPageNumberOfReferenceMark(doc, value, cursor);
-                            default ->
-                                    LOGGER.warn("Unexpected attribute '{}' for <{}>", key, tagName);
+                            case "target" -> UnoCrossRef.insertReferenceToPageNumberOfReferenceMark(doc, value, cursor);
+                            default -> LOGGER.warn("Unexpected attribute '{}' for <{}>", key, tagName);
                         }
                     }
                     break;
@@ -240,11 +229,11 @@ public class OOTextWriter {
                         switch (key) {
                             case "oo:CharStyleName" ->
                                 // <span oo:CharStyleName="Standard">
-                                    settings.addAll(setCharStyleName(value));
+                                settings.addAll(setCharStyleName(value));
                             case "lang" ->
                                 // <span lang="zxx">
                                 // <span lang="en-US">
-                                    settings.addAll(setCharLocale(value));
+                                settings.addAll(setCharLocale(value));
                             case "style" -> {
                                 // HTML-style small-caps
                                 if ("font-variant: small-caps".equals(value)) {
@@ -253,8 +242,7 @@ public class OOTextWriter {
                                 }
                                 LOGGER.warn("Unexpected value {} for attribute '{}' for <{}>", value, key, tagName);
                             }
-                            default ->
-                                    LOGGER.warn("Unexpected attribute '{}' for <{}>", key, tagName);
+                            default -> LOGGER.warn("Unexpected attribute '{}' for <{}>", key, tagName);
                         }
                     }
                     formatStack.pushLayer(settings);
@@ -273,10 +261,7 @@ public class OOTextWriter {
                     formatStack.popLayer();
                     String expected = expectEnd.pop();
                     if (!tagName.equals(expected)) {
-                        LOGGER.warn("expected '<{}>', found '<{}>' after '{}'",
-                                expected,
-                                tagName,
-                                currentSubstring);
+                        LOGGER.warn("expected '<{}>', found '<{}>' after '{}'", expected, tagName, currentSubstring);
                     }
                     break;
                 default:
@@ -306,18 +291,19 @@ public class OOTextWriter {
     ///
     /// In particular, when filling the bibliography title and body.
     public static void removeDirectFormatting(XTextCursor cursor) {
-        XMultiPropertyStates mpss = UnoInterfaces.query(XMultiPropertyStates.class, cursor).get();
+        XMultiPropertyStates mpss =
+                UnoInterfaces.query(XMultiPropertyStates.class, cursor).get();
 
-        XPropertySet propertySet = UnoInterfaces.query(XPropertySet.class, cursor).get();
-        XPropertyState xPropertyState = UnoInterfaces.query(XPropertyState.class, cursor).get();
+        XPropertySet propertySet =
+                UnoInterfaces.query(XPropertySet.class, cursor).get();
+        XPropertyState xPropertyState =
+                UnoInterfaces.query(XPropertyState.class, cursor).get();
 
         try {
             // Special handling
             propertySet.setPropertyValue(CHAR_STYLE_NAME, "Standard");
             xPropertyState.setPropertyToDefault("CharCaseMap");
-        } catch (UnknownPropertyException |
-                 PropertyVetoException |
-                 WrappedTargetException ex) {
+        } catch (UnknownPropertyException | PropertyVetoException | WrappedTargetException ex) {
             LOGGER.warn("exception caught", ex);
         }
 
@@ -331,7 +317,8 @@ public class OOTextWriter {
          */
 
         // Only report those we do not yet know about
-        final Set<String> knownToFail = Set.of("ListAutoFormat",
+        final Set<String> knownToFail = Set.of(
+                "ListAutoFormat",
                 "ListId",
                 "NumberingIsNumber",
                 "NumberingLevel",
@@ -375,11 +362,8 @@ public class OOTextWriter {
         XMultiPropertyStates propertyStates = optionalPropertyStates.get();
 
         try {
-            propertyStates.setPropertiesToDefault(new String[] {
-                    CHAR_AUTO_ESCAPEMENT,
-                    CHAR_ESCAPEMENT,
-                    CHAR_ESCAPEMENT_HEIGHT
-            });
+            propertyStates.setPropertiesToDefault(
+                    new String[] {CHAR_AUTO_ESCAPEMENT, CHAR_ESCAPEMENT, CHAR_ESCAPEMENT_HEIGHT});
         } catch (UnknownPropertyException ex) {
             LOGGER.warn("Could not reset escapement format", ex);
         }
@@ -405,7 +389,9 @@ public class OOTextWriter {
                  *
                  * These three are interdependent: changing one may change others.
                  */
-                "CharEscapement", "CharEscapementHeight", "CharAutoEscapement",
+                "CharEscapement",
+                "CharEscapementHeight",
+                "CharAutoEscapement",
 
                 /* used for Bold */
                 "CharWeight",
@@ -414,7 +400,8 @@ public class OOTextWriter {
                 "CharPosture",
 
                 /* Used for strikeout. These two are interdependent. */
-                "CharStrikeout", "CharCrossedOut",
+                "CharStrikeout",
+                "CharCrossedOut",
 
                 /* Used for underline. These three are interdependent, but apparently
                  * we can leave out the last two.
@@ -439,11 +426,13 @@ public class OOTextWriter {
         /// From index to property name.
         final String[] goodNames;
 
-        /// Maintain a stack of layers, each containing a description of the desired state of properties. Each description is an ArrayList of property values, Optional.empty() encoding "not directly set".
+        /// Maintain a stack of layers, each containing a description of the desired state of properties. Each
+        /// description is an ArrayList of property values, Optional.empty() encoding "not directly set".
         final Deque<ArrayList<Optional<Object>>> layers;
 
         FormattingPropertyStack(XTextCursor cursor) {
-            XPropertySet propertySet = UnoInterfaces.query(XPropertySet.class, cursor).get();
+            XPropertySet propertySet =
+                    UnoInterfaces.query(XPropertySet.class, cursor).get();
             XPropertySetInfo propertySetInfo = propertySet.getPropertySetInfo();
 
             // On creation, initialize the property name -- index mapping.
@@ -474,7 +463,8 @@ public class OOTextWriter {
             }
 
             // Get the initial state of the properties and add the first layer.
-            XMultiPropertyStates mpss = UnoInterfaces.query(XMultiPropertyStates.class, cursor).get();
+            XMultiPropertyStates mpss =
+                    UnoInterfaces.query(XMultiPropertyStates.class, cursor).get();
             PropertyState[] propertyStates;
             try {
                 propertyStates = mpss.getPropertyStates(goodNames);
@@ -482,7 +472,8 @@ public class OOTextWriter {
                 throw new IllegalStateException("Caught unexpected UnknownPropertyException", ex);
             }
 
-            XMultiPropertySet mps = UnoInterfaces.query(XMultiPropertySet.class, cursor).get();
+            XMultiPropertySet mps =
+                    UnoInterfaces.query(XMultiPropertySet.class, cursor).get();
             Object[] initialValues = mps.getPropertyValues(goodNames);
 
             ArrayList<Optional<Object>> initialValuesOpt = new ArrayList<>(goodSize);
@@ -499,7 +490,8 @@ public class OOTextWriter {
             this.layers.push(initialValuesOpt);
         }
 
-        /// Given a list of property name, property value pairs, construct and push a new layer describing the intended state after these have been applied.
+        /// Given a list of property name, property value pairs, construct and push a new layer describing the intended
+        /// state after these have been applied.
         ///
         /// Opening tags usually call this.
         void pushLayer(List<OOPair<String, Object>> settings) {
@@ -531,8 +523,10 @@ public class OOTextWriter {
         ///
         /// The idea is to minimize the number of calls to OpenOffice.
         void apply(XTextCursor cursor) {
-            XMultiPropertySet mps = UnoInterfaces.query(XMultiPropertySet.class, cursor).get();
-            XMultiPropertyStates mpss = UnoInterfaces.query(XMultiPropertyStates.class, cursor).get();
+            XMultiPropertySet mps =
+                    UnoInterfaces.query(XMultiPropertySet.class, cursor).get();
+            XMultiPropertyStates mpss =
+                    UnoInterfaces.query(XMultiPropertyStates.class, cursor).get();
             ArrayList<Optional<Object>> topLayer = layers.peek();
             try {
                 // select values to be set
@@ -588,15 +582,15 @@ public class OOTextWriter {
         return res;
     }
 
-    /// We rely on property values being either DIRECT_VALUE or DEFAULT_VALUE (not AMBIGUOUS_VALUE). If the cursor covers a homogeneous region, or is collapsed, then this is true.
-    private static boolean isPropertyDefault(XTextCursor cursor, String propertyName)
-            throws
-            UnknownPropertyException {
-        XPropertyState xPropertyState = UnoInterfaces.query(XPropertyState.class, cursor).get();
+    /// We rely on property values being either DIRECT_VALUE or DEFAULT_VALUE (not AMBIGUOUS_VALUE). If the cursor
+    /// covers a homogeneous region, or is collapsed, then this is true.
+    private static boolean isPropertyDefault(XTextCursor cursor, String propertyName) throws UnknownPropertyException {
+        XPropertyState xPropertyState =
+                UnoInterfaces.query(XPropertyState.class, cursor).get();
         PropertyState state = xPropertyState.getPropertyState(propertyName);
         if (state == PropertyState.AMBIGUOUS_VALUE) {
-            throw new java.lang.IllegalArgumentException("PropertyState.AMBIGUOUS_VALUE"
-                    + " (expected properties for a homogeneous cursor)");
+            throw new java.lang.IllegalArgumentException(
+                    "PropertyState.AMBIGUOUS_VALUE (expected properties for a homogeneous cursor)");
         }
         return state == PropertyState.DEFAULT_VALUE;
     }
@@ -673,18 +667,13 @@ public class OOTextWriter {
      * @param relative If true, calculate the new values relative to the current values. This allows
      *                 subscript-in-superscript.
      */
-    private static List<OOPair<String, Object>> setCharEscapement(Optional<Short> value,
-                                                                  Optional<Byte> height,
-                                                                  boolean relative,
-                                                                  FormattingPropertyStack formatStack) {
+    private static List<OOPair<String, Object>> setCharEscapement(
+            Optional<Short> value, Optional<Byte> height, boolean relative, FormattingPropertyStack formatStack) {
         List<OOPair<String, Object>> settings = new ArrayList<>();
-        Optional<Short> oldValue = formatStack
-                .getPropertyValue(CHAR_ESCAPEMENT)
-                .map(e -> (short) e);
+        Optional<Short> oldValue = formatStack.getPropertyValue(CHAR_ESCAPEMENT).map(e -> (short) e);
 
-        Optional<Byte> oldHeight = formatStack
-                .getPropertyValue(CHAR_ESCAPEMENT_HEIGHT)
-                .map(e -> (byte) e);
+        Optional<Byte> oldHeight =
+                formatStack.getPropertyValue(CHAR_ESCAPEMENT_HEIGHT).map(e -> (byte) e);
 
         if (relative && (value.isPresent() || height.isPresent())) {
             double oldHeightFloat = oldHeight.orElse(CHAR_ESCAPEMENT_HEIGHT_DEFAULT) * 0.01;
@@ -711,17 +700,11 @@ public class OOTextWriter {
     }
 
     private static List<OOPair<String, Object>> setSubScript(FormattingPropertyStack formatStack) {
-        return setCharEscapement(Optional.of(SUBSCRIPT_VALUE),
-                Optional.of(SUBSCRIPT_HEIGHT),
-                true,
-                formatStack);
+        return setCharEscapement(Optional.of(SUBSCRIPT_VALUE), Optional.of(SUBSCRIPT_HEIGHT), true, formatStack);
     }
 
     private static List<OOPair<String, Object>> setSuperScript(FormattingPropertyStack formatStack) {
-        return setCharEscapement(Optional.of(SUPERSCRIPT_VALUE),
-                Optional.of(SUPERSCRIPT_HEIGHT),
-                true,
-                formatStack);
+        return setCharEscapement(Optional.of(SUPERSCRIPT_VALUE), Optional.of(SUPERSCRIPT_HEIGHT), true, formatStack);
     }
 
     /// @return true on failure
@@ -729,15 +712,17 @@ public class OOTextWriter {
         final boolean FAIL = true;
         final boolean PASS = false;
 
-        XParagraphCursor paragraphCursor = UnoInterfaces.query(XParagraphCursor.class, cursor).get();
-        XPropertySet propertySet = UnoInterfaces.query(XPropertySet.class, paragraphCursor).get();
+        XParagraphCursor paragraphCursor =
+                UnoInterfaces.query(XParagraphCursor.class, cursor).get();
+        XPropertySet propertySet =
+                UnoInterfaces.query(XPropertySet.class, paragraphCursor).get();
         try {
             propertySet.setPropertyValue(PARA_STYLE_NAME, paragraphStyle);
             return PASS;
         } catch (UnknownPropertyException
-                 | PropertyVetoException
-                 | IllegalArgumentException
-                 | WrappedTargetException _) {
+                | PropertyVetoException
+                | IllegalArgumentException
+                | WrappedTargetException _) {
             return FAIL;
         }
     }
@@ -749,7 +734,8 @@ public class OOTextWriter {
             // Assuming it means wrong code for ControlCharacter.
             // https://api.libreoffice.org/docs/idl/ref/  does not tell.
             // If my assumption is correct, we never get here.
-            throw new java.lang.IllegalArgumentException("Caught unexpected com.sun.star.lang.IllegalArgumentException", ex);
+            throw new java.lang.IllegalArgumentException(
+                    "Caught unexpected com.sun.star.lang.IllegalArgumentException", ex);
         }
     }
 }

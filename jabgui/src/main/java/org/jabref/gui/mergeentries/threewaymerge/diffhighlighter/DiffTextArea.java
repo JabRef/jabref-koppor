@@ -10,7 +10,6 @@ package org.jabref.gui.mergeentries.threewaymerge.diffhighlighter;
 
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
-
 import jfx.incubator.scene.control.richtext.RichTextArea;
 import jfx.incubator.scene.control.richtext.TextPos;
 import jfx.incubator.scene.control.richtext.model.StyleAttributeMap;
@@ -31,8 +30,8 @@ public final class DiffTextArea extends RichTextArea {
 
     public String getText() {
         return IntStream.range(0, getParagraphCount())
-                        .mapToObj(this::getPlainText)
-                        .collect(Collectors.joining("\n"));
+                .mapToObj(this::getPlainText)
+                .collect(Collectors.joining("\n"));
     }
 
     public void setText(String text) {

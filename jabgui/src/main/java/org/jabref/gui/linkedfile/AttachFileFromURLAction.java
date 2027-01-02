@@ -3,7 +3,6 @@ package org.jabref.gui.linkedfile;
 import java.net.MalformedURLException;
 import java.net.URL;
 import java.util.Optional;
-
 import org.jabref.gui.DialogService;
 import org.jabref.gui.StateManager;
 import org.jabref.gui.actions.ActionHelper;
@@ -28,11 +27,12 @@ public class AttachFileFromURLAction extends SimpleCommand {
     private final TaskExecutor taskExecutor;
     private final NativeDesktop nativeDesktop;
 
-    public AttachFileFromURLAction(DialogService dialogService,
-                                   StateManager stateManager,
-                                   TaskExecutor taskExecutor,
-                                   GuiPreferences preferences,
-                                   NativeDesktop nativeDesktop) {
+    public AttachFileFromURLAction(
+            DialogService dialogService,
+            StateManager stateManager,
+            TaskExecutor taskExecutor,
+            GuiPreferences preferences,
+            NativeDesktop nativeDesktop) {
         this.stateManager = stateManager;
         this.dialogService = dialogService;
         this.taskExecutor = taskExecutor;

@@ -6,7 +6,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
-
 import org.jabref.logic.citationkeypattern.GlobalCitationKeyPatterns;
 import org.jabref.logic.exporter.JsonMetaDataSerializer;
 import org.jabref.logic.exporter.MetaDataSerializer;
@@ -41,7 +40,9 @@ record NonEntryContent(
         BibDatabase database = version.getDatabase();
         MetaData metaData = version.getMetaData();
         return new NonEntryContent(
-                database.getEntries().stream().filter(entry -> entry.getCitationKey().isEmpty()).toList(),
+                database.getEntries().stream()
+                        .filter(entry -> entry.getCitationKey().isEmpty())
+                        .toList(),
                 database.getStringValues().stream().collect(Collectors.toMap(BibtexString::getName, string -> string)),
                 database.getPreamble().orElse(""),
                 database.getEpilog(),

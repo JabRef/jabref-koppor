@@ -14,10 +14,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
-
-import org.jabref.logic.os.OS;
-
 import org.eclipse.jgit.ignore.IgnoreNode;
+import org.jabref.logic.os.OS;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -30,12 +28,12 @@ public class GitIgnoreFileFilter implements DirectoryStream.Filter<Path> {
     private static final Logger LOGGER = LoggerFactory.getLogger(GitIgnoreFileFilter.class);
 
     private static final String DEFAULT_IGNORES = """
-            .gitignore
-            .git
-            .DS_Store
-            desktop.ini
-            Thumbs.db
-            """;
+        .gitignore
+        .git
+        .DS_Store
+        desktop.ini
+        Thumbs.db
+        """;
 
     private final List<Map.Entry<Path, IgnoreNode>> ignoreNodes = new ArrayList<>();
 
@@ -102,7 +100,9 @@ public class GitIgnoreFileFilter implements DirectoryStream.Filter<Path> {
         Path absolutePath = path.toAbsolutePath().normalize();
         for (Map.Entry<Path, IgnoreNode> entry : ignoreNodes) {
             Path relative = safeRelativize(entry.getKey(), absolutePath);
-            String relativeStr = StreamSupport.stream(relative.spliterator(), false).map(Path::toString).collect(Collectors.joining("/"));
+            String relativeStr = StreamSupport.stream(relative.spliterator(), false)
+                    .map(Path::toString)
+                    .collect(Collectors.joining("/"));
             if (relativeStr.isEmpty()) {
                 continue;
             }

@@ -6,11 +6,9 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Optional;
-
+import org.antlr.v4.runtime.misc.ParseCancellationException;
 import org.jabref.logic.bst.BstVM;
 import org.jabref.logic.openoffice.style.OOStyle;
-
-import org.antlr.v4.runtime.misc.ParseCancellationException;
 import org.jspecify.annotations.NullMarked;
 
 /// An [OOStyle] backed by a `.bst` file - either an internal (classpath) style bundled with
@@ -95,7 +93,8 @@ public final class BstStyle implements OOStyle {
 
     /// For external styles returns the absolute filesystem path.
     /// For internal styles returns the classpath resource path (starts with `/resource/openoffice/`).
-    /// This value is persisted by [org.jabref.logic.preferences.JabRefCliPreferences] and used to reconstruct the style on startup.
+    /// This value is persisted by [org.jabref.logic.preferences.JabRefCliPreferences] and used to reconstruct the style
+    /// on startup.
     @Override
     public String getPath() {
         return path;

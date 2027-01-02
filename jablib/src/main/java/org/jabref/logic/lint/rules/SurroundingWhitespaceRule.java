@@ -3,7 +3,6 @@ package org.jabref.logic.lint.rules;
 import org.jabref.logic.formatter.bibtexfields.TrimWhitespaceFormatter;
 import org.jabref.logic.l10n.Localization;
 import org.jabref.logic.lint.rule.FieldValueRule;
-
 import org.jspecify.annotations.NullMarked;
 
 /// Strips whitespace from both ends of a field value.

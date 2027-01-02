@@ -1,15 +1,14 @@
 package org.jabref.logic.l10n;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.util.Locale;
-
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.ResourceLock;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
 
 @ResourceLock("Localization.lang")
 class LocalizationTest {
@@ -55,7 +54,10 @@ class LocalizationTest {
     @Test
     void newLineIsAvailableAndKeptUnescaped() {
         Localization.setLanguage(Language.ENGLISH);
-        assertEquals("Hint: To search specific fields only, enter for example:\n<tt>author=smith and title=electrical</tt>", Localization.lang("Hint: To search specific fields only, enter for example:\n<tt>author=smith and title=electrical</tt>"));
+        assertEquals(
+                "Hint: To search specific fields only, enter for example:\n<tt>author=smith and title=electrical</tt>",
+                Localization.lang("Hint: To search specific fields only, enter for example:\n"
+                        + "<tt>author=smith and title=electrical</tt>"));
     }
 
     @Test
@@ -93,8 +95,9 @@ class LocalizationTest {
             }
         }) {
             Class<?> localization = loader.loadClass(localizationClassName);
-            assertEquals("Groups", localization.getMethod("lang", String.class, Object[].class)
-                                               .invoke(null, "Groups", new Object[0]));
+            assertEquals(
+                    "Groups",
+                    localization.getMethod("lang", String.class, Object[].class).invoke(null, "Groups", new Object[0]));
             assertEquals(Locale.GERMAN, Locale.getDefault());
         }
     }

@@ -1,22 +1,19 @@
 package org.jabref.gui.preview;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+
 import java.util.List;
-
 import javafx.collections.ObservableList;
-
 import org.jabref.logic.citationstyle.CitationStyle;
 import org.jabref.logic.preview.CitationStylePreviewLayout;
 import org.jabref.logic.preview.CustomizedPreviewStyle;
 import org.jabref.logic.preview.PreviewLayout;
 import org.jabref.logic.preview.TextBasedPreviewLayout;
 import org.jabref.model.entry.BibEntryTypesManager;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
 class PreviewPreferencesTest {
     private BibEntryTypesManager bibEntryTypesManager;
@@ -40,9 +37,14 @@ class PreviewPreferencesTest {
         PreviewPreferences preferences = PreviewPreferences.getDefault();
         ObservableList<CustomizedPreviewStyle> customizedPreviewStyles = preferences.getCustomizedPreviewStyles();
         assertEquals(1, customizedPreviewStyles.size());
-        assertEquals(TextBasedPreviewLayout.NAME, customizedPreviewStyles.getFirst().id());
-        assertEquals(TextBasedPreviewLayout.DEFAULT.replace("__NEWLINE__", "\n"), customizedPreviewStyles.getFirst().text());
-        assertEquals(TextBasedPreviewLayout.defaultName(), customizedPreviewStyles.getFirst().name());
+        assertEquals(
+                TextBasedPreviewLayout.NAME, customizedPreviewStyles.getFirst().id());
+        assertEquals(
+                TextBasedPreviewLayout.DEFAULT.replace("__NEWLINE__", "\n"),
+                customizedPreviewStyles.getFirst().text());
+        assertEquals(
+                TextBasedPreviewLayout.defaultName(),
+                customizedPreviewStyles.getFirst().name());
     }
 
     @Test
@@ -68,7 +70,8 @@ class PreviewPreferencesTest {
     void getLayoutCycleReturnFirstPreviewWhenLayoutCyclePopulated() {
         PreviewPreferences preferences = new PreviewPreferences(
                 List.of(new CitationStylePreviewLayout(
-                        new CitationStyle(TEST_FILEPATH,
+                        new CitationStyle(
+                                TEST_FILEPATH,
                                 TEST_STYLE_ID,
                                 TEST_STYLE_CLASS,
                                 TEST_TITLE,
@@ -79,8 +82,7 @@ class PreviewPreferencesTest {
                                 false,
                                 TEST_SOURCE,
                                 false),
-                        bibEntryTypesManager)
-                ),
+                        bibEntryTypesManager)),
                 0,
                 List.of(),
                 false,
@@ -100,8 +102,10 @@ class PreviewPreferencesTest {
 
     @Test
     void defaultCustomizedStyleIsStableAcrossInstances() {
-        ObservableList<CustomizedPreviewStyle> defaultStyle1 = PreviewPreferences.getDefault().getCustomizedPreviewStyles();
-        ObservableList<CustomizedPreviewStyle> defaultStyle2 = PreviewPreferences.getDefault().getCustomizedPreviewStyles();
+        ObservableList<CustomizedPreviewStyle> defaultStyle1 =
+                PreviewPreferences.getDefault().getCustomizedPreviewStyles();
+        ObservableList<CustomizedPreviewStyle> defaultStyle2 =
+                PreviewPreferences.getDefault().getCustomizedPreviewStyles();
         // new default styles should have same ID, not new unique ids.
         assertEquals(defaultStyle1.getFirst().id(), defaultStyle2.getFirst().id());
         assertEquals(defaultStyle1, defaultStyle2);
@@ -110,9 +114,11 @@ class PreviewPreferencesTest {
     @Test
     void getSelectedPreviewLayoutEmptyLayoutCycleUsesDefaultStyle() {
         // layout cycle is empty
-        PreviewPreferences preferences = new PreviewPreferences(List.of(), 0, List.of(), false, false, 0, List.of(), false);
+        PreviewPreferences preferences =
+                new PreviewPreferences(List.of(), 0, List.of(), false, false, 0, List.of(), false);
 
-        TextBasedPreviewLayout layout = assertInstanceOf(TextBasedPreviewLayout.class, preferences.getSelectedPreviewLayout());
+        TextBasedPreviewLayout layout =
+                assertInstanceOf(TextBasedPreviewLayout.class, preferences.getSelectedPreviewLayout());
 
         assertEquals(TextBasedPreviewLayout.NAME, layout.getId());
         assertEquals(TextBasedPreviewLayout.defaultName(), layout.getName());

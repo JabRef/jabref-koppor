@@ -1,10 +1,8 @@
 package org.jabref.logic.lint.rule;
 
 import java.util.Optional;
-
 import org.jabref.model.FieldChange;
 import org.jabref.model.entry.BibEntry;
-
 import org.jspecify.annotations.NullMarked;
 
 /// The repair belonging to a [Finding].

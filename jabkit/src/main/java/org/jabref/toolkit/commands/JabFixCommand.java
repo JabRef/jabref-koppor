@@ -1,5 +1,10 @@
 package org.jabref.toolkit.commands;
 
+import static picocli.CommandLine.Command;
+import static picocli.CommandLine.Mixin;
+import static picocli.CommandLine.Option;
+import static picocli.CommandLine.ParentCommand;
+
 import java.io.IOException;
 import java.io.PrintStream;
 import java.io.StringWriter;
@@ -22,7 +27,6 @@ import java.util.concurrent.Callable;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
-
 import org.jabref.logic.exporter.AtomicFileOutputStream;
 import org.jabref.logic.exporter.BibDatabaseWriter;
 import org.jabref.logic.exporter.BibWriter;
@@ -43,27 +47,25 @@ import org.jabref.model.metadata.RuleSettings;
 import org.jabref.toolkit.converter.JabFixModeConverter;
 import org.jabref.toolkit.exception.CliException;
 import org.jabref.toolkit.service.ImportService;
-
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import picocli.CommandLine;
 
-import static picocli.CommandLine.Command;
-import static picocli.CommandLine.Mixin;
-import static picocli.CommandLine.Option;
-import static picocli.CommandLine.ParentCommand;
-
 /// Thin CLI wrapper around JabFix; the rules and the formatting live in the `org.jabref.logic.lint` package.
 @NullMarked
-@Command(name = "fix", description = "Lint and format a BibTeX library.",
+@Command(
+        name = "fix",
+        description = "Lint and format a BibTeX library.",
         exitCodeOnExecutionException = JabFixCommand.SOFTWARE_ERROR,
         exitCodeListHeading = "%nExit codes:%n",
-        exitCodeList = {"0:Done; with --check, the library is clean.",
-                "1:With --check, the library is not clean.",
-                "2:Usage error, such as an unknown rule or mode.",
-                "3:Any other error, such as a failed download or write."})
+        exitCodeList = {
+            "0:Done; with --check, the library is clean.",
+            "1:With --check, the library is not clean.",
+            "2:Usage error, such as an unknown rule or mode.",
+            "3:Any other error, such as a failed download or write."
+        })
 class JabFixCommand implements Callable<Integer> {
     /// What `--check` exits with when the library is not clean.
     static final int NOT_CLEAN = 1;
@@ -87,40 +89,60 @@ class JabFixCommand implements Callable<Integer> {
     @Mixin
     private InputOption inputOption = new InputOption();
 
-    @Option(names = {"--in-place"}, description = "Write the formatted library back to the input file instead of to standard output.")
+    @Option(
+            names = {"--in-place"},
+            description = "Write the formatted library back to the input file instead of to standard output.")
     private boolean inPlace;
 
-    @Option(names = {"--check"}, description = "Report what is wrong without writing anything.")
+    @Option(
+            names = {"--check"},
+            description = "Report what is wrong without writing anything.")
     private boolean checkOnly;
 
-    @Option(names = {"--mode"}, paramLabel = "MODE", converter = JabFixModeConverter.class,
-            description = "Mode to apply instead of the library's: a set of rules JabFix ships. Rules the library or --rule name still outrank it. The available modes are listed below.")
+    @Option(
+            names = {"--mode"},
+            paramLabel = "MODE",
+            converter = JabFixModeConverter.class,
+            description =
+                    "Mode to apply instead of the library's: a set of rules JabFix ships. Rules the library or --rule"
+                            + " name still outrank it. The available modes are listed below.")
     private @Nullable JabFixMode mode;
 
-    @Option(names = {"--rule"}, split = ",", paramLabel = "RULE=MODE[:NAME=VALUE]",
-            description = "How far a rule goes, outranking what the library says about it: off, check (report only) or fix (report and repair). "
-                    + "A rule that takes values is given them after its mode, as in 'entry-brackets=fix:bracket=parentheses'. "
-                    + "'field:rule' narrows a rule to one field. Repeatable, and accepts a comma-separated list. The available rules are listed below.")
+    @Option(
+            names = {"--rule"},
+            split = ",",
+            paramLabel = "RULE=MODE[:NAME=VALUE]",
+            description =
+                    "How far a rule goes, outranking what the library says about it: off, check (report only) or fix"
+                            + " (report and repair). A rule that takes values is given them after its mode, as in"
+                            + " 'entry-brackets=fix:bracket=parentheses'. 'field:rule' narrows a rule to one field."
+                            + " Repeatable, and accepts a comma-separated list. The available rules are listed below.")
     private Map<String, String> rules = new LinkedHashMap<>();
 
-    @Option(names = {"--save-config"},
-            description = "Store --mode and --rule in the library, moving its save actions there as well, so that later runs and JabRef's saves apply them without options. "
-                    + "Together with --in-place this rewrites the library; without it, the result only goes to standard output.")
+    @Option(
+            names = {"--save-config"},
+            description =
+                    "Store --mode and --rule in the library, moving its save actions there as well, so that later runs"
+                            + " and JabRef's saves apply them without options. Together with --in-place this rewrites"
+                            + " the library; without it, the result only goes to standard output.")
     private boolean saveConfig;
 
     // [impl->req~jabkit.cli.jabfix~1]
     @Override
     public Integer call() throws CliException {
         if (inPlace && checkOnly) {
-            throw new CliException("--in-place and --check are mutually exclusive",
+            throw new CliException(
+                    "--in-place and --check are mutually exclusive",
                     Localization.lang("Only one of --in-place and --check can be given."),
                     CommandLine.ExitCode.USAGE);
         }
         // A URL or a shared database is read from a temporary copy, and writing that copy back would
         // report a save that never reached the library.
         if (inPlace && !inputOption.isLocalFile()) {
-            throw new CliException("--in-place needs a local file",
-                    Localization.lang("Only a local file can be formatted with --in-place, not a URL or a shared database."),
+            throw new CliException(
+                    "--in-place needs a local file",
+                    Localization.lang(
+                            "Only a local file can be formatted with --in-place, not a URL or a shared database."),
                     CommandLine.ExitCode.USAGE);
         }
 
@@ -135,8 +157,12 @@ class JabFixCommand implements Callable<Integer> {
         // the library back would delete that from the file.
         reportParserWarnings(inputFile, parserResult);
         if (inPlace && parserResult.hasWarnings()) {
-            throw new CliException("Not writing back a library with parser warnings: " + inputFile,
-                    Localization.lang("'%0' was left unchanged, since it could not be read without problems. Without --in-place, the formatted library goes to standard output.", inputFile),
+            throw new CliException(
+                    "Not writing back a library with parser warnings: " + inputFile,
+                    Localization.lang(
+                            "'%0' was left unchanged, since it could not be read without problems. Without --in-place,"
+                                    + " the formatted library goes to standard output.",
+                            inputFile),
                     CommandLine.ExitCode.USAGE);
         }
 
@@ -148,7 +174,8 @@ class JabFixCommand implements Callable<Integer> {
         if (saveConfig) {
             // Storing them leaves what the run applies unchanged, since the run lays them over the
             // library either way, so it does not matter that this happens before the run.
-            JabFixConfiguration.configure(metaData, metaData.getFormatting().orElse(LintSettings.NONE).overriddenBy(runSettings));
+            JabFixConfiguration.configure(
+                    metaData, metaData.getFormatting().orElse(LintSettings.NONE).overriddenBy(runSettings));
         }
         warnIfNothingIsEnabled(JabFixConfiguration.applied(metaData, runSettings), metaData);
 
@@ -163,7 +190,13 @@ class JabFixCommand implements Callable<Integer> {
 
             // A rule that found something it cannot repair has to be said out loud, since it will
             // not show up in the output the way an applied fix does.
-            report(inputFile, library.findings().stream().filter(finding -> !finding.isFixable()).toList(), parserResult, System.err);
+            report(
+                    inputFile,
+                    library.findings().stream()
+                            .filter(finding -> !finding.isFixable())
+                            .toList(),
+                    parserResult,
+                    System.err);
 
             if (inPlace) {
                 return write(inputFile, library.bytes());
@@ -192,8 +225,8 @@ class JabFixCommand implements Callable<Integer> {
     /// are treated more leniently -- see [RuleSet#asConfiguredBy].
     private LintSettings runSettings() throws CliException {
         LintSettings run = Optional.ofNullable(mode)
-                                   .map(chosen -> LintSettings.NONE.withMode(chosen.getKey()))
-                                   .orElse(LintSettings.NONE);
+                .map(chosen -> LintSettings.NONE.withMode(chosen.getKey()))
+                .orElse(LintSettings.NONE);
         rejectUnknownRules(rules.keySet());
         for (Map.Entry<String, String> rule : rules.entrySet()) {
             // Readable: a key that is not names no rule, and was rejected above.
@@ -212,8 +245,11 @@ class JabFixCommand implements Callable<Integer> {
         for (String value : parts.subList(1, parts.size())) {
             int separator = value.indexOf('=');
             if (separator < 1) {
-                throw new CliException("Not a rule value: " + value,
-                        Localization.lang("Expected NAME=VALUE after the mode of the rule %0, but found '%1'.", selector.asKey(), value),
+                throw new CliException(
+                        "Not a rule value: " + value,
+                        Localization.lang(
+                                "Expected NAME=VALUE after the mode of the rule %0, but found '%1'.",
+                                selector.asKey(), value),
                         CommandLine.ExitCode.USAGE);
             }
             values.put(value.substring(0, separator), value.substring(separator + 1));
@@ -230,15 +266,17 @@ class JabFixCommand implements Callable<Integer> {
             return;
         }
         if (selector.field().isPresent()) {
-            throw new CliException("Rule values on one field: " + selector.asKey(),
+            throw new CliException(
+                    "Rule values on one field: " + selector.asKey(),
                     Localization.lang("The rule %0 names a field, so it cannot be given values.", selector.asKey()),
                     CommandLine.ExitCode.USAGE);
         }
         boolean readable = RuleSet.known(jabKit.cliPreferences.getFieldPreferences()).rules().stream()
-                                  .filter(rule -> rule.id().equals(selector.ruleId()))
-                                  .anyMatch(rule -> rule.configuredWith(values).isPresent());
+                .filter(rule -> rule.id().equals(selector.ruleId()))
+                .anyMatch(rule -> rule.configuredWith(values).isPresent());
         if (!readable) {
-            throw new CliException("Unreadable rule values: " + selector.ruleId() + " " + values,
+            throw new CliException(
+                    "Unreadable rule values: " + selector.ruleId() + " " + values,
                     Localization.lang("The rule %0 cannot read the values %1.", selector.ruleId(), values.toString()),
                     CommandLine.ExitCode.USAGE);
         }
@@ -249,32 +287,45 @@ class JabFixCommand implements Callable<Integer> {
     private void rejectUnknownRules(Collection<String> keys) throws CliException {
         try {
             RuleSet.known(jabKit.cliPreferences.getFieldPreferences())
-                   .rejectUnknown(keys.stream()
-                                      .map(key -> RuleSelector.parse(key).map(RuleSelector::ruleId).orElse(key))
-                                      .toList());
+                    .rejectUnknown(keys.stream()
+                            .map(key -> RuleSelector.parse(key)
+                                    .map(RuleSelector::ruleId)
+                                    .orElse(key))
+                            .toList());
         } catch (UnknownRuleException e) {
             LOGGER.debug("Rejecting unknown rule id", e);
-            throw new CliException(e.getMessage(),
-                    Localization.lang("Unknown rule: %0. Available rules: %1",
-                            String.join(", ", e.getUnknownIds()),
-                            String.join(", ", e.getKnownIds())),
+            throw new CliException(
+                    e.getMessage(),
+                    Localization.lang(
+                            "Unknown rule: %0. Available rules: %1",
+                            String.join(", ", e.getUnknownIds()), String.join(", ", e.getKnownIds())),
                     CommandLine.ExitCode.USAGE);
         }
     }
 
     private static RuleMode knownRuleMode(String key) throws CliException {
-        return RuleMode.fromKey(key).orElseThrow(() -> new CliException("Unknown rule mode: " + key,
-                Localization.lang("Unknown rule mode: %0. Available rule modes: %1", key,
-                        Arrays.stream(RuleMode.values()).map(RuleMode::asKey).collect(Collectors.joining(", "))),
-                CommandLine.ExitCode.USAGE));
+        return RuleMode.fromKey(key)
+                .orElseThrow(() -> new CliException(
+                        "Unknown rule mode: " + key,
+                        Localization.lang(
+                                "Unknown rule mode: %0. Available rule modes: %1",
+                                key,
+                                Arrays.stream(RuleMode.values())
+                                        .map(RuleMode::asKey)
+                                        .collect(Collectors.joining(", "))),
+                        CommandLine.ExitCode.USAGE));
     }
 
     /// Nothing runs unless a mode or a rule is enabled, which is easy to miss: the library is still
     /// written, and only its layout changes. The way out is one option, so the warning names it.
     private void warnIfNothingIsEnabled(LintSettings applied, MetaData metaData) {
-        if (RuleSet.configuredBy(applied, metaData, jabKit.cliPreferences.getFieldPreferences()).rules().isEmpty()) {
+        if (RuleSet.configuredBy(applied, metaData, jabKit.cliPreferences.getFieldPreferences())
+                .rules()
+                .isEmpty()) {
             LOGGER.warn("No JabFix mode or rule is enabled, so no rule runs");
-            System.err.println(Localization.lang("No mode or rule is enabled, so nothing is checked or fixed. Choose a mode with --mode (%0), and add --save-config to keep it.",
+            System.err.println(Localization.lang(
+                    "No mode or rule is enabled, so nothing is checked or fixed. Choose a mode with --mode (%0), and"
+                            + " add --save-config to keep it.",
                     JabFixModeConverter.availableModes()));
         }
     }
@@ -293,19 +344,23 @@ class JabFixCommand implements Callable<Integer> {
                 return bytes;
             } catch (CharacterCodingException e) {
                 LOGGER.debug("Unable to encode the formatted library in {}", encoding, e);
-                throw new CliException("Unable to encode the formatted library in " + encoding,
-                        Localization.lang("The encoding %0 of the library cannot hold the characters %1.", encoding.displayName(), unencodableCharacters()),
+                throw new CliException(
+                        "Unable to encode the formatted library in " + encoding,
+                        Localization.lang(
+                                "The encoding %0 of the library cannot hold the characters %1.",
+                                encoding.displayName(), unencodableCharacters()),
                         SOFTWARE_ERROR);
             }
         }
 
         private String unencodableCharacters() {
             CharsetEncoder encoder = encoding.newEncoder();
-            return formatted.codePoints()
-                            .mapToObj(Character::toString)
-                            .filter(character -> !encoder.canEncode(character))
-                            .distinct()
-                            .collect(Collectors.joining(", "));
+            return formatted
+                    .codePoints()
+                    .mapToObj(Character::toString)
+                    .filter(character -> !encoder.canEncode(character))
+                    .distinct()
+                    .collect(Collectors.joining(", "));
         }
     }
 
@@ -314,21 +369,24 @@ class JabFixCommand implements Callable<Integer> {
     ///
     /// Reformatting on save rewrites every entry; without it the writer would keep the serialization
     /// each entry had in the input file, which is exactly what is to be replaced.
-    private SerializedLibrary serialize(BibDatabaseContext databaseContext, LintSettings runSettings) throws IOException {
+    private SerializedLibrary serialize(BibDatabaseContext databaseContext, LintSettings runSettings)
+            throws IOException {
         StringWriter stringWriter = new StringWriter();
         SelfContainedSaveConfiguration saveConfiguration =
                 (SelfContainedSaveConfiguration) new SelfContainedSaveConfiguration().withReformatOnSave(true);
 
         BibDatabaseWriter databaseWriter = new BibDatabaseWriter(
-                new BibWriter(stringWriter, databaseContext.getDatabase().getNewLineSeparator()),
-                saveConfiguration,
-                jabKit.cliPreferences.getFieldPreferences(),
-                jabKit.cliPreferences.getCitationKeyPatternPreferences(),
-                jabKit.entryTypesManager)
+                        new BibWriter(
+                                stringWriter, databaseContext.getDatabase().getNewLineSeparator()),
+                        saveConfiguration,
+                        jabKit.cliPreferences.getFieldPreferences(),
+                        jabKit.cliPreferences.getCitationKeyPatternPreferences(),
+                        jabKit.entryTypesManager)
                 .asFormatterRun(runSettings);
         databaseWriter.writeDatabase(databaseContext);
 
-        return new SerializedLibrary(stringWriter.toString(),
+        return new SerializedLibrary(
+                stringWriter.toString(),
                 databaseContext.getMetaData().getEncoding().orElse(StandardCharsets.UTF_8),
                 databaseWriter.getFindings());
     }
@@ -359,7 +417,11 @@ class JabFixCommand implements Callable<Integer> {
             return Files.readAllBytes(inputFile);
         } catch (IOException e) {
             LOGGER.debug("Unable to read {}", inputFile, e);
-            throw new CliException("Unable to read " + inputFile, Localization.lang("Unable to open file '%0'.", inputFile), e, SOFTWARE_ERROR);
+            throw new CliException(
+                    "Unable to read " + inputFile,
+                    Localization.lang("Unable to open file '%0'.", inputFile),
+                    e,
+                    SOFTWARE_ERROR);
         }
     }
 
@@ -382,10 +444,11 @@ class JabFixCommand implements Callable<Integer> {
         for (Finding finding : findings) {
             ParserResult.Range range = rangeOf(finding, parserResult);
             String location = finding.field()
-                                     .map(field -> finding.citationKey() + ":" + field.getName())
-                                     .orElse(finding.citationKey());
+                    .map(field -> finding.citationKey() + ":" + field.getName())
+                    .orElse(finding.citationKey());
             target.printf(
-                    "%s:%d:%d:%s: %s [%s]%n", inputFile,
+                    "%s:%d:%d:%s: %s [%s]%n",
+                    inputFile,
                     range.startLine(),
                     range.startColumn(),
                     location,
@@ -397,8 +460,10 @@ class JabFixCommand implements Callable<Integer> {
     /// Writes one line per problem the parser had, in the same `file:line:column: message` format,
     /// to standard error, since none of them is a finding of a rule.
     private static void reportParserWarnings(Path inputFile, ParserResult parserResult) {
-        parserResult.getWarningsMap().forEach((range, warning) ->
-                System.err.printf("%s:%d:%d: %s%n", inputFile, range.startLine(), range.startColumn(), oneLine(warning)));
+        parserResult
+                .getWarningsMap()
+                .forEach((range, warning) -> System.err.printf(
+                        "%s:%d:%d: %s%n", inputFile, range.startLine(), range.startColumn(), oneLine(warning)));
     }
 
     /// A message can quote a field value, which may span several lines. Each problem has to stay on
@@ -413,7 +478,7 @@ class JabFixCommand implements Callable<Integer> {
     /// entry as a whole for a finding that names no field.
     private static ParserResult.Range rangeOf(Finding finding, ParserResult parserResult) {
         return finding.field()
-                      .map(field -> parserResult.getFieldRange(finding.entry(), field))
-                      .orElseGet(() -> parserResult.getCompleteEntryIndicator(finding.entry()));
+                .map(field -> parserResult.getFieldRange(finding.entry(), field))
+                .orElseGet(() -> parserResult.getCompleteEntryIndicator(finding.entry()));
     }
 }

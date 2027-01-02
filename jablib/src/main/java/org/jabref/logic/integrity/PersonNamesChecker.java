@@ -3,7 +3,6 @@ package org.jabref.logic.integrity;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.regex.Pattern;
-
 import org.jabref.logic.l10n.Localization;
 import org.jabref.logic.layout.format.RemoveBrackets;
 import org.jabref.logic.util.strings.StringUtil;
@@ -41,7 +40,10 @@ public class PersonNamesChecker implements ValueChecker {
         }
 
         // Check format with brackets first to support protected institutional authors
-        if ((bibMode == BibDatabaseMode.BIBLATEX && AuthorList.parse(normalizedValue).matchesExtendedNameFormat(OTHERS_SUFFIX.matcher(normalizedValue).replaceFirst("others")))
+        if ((bibMode == BibDatabaseMode.BIBLATEX
+                        && AuthorList.parse(normalizedValue)
+                                .matchesExtendedNameFormat(
+                                        OTHERS_SUFFIX.matcher(normalizedValue).replaceFirst("others")))
                 || isStandardFormat(normalizedValue)) {
             return Optional.empty();
         }
@@ -53,7 +55,8 @@ public class PersonNamesChecker implements ValueChecker {
         //  Last, First and ...
         //  First Last and ...
         if (!isStandardFormat(valueWithoutBrackets)) {
-            return Optional.of(Localization.lang("Names are not in the standard %0 format.", bibMode.getFormattedName()));
+            return Optional.of(
+                    Localization.lang("Names are not in the standard %0 format.", bibMode.getFormattedName()));
         }
 
         return Optional.empty();

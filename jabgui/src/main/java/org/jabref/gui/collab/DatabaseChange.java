@@ -7,12 +7,10 @@ import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
-
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.StringProperty;
-
 import org.jabref.gui.collab.entryadd.EntryAdd;
 import org.jabref.gui.collab.entrychange.EntryChange;
 import org.jabref.gui.collab.entrydelete.EntryDelete;
@@ -31,19 +29,30 @@ import org.jabref.model.entry.BibEntry;
 import org.jabref.model.undo.CompoundEdit;
 import org.jabref.model.undo.UndoableInsertEntries;
 import org.jabref.model.undo.UndoableRemoveEntries;
-
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-public sealed abstract class DatabaseChange permits EntryAdd, EntryChange, EntryDelete, GroupChange, MetadataChange, PreambleChange, BibTexStringAdd, BibTexStringChange, BibTexStringDelete, BibTexStringRename {
+public abstract sealed class DatabaseChange
+        permits EntryAdd,
+                EntryChange,
+                EntryDelete,
+                GroupChange,
+                MetadataChange,
+                PreambleChange,
+                BibTexStringAdd,
+                BibTexStringChange,
+                BibTexStringDelete,
+                BibTexStringRename {
     private static final Logger LOGGER = LoggerFactory.getLogger(DatabaseChange.class);
 
     protected final BibDatabaseContext databaseContext;
-    protected final OptionalObjectProperty<DatabaseChangeResolver> externalChangeResolver = OptionalObjectProperty.empty();
+    protected final OptionalObjectProperty<DatabaseChangeResolver> externalChangeResolver =
+            OptionalObjectProperty.empty();
     private final BooleanProperty accepted = new SimpleBooleanProperty();
     private final StringProperty name = new SimpleStringProperty();
 
-    protected DatabaseChange(BibDatabaseContext databaseContext, DatabaseChangeResolverFactory databaseChangeResolverFactory) {
+    protected DatabaseChange(
+            BibDatabaseContext databaseContext, DatabaseChangeResolverFactory databaseChangeResolverFactory) {
         this.databaseContext = databaseContext;
         setChangeName("Unnamed Change!");
 
@@ -89,10 +98,12 @@ public sealed abstract class DatabaseChange permits EntryAdd, EntryChange, Entry
 
     /// @param reviewedContent the content of the entry the user decided on
     protected final boolean isInLibraryWithContent(BibEntry entry, BibEntry reviewedContent) {
-        return databaseContext.getDatabase().getEntryById(entry.getId())
-                              .filter(current -> current == entry)
-                              .filter(reviewedContent::equals)
-                              .isPresent();
+        return databaseContext
+                .getDatabase()
+                .getEntryById(entry.getId())
+                .filter(current -> current == entry)
+                .filter(reviewedContent::equals)
+                .isPresent();
     }
 
     public abstract void applyChange(CompoundEdit undoEdit);
@@ -111,18 +122,18 @@ public sealed abstract class DatabaseChange permits EntryAdd, EntryChange, Entry
     /// @param changes     the changes with the user's review decisions
     /// @param undoManager the undo history for the library
     /// @return an immutable list of accepted changes that were outdated or reported a failure during application
-    static List<DatabaseChange> applyAcceptedChangesAndGetUnapplied(List<DatabaseChange> changes, UndoManager undoManager) {
-        return applyAcceptedChangesAndGetUnapplied(changes, undoManager, _ -> {
-        });
+    static List<DatabaseChange> applyAcceptedChangesAndGetUnapplied(
+            List<DatabaseChange> changes, UndoManager undoManager) {
+        return applyAcceptedChangesAndGetUnapplied(changes, undoManager, _ -> {});
     }
 
-    static List<DatabaseChange> applyAcceptedChangesAndGetUnapplied(List<DatabaseChange> changes, UndoManager undoManager,
-                                                                    Consumer<CompoundEdit> recordCompletion) {
+    static List<DatabaseChange> applyAcceptedChangesAndGetUnapplied(
+            List<DatabaseChange> changes, UndoManager undoManager, Consumer<CompoundEdit> recordCompletion) {
         // Checked before anything is applied, because one change can affect the entry of another one:
         // deleting an entry removes the links to it.
         Map<Boolean, List<DatabaseChange>> acceptedChanges = changes.stream()
-                                                                    .filter(DatabaseChange::isAccepted)
-                                                                    .collect(Collectors.partitioningBy(DatabaseChange::isOutdated));
+                .filter(DatabaseChange::isAccepted)
+                .collect(Collectors.partitioningBy(DatabaseChange::isOutdated));
         List<DatabaseChange> outdatedChanges = acceptedChanges.get(true);
         outdatedChanges.forEach(change -> LOGGER.info("Did not apply outdated external change: {}", change.getName()));
 
@@ -132,7 +143,9 @@ public sealed abstract class DatabaseChange permits EntryAdd, EntryChange, Entry
             if (unappliedChanges.isEmpty() && edit.applyResult().complete()) {
                 recordCompletion.accept(edit);
             }
-            edit.applyResult().failures().forEach(failure -> LOGGER.info("Could not apply an external change: {}", failure.reason()));
+            edit.applyResult()
+                    .failures()
+                    .forEach(failure -> LOGGER.info("Could not apply an external change: {}", failure.reason()));
         });
         return List.copyOf(unappliedChanges);
     }
@@ -140,7 +153,8 @@ public sealed abstract class DatabaseChange permits EntryAdd, EntryChange, Entry
     /// Adjacent additions and adjacent deletions of entries are applied at once, because each modification of the entry
     /// list updates the main table and the groups, which blocks the user interface when done for thousands of entries.
     /// Only adjacent ones, because the order matters: deleting an entry also removes the links to its citation key.
-    private static void applyInOrder(List<DatabaseChange> changes, CompoundEdit edit, List<DatabaseChange> unappliedChanges) {
+    private static void applyInOrder(
+            List<DatabaseChange> changes, CompoundEdit edit, List<DatabaseChange> unappliedChanges) {
         int start = 0;
         while (start < changes.size()) {
             DatabaseChange first = changes.get(start);
@@ -152,9 +166,13 @@ public sealed abstract class DatabaseChange permits EntryAdd, EntryChange, Entry
             int failuresBeforeBatch = edit.getFailureCount();
             switch (first) {
                 case EntryAdd _ ->
-                        edit.applyEdit(new UndoableInsertEntries(first.databaseContext.getDatabase(), entriesOf(adjacentChanges, EntryAdd.class, EntryAdd::getAddedEntry)));
+                    edit.applyEdit(new UndoableInsertEntries(
+                            first.databaseContext.getDatabase(),
+                            entriesOf(adjacentChanges, EntryAdd.class, EntryAdd::getAddedEntry)));
                 case EntryDelete _ ->
-                        edit.applyEdit(new UndoableRemoveEntries(first.databaseContext.getDatabase(), entriesOf(adjacentChanges, EntryDelete.class, EntryDelete::getDeletedEntry)));
+                    edit.applyEdit(new UndoableRemoveEntries(
+                            first.databaseContext.getDatabase(),
+                            entriesOf(adjacentChanges, EntryDelete.class, EntryDelete::getDeletedEntry)));
                 default -> {
                     for (DatabaseChange change : adjacentChanges) {
                         int failuresBeforeChange = edit.getFailureCount();
@@ -165,14 +183,16 @@ public sealed abstract class DatabaseChange permits EntryAdd, EntryChange, Entry
                     }
                 }
             }
-            if ((first instanceof EntryAdd || first instanceof EntryDelete) && edit.getFailureCount() > failuresBeforeBatch) {
+            if ((first instanceof EntryAdd || first instanceof EntryDelete)
+                    && edit.getFailureCount() > failuresBeforeBatch) {
                 unappliedChanges.addAll(adjacentChanges);
             }
             start = end;
         }
     }
 
-    private static <T extends DatabaseChange> List<BibEntry> entriesOf(List<DatabaseChange> changes, Class<T> type, Function<T, BibEntry> entry) {
+    private static <T extends DatabaseChange> List<BibEntry> entriesOf(
+            List<DatabaseChange> changes, Class<T> type, Function<T, BibEntry> entry) {
         return changes.stream().map(type::cast).map(entry).toList();
     }
 }

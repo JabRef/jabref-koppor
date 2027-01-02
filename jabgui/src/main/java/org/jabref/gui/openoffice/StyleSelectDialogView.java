@@ -1,9 +1,11 @@
 package org.jabref.gui.openoffice;
 
+import com.airhacks.afterburner.views.ViewLoader;
+import com.tobiasdiez.easybind.EasyBind;
+import jakarta.inject.Inject;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
-
 import javafx.application.Platform;
 import javafx.collections.ListChangeListener;
 import javafx.fxml.FXML;
@@ -21,7 +23,7 @@ import javafx.scene.control.TableView;
 import javafx.scene.control.ToggleGroup;
 import javafx.scene.input.MouseButton;
 import javafx.scene.layout.VBox;
-
+import org.controlsfx.control.textfield.CustomTextField;
 import org.jabref.gui.DialogService;
 import org.jabref.gui.desktop.os.NativeDesktop;
 import org.jabref.gui.icon.IconTheme;
@@ -48,11 +50,6 @@ import org.jabref.model.database.BibDatabaseContext;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.BibEntryTypesManager;
 import org.jabref.model.entry.types.StandardEntryType;
-
-import com.airhacks.afterburner.views.ViewLoader;
-import com.tobiasdiez.easybind.EasyBind;
-import jakarta.inject.Inject;
-import org.controlsfx.control.textfield.CustomTextField;
 import org.jspecify.annotations.NullMarked;
 
 public class StyleSelectDialogView extends BaseDialog<OOStyle> {
@@ -69,51 +66,112 @@ public class StyleSelectDialogView extends BaseDialog<OOStyle> {
     private final JournalAbbreviationRepository journalAbbreviationRepository;
     private final PreviewViewerFactory previewViewerFactory;
 
-    @FXML private Tab cslStyleTab;
-    @FXML private Tab jStyleTab;
-    @FXML private Tab bstStyleTab;
+    @FXML
+    private Tab cslStyleTab;
+
+    @FXML
+    private Tab jStyleTab;
+
+    @FXML
+    private Tab bstStyleTab;
 
     // CSL Styles TableView
-    @FXML private TableView<CSLStyleSelectViewModel> cslStylesTable;
-    @FXML private TableColumn<CSLStyleSelectViewModel, String> cslNameColumn;
-    @FXML private TableColumn<CSLStyleSelectViewModel, String> cslPathColumn;
-    @FXML private TableColumn<CSLStyleSelectViewModel, Boolean> cslDeleteColumn;
+    @FXML
+    private TableView<CSLStyleSelectViewModel> cslStylesTable;
+
+    @FXML
+    private TableColumn<CSLStyleSelectViewModel, String> cslNameColumn;
+
+    @FXML
+    private TableColumn<CSLStyleSelectViewModel, String> cslPathColumn;
+
+    @FXML
+    private TableColumn<CSLStyleSelectViewModel, Boolean> cslDeleteColumn;
 
     // JStyles TableView
-    @FXML private TableView<JStyleSelectViewModel> jStylesTable;
-    @FXML private TableColumn<JStyleSelectViewModel, String> jStyleNameColumn;
-    @FXML private TableColumn<JStyleSelectViewModel, String> jStyleJournalColumn;
-    @FXML private TableColumn<JStyleSelectViewModel, String> jStyleFileColumn;
-    @FXML private TableColumn<JStyleSelectViewModel, Boolean> jStyleDeleteColumn;
+    @FXML
+    private TableView<JStyleSelectViewModel> jStylesTable;
+
+    @FXML
+    private TableColumn<JStyleSelectViewModel, String> jStyleNameColumn;
+
+    @FXML
+    private TableColumn<JStyleSelectViewModel, String> jStyleJournalColumn;
+
+    @FXML
+    private TableColumn<JStyleSelectViewModel, String> jStyleFileColumn;
+
+    @FXML
+    private TableColumn<JStyleSelectViewModel, Boolean> jStyleDeleteColumn;
 
     // BST Styles TableView
-    @FXML private TableView<BstStyleSelectViewModel> bstStylesTable;
-    @FXML private TableColumn<BstStyleSelectViewModel, String> bstNameColumn;
-    @FXML private TableColumn<BstStyleSelectViewModel, String> bstFileColumn;
-    @FXML private TableColumn<BstStyleSelectViewModel, Boolean> bstDeleteColumn;
-    @FXML private Label bstPandocWarning;
+    @FXML
+    private TableView<BstStyleSelectViewModel> bstStylesTable;
 
-    @FXML private Button addCslButton;
-    @FXML private Button addJStyleButton;
-    @FXML private Button addBstStyleButton;
-    @FXML private RadioButton numericFormatButton;
-    @FXML private RadioButton authorYearFormatButton;
-    @FXML private RadioButton styleDefinedFormatButton;
-    @FXML private VBox bstPreviewBox;
+    @FXML
+    private TableColumn<BstStyleSelectViewModel, String> bstNameColumn;
 
-    @FXML private VBox cslPreviewBox;
-    @FXML private VBox jStylePreviewBox;
+    @FXML
+    private TableColumn<BstStyleSelectViewModel, String> bstFileColumn;
+
+    @FXML
+    private TableColumn<BstStyleSelectViewModel, Boolean> bstDeleteColumn;
+
+    @FXML
+    private Label bstPandocWarning;
+
+    @FXML
+    private Button addCslButton;
+
+    @FXML
+    private Button addJStyleButton;
+
+    @FXML
+    private Button addBstStyleButton;
+
+    @FXML
+    private RadioButton numericFormatButton;
+
+    @FXML
+    private RadioButton authorYearFormatButton;
+
+    @FXML
+    private RadioButton styleDefinedFormatButton;
+
+    @FXML
+    private VBox bstPreviewBox;
+
+    @FXML
+    private VBox cslPreviewBox;
+
+    @FXML
+    private VBox jStylePreviewBox;
 
     private final AtomicBoolean initialScrollPerformed = new AtomicBoolean(false);
-    @FXML private CustomTextField searchBox;
-    @FXML private TabPane tabPane;
-    @FXML private Label currentStyleNameLabel;
 
-    @Inject private GuiPreferences preferences;
-    @Inject private DialogService dialogService;
-    @Inject private TaskExecutor taskExecutor;
-    @Inject private BibEntryTypesManager bibEntryTypesManager;
-    @Inject private NativeDesktop nativeDesktop;
+    @FXML
+    private CustomTextField searchBox;
+
+    @FXML
+    private TabPane tabPane;
+
+    @FXML
+    private Label currentStyleNameLabel;
+
+    @Inject
+    private GuiPreferences preferences;
+
+    @Inject
+    private DialogService dialogService;
+
+    @Inject
+    private TaskExecutor taskExecutor;
+
+    @Inject
+    private BibEntryTypesManager bibEntryTypesManager;
+
+    @Inject
+    private NativeDesktop nativeDesktop;
 
     private StyleSelectDialogViewModel viewModel;
     private PreviewViewer bstPreviewViewer;
@@ -121,27 +179,27 @@ public class StyleSelectDialogView extends BaseDialog<OOStyle> {
     private PreviewViewer jStyleArticlePreviewViewer;
     private PreviewViewer jStyleBookPreviewViewer;
 
-    public StyleSelectDialogView(CSLStyleLoader cslStyleLoader,
-                                 JStyleLoader jStyleLoader,
-                                 BstStyleLoader bstStyleLoader,
-                                 JournalAbbreviationRepository journalAbbreviationRepository) {
+    public StyleSelectDialogView(
+            CSLStyleLoader cslStyleLoader,
+            JStyleLoader jStyleLoader,
+            BstStyleLoader bstStyleLoader,
+            JournalAbbreviationRepository journalAbbreviationRepository) {
         this(cslStyleLoader, jStyleLoader, bstStyleLoader, journalAbbreviationRepository, PreviewViewer::new);
     }
 
-    StyleSelectDialogView(CSLStyleLoader cslStyleLoader,
-                          JStyleLoader jStyleLoader,
-                          BstStyleLoader bstStyleLoader,
-                          JournalAbbreviationRepository journalAbbreviationRepository,
-                          PreviewViewerFactory previewViewerFactory) {
+    StyleSelectDialogView(
+            CSLStyleLoader cslStyleLoader,
+            JStyleLoader jStyleLoader,
+            BstStyleLoader bstStyleLoader,
+            JournalAbbreviationRepository journalAbbreviationRepository,
+            PreviewViewerFactory previewViewerFactory) {
         this.previewViewerFactory = previewViewerFactory;
         this.cslStyleLoader = cslStyleLoader;
         this.jStyleLoader = jStyleLoader;
         this.bstStyleLoader = bstStyleLoader;
         this.journalAbbreviationRepository = journalAbbreviationRepository;
 
-        ViewLoader.view(this)
-                  .load()
-                  .setAsDialogPane(this);
+        ViewLoader.view(this).load().setAsDialogPane(this);
 
         setResultConverter(button -> {
             if (button == ButtonType.OK) {
@@ -155,13 +213,24 @@ public class StyleSelectDialogView extends BaseDialog<OOStyle> {
 
     @FXML
     private void initialize() {
-        viewModel = new StyleSelectDialogViewModel(dialogService, cslStyleLoader, jStyleLoader, bstStyleLoader, preferences, journalAbbreviationRepository, taskExecutor, bibEntryTypesManager, nativeDesktop);
+        viewModel = new StyleSelectDialogViewModel(
+                dialogService,
+                cslStyleLoader,
+                jStyleLoader,
+                bstStyleLoader,
+                preferences,
+                journalAbbreviationRepository,
+                taskExecutor,
+                bibEntryTypesManager,
+                nativeDesktop);
 
         setupCslStylesTab();
         setupJStylesTab();
         setupBstStylesTab();
 
-        OOStyle currentStyle = preferences.getOpenOfficePreferences(journalAbbreviationRepository).getCurrentStyle();
+        OOStyle currentStyle = preferences
+                .getOpenOfficePreferences(journalAbbreviationRepository)
+                .getCurrentStyle();
         if (CSLStyleLoader.getStyles().stream().anyMatch(style -> style.equals(currentStyle))) {
             tabPane.getSelectionModel().select(cslStyleTab);
         } else if (bstStyleLoader.getStyles().stream().anyMatch(style -> style.equals(currentStyle))) {
@@ -171,7 +240,9 @@ public class StyleSelectDialogView extends BaseDialog<OOStyle> {
         }
 
         viewModel.setSelectedTab(tabPane.getSelectionModel().getSelectedItem());
-        tabPane.getSelectionModel().selectedItemProperty().addListener((_, _, newValue) -> viewModel.setSelectedTab(newValue));
+        tabPane.getSelectionModel()
+                .selectedItemProperty()
+                .addListener((_, _, newValue) -> viewModel.setSelectedTab(newValue));
 
         EasyBind.subscribe(viewModel.selectedCslLayoutProperty(), _ -> updateCslPreview());
         EasyBind.subscribe(viewModel.selectedJStyleProperty(), _ -> updateJStylePreview());
@@ -189,7 +260,8 @@ public class StyleSelectDialogView extends BaseDialog<OOStyle> {
         cslPathColumn.setCellValueFactory(cellData -> cellData.getValue().pathProperty());
         cslDeleteColumn.setCellValueFactory(cellData -> cellData.getValue().internalStyleProperty());
 
-        createDeleteCellFactory((CSLStyleSelectViewModel style) -> viewModel.deleteCslStyle(style.getLayout().citationStyle()))
+        createDeleteCellFactory((CSLStyleSelectViewModel style) ->
+                        viewModel.deleteCslStyle(style.getLayout().citationStyle()))
                 .install(cslDeleteColumn);
 
         new ViewModelTableRowFactory<CSLStyleSelectViewModel>()
@@ -248,21 +320,28 @@ public class StyleSelectDialogView extends BaseDialog<OOStyle> {
                 .withContextMenu(_ -> createContextMenu())
                 .install(jStylesTable);
 
-        jStylesTable.getSelectionModel().selectedItemProperty().addListener((_, _, newValue) ->
-                Optional.ofNullable(newValue).ifPresent(viewModel.selectedJStyleProperty()::setValue));
+        jStylesTable
+                .getSelectionModel()
+                .selectedItemProperty()
+                .addListener((_, _, newValue) ->
+                        Optional.ofNullable(newValue).ifPresent(viewModel.selectedJStyleProperty()::setValue));
 
         jStylesTable.setItems(viewModel.jStylesProperty());
 
         addJStyleButton.setGraphic(IconTheme.JabRefIcons.ADD.getGraphicNode());
 
-        EasyBind.subscribe(viewModel.selectedJStyleProperty(), style -> Optional.ofNullable(style).ifPresentOrElse(
-                selected -> jStylesTable.getSelectionModel().select(selected),
-                () -> jStylesTable.getSelectionModel().clearSelection()));
+        EasyBind.subscribe(
+                viewModel.selectedJStyleProperty(),
+                style -> Optional.ofNullable(style)
+                        .ifPresentOrElse(
+                                selected -> jStylesTable.getSelectionModel().select(selected),
+                                () -> jStylesTable.getSelectionModel().clearSelection()));
     }
 
     private <T> ValueTableCellFactory<T, Boolean> createDeleteCellFactory(Consumer<T> deleteStyle) {
         return new ValueTableCellFactory<T, Boolean>()
-                .withGraphic((_, internalStyle) -> internalStyle ? null : IconTheme.JabRefIcons.DELETE_ENTRY.getGraphicNode())
+                .withGraphic((_, internalStyle) ->
+                        internalStyle ? null : IconTheme.JabRefIcons.DELETE_ENTRY.getGraphicNode())
                 .withOnMouseClickedEvent((style, internalStyle) -> event -> {
                     if (internalStyle) {
                         return;
@@ -293,8 +372,10 @@ public class StyleSelectDialogView extends BaseDialog<OOStyle> {
                 jStyleBookPreviewViewer = initializePreviewViewer(TestEntry.getTestEntryBook());
                 jStylePreviewBox.getChildren().addAll(jStyleArticlePreviewViewer, jStyleBookPreviewViewer);
             }
-            jStyleArticlePreviewViewer.setLayout(TextBasedPreviewLayout.fromLayout(selected.getJStyle().getReferenceFormat(StandardEntryType.Article)));
-            jStyleBookPreviewViewer.setLayout(TextBasedPreviewLayout.fromLayout(selected.getJStyle().getReferenceFormat(StandardEntryType.Book)));
+            jStyleArticlePreviewViewer.setLayout(TextBasedPreviewLayout.fromLayout(
+                    selected.getJStyle().getReferenceFormat(StandardEntryType.Article)));
+            jStyleBookPreviewViewer.setLayout(
+                    TextBasedPreviewLayout.fromLayout(selected.getJStyle().getReferenceFormat(StandardEntryType.Book)));
         });
     }
 
@@ -333,7 +414,8 @@ public class StyleSelectDialogView extends BaseDialog<OOStyle> {
 
         if (viewModel.selectedCslLayoutProperty().get() != null) {
             for (CSLStyleSelectViewModel model : cslStylesTable.getItems()) {
-                if (model.getLayout().equals(viewModel.selectedCslLayoutProperty().get())) {
+                if (model.getLayout()
+                        .equals(viewModel.selectedCslLayoutProperty().get())) {
                     cslStylesTable.getSelectionModel().select(model);
                     cslStylesTable.scrollTo(model);
                     break;
@@ -370,8 +452,7 @@ public class StyleSelectDialogView extends BaseDialog<OOStyle> {
                 bstPandocWarning.getStyleClass().add(WARNING_STYLE_CLASS);
             }
         } else {
-            bstPandocWarning.setText(
-                    Localization.lang("Pandoc path: %0", pandocPath));
+            bstPandocWarning.setText(Localization.lang("Pandoc path: %0", pandocPath));
             bstPandocWarning.getStyleClass().remove(WARNING_STYLE_CLASS);
         }
 
@@ -402,12 +483,16 @@ public class StyleSelectDialogView extends BaseDialog<OOStyle> {
         bstStylesTable.setItems(viewModel.bstStylesProperty());
         addBstStyleButton.setGraphic(IconTheme.JabRefIcons.ADD.getGraphicNode());
 
-        EasyBind.subscribe(viewModel.selectedBstStyleProperty(), style -> Optional.ofNullable(style).ifPresentOrElse(
-                selected -> bstStylesTable.getSelectionModel().select(selected),
-                () -> bstStylesTable.getSelectionModel().clearSelection()));
+        EasyBind.subscribe(
+                viewModel.selectedBstStyleProperty(),
+                style -> Optional.ofNullable(style)
+                        .ifPresentOrElse(
+                                selected -> bstStylesTable.getSelectionModel().select(selected),
+                                () -> bstStylesTable.getSelectionModel().clearSelection()));
 
         // Select the first style if nothing is selected yet
-        if (viewModel.selectedBstStyleProperty().get() == null && !bstStylesTable.getItems().isEmpty()) {
+        if (viewModel.selectedBstStyleProperty().get() == null
+                && !bstStylesTable.getItems().isEmpty()) {
             bstStylesTable.getSelectionModel().selectFirst();
         }
 
@@ -447,7 +532,11 @@ public class StyleSelectDialogView extends BaseDialog<OOStyle> {
     @NullMarked
     @FunctionalInterface
     interface PreviewViewerFactory {
-        PreviewViewer create(DialogService dialogService, GuiPreferences preferences, TaskExecutor taskExecutor, NativeDesktop nativeDesktop);
+        PreviewViewer create(
+                DialogService dialogService,
+                GuiPreferences preferences,
+                TaskExecutor taskExecutor,
+                NativeDesktop nativeDesktop);
     }
 
     /// When Select Style dialog is first opened, there is a slight delay in population of CSL styles table.
@@ -463,7 +552,9 @@ public class StyleSelectDialogView extends BaseDialog<OOStyle> {
             return; // Scroll has already been performed, exit early
         }
 
-        OOStyle currentStyle = preferences.getOpenOfficePreferences(journalAbbreviationRepository).getCurrentStyle();
+        OOStyle currentStyle = preferences
+                .getOpenOfficePreferences(journalAbbreviationRepository)
+                .getCurrentStyle();
         for (int i = 0; i < cslStylesTable.getItems().size(); i++) {
             CSLStyleSelectViewModel item = cslStylesTable.getItems().get(i);
             if (item.getLayout().citationStyle().equals(currentStyle)) {

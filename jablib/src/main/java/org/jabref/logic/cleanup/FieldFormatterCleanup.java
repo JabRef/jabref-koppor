@@ -7,7 +7,6 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
-
 import org.jabref.logic.formatter.Formatter;
 import org.jabref.model.FieldChange;
 import org.jabref.model.entry.BibEntry;
@@ -74,14 +73,18 @@ public class FieldFormatterCleanup implements CleanupJob {
         String expectedOldValue = oldValue.get();
         if (newValue.isEmpty()) {
             mutationScheduler.accept(() -> {
-                if (entry.getField(fieldKey).filter(current -> current.equals(expectedOldValue)).isPresent()) {
+                if (entry.getField(fieldKey)
+                        .filter(current -> current.equals(expectedOldValue))
+                        .isPresent()) {
                     entry.clearField(fieldKey);
                 }
             });
             appliedValue = "";
         } else {
             mutationScheduler.accept(() -> {
-                if (entry.getField(fieldKey).filter(current -> current.equals(expectedOldValue)).isPresent()) {
+                if (entry.getField(fieldKey)
+                        .filter(current -> current.equals(expectedOldValue))
+                        .isPresent()) {
                     entry.setField(fieldKey, newValue, EntriesEventSource.SAVE_ACTION);
                 }
             });
@@ -121,7 +124,8 @@ public class FieldFormatterCleanup implements CleanupJob {
         if (InternalField.INTERNAL_ALL_FIELD == field) {
             return InternalField.KEY_FIELD != candidate;
         } else if (InternalField.INTERNAL_ALL_TEXT_FIELDS_FIELD == field) {
-            return InternalField.KEY_FIELD != candidate && !FieldFactory.getNotTextFields().contains(candidate);
+            return InternalField.KEY_FIELD != candidate
+                    && !FieldFactory.getNotTextFields().contains(candidate);
         } else {
             return field.equals(candidate);
         }

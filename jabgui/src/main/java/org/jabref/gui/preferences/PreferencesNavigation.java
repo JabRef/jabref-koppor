@@ -5,7 +5,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.SequencedMap;
 import java.util.Set;
-
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.css.PseudoClass;
@@ -16,9 +15,7 @@ import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
-
 import org.jabref.gui.icon.JabRefIcon;
-
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
@@ -40,7 +37,8 @@ final class PreferencesNavigation {
     private final Set<PreferencesGroup> collapsedGroups = EnumSet.noneOf(PreferencesGroup.class);
     /// The tab whose content is to be shown, `null` while no tab is listed. It stays while the selection
     /// is on a closed group heading.
-    private final ReadOnlyObjectWrapper<PreferencesNavigationItem.@Nullable Tab> shownTab = new ReadOnlyObjectWrapper<>();
+    private final ReadOnlyObjectWrapper<PreferencesNavigationItem.@Nullable Tab> shownTab =
+            new ReadOnlyObjectWrapper<>();
     /// The hidden root of the tree; replaced whenever other tabs are listed.
     private TreeItem<PreferencesNavigationItem> root = new TreeItem<>();
     /// Whether all groups are open for a search, so that opening or closing one is not remembered.
@@ -48,7 +46,9 @@ final class PreferencesNavigation {
     /// Whether the tree is being refilled: the selection it loses meanwhile does not hide the shown tab.
     private boolean refilling;
 
-    PreferencesNavigation(TreeView<PreferencesNavigationItem> tree, SequencedMap<PreferencesGroup, List<PreferencesTab>> groupedTabs) {
+    PreferencesNavigation(
+            TreeView<PreferencesNavigationItem> tree,
+            SequencedMap<PreferencesGroup, List<PreferencesTab>> groupedTabs) {
         this.tree = tree;
         this.groupedTabs = groupedTabs;
 
@@ -83,9 +83,9 @@ final class PreferencesNavigation {
         root.setExpanded(true);
         groupedTabs.forEach((group, groupTabs) -> {
             List<TreeItem<PreferencesNavigationItem>> rows = groupTabs.stream()
-                                                                      .filter(tabs::contains)
-                                                                      .map(tab -> new TreeItem<PreferencesNavigationItem>(new PreferencesNavigationItem.Tab(tab, group)))
-                                                                      .toList();
+                    .filter(tabs::contains)
+                    .map(tab -> new TreeItem<PreferencesNavigationItem>(new PreferencesNavigationItem.Tab(tab, group)))
+                    .toList();
             if (rows.isEmpty()) {
                 return;
             }
@@ -107,9 +107,7 @@ final class PreferencesNavigation {
 
     /// Selects the tab of class `tabClass`, opening its group; if no such tab is listed, the first tab.
     void select(@Nullable Class<? extends PreferencesTab> tabClass) {
-        Optional.ofNullable(tabClass)
-                .flatMap(this::findTab)
-                .ifPresentOrElse(this::selectTab, this::selectFirstTab);
+        Optional.ofNullable(tabClass).flatMap(this::findTab).ifPresentOrElse(this::selectTab, this::selectFirstTab);
     }
 
     /// Selects the first tab not hidden in a closed group. If every group is closed, the first heading
@@ -117,11 +115,11 @@ final class PreferencesNavigation {
     /// shown.
     void selectFirstTab() {
         root.getChildren().stream()
-            .filter(TreeItem::isExpanded)
-            .flatMap(heading -> heading.getChildren().stream())
-            .findFirst()
-            .or(() -> root.getChildren().stream().findFirst())
-            .ifPresent(tree.getSelectionModel()::select);
+                .filter(TreeItem::isExpanded)
+                .flatMap(heading -> heading.getChildren().stream())
+                .findFirst()
+                .or(() -> root.getChildren().stream().findFirst())
+                .ifPresent(tree.getSelectionModel()::select);
     }
 
     /// Selects a tab, opening its group if it is closed: the tree cannot select a hidden row.
@@ -132,9 +130,10 @@ final class PreferencesNavigation {
 
     private Optional<TreeItem<PreferencesNavigationItem>> findTab(Class<? extends PreferencesTab> tabClass) {
         return root.getChildren().stream()
-                   .flatMap(heading -> heading.getChildren().stream())
-                   .filter(item -> item.getValue() instanceof PreferencesNavigationItem.Tab tab && tab.tab().getClass().equals(tabClass))
-                   .findFirst();
+                .flatMap(heading -> heading.getChildren().stream())
+                .filter(item -> item.getValue() instanceof PreferencesNavigationItem.Tab tab
+                        && tab.tab().getClass().equals(tabClass))
+                .findFirst();
     }
 
     /// Remembers a group the user opened or closed, unless a search opened all groups. However a group
@@ -194,7 +193,9 @@ final class PreferencesNavigation {
         NavigationCell() {
             addEventFilter(MouseEvent.MOUSE_PRESSED, event -> {
                 TreeItem<PreferencesNavigationItem> heading = getTreeItem();
-                if (event.getButton() == MouseButton.PRIMARY && getItem() instanceof PreferencesNavigationItem.Group && heading != null) {
+                if (event.getButton() == MouseButton.PRIMARY
+                        && getItem() instanceof PreferencesNavigationItem.Group
+                        && heading != null) {
                     // The whole heading opens and closes the group, not only its arrow; it is not selected.
                     // Focus moves to the side pane as on any other click into it, so that the arrow keys
                     // go on from here.

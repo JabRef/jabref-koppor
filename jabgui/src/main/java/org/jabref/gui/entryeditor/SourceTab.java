@@ -1,5 +1,8 @@
 package org.jabref.gui.entryeditor;
 
+import com.tobiasdiez.easybind.EasyBind;
+import com.tobiasdiez.easybind.Subscription;
+import io.github.kusoroadeolu.veneer.BibTeXSyntaxHighlighter;
 import java.io.IOException;
 import java.io.Reader;
 import java.io.StringWriter;
@@ -8,7 +11,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-
 import javafx.application.Platform;
 import javafx.beans.InvalidationListener;
 import javafx.collections.ObservableList;
@@ -17,7 +19,8 @@ import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Tooltip;
 import javafx.scene.input.KeyEvent;
 import javafx.stage.Window;
-
+import jfx.incubator.scene.control.richtext.SyntaxDecorator;
+import jfx.incubator.scene.control.richtext.TextPos;
 import org.jabref.gui.DialogService;
 import org.jabref.gui.StateManager;
 import org.jabref.gui.actions.ActionFactory;
@@ -48,12 +51,6 @@ import org.jabref.model.undo.CompoundEdit;
 import org.jabref.model.undo.UndoableChangeType;
 import org.jabref.model.undo.UndoableFieldChange;
 import org.jabref.model.util.FileUpdateMonitor;
-
-import com.tobiasdiez.easybind.EasyBind;
-import com.tobiasdiez.easybind.Subscription;
-import io.github.kusoroadeolu.veneer.BibTeXSyntaxHighlighter;
-import jfx.incubator.scene.control.richtext.SyntaxDecorator;
-import jfx.incubator.scene.control.richtext.TextPos;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -98,15 +95,22 @@ public class SourceTab extends EntryEditorTab {
         this.entryTypesManager = entryTypesManager;
         this.keyBindingRepository = keyBindingRepository;
 
-        activeDatabaseSubscription = EasyBind.subscribe(stateManager.activeDatabaseProperty(), database -> database.ifPresentOrElse(context -> {
-            BibDatabaseMode mode = context.getMode();
-            this.setText(Localization.lang("%0 source", mode.getFormattedName()));
-            this.setTooltip(new Tooltip(Localization.lang("Show/edit %0 source", mode.getFormattedName())));
-        }, () -> {
-            this.setText(Localization.lang("Source"));
-            this.setTooltip(new Tooltip(Localization.lang("Show/edit source")));
-        }));
-        searchQuerySubscription = EasyBind.subscribe(stateManager.activeSearchQuery(SearchType.NORMAL_SEARCH), _ -> Platform.runLater(this::refreshCodeAreaDecorator));
+        activeDatabaseSubscription = EasyBind.subscribe(
+                stateManager.activeDatabaseProperty(),
+                database -> database.ifPresentOrElse(
+                        context -> {
+                            BibDatabaseMode mode = context.getMode();
+                            this.setText(Localization.lang("%0 source", mode.getFormattedName()));
+                            this.setTooltip(
+                                    new Tooltip(Localization.lang("Show/edit %0 source", mode.getFormattedName())));
+                        },
+                        () -> {
+                            this.setText(Localization.lang("Source"));
+                            this.setTooltip(new Tooltip(Localization.lang("Show/edit source")));
+                        }));
+        searchQuerySubscription = EasyBind.subscribe(
+                stateManager.activeSearchQuery(SearchType.NORMAL_SEARCH),
+                _ -> Platform.runLater(this::refreshCodeAreaDecorator));
         selectedSubscription = EasyBind.listen(selectedProperty(), (_, wasSelected, isSelected) -> {
             if (wasSelected && !isSelected) {
                 storeVisibleSource(false);
@@ -124,7 +128,8 @@ public class SourceTab extends EntryEditorTab {
     }
 
     /// Serializes the entry and associates its field positions with the exact source sent to the editor.
-    private String getSourceString(BibEntry entry, BibDatabaseMode type, FieldPreferences fieldPreferences) throws IOException {
+    private String getSourceString(BibEntry entry, BibDatabaseMode type, FieldPreferences fieldPreferences)
+            throws IOException {
         try (StringWriter writer = new StringWriter()) {
             BibWriter bibWriter = new BibWriter(writer, "\n"); // JavaFX works with LF only
             FieldWriter fieldWriter = new FieldWriter(fieldPreferences);
@@ -146,17 +151,19 @@ public class SourceTab extends EntryEditorTab {
             }
         });
 
-        codeArea.addEventFilter(KeyEvent.KEY_PRESSED, event -> CodeAreaKeyBindings.call(codeArea, event, keyBindingRepository));
+        codeArea.addEventFilter(
+                KeyEvent.KEY_PRESSED, event -> CodeAreaKeyBindings.call(codeArea, event, keyBindingRepository));
         codeArea.addEventFilter(KeyEvent.KEY_PRESSED, this::listenForSaveKeybinding);
 
         ActionFactory factory = new ActionFactory();
         ContextMenu contextMenu = new ContextMenu();
-        contextMenu.getItems().addAll(
-                factory.createMenuItem(StandardActions.CUT, new EditAction(StandardActions.CUT)),
-                factory.createMenuItem(StandardActions.COPY, new EditAction(StandardActions.COPY)),
-                factory.createMenuItem(StandardActions.PASTE, new EditAction(StandardActions.PASTE)),
-                factory.createMenuItem(StandardActions.SELECT_ALL, new EditAction(StandardActions.SELECT_ALL))
-        );
+        contextMenu
+                .getItems()
+                .addAll(
+                        factory.createMenuItem(StandardActions.CUT, new EditAction(StandardActions.CUT)),
+                        factory.createMenuItem(StandardActions.COPY, new EditAction(StandardActions.COPY)),
+                        factory.createMenuItem(StandardActions.PASTE, new EditAction(StandardActions.PASTE)),
+                        factory.createMenuItem(StandardActions.SELECT_ALL, new EditAction(StandardActions.SELECT_ALL)));
 
         contextMenu.getStyleClass().add("context-menu");
         codeArea.setContextMenu(contextMenu);
@@ -189,18 +196,25 @@ public class SourceTab extends EntryEditorTab {
                 return;
             }
 
-            BibDatabaseMode mode = stateManager.getActiveDatabase().map(BibDatabaseContext::getMode)
-                                               .orElse(BibDatabaseMode.BIBLATEX);
+            BibDatabaseMode mode = stateManager
+                    .getActiveDatabase()
+                    .map(BibDatabaseContext::getMode)
+                    .orElse(BibDatabaseMode.BIBLATEX);
             try {
                 // [impl->req~entry-editor.source-tab.atomic-replacement~1]
-                codeArea.replaceText(TextPos.ZERO, codeArea.getDocumentEnd(),
+                codeArea.replaceText(
+                        TextPos.ZERO,
+                        codeArea.getDocumentEnd(),
                         getSourceString(previousEntry, mode, fieldPreferences));
                 codeArea.setEditable(true);
                 Platform.runLater(this::refreshCodeAreaDecorator);
             } catch (IOException ex) {
                 codeArea.setEditable(false);
-                codeArea.replaceText(TextPos.ZERO, codeArea.getDocumentEnd(), ex.getMessage() + "\n\n" +
-                        Localization.lang("Correct the entry, and reopen editor to display/edit source."));
+                codeArea.replaceText(
+                        TextPos.ZERO,
+                        codeArea.getDocumentEnd(),
+                        ex.getMessage() + "\n\n"
+                                + Localization.lang("Correct the entry, and reopen editor to display/edit source."));
                 LOGGER.debug("Incorrect entry", ex);
             }
             lastRenderedSource = codeArea.getText();
@@ -242,7 +256,8 @@ public class SourceTab extends EntryEditorTab {
         storeVisibleSource(isExplicitSave, false);
     }
 
-    // [impl->req~entry-editor.source-tab.atomic-replacement~1] — keep the visible source paired with the entry it was rendered from even while selection changes are still settling
+    // [impl->req~entry-editor.source-tab.atomic-replacement~1] — keep the visible source paired with the entry it was
+    // rendered from even while selection changes are still settling
     private void storeVisibleSource(boolean isExplicitSave, boolean isSwitchingEntry) {
         if (codeArea == null || !codeArea.isEditable() || isStoringSource) {
             return;
@@ -265,8 +280,8 @@ public class SourceTab extends EntryEditorTab {
     private void showParseError(String invalidSource, String message, boolean isSwitchingEntry) {
         lastRejectedSource = Optional.of(invalidSource);
         String fullMessage = isSwitchingEntry
-                             ? message + "\n\n" + Localization.lang("Your changes to the previous entry were discarded.")
-                             : message;
+                ? message + "\n\n" + Localization.lang("Your changes to the previous entry were discarded.")
+                : message;
         dialogService.showErrorDialogAndWait(Localization.lang("Failed to parse Bib(La)TeX"), fullMessage);
     }
 
@@ -297,8 +312,8 @@ public class SourceTab extends EntryEditorTab {
         } catch (IOException ex) {
             LOGGER.debug("Incorrect source", ex);
             String errorMessage = Optional.ofNullable(ex.getLocalizedMessage())
-                                          .filter(message -> !message.isBlank())
-                                          .orElseGet(ex::toString);
+                    .filter(message -> !message.isBlank())
+                    .orElseGet(ex::toString);
             showParseError(text, errorMessage, isSwitchingEntry);
             return;
         }
@@ -307,15 +322,13 @@ public class SourceTab extends EntryEditorTab {
         if (database.getEntryCount() > 1) {
             LOGGER.error("More than one entry found.");
             lastRejectedSource = Optional.of(text);
-            String message = Localization.lang("Parsing failed because more than one entry was found. Please check your BibTeX syntax.");
+            String message = Localization.lang(
+                    "Parsing failed because more than one entry was found. Please check your BibTeX syntax.");
             if (isSwitchingEntry) {
                 message += "\n\n" + Localization.lang("Your changes to the previous entry were discarded.");
             }
             // We use the error dialog as the notification is hidden
-            dialogService.showWarningDialogAndWait(
-                    Localization.lang("Problem with parsing entry"),
-                    message
-            );
+            dialogService.showWarningDialogAndWait(Localization.lang("Problem with parsing entry"), message);
             return;
         }
 
@@ -374,14 +387,17 @@ public class SourceTab extends EntryEditorTab {
         if (!Objects.equals(newEntry.getType(), outOfFocusEntry.getType())) {
             compound.applyEdit(new UndoableChangeType(outOfFocusEntry, outOfFocusEntry.getType(), newEntry.getType()));
         }
-        stateManager.getActiveDatabase().ifPresent(databaseContext ->
-                stateManager.getUndoManager(databaseContext).addEdit(compound.toChangeSet()));
+        stateManager
+                .getActiveDatabase()
+                .ifPresent(databaseContext ->
+                        stateManager.getUndoManager(databaseContext).addEdit(compound.toChangeSet()));
 
         ObservableList<BibEntry> selectedEntries = stateManager.getSelectedEntries();
         if (selectedEntries == null || selectedEntries.isEmpty()) {
-            stateManager.activeTabProperty().get().ifPresent(libraryTab ->
-                    libraryTab.getMainTable().clearAndSelect(outOfFocusEntry)
-            );
+            stateManager
+                    .activeTabProperty()
+                    .get()
+                    .ifPresent(libraryTab -> libraryTab.getMainTable().clearAndSelect(outOfFocusEntry));
         }
 
         lastRenderedSource = codeArea.getText();
@@ -391,10 +407,7 @@ public class SourceTab extends EntryEditorTab {
     private void listenForSaveKeybinding(KeyEvent event) {
         keyBindingRepository.mapToKeyBinding(event).ifPresent(binding -> {
             switch (binding) {
-                case SAVE_LIBRARY,
-                     SAVE_ALL,
-                     SAVE_LIBRARY_AS ->
-                        storeVisibleSource(true);
+                case SAVE_LIBRARY, SAVE_ALL, SAVE_LIBRARY_AS -> storeVisibleSource(true);
             }
         });
     }
@@ -410,14 +423,10 @@ public class SourceTab extends EntryEditorTab {
         @Override
         public void execute() {
             switch (command) {
-                case COPY ->
-                        codeArea.copy();
-                case CUT ->
-                        codeArea.cut();
-                case PASTE ->
-                        codeArea.paste();
-                case SELECT_ALL ->
-                        codeArea.selectAll();
+                case COPY -> codeArea.copy();
+                case CUT -> codeArea.cut();
+                case PASTE -> codeArea.paste();
+                case SELECT_ALL -> codeArea.selectAll();
             }
             codeArea.requestFocus();
         }

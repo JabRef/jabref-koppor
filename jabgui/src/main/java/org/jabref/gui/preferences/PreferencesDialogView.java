@@ -1,7 +1,9 @@
 package org.jabref.gui.preferences;
 
+import com.airhacks.afterburner.views.ViewLoader;
+import com.tobiasdiez.easybind.EasyBind;
+import jakarta.inject.Inject;
 import java.util.Locale;
-
 import javafx.beans.binding.Bindings;
 import javafx.fxml.FXML;
 import javafx.geometry.Insets;
@@ -15,7 +17,6 @@ import javafx.scene.control.ToggleButton;
 import javafx.scene.control.TreeView;
 import javafx.scene.input.KeyCode;
 import javafx.scene.layout.VBox;
-
 import org.jabref.gui.DialogService;
 import org.jabref.gui.StateManager;
 import org.jabref.gui.desktop.os.NativeDesktop;
@@ -35,10 +36,6 @@ import org.jabref.logic.protectedterms.ProtectedTermsLoader;
 import org.jabref.logic.remote.server.RemoteListenerServerManager;
 import org.jabref.logic.util.TaskExecutor;
 import org.jabref.model.entry.BibEntryTypesManager;
-
-import com.airhacks.afterburner.views.ViewLoader;
-import com.tobiasdiez.easybind.EasyBind;
-import jakarta.inject.Inject;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
@@ -50,31 +47,77 @@ public class PreferencesDialogView extends BaseDialog<PreferencesDialogViewModel
 
     public static final String DIALOG_TITLE = Localization.lang("JabRef preferences");
 
-    @FXML private VBox sidePane;
-    @FXML private TreeView<PreferencesNavigationItem> preferencesTabList;
-    @FXML private Label groupTitle;
-    @FXML private Label groupSeparator;
-    @FXML private Label tabTitle;
-    @FXML private ScrollPane preferencesContainer;
-    @FXML private ButtonType saveButton;
-    @FXML private ButtonType cancelButton;
-    @FXML private ToggleButton memoryStickMode;
+    @FXML
+    private VBox sidePane;
 
-    @Inject private DialogService dialogService;
-    @Inject private GuiPreferences preferences;
-    @Inject private TaskExecutor taskExecutor;
-    @Inject private KeyBindingRepository keyBindingRepository;
-    @Inject private NativeDesktop nativeDesktop;
-    @Inject private AiService aiService;
-    @Inject private BibEntryTypesManager entryTypesManager;
-    @Inject private JournalAbbreviationRepository abbreviationRepository;
-    @Inject private ProtectedTermsLoader protectedTermsLoader;
-    @Inject private StateManager stateManager;
-    @Inject private HttpServerManager httpServerManager;
-    @Inject private LanguageServerController languageServerController;
-    @Inject private UiMessageHandler uiMessageHandler;
-    @Inject private OAuthSessionRegistry oAuthSessionRegistry;
-    @Inject private RemoteListenerServerManager remoteListenerServerManager;
+    @FXML
+    private TreeView<PreferencesNavigationItem> preferencesTabList;
+
+    @FXML
+    private Label groupTitle;
+
+    @FXML
+    private Label groupSeparator;
+
+    @FXML
+    private Label tabTitle;
+
+    @FXML
+    private ScrollPane preferencesContainer;
+
+    @FXML
+    private ButtonType saveButton;
+
+    @FXML
+    private ButtonType cancelButton;
+
+    @FXML
+    private ToggleButton memoryStickMode;
+
+    @Inject
+    private DialogService dialogService;
+
+    @Inject
+    private GuiPreferences preferences;
+
+    @Inject
+    private TaskExecutor taskExecutor;
+
+    @Inject
+    private KeyBindingRepository keyBindingRepository;
+
+    @Inject
+    private NativeDesktop nativeDesktop;
+
+    @Inject
+    private AiService aiService;
+
+    @Inject
+    private BibEntryTypesManager entryTypesManager;
+
+    @Inject
+    private JournalAbbreviationRepository abbreviationRepository;
+
+    @Inject
+    private ProtectedTermsLoader protectedTermsLoader;
+
+    @Inject
+    private StateManager stateManager;
+
+    @Inject
+    private HttpServerManager httpServerManager;
+
+    @Inject
+    private LanguageServerController languageServerController;
+
+    @Inject
+    private UiMessageHandler uiMessageHandler;
+
+    @Inject
+    private OAuthSessionRegistry oAuthSessionRegistry;
+
+    @Inject
+    private RemoteListenerServerManager remoteListenerServerManager;
 
     private TextField searchBox;
     private PreferencesDialogViewModel viewModel;
@@ -84,17 +127,16 @@ public class PreferencesDialogView extends BaseDialog<PreferencesDialogViewModel
         this.setTitle(DIALOG_TITLE);
         this.preferencesTabToSelectClass = preferencesTabToSelectClass;
 
-        ViewLoader.view(this)
-                  .load()
-                  .setAsDialogPane(this);
+        ViewLoader.view(this).load().setAsDialogPane(this);
 
         ControlHelper.setAction(saveButton, getDialogPane(), _ -> savePreferencesAndCloseDialog());
         getDialogPane().disableProperty().bind(viewModel.savingProperty());
         Button save = (Button) getDialogPane().lookupButton(saveButton);
         save.disableProperty().bind(viewModel.checkingKeyringProperty());
-        save.textProperty().bind(Bindings.when(viewModel.savingProperty())
-                                         .then(Localization.lang("Saving preferences..."))
-                                         .otherwise(save.getText()));
+        save.textProperty()
+                .bind(Bindings.when(viewModel.savingProperty())
+                        .then(Localization.lang("Saving preferences..."))
+                        .otherwise(save.getText()));
         setOnCloseRequest(event -> {
             if (viewModel.savingProperty().get()) {
                 event.consume();
@@ -130,7 +172,8 @@ public class PreferencesDialogView extends BaseDialog<PreferencesDialogViewModel
                 uiMessageHandler,
                 oAuthSessionRegistry,
                 remoteListenerServerManager);
-        viewModel = new PreferencesDialogViewModel(preferences, dialogService, taskExecutor, entryTypesManager, tabFactory);
+        viewModel =
+                new PreferencesDialogViewModel(preferences, dialogService, taskExecutor, entryTypesManager, tabFactory);
 
         // The search field of JabRef's other searches: clearable, cleared by the "clear search" key binding.
         searchBox = SearchTextField.create(keyBindingRepository);

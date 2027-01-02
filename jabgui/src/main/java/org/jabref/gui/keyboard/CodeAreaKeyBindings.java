@@ -3,16 +3,13 @@ package org.jabref.gui.keyboard;
 import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
-
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
-
+import jfx.incubator.scene.control.richtext.CodeArea;
+import jfx.incubator.scene.control.richtext.TextPos;
 import org.jabref.logic.os.OS;
 import org.jabref.logic.util.strings.StringManipulator;
 import org.jabref.model.util.ResultingStringState;
-
-import jfx.incubator.scene.control.richtext.CodeArea;
-import jfx.incubator.scene.control.richtext.TextPos;
 
 public class CodeAreaKeyBindings {
 
@@ -25,20 +22,19 @@ public class CodeAreaKeyBindings {
         }
 
         keyBindingRepository.mapToKeyBinding(event).ifPresent(binding -> {
-            if (!codeArea.isEditable() && switch (binding) {
-                case EDITOR_DELETE,
-                     EDITOR_INSERT_LINE_AFTER,
-                     EDITOR_TRANSPOSE_CHARACTERS,
-                     EDITOR_CAPITALIZE,
-                     EDITOR_LOWERCASE,
-                     EDITOR_UPPERCASE,
-                     EDITOR_KILL_LINE,
-                     EDITOR_KILL_WORD,
-                     EDITOR_KILL_WORD_BACKWARD ->
-                        true;
-                default ->
-                        false;
-            }) {
+            if (!codeArea.isEditable()
+                    && switch (binding) {
+                        case EDITOR_DELETE,
+                                EDITOR_INSERT_LINE_AFTER,
+                                EDITOR_TRANSPOSE_CHARACTERS,
+                                EDITOR_CAPITALIZE,
+                                EDITOR_LOWERCASE,
+                                EDITOR_UPPERCASE,
+                                EDITOR_KILL_LINE,
+                                EDITOR_KILL_WORD,
+                                EDITOR_KILL_WORD_BACKWARD -> true;
+                        default -> false;
+                    }) {
                 return;
             }
             switch (binding) {
@@ -138,7 +134,8 @@ public class CodeAreaKeyBindings {
                     codeArea.select(offsetToTextPos(codeArea, res.caretPosition));
                     event.consume();
                 }
-                // EDITOR_CENTER_CARET is not handled: the incubator CodeArea has no public API to scroll the viewport, see https://github.com/JabRef/jabref/issues/17771
+                // EDITOR_CENTER_CARET is not handled: the incubator CodeArea has no public API to scroll the viewport,
+                // see https://github.com/JabRef/jabref/issues/17771
                 case EDITOR_INSERT_LINE_AFTER -> {
                     insertLineAfterCaret(codeArea);
                     event.consume();
@@ -168,18 +165,16 @@ public class CodeAreaKeyBindings {
             return false;
         }
         String text = IntStream.range(0, codeArea.getParagraphCount())
-                               .mapToObj(codeArea::getPlainText)
-                               .collect(Collectors.joining("\n"));
-        Optional<int[]> offsets = TextInputKeyBindings.transposeOffsets(text, textPosToOffset(codeArea, codeArea.getCaretPosition()));
+                .mapToObj(codeArea::getPlainText)
+                .collect(Collectors.joining("\n"));
+        Optional<int[]> offsets =
+                TextInputKeyBindings.transposeOffsets(text, textPosToOffset(codeArea, codeArea.getCaretPosition()));
         if (offsets.isEmpty()) {
             return false;
         }
         int[] range = offsets.orElseThrow();
         String replacement = text.substring(range[1], range[2]) + text.substring(range[0], range[1]);
-        codeArea.replaceText(
-                offsetToTextPos(codeArea, range[0]),
-                offsetToTextPos(codeArea, range[2]),
-                replacement);
+        codeArea.replaceText(offsetToTextPos(codeArea, range[0]), offsetToTextPos(codeArea, range[2]), replacement);
         codeArea.select(offsetToTextPos(codeArea, range[2]));
         return true;
     }

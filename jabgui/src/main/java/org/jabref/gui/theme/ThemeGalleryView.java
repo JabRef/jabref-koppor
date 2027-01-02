@@ -6,7 +6,6 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.Property;
 import javafx.beans.value.ObservableValue;
@@ -20,10 +19,8 @@ import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.StackPane;
-
 import org.jabref.gui.icon.IconTheme;
 import org.jabref.logic.l10n.Localization;
-
 import org.jspecify.annotations.NullMarked;
 
 /// Picks a theme by its look: one card per theme, showing its bundled screenshot in the selected
@@ -56,16 +53,20 @@ public class ThemeGalleryView extends FlowPane {
     ///
     /// A click on a card writes the properties, and the properties alone decide which card is
     /// selected: a click on the selected card, which would deselect it, therefore leaves it selected.
-    public void bind(List<ThemePreset> themes,
-                     Property<ThemePreset> theme,
-                     BooleanProperty customThemeEnabled,
-                     ObservableValue<ThemeColorScheme> colorScheme) {
+    public void bind(
+            List<ThemePreset> themes,
+            Property<ThemePreset> theme,
+            BooleanProperty customThemeEnabled,
+            ObservableValue<ThemeColorScheme> colorScheme) {
         Runnable select = () -> select(theme.getValue(), customThemeEnabled.get());
         for (ThemePreset preset : themes) {
-            ToggleButton card = card(new ToggleButton(), () -> {
-                customThemeEnabled.set(false);
-                theme.setValue(preset);
-            }, select);
+            ToggleButton card = card(
+                    new ToggleButton(),
+                    () -> {
+                        customThemeEnabled.set(false);
+                        theme.setValue(preset);
+                    },
+                    select);
             card.setUserData(preset);
             presetCards.add(card);
         }
@@ -100,33 +101,32 @@ public class ThemeGalleryView extends FlowPane {
     /// card out of it, so that the row above and the settings below stay reachable by keyboard.
     private void moveFocus(KeyEvent event) {
         KeyCode code = event.getCode();
-        if (!ARROWS.contains(code) || !(event.getTarget() instanceof ToggleButton card) || !getChildren().contains(card)) {
+        if (!ARROWS.contains(code)
+                || !(event.getTarget() instanceof ToggleButton card)
+                || !getChildren().contains(card)) {
             return;
         }
         event.consume();
         List<ToggleButton> all = cards();
         int index = all.indexOf(card);
         Optional<ToggleButton> target = switch (code) {
-            case LEFT ->
-                    index > 0 ? Optional.of(all.get(index - 1)) : Optional.empty();
-            case RIGHT ->
-                    index < all.size() - 1 ? Optional.of(all.get(index + 1)) : Optional.empty();
-            case UP ->
-                    cardInNeighbouringRow(card, all, false);
-            default ->
-                    cardInNeighbouringRow(card, all, true);
+            case LEFT -> index > 0 ? Optional.of(all.get(index - 1)) : Optional.empty();
+            case RIGHT -> index < all.size() - 1 ? Optional.of(all.get(index + 1)) : Optional.empty();
+            case UP -> cardInNeighbouringRow(card, all, false);
+            default -> cardInNeighbouringRow(card, all, true);
         };
         boolean forward = code == KeyCode.RIGHT || code == KeyCode.DOWN;
-        target.ifPresentOrElse(Node::requestFocus,
+        target.ifPresentOrElse(
+                Node::requestFocus,
                 () -> (forward ? all.getLast() : all.getFirst())
                         .requestFocusTraversal(forward ? TraversalDirection.NEXT : TraversalDirection.PREVIOUS));
     }
 
     private List<ToggleButton> cards() {
         return getChildren().stream()
-                            .filter(ToggleButton.class::isInstance)
-                            .map(ToggleButton.class::cast)
-                            .toList();
+                .filter(ToggleButton.class::isInstance)
+                .map(ToggleButton.class::cast)
+                .toList();
     }
 
     /// The card in the row above or below `card` that is closest to it horizontally.
@@ -134,18 +134,22 @@ public class ThemeGalleryView extends FlowPane {
     /// Cards differ in height (a name on two lines, the custom card) and each row is centred
     /// vertically, so the cards of one row do not share a top edge. The row is therefore found
     /// first, as the cards overlapping the nearest card vertically, and only then the column.
-    private static Optional<ToggleButton> cardInNeighbouringRow(ToggleButton card, List<ToggleButton> all, boolean below) {
+    private static Optional<ToggleButton> cardInNeighbouringRow(
+            ToggleButton card, List<ToggleButton> all, boolean below) {
         Bounds from = card.getBoundsInParent();
         List<ToggleButton> beyond = all.stream()
-                                       .filter(other -> below
-                                                        ? other.getBoundsInParent().getMinY() >= from.getMaxY()
-                                                        : other.getBoundsInParent().getMaxY() <= from.getMinY())
-                                       .toList();
+                .filter(other -> below
+                        ? other.getBoundsInParent().getMinY() >= from.getMaxY()
+                        : other.getBoundsInParent().getMaxY() <= from.getMinY())
+                .toList();
         return beyond.stream()
-                     .min(Comparator.comparingDouble(other -> below ? other.getBoundsInParent().getMinY() : -other.getBoundsInParent().getMaxY()))
-                     .flatMap(nearest -> beyond.stream()
-                                               .filter(other -> overlapVertically(other, nearest))
-                                               .min(Comparator.comparingDouble(other -> Math.abs(other.getBoundsInParent().getCenterX() - from.getCenterX()))));
+                .min(Comparator.comparingDouble(other -> below
+                        ? other.getBoundsInParent().getMinY()
+                        : -other.getBoundsInParent().getMaxY()))
+                .flatMap(nearest -> beyond.stream()
+                        .filter(other -> overlapVertically(other, nearest))
+                        .min(Comparator.comparingDouble(
+                                other -> Math.abs(other.getBoundsInParent().getCenterX() - from.getCenterX()))));
     }
 
     private static boolean overlapVertically(Node first, Node second) {
@@ -160,8 +164,8 @@ public class ThemeGalleryView extends FlowPane {
             card.setText(preset.getLocalizedName(colorScheme));
             // A theme without a screenshot for this color scheme shows its name only.
             preset.getPreview(colorScheme)
-                  .map(url -> ThemePreviewView.screenshot(url, THUMBNAIL_WIDTH, THUMBNAIL_HEIGHT))
-                  .ifPresentOrElse(card::setGraphic, () -> card.setGraphic(null));
+                    .map(url -> ThemePreviewView.screenshot(url, THUMBNAIL_WIDTH, THUMBNAIL_HEIGHT))
+                    .ifPresentOrElse(card::setGraphic, () -> card.setGraphic(null));
         }
     }
 
@@ -171,8 +175,8 @@ public class ThemeGalleryView extends FlowPane {
             return;
         }
         presetCards.stream()
-                   .filter(card -> card.getUserData() == theme)
-                   .findFirst()
-                   .ifPresent(cards::selectToggle);
+                .filter(card -> card.getUserData() == theme)
+                .findFirst()
+                .ifPresent(cards::selectToggle);
     }
 }

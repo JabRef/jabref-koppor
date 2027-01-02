@@ -1,17 +1,15 @@
 package org.jabref.gui.autosaveandbackup;
 
+import com.google.common.eventbus.Subscribe;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
-
 import org.jabref.logic.util.CoarseChangeFilter;
 import org.jabref.model.database.BibDatabaseContext;
 import org.jabref.model.database.event.BibDatabaseContextChangedEvent;
-
-import com.google.common.eventbus.Subscribe;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -32,12 +30,19 @@ public class AutosaveManager {
     private final BooleanSupplier saveOperation;
     private final AtomicBoolean needsSave = new AtomicBoolean(false);
 
-    private AutosaveManager(BibDatabaseContext bibDatabaseContext, CoarseChangeFilter coarseChangeFilter, BooleanSupplier saveOperation) {
+    private AutosaveManager(
+            BibDatabaseContext bibDatabaseContext,
+            CoarseChangeFilter coarseChangeFilter,
+            BooleanSupplier saveOperation) {
         this(bibDatabaseContext, coarseChangeFilter, saveOperation, new ScheduledThreadPoolExecutor(2));
     }
 
     // [impl->req~jabgui.autosaveandbackup.direct-save-callback~1]
-    AutosaveManager(BibDatabaseContext bibDatabaseContext, CoarseChangeFilter coarseChangeFilter, BooleanSupplier saveOperation, ScheduledThreadPoolExecutor executor) {
+    AutosaveManager(
+            BibDatabaseContext bibDatabaseContext,
+            CoarseChangeFilter coarseChangeFilter,
+            BooleanSupplier saveOperation,
+            ScheduledThreadPoolExecutor executor) {
         this.bibDatabaseContext = bibDatabaseContext;
         this.coarseChangeFilter = coarseChangeFilter;
         this.saveOperation = saveOperation;
@@ -88,7 +93,8 @@ public class AutosaveManager {
         return !executor.isShutdown() && needsSave.getAndSet(false);
     }
 
-    /// Neither waits for a running save nor interrupts it: the save may itself be waiting for the calling JavaFX thread.
+    /// Neither waits for a running save nor interrupts it: the save may itself be waiting for the calling JavaFX
+    /// thread.
     // [impl->req~jabgui.autosaveandbackup.autosave-shutdown~1]
     synchronized void shutdown() {
         executor.shutdown();
@@ -110,7 +116,10 @@ public class AutosaveManager {
     ///        Returns `true` if the save was deferred and should be retried on the next eligible tick.
     ///        If the callback throws a [RuntimeException], the scheduler logs it and retries the save.
     /// @return the autosave manager for the library
-    public static AutosaveManager start(BibDatabaseContext bibDatabaseContext, CoarseChangeFilter coarseChangeFilter, BooleanSupplier saveOperation) {
+    public static AutosaveManager start(
+            BibDatabaseContext bibDatabaseContext,
+            CoarseChangeFilter coarseChangeFilter,
+            BooleanSupplier saveOperation) {
         AutosaveManager autosaveManager = new AutosaveManager(bibDatabaseContext, coarseChangeFilter, saveOperation);
         coarseChangeFilter.registerListener(autosaveManager);
         runningInstances.add(autosaveManager);
@@ -121,15 +130,19 @@ public class AutosaveManager {
     ///
     /// @param bibDatabaseContext Associated [BibDatabaseContext]
     public static void shutdown(BibDatabaseContext bibDatabaseContext) {
-        runningInstances.stream().filter(instance -> instance.bibDatabaseContext == bibDatabaseContext).findAny()
-                        .ifPresent(AutosaveManager::shutdown);
+        runningInstances.stream()
+                .filter(instance -> instance.bibDatabaseContext == bibDatabaseContext)
+                .findAny()
+                .ifPresent(AutosaveManager::shutdown);
     }
 
     /// Saves the library at the next occasion, although it did not change since the last attempt.
     ///
     /// @param bibDatabaseContext Associated [BibDatabaseContext]
     public static void requestSave(BibDatabaseContext bibDatabaseContext) {
-        runningInstances.stream().filter(instance -> instance.bibDatabaseContext == bibDatabaseContext).findAny()
-                        .ifPresent(instance -> instance.needsSave.set(true));
+        runningInstances.stream()
+                .filter(instance -> instance.bibDatabaseContext == bibDatabaseContext)
+                .findAny()
+                .ifPresent(instance -> instance.needsSave.set(true));
     }
 }

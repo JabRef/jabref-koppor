@@ -1,11 +1,14 @@
 package org.jabref.logic.openoffice.frontend;
 
+import com.sun.star.lang.WrappedTargetException;
+import com.sun.star.text.XText;
+import com.sun.star.text.XTextDocument;
+import com.sun.star.text.XTextRange;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-
 import org.jabref.logic.openoffice.engine.storage.MarkStore;
 import org.jabref.logic.openoffice.rangesort.RangeSort;
 import org.jabref.logic.openoffice.rangesort.RangeSortEntry;
@@ -17,11 +20,6 @@ import org.jabref.logic.openoffice.uno.UnoTextRange;
 import org.jabref.logic.openoffice.uno.WriterDocumentAccessException;
 import org.jabref.model.openoffice.style.CitationGroup;
 import org.jabref.model.openoffice.style.CitationGroups;
-
-import com.sun.star.lang.WrappedTargetException;
-import com.sun.star.text.XText;
-import com.sun.star.text.XTextDocument;
-import com.sun.star.text.XTextRange;
 import org.jspecify.annotations.NullMarked;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -35,18 +33,27 @@ public final class DocumentOrder {
 
     public List<CitationGroup> withinTextContainers(XTextDocument document, CitationGroups groups, MarkStore store)
             throws WriterDocumentAccessException, WrappedTargetException {
-        return inputs(document, groups, store, false).stream().map(RangeSortable::getContent).toList();
+        return inputs(document, groups, store, false).stream()
+                .map(RangeSortable::getContent)
+                .toList();
     }
 
-    public List<CitationGroup> inDocumentOrder(XTextDocument document, CitationGroups groups, MarkStore store,
-                                               Optional<RestorableTextViewCursor> viewCursor)
+    public List<CitationGroup> inDocumentOrder(
+            XTextDocument document,
+            CitationGroups groups,
+            MarkStore store,
+            Optional<RestorableTextViewCursor> viewCursor)
             throws WriterDocumentAccessException, WrappedTargetException {
         return sort(document, inputs(document, groups, store, true), viewCursor);
     }
 
-    public List<CitationGroup> withInsertion(XTextDocument document, CitationGroups groups, MarkStore store,
-                                             CitationGroup pending, XTextRange position,
-                                             Optional<RestorableTextViewCursor> viewCursor)
+    public List<CitationGroup> withInsertion(
+            XTextDocument document,
+            CitationGroups groups,
+            MarkStore store,
+            CitationGroup pending,
+            XTextRange position,
+            Optional<RestorableTextViewCursor> viewCursor)
             throws WriterDocumentAccessException, WrappedTargetException {
         List<RangeSortable<CitationGroup>> all = new ArrayList<>(inputs(document, groups, store, false));
         all.add(new RangeSortEntry<>(position, 0, pending));
@@ -55,7 +62,8 @@ public final class DocumentOrder {
         for (List<RangeSortable<CitationGroup>> partition : partitions.getPartitions()) {
             for (int index = 0; index < partition.size(); index++) {
                 RangeSortable<CitationGroup> entry = partition.get(index);
-                RangeSortEntry<CitationGroup> sortable = new RangeSortEntry<>(entry.getRange(), index, entry.getContent());
+                RangeSortEntry<CitationGroup> sortable =
+                        new RangeSortEntry<>(entry.getRange(), index, entry.getContent());
                 UnoTextRange.getFootnoteMarkRange(sortable.getRange()).ifPresent(sortable::setRange);
                 mapped.add(sortable);
             }
@@ -63,12 +71,16 @@ public final class DocumentOrder {
         return sort(document, mapped, viewCursor);
     }
 
-    private List<CitationGroup> sort(XTextDocument document, List<RangeSortable<CitationGroup>> inputs,
-                                     Optional<RestorableTextViewCursor> viewCursor) {
+    private List<CitationGroup> sort(
+            XTextDocument document,
+            List<RangeSortable<CitationGroup>> inputs,
+            Optional<RestorableTextViewCursor> viewCursor) {
         if (viewCursor.isPresent() && !UnoScreenRefresh.hasControllersLocked(document)) {
             RestorableTextViewCursor cursor = viewCursor.orElseThrow();
             try {
-                return RangeSortVisual.visualSort(inputs, document, cursor).stream().map(RangeSortable::getContent).toList();
+                return RangeSortVisual.visualSort(inputs, document, cursor).stream()
+                        .map(RangeSortable::getContent)
+                        .toList();
             } catch (com.sun.star.uno.RuntimeException | IllegalStateException exception) {
                 LOGGER.warn("Visual citation ordering failed; using textual order within text containers", exception);
             } finally {
@@ -79,7 +91,9 @@ public final class DocumentOrder {
         }
         Map<XText, List<RangeSortable<CitationGroup>>> partitions = new LinkedHashMap<>();
         for (RangeSortable<CitationGroup> input : inputs) {
-            partitions.computeIfAbsent(input.getRange().getText(), _ -> new ArrayList<>()).add(input);
+            partitions
+                    .computeIfAbsent(input.getRange().getText(), _ -> new ArrayList<>())
+                    .add(input);
         }
         for (List<RangeSortable<CitationGroup>> partition : partitions.values()) {
             partition.sort((left, right) -> {
@@ -87,17 +101,23 @@ public final class DocumentOrder {
                 return order == 0 ? Integer.compare(left.getIndexInPosition(), right.getIndexInPosition()) : order;
             });
         }
-        return partitions.values().stream().flatMap(List::stream).map(RangeSortable::getContent).toList();
+        return partitions.values().stream()
+                .flatMap(List::stream)
+                .map(RangeSortable::getContent)
+                .toList();
     }
 
-    private static List<RangeSortable<CitationGroup>> inputs(XTextDocument document, CitationGroups groups, MarkStore store,
-                                                             boolean mapFootnotes)
+    private static List<RangeSortable<CitationGroup>> inputs(
+            XTextDocument document, CitationGroups groups, MarkStore store, boolean mapFootnotes)
             throws WriterDocumentAccessException, WrappedTargetException {
         Map<XText, List<RangeSortEntry<CitationGroup>>> partitions = new LinkedHashMap<>();
         for (CitationGroup group : groups.getCitationGroupsUnordered()) {
             XTextRange range = store.getMarkRange(group, document)
-                                    .orElseThrow(() -> new WriterDocumentAccessException("Missing citation range during document ordering"));
-            partitions.computeIfAbsent(range.getText(), _ -> new ArrayList<>()).add(new RangeSortEntry<>(range, 0, group));
+                    .orElseThrow(
+                            () -> new WriterDocumentAccessException("Missing citation range during document ordering"));
+            partitions
+                    .computeIfAbsent(range.getText(), _ -> new ArrayList<>())
+                    .add(new RangeSortEntry<>(range, 0, group));
         }
         List<RangeSortable<CitationGroup>> result = new ArrayList<>();
         for (List<RangeSortEntry<CitationGroup>> partition : partitions.values()) {

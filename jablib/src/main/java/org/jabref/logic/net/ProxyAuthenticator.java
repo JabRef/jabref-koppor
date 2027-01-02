@@ -3,7 +3,6 @@ package org.jabref.logic.net;
 import java.net.Authenticator;
 import java.net.PasswordAuthentication;
 import java.util.Locale;
-
 import org.jspecify.annotations.Nullable;
 
 public class ProxyAuthenticator extends Authenticator {

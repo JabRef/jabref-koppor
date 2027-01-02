@@ -10,26 +10,23 @@ import org.jabref.logic.journals.JournalAbbreviationRepository;
 import org.jabref.logic.l10n.Localization;
 import org.jabref.logic.openoffice.OpenOfficePreferences;
 import org.jabref.logic.util.TaskExecutor;
-
 import org.jspecify.annotations.NullMarked;
 
 @NullMarked
 public class OpenOfficeTab extends AbstractPreferenceTabView<OpenOfficeTabViewModel> {
 
-    public OpenOfficeTab(GuiPreferences preferences,
-                         DialogService dialogService,
-                         TaskExecutor taskExecutor,
-                         NativeDesktop nativeDesktop,
-                         JournalAbbreviationRepository journalAbbreviationRepository) {
+    public OpenOfficeTab(
+            GuiPreferences preferences,
+            DialogService dialogService,
+            TaskExecutor taskExecutor,
+            NativeDesktop nativeDesktop,
+            JournalAbbreviationRepository journalAbbreviationRepository) {
         super(preferences, dialogService, taskExecutor, nativeDesktop);
         OpenOfficePreferences openOfficePreferences =
                 preferences.getOpenOfficePreferences(journalAbbreviationRepository);
 
         this.viewModel = new OpenOfficeTabViewModel(
-                dialogService,
-                preferences.getFilePreferences(),
-                openOfficePreferences,
-                taskExecutor);
+                dialogService, preferences.getFilePreferences(), openOfficePreferences, taskExecutor);
 
         buildView();
     }
@@ -40,22 +37,29 @@ public class OpenOfficeTab extends AbstractPreferenceTabView<OpenOfficeTabViewMo
     }
 
     private void buildView() {
-        setContent(form()
-                .section(Localization.lang("Pandoc"), pandoc -> pandoc
-                        .stringField(Localization.lang("Pandoc path"), viewModel.pandocPathProperty(), path -> path
-                                .grow()
-                                .configure(field -> field.setPromptText(Localization.lang("Path to pandoc")))
-                                .attach(ControlHelper.narrowIconButton(
-                                        IconTheme.JabRefIcons.FOLDER,
-                                        Localization.lang("Browse pandoc path"),
-                                        () -> viewModel.browsePandocPath(this.getContent().getScene().getWindow())))
-                                .attach(ControlHelper.narrowIconButton(
-                                        IconTheme.JabRefIcons.SEARCH,
-                                        Localization.lang("Auto-detect pandoc path"),
-                                        viewModel::autoDetectPandocPath))))
-                .section(Localization.lang("Zotero"), zotero -> zotero
-                        .checkbox(Localization.lang("Zotero compatibility mode"), viewModel.zoteroCompatibilityModeProperty(), mode -> mode
-                                .disableWhen(viewModel.zoteroCompatibilityModeDisabledProperty())))
+        setContent(form().section(
+                        Localization.lang("Pandoc"),
+                        pandoc -> pandoc.stringField(
+                                Localization.lang("Pandoc path"),
+                                viewModel.pandocPathProperty(),
+                                path -> path.grow()
+                                        .configure(field -> field.setPromptText(Localization.lang("Path to pandoc")))
+                                        .attach(ControlHelper.narrowIconButton(
+                                                IconTheme.JabRefIcons.FOLDER,
+                                                Localization.lang("Browse pandoc path"),
+                                                () -> viewModel.browsePandocPath(this.getContent()
+                                                        .getScene()
+                                                        .getWindow())))
+                                        .attach(ControlHelper.narrowIconButton(
+                                                IconTheme.JabRefIcons.SEARCH,
+                                                Localization.lang("Auto-detect pandoc path"),
+                                                viewModel::autoDetectPandocPath))))
+                .section(
+                        Localization.lang("Zotero"),
+                        zotero -> zotero.checkbox(
+                                Localization.lang("Zotero compatibility mode"),
+                                viewModel.zoteroCompatibilityModeProperty(),
+                                mode -> mode.disableWhen(viewModel.zoteroCompatibilityModeDisabledProperty())))
                 .build());
     }
 }

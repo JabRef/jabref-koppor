@@ -26,7 +26,7 @@ import org.jabref.model.entry.field.Field;
 public record FieldChange(BibEntry entry, Field field, String oldValue, String newValue) {
     @Override
     public String toString() {
-        return "FieldChange [entry=" + entry.getCitationKey().orElse("") + ", field=" + field + ", oldValue="
-                + oldValue + ", newValue=" + newValue + "]";
+        return "FieldChange [entry=" + entry.getCitationKey().orElse("") + ", field=" + field + ", oldValue=" + oldValue
+                + ", newValue=" + newValue + "]";
     }
 }

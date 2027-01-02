@@ -1,15 +1,14 @@
 package org.jabref.logic.openoffice.style;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
 import java.util.List;
 import java.util.stream.Stream;
-
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 
 @NullMarked
 class WriterParagraphStylesTest {
@@ -67,7 +66,8 @@ class WriterParagraphStylesTest {
     }
 
     private static Stream<List<String>> paragraphStyleCatalogs() {
-        return Stream.of(WriterParagraphStyles.BIBLIOGRAPHY_TITLE_FORMATS, WriterParagraphStyles.BIBLIOGRAPHY_BODY_FORMATS);
+        return Stream.of(
+                WriterParagraphStyles.BIBLIOGRAPHY_TITLE_FORMATS, WriterParagraphStyles.BIBLIOGRAPHY_BODY_FORMATS);
     }
 
     @Test

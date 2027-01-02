@@ -1,5 +1,6 @@
 package org.jabref.logic.util.io;
 
+import com.google.common.base.Strings;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -15,7 +16,6 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
 import java.util.stream.Stream;
-
 import org.jabref.logic.citationkeypattern.BracketedPattern;
 import org.jabref.logic.util.strings.StringUtil;
 import org.jabref.model.database.BibDatabase;
@@ -23,8 +23,6 @@ import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.Date;
 import org.jabref.model.entry.Month;
 import org.jabref.model.entry.field.StandardField;
-
-import com.google.common.base.Strings;
 
 class RegExpBasedFileFinder implements FileFinder {
 
@@ -56,32 +54,41 @@ class RegExpBasedFileFinder implements FileFinder {
         // Protect the extension marker so that it isn't treated as a bracketed pattern
         String filePart = fileName.replace("[extension]", EXT_MARKER);
 
-        // We need to supply a custom function to deal with the content of a bracketed expression and expandBracketContent is the default function
-        Function<String, String> expandBracket = BracketedPattern.expandBracketContent(keywordDelimiter, entry, library);
+        // We need to supply a custom function to deal with the content of a bracketed expression and
+        // expandBracketContent is the default function
+        Function<String, String> expandBracket =
+                BracketedPattern.expandBracketContent(keywordDelimiter, entry, library);
         // but, we want to post-process the expanded content so that it can be used as a regex for finding a file name
         Function<String, String> bracketToFileNameRegex = expandBracket.andThen(RegExpBasedFileFinder::toFileNameRegex);
 
         String expandedBracketAsFileNameRegex = BracketedPattern.expandBrackets(filePart, bracketToFileNameRegex);
 
-        String fileNamePattern = EXT_MARKER_PATTERN.matcher(expandedBracketAsFileNameRegex)
-                                                   .replaceAll(extensionRegExp)
-                                                   .replace("\\\\", "\\");
+        String fileNamePattern = EXT_MARKER_PATTERN
+                .matcher(expandedBracketAsFileNameRegex)
+                .replaceAll(extensionRegExp)
+                .replace("\\\\", "\\");
         try {
             return Pattern.compile('^' + fileNamePattern + '$', Pattern.CASE_INSENSITIVE);
         } catch (PatternSyntaxException e) {
-            throw new IOException("There is a syntax error in the regular expression %s used to search for files".formatted(fileNamePattern), e);
+            throw new IOException(
+                    "There is a syntax error in the regular expression %s used to search for files"
+                            .formatted(fileNamePattern),
+                    e);
         }
     }
 
-    /// Helper method for both exact matching (if the file name were not created by JabRef) and cleaned file name matching.
+    /// Helper method for both exact matching (if the file name were not created by JabRef) and cleaned file name
+    /// matching.
     ///
     /// @param expandedContent the expanded content of a bracketed expression
-    /// @return a String representation of a regex matching the expanded content and the expanded content cleaned for file name use
+    /// @return a String representation of a regex matching the expanded content and the expanded content cleaned for
+    /// file name use
     private static String toFileNameRegex(String expandedContent) {
         String cleanedContent = FileNameCleaner.cleanFileName(expandedContent);
         // One capturing group per alternative keeps the group numbers for backreferences in user-defined expressions.
-        return expandedContent.equals(cleanedContent) ? quote(expandedContent) :
-               "(?:(" + quote(expandedContent) + ")|(" + quote(cleanedContent) + "))";
+        return expandedContent.equals(cleanedContent)
+                ? quote(expandedContent)
+                : "(?:(" + quote(expandedContent) + ")|(" + quote(cleanedContent) + "))";
     }
 
     /// Quotes the content without producing consecutive backslashes, which [#createFileNamePattern] collapses.
@@ -99,7 +106,8 @@ class RegExpBasedFileFinder implements FileFinder {
     /// @return All matching paths, or an empty list when no files match.
     /// @throws IOException if reading a directory fails or the expanded filename expression is invalid
     @Override
-    public List<Path> findAssociatedFiles(BibEntry entry, List<Path> directories, List<String> extensions) throws IOException {
+    public List<Path> findAssociatedFiles(BibEntry entry, List<Path> directories, List<String> extensions)
+            throws IOException {
         String extensionRegExp = '(' + String.join("|", extensions) + ')';
         List<BibEntry> candidates = new ArrayList<>();
         if (DATE_MARKER_PATTERN.matcher(regExp).find()) {
@@ -122,11 +130,11 @@ class RegExpBasedFileFinder implements FileFinder {
     private List<String> getDateFallbackCandidates(BibEntry entry) {
         // The date alias can synthesize a date before its month macro has been resolved.
         String startDate = entry.getField(StandardField.DATE)
-                                .map(library::resolveForStrings)
-                                .filter(value -> !value.isEmpty())
-                                .or(() -> getDateFromFields(entry))
-                                .or(() -> entry.getResolvedFieldOrAlias(StandardField.DATE, library))
-                                .orElse("");
+                .map(library::resolveForStrings)
+                .filter(value -> !value.isEmpty())
+                .or(() -> getDateFromFields(entry))
+                .or(() -> entry.getResolvedFieldOrAlias(StandardField.DATE, library))
+                .orElse("");
         if (startDate.isEmpty()) {
             return List.of();
         }
@@ -152,7 +160,8 @@ class RegExpBasedFileFinder implements FileFinder {
             return Optional.empty();
         }
 
-        String month = entry.getResolvedFieldOrAlias(StandardField.MONTH, library).orElse("");
+        String month =
+                entry.getResolvedFieldOrAlias(StandardField.MONTH, library).orElse("");
         if (month.isEmpty()) {
             return Optional.of(year);
         }
@@ -160,13 +169,13 @@ class RegExpBasedFileFinder implements FileFinder {
         // Built-in month strings take precedence, because a library may redefine `#nov#` to a localized name such as
         // "marraskuu", which would be parsed as March. Inherited months only fall back to them through the date alias.
         String normalizedMonth = entry.getField(StandardField.MONTH)
-                                      .flatMap(value -> Month.getMonthByShortName(value.replace("#", "")))
-                                      .or(() -> Month.parse(month))
-                                      .or(() -> entry.getResolvedFieldOrAlias(StandardField.DATE, library)
-                                                     .flatMap(Date::parse)
-                                                     .flatMap(Date::getMonth))
-                                      .map(Month::getTwoDigitNumber)
-                                      .orElse(month);
+                .flatMap(value -> Month.getMonthByShortName(value.replace("#", "")))
+                .or(() -> Month.parse(month))
+                .or(() -> entry.getResolvedFieldOrAlias(StandardField.DATE, library)
+                        .flatMap(Date::parse)
+                        .flatMap(Date::getMonth))
+                .map(Month::getTwoDigitNumber)
+                .orElse(month);
         String yearAndMonth = year + "-" + normalizedMonth;
         String day = entry.getResolvedFieldOrAlias(StandardField.DAY, library).orElse("");
         return Optional.of(day.isEmpty() ? yearAndMonth : yearAndMonth + "-" + Strings.padStart(day, 2, '0'));
@@ -213,14 +222,16 @@ class RegExpBasedFileFinder implements FileFinder {
                     // getParent() only removes the last name and returns null for paths such as "." or "C:/"
                     currentDirectory = currentDirectory.resolve("..").normalize();
                 }
-                case "*",
-                     "**" -> {
+                case "*", "**" -> {
                     String restOfFileString = StringUtil.join(fileParts, "/", index + 1, fileParts.length);
                     int depth = "*".equals(dirToProcess) ? 1 : Integer.MAX_VALUE;
                     Path rootDirectory = currentDirectory;
-                    try (Stream<Path> pathStream = Files.find(rootDirectory, depth,
+                    try (Stream<Path> pathStream = Files.find(
+                            rootDirectory,
+                            depth,
                             (path, attributes) -> !rootDirectory.equals(path)
-                                    && (attributes.isDirectory() || (attributes.isSymbolicLink() && Files.isDirectory(path))))) {
+                                    && (attributes.isDirectory()
+                                            || (attributes.isSymbolicLink() && Files.isDirectory(path))))) {
                         List<Path> subDirs = pathStream.toList();
                         for (Path subDir : subDirs) {
                             findFiles(subDir, restOfFileString, search);

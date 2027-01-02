@@ -1,11 +1,10 @@
 package org.jabref.logic.bibtex.comparator;
 
-import java.util.List;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.util.List;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
 
 @NullMarked
 class NameComparatorTest {
@@ -16,8 +15,11 @@ class NameComparatorTest {
         String without = "family=Hasselt, given=Hado P., prefix=van, useprefix=false";
         String with = without.replace("false", "true");
 
-        assertEquals(List.of("Foster, Anna", without, "Miller, Max", with, "Zimmer, Zoe"),
-                List.of(with, "Zimmer, Zoe", without, "Foster, Anna", "Miller, Max").stream().sorted(comparator).toList());
+        assertEquals(
+                List.of("Foster, Anna", without, "Miller, Max", with, "Zimmer, Zoe"),
+                List.of(with, "Zimmer, Zoe", without, "Foster, Anna", "Miller, Max").stream()
+                        .sorted(comparator)
+                        .toList());
     }
 
     @Test
@@ -43,6 +45,9 @@ class NameComparatorTest {
 
     @Test
     void explicitInitialsDoNotOverrideFullGivenNamesInSorting() {
-        assertEquals(-1, Integer.signum(comparator.compare("family=Smith, given=Aaron, given-i=Z", "family=Smith, given=Alice, given-i=A")));
+        assertEquals(
+                -1,
+                Integer.signum(comparator.compare(
+                        "family=Smith, given=Aaron, given-i=Z", "family=Smith, given=Alice, given-i=A")));
     }
 }

@@ -11,25 +11,26 @@ public class PlainCitationParserFactory {
 
     /// Creates a parser for any choice that does not require AI dependencies.
     /// For [PlainCitationParserChoice#LLM] use [#getLlmPlainCitationParser].
-    public static PlainCitationParser getPlainCitationParser(PlainCitationParserChoice parserChoice,
-                                                             CitationKeyPatternPreferences citationKeyPatternPreferences,
-                                                             GrobidPreferences grobidPreferences,
-                                                             ImportFormatPreferences importFormatPreferences) {
+    public static PlainCitationParser getPlainCitationParser(
+            PlainCitationParserChoice parserChoice,
+            CitationKeyPatternPreferences citationKeyPatternPreferences,
+            GrobidPreferences grobidPreferences,
+            ImportFormatPreferences importFormatPreferences) {
         return switch (parserChoice) {
-            case PlainCitationParserChoice.RULE_BASED_GENERAL ->
-                    new RuleBasedPlainCitationParser();
+            case PlainCitationParserChoice.RULE_BASED_GENERAL -> new RuleBasedPlainCitationParser();
             case PlainCitationParserChoice.RULE_BASED_IEEE ->
-                    new RuleBasedBibliographyPdfImporter(citationKeyPatternPreferences);
+                new RuleBasedBibliographyPdfImporter(citationKeyPatternPreferences);
             case PlainCitationParserChoice.GROBID ->
-                    new GrobidPlainCitationParser(grobidPreferences, importFormatPreferences);
+                new GrobidPlainCitationParser(grobidPreferences, importFormatPreferences);
             case PlainCitationParserChoice.LLM ->
-                    throw new IllegalArgumentException("LLM parser requires AI dependencies; call getLlmPlainCitationParser instead");
+                throw new IllegalArgumentException(
+                        "LLM parser requires AI dependencies; call getLlmPlainCitationParser instead");
         };
     }
 
-    public static PlainCitationParser getLlmPlainCitationParser(ImportFormatPreferences importFormatPreferences,
-                                                                AiPreferences aiPreferences,
-                                                                ChatModel chatModel) {
-        return new LlmPlainCitationParser(importFormatPreferences, aiPreferences.getCitationParsingSystemMessageTemplate(), chatModel);
+    public static PlainCitationParser getLlmPlainCitationParser(
+            ImportFormatPreferences importFormatPreferences, AiPreferences aiPreferences, ChatModel chatModel) {
+        return new LlmPlainCitationParser(
+                importFormatPreferences, aiPreferences.getCitationParsingSystemMessageTemplate(), chatModel);
     }
 }

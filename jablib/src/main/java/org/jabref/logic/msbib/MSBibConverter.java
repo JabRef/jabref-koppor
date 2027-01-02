@@ -3,7 +3,6 @@ package org.jabref.logic.msbib;
 import java.util.List;
 import java.util.Optional;
 import java.util.StringJoiner;
-
 import org.jabref.logic.formatter.bibtexfields.RemoveEnclosingBracesFormatter;
 import org.jabref.model.entry.AuthorList;
 import org.jabref.model.entry.BibEntry;
@@ -19,8 +18,7 @@ public class MSBibConverter {
     private static final String BIBTEX_PREFIX = "BIBTEX_";
     private static final RemoveEnclosingBracesFormatter REMOVE_BRACES_FORMATTER = new RemoveEnclosingBracesFormatter();
 
-    private MSBibConverter() {
-    }
+    private MSBibConverter() {}
 
     public static MSBibEntry convert(BibEntry entry) {
         MSBibEntry result = new MSBibEntry();
@@ -33,13 +31,15 @@ public class MSBibConverter {
 
         for (Field field : entry.getFields()) {
             MSBibMapping.getMSBibField(field)
-                        .ifPresent(msBibField -> result.fields.put(msBibField, entry.getFieldLatexFree(field).orElse("")));
+                    .ifPresent(msBibField -> result.fields.put(
+                            msBibField, entry.getFieldLatexFree(field).orElse("")));
         }
 
         // Duplicate: also added as BookTitle
         entry.getFieldLatexFree(StandardField.BOOKTITLE).ifPresent(booktitle -> result.conferenceName = booktitle);
         entry.getFieldLatexFree(StandardField.PAGES).ifPresent(pages -> result.pages = new PageNumbers(pages));
-        entry.getFieldLatexFree(new UnknownField(MSBIB_PREFIX + "accessed")).ifPresent(accessed -> result.dateAccessed = accessed);
+        entry.getFieldLatexFree(new UnknownField(MSBIB_PREFIX + "accessed"))
+                .ifPresent(accessed -> result.dateAccessed = accessed);
 
         entry.getFieldLatexFree(StandardField.URLDATE).ifPresent(accessed -> result.dateAccessed = accessed);
 
@@ -66,11 +66,12 @@ public class MSBibConverter {
         if (entry.getFieldLatexFree(StandardField.YEAR).isEmpty()) {
             result.year = entry.getFieldOrAliasLatexFree(StandardField.YEAR).orElse("");
         }
-        result.journalName = entry.getFieldOrAliasLatexFree(StandardField.JOURNAL).orElse("");
+        result.journalName =
+                entry.getFieldOrAliasLatexFree(StandardField.JOURNAL).orElse("");
 
         // Value must be converted
         entry.getFieldLatexFree(StandardField.LANGUAGE)
-             .ifPresent(lang -> result.fields.put("LCID", String.valueOf(MSBibMapping.getLCID(lang))));
+                .ifPresent(lang -> result.fields.put("LCID", String.valueOf(MSBibMapping.getLCID(lang))));
         StringJoiner standardNumber = new StringJoiner(" ");
         entry.getFieldLatexFree(StandardField.ISBN).ifPresent(isbn -> standardNumber.add("ISBN: " + isbn));
         entry.getFieldLatexFree(StandardField.ISSN).ifPresent(issn -> standardNumber.add("ISSN: " + issn));
@@ -90,21 +91,27 @@ public class MSBibConverter {
 
         // TODO: currently this can never happen
         if ("InternetSite".equals(msBibType) || "DocumentFromInternetSite".equals(msBibType)) {
-            result.internetSiteTitle = entry.getFieldLatexFree(StandardField.TITLE).orElse("");
+            result.internetSiteTitle =
+                    entry.getFieldLatexFree(StandardField.TITLE).orElse("");
         }
 
         // TODO: currently only Misc can happen
         if ("Art".equals(msBibType) || "Misc".equals(msBibType)) {
-            result.publicationTitle = entry.getFieldLatexFree(StandardField.TITLE).orElse("");
+            result.publicationTitle =
+                    entry.getFieldLatexFree(StandardField.TITLE).orElse("");
         }
 
         if (entry.getType().equals(IEEETranEntryType.Patent)) {
-            entry.getField(StandardField.AUTHOR).ifPresent(authors -> result.inventors = getAuthors(entry, authors, StandardField.AUTHOR));
+            entry.getField(StandardField.AUTHOR)
+                    .ifPresent(authors -> result.inventors = getAuthors(entry, authors, StandardField.AUTHOR));
         } else {
-            entry.getField(StandardField.AUTHOR).ifPresent(authors -> result.authors = getAuthors(entry, authors, StandardField.AUTHOR));
+            entry.getField(StandardField.AUTHOR)
+                    .ifPresent(authors -> result.authors = getAuthors(entry, authors, StandardField.AUTHOR));
         }
-        entry.getField(StandardField.EDITOR).ifPresent(editors -> result.editors = getAuthors(entry, editors, StandardField.EDITOR));
-        entry.getField(StandardField.TRANSLATOR).ifPresent(translator -> result.translators = getAuthors(entry, translator, StandardField.TRANSLATOR));
+        entry.getField(StandardField.EDITOR)
+                .ifPresent(editors -> result.editors = getAuthors(entry, editors, StandardField.EDITOR));
+        entry.getField(StandardField.TRANSLATOR)
+                .ifPresent(translator -> result.translators = getAuthors(entry, translator, StandardField.TRANSLATOR));
 
         return result;
     }
@@ -116,19 +123,17 @@ public class MSBibConverter {
 
         if (!corporate) {
             // Parse before removing LaTeX, because braces keep the words of a single name in the list together
-            return AuthorList.parse(authors).latexFree().getAuthors()
-                             .stream()
-                             .map(MsBibAuthor::new)
-                             .toList();
+            return AuthorList.parse(authors).latexFree().getAuthors().stream()
+                    .map(MsBibAuthor::new)
+                    .toList();
         }
 
         // We re-add the curly braces to keep the corporate author as is.
         // See https://github.com/JabRef/jabref-issue-melting-pot/issues/386 for details
         return entry.getFieldLatexFree(field)
-                    .map(authorLatexFree -> AuthorList.parse("{" + authorLatexFree + "}").getAuthors()
-                                                      .stream()
-                                                      .map(author -> new MsBibAuthor(author, true))
-                                                      .toList())
-                    .orElse(List.of());
+                .map(authorLatexFree -> AuthorList.parse("{" + authorLatexFree + "}").getAuthors().stream()
+                        .map(author -> new MsBibAuthor(author, true))
+                        .toList())
+                .orElse(List.of());
     }
 }

@@ -1,5 +1,8 @@
 package org.jabref.gui.preferences.externalfiletypes;
 
+import com.airhacks.afterburner.views.ViewLoader;
+import de.saxsys.mvvmfx.utils.validation.visualization.ControlsFxVisualizer;
+import jakarta.inject.Inject;
 import javafx.application.Platform;
 import javafx.collections.ObservableList;
 import javafx.event.ActionEvent;
@@ -10,30 +13,46 @@ import javafx.scene.control.Label;
 import javafx.scene.control.RadioButton;
 import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleGroup;
-
 import org.jabref.gui.DialogService;
 import org.jabref.gui.desktop.os.NativeDesktop;
 import org.jabref.gui.util.BaseDialog;
 import org.jabref.gui.util.FileDialogConfiguration;
 import org.jabref.gui.util.IconValidationDecorator;
 
-import com.airhacks.afterburner.views.ViewLoader;
-import de.saxsys.mvvmfx.utils.validation.visualization.ControlsFxVisualizer;
-import jakarta.inject.Inject;
-
 public class EditExternalFileTypeEntryDialog extends BaseDialog<Void> {
 
-    @FXML private RadioButton defaultApplication;
-    @FXML private ToggleGroup applicationToggleGroup;
-    @FXML private TextField extension;
-    @FXML private TextField name;
-    @FXML private TextField mimeType;
-    @FXML private RadioButton customApplication;
-    @FXML private TextField selectedApplication;
-    @FXML private Button btnBrowse;
-    @FXML private Label icon;
-    @Inject private DialogService dialogService;
-    @Inject private NativeDesktop nativeDesktop;
+    @FXML
+    private RadioButton defaultApplication;
+
+    @FXML
+    private ToggleGroup applicationToggleGroup;
+
+    @FXML
+    private TextField extension;
+
+    @FXML
+    private TextField name;
+
+    @FXML
+    private TextField mimeType;
+
+    @FXML
+    private RadioButton customApplication;
+
+    @FXML
+    private TextField selectedApplication;
+
+    @FXML
+    private Button btnBrowse;
+
+    @FXML
+    private Label icon;
+
+    @Inject
+    private DialogService dialogService;
+
+    @Inject
+    private NativeDesktop nativeDesktop;
 
     private final ExternalFileTypeItemViewModel item;
 
@@ -42,19 +61,22 @@ public class EditExternalFileTypeEntryDialog extends BaseDialog<Void> {
 
     private final ControlsFxVisualizer visualizer = new ControlsFxVisualizer();
 
-    public EditExternalFileTypeEntryDialog(ExternalFileTypeItemViewModel item, String dialogTitle, ObservableList<ExternalFileTypeItemViewModel> fileTypes) {
+    public EditExternalFileTypeEntryDialog(
+            ExternalFileTypeItemViewModel item,
+            String dialogTitle,
+            ObservableList<ExternalFileTypeItemViewModel> fileTypes) {
         this.item = item;
         this.fileTypes = fileTypes;
         this.setTitle(dialogTitle);
 
-        ViewLoader.view(this)
-                  .load()
-                  .setAsDialogPane(this);
+        ViewLoader.view(this).load().setAsDialogPane(this);
 
         getDialogPane().getButtonTypes().setAll(ButtonType.OK, ButtonType.CANCEL);
 
         final Button confirmDialogButton = (Button) getDialogPane().lookupButton(ButtonType.OK);
-        confirmDialogButton.disableProperty().bind(viewModel.validationStatus().validProperty().not());
+        confirmDialogButton
+                .disableProperty()
+                .bind(viewModel.validationStatus().validProperty().not());
         this.setResultConverter(button -> {
             if (button == ButtonType.OK) {
                 viewModel.storeSettings();
@@ -92,6 +114,11 @@ public class EditExternalFileTypeEntryDialog extends BaseDialog<Void> {
         FileDialogConfiguration fileDialogConfiguration = new FileDialogConfiguration.Builder()
                 .withInitialDirectory(nativeDesktop.getApplicationDirectory())
                 .build();
-        dialogService.showFileOpenDialog(fileDialogConfiguration, this.getDialogPane().getScene().getWindow()).ifPresent(path -> viewModel.selectedApplicationProperty().setValue(path.toAbsolutePath().toString()));
+        dialogService
+                .showFileOpenDialog(
+                        fileDialogConfiguration, this.getDialogPane().getScene().getWindow())
+                .ifPresent(path -> viewModel
+                        .selectedApplicationProperty()
+                        .setValue(path.toAbsolutePath().toString()));
     }
 }

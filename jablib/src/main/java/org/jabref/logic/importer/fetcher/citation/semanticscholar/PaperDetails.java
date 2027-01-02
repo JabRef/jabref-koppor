@@ -1,16 +1,14 @@
 package org.jabref.logic.importer.fetcher.citation.semanticscholar;
 
+import com.google.gson.annotations.SerializedName;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
-
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.field.StandardField;
 import org.jabref.model.entry.types.StandardEntryType;
-
-import com.google.gson.annotations.SerializedName;
 import org.jspecify.annotations.Nullable;
 
 public class PaperDetails {
@@ -23,6 +21,7 @@ public class PaperDetails {
 
     @SerializedName("abstract")
     private @Nullable String abstr;
+
     private @Nullable String url;
     private int citationCount;
     private int referenceCount;
@@ -100,38 +99,25 @@ public class PaperDetails {
             return "Article";
         } else {
             return switch (publicationTypes.getFirst()) {
-                case "Review" ->
-                        "Misc";
-                case "CaseReport" ->
-                        "Report";
-                case "ClinicalTrial" ->
-                        "Report";
-                case "Dataset" ->
-                        "Dataset";
-                case "Editorial" ->
-                        "Misc";
-                case "LettersAndComments" ->
-                        "Misc";
-                case "MetaAnalysis" ->
-                        "Article";
-                case "News" ->
-                        "Misc";
-                case "Study" ->
-                        "Article";
-                case "Book" ->
-                        "Book";
-                case "BookSection" ->
-                        "InBook";
-                default ->
-                        "Misc";
+                case "Review" -> "Misc";
+                case "CaseReport" -> "Report";
+                case "ClinicalTrial" -> "Report";
+                case "Dataset" -> "Dataset";
+                case "Editorial" -> "Misc";
+                case "LettersAndComments" -> "Misc";
+                case "MetaAnalysis" -> "Article";
+                case "News" -> "Misc";
+                case "Study" -> "Article";
+                case "Book" -> "Book";
+                case "BookSection" -> "InBook";
+                default -> "Misc";
             };
         }
     }
 
     public Optional<String> getDOI() {
         // Some ArXiv articles don't return the DOI, even though it's easy to obtain from the ArXiv ID
-        return getExternalId("DOI")
-                .or(() -> getExternalId("ArXiv").map(arXivId -> ARXIV_DOI_PREFIX + arXivId));
+        return getExternalId("DOI").or(() -> getExternalId("ArXiv").map(arXivId -> ARXIV_DOI_PREFIX + arXivId));
     }
 
     private Optional<String> getExternalId(String type) {
@@ -144,9 +130,9 @@ public class PaperDetails {
         getYear().ifPresent(year -> bibEntry.setField(StandardField.YEAR, year));
 
         String authors = getAuthors().stream()
-                                     .map(AuthorResponse::getName)
-                                     .flatMap(Optional::stream)
-                                     .collect(Collectors.joining(" and "));
+                .map(AuthorResponse::getName)
+                .flatMap(Optional::stream)
+                .collect(Collectors.joining(" and "));
         bibEntry.setField(StandardField.AUTHOR, authors);
 
         bibEntry.setType(StandardEntryType.valueOf(getPublicationType()));
@@ -160,12 +146,11 @@ public class PaperDetails {
 
     @Override
     public String toString() {
-        return "PaperDetails{" +
-                "paperId='" + paperId + '\'' +
-                ", title='" + title + '\'' +
-                ", year='" + year + '\'' +
-                ", citationCount=" + citationCount +
-                ", referenceCount=" + referenceCount +
-                '}';
+        return "PaperDetails{paperId='"
+                + paperId + '\'' + ", title='"
+                + title + '\'' + ", year='"
+                + year + '\'' + ", citationCount="
+                + citationCount + ", referenceCount="
+                + referenceCount + '}';
     }
 }

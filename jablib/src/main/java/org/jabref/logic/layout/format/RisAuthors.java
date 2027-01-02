@@ -1,7 +1,6 @@
 package org.jabref.logic.layout.format;
 
 import java.util.stream.Collectors;
-
 import org.jabref.logic.layout.ParamLayoutFormatter;
 import org.jabref.logic.os.OS;
 import org.jabref.model.entry.AuthorList;
@@ -16,12 +15,9 @@ public class RisAuthors implements ParamLayoutFormatter {
     /// organization names such as `{Research and Development Institute}` stay a single author.
     @Override
     public String format(String fieldText) {
-        return AuthorList.parse(normalizeWhitespaceInsideBraces(fieldText))
-                         .latexFree()
-                         .getAuthors()
-                         .stream()
-                         .map(author -> arg + "  - " + author.getFamilyGiven(false))
-                         .collect(Collectors.joining(OS.NEWLINE));
+        return AuthorList.parse(normalizeWhitespaceInsideBraces(fieldText)).latexFree().getAuthors().stream()
+                .map(author -> arg + "  - " + author.getFamilyGiven(false))
+                .collect(Collectors.joining(OS.NEWLINE));
     }
 
     /// Collapses line breaks and repeated whitespace inside braces to a single space.

@@ -2,14 +2,13 @@ package org.jabref.model.undo;
 
 import java.util.ArrayList;
 import java.util.List;
-
 import org.jabref.model.metadata.MetaData;
-
 import org.jspecify.annotations.NullMarked;
 
 /// Records the decision on a copy in the same journal step as its accepted changes.
 @NullMarked
-public record UndoableConflictedCopyReceipt(MetaData metaData, List<String> removedReceipts, List<String> addedReceipts) implements BibChange {
+public record UndoableConflictedCopyReceipt(MetaData metaData, List<String> removedReceipts, List<String> addedReceipts)
+        implements BibChange {
 
     public UndoableConflictedCopyReceipt {
         removedReceipts = List.copyOf(removedReceipts);

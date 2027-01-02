@@ -1,5 +1,9 @@
 package org.jabref.logic.lint.rules;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+
 import java.io.IOException;
 import java.io.Reader;
 import java.util.LinkedHashMap;
@@ -7,7 +11,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
-
 import org.jabref.logic.bibtex.EntryBracket;
 import org.jabref.logic.importer.ImportFormatPreferences;
 import org.jabref.logic.importer.fileformat.BibtexParser;
@@ -20,7 +23,6 @@ import org.jabref.model.metadata.LintSettings;
 import org.jabref.model.metadata.RuleMode;
 import org.jabref.model.metadata.RuleSelector;
 import org.jabref.model.metadata.RuleSettings;
-
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.ResourceLock;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -28,26 +30,22 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Answers;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.Mockito.mock;
-
 @ResourceLock("Localization.lang")
 class EntryBracketsRuleTest {
 
     private static final String IN_PARENTHESES = """
-            % (reviewed)
-            @Article( key,
-              title = {A (small) title},
-            )
-            """;
+        % (reviewed)
+        @Article( key,
+          title = {A (small) title},
+        )
+        """;
 
     private static final String IN_BRACES = """
-            % {reviewed}
-            @Article{ key,
-              title = {A {small} title},
-            }
-            """;
+        % {reviewed}
+        @Article{ key,
+          title = {A {small} title},
+        }
+        """;
 
     private final EntryBracketsRule rule = new EntryBracketsRule();
     private final EntryBracketsRule inParentheses = new EntryBracketsRule(EntryBracket.PARENTHESES);
@@ -56,22 +54,27 @@ class EntryBracketsRuleTest {
     void anEntryInParenthesesIsReportedAsAWhole() throws IOException {
         List<Finding> findings = rule.scan(parse(IN_PARENTHESES));
 
-        assertEquals(List.of(Optional.empty()), findings.stream().map(Finding::field).toList());
-        assertEquals("entry is enclosed in parentheses instead of braces", findings.getFirst().message());
+        assertEquals(
+                List.of(Optional.empty()), findings.stream().map(Finding::field).toList());
+        assertEquals(
+                "entry is enclosed in parentheses instead of braces",
+                findings.getFirst().message());
     }
 
     @Test
     void anEntryInBracesIsLeftAlone() throws IOException {
         assertEquals(List.of(), rule.scan(parse("""
-                @Article{key,
-                  title = {A (small) title},
-                }
-                """)));
+            @Article{key,
+              title = {A (small) title},
+            }
+            """)));
     }
 
     @Test
     void anEntryNotReadFromAFileIsLeftAlone() {
-        assertEquals(List.of(), rule.scan(new BibEntry(StandardEntryType.Article).withField(StandardField.TITLE, "A title")));
+        assertEquals(
+                List.of(),
+                rule.scan(new BibEntry(StandardEntryType.Article).withField(StandardField.TITLE, "A title")));
     }
 
     /// The comment above the entry and the parentheses inside it are part of what the user wrote.
@@ -82,18 +85,20 @@ class EntryBracketsRuleTest {
         repair(entry);
 
         assertEquals("""
-                % (reviewed)
-                @Article{ key,
-                  title = {A (small) title},
-                }
-                """, entry.getParsedSerialization());
+            % (reviewed)
+            @Article{ key,
+              title = {A (small) title},
+            }
+            """, entry.getParsedSerialization());
     }
 
     @Test
     void theRepairChangesNoField() throws IOException {
         BibEntry entry = parse(IN_PARENTHESES);
 
-        assertEquals(Optional.empty(), rule.scan(entry).getFirst().fix().orElseThrow().applyTo(entry));
+        assertEquals(
+                Optional.empty(),
+                rule.scan(entry).getFirst().fix().orElseThrow().applyTo(entry));
     }
 
     @Test
@@ -109,18 +114,18 @@ class EntryBracketsRuleTest {
     @Test
     void aMismatchedPairIsEnclosedInBraces() throws IOException {
         BibEntry entry = parse("""
-                @Article(key,
-                  title = {A title},
-                }
-                """);
+            @Article(key,
+              title = {A title},
+            }
+            """);
 
         repair(entry);
 
         assertEquals("""
-                @Article{key,
-                  title = {A title},
-                }
-                """, entry.getParsedSerialization());
+            @Article{key,
+              title = {A title},
+            }
+            """, entry.getParsedSerialization());
     }
 
     /// An entry that is written from what it holds rather than as it was read has to stay that way,
@@ -139,8 +144,11 @@ class EntryBracketsRuleTest {
     void anEntryInBracesIsReportedWhereParenthesesAreAskedFor() throws IOException {
         List<Finding> findings = inParentheses.scan(parse(IN_BRACES));
 
-        assertEquals(List.of(Optional.empty()), findings.stream().map(Finding::field).toList());
-        assertEquals("entry is enclosed in braces instead of parentheses", findings.getFirst().message());
+        assertEquals(
+                List.of(Optional.empty()), findings.stream().map(Finding::field).toList());
+        assertEquals(
+                "entry is enclosed in braces instead of parentheses",
+                findings.getFirst().message());
     }
 
     @Test
@@ -156,11 +164,11 @@ class EntryBracketsRuleTest {
         repair(inParentheses, entry);
 
         assertEquals("""
-                % {reviewed}
-                @Article( key,
-                  title = {A {small} title},
-                )
-                """, entry.getParsedSerialization());
+            % {reviewed}
+            @Article( key,
+              title = {A {small} title},
+            )
+            """, entry.getParsedSerialization());
     }
 
     @Test
@@ -175,18 +183,18 @@ class EntryBracketsRuleTest {
     @Test
     void aMismatchedPairIsEnclosedInParentheses() throws IOException {
         BibEntry entry = parse("""
-                @Article(key,
-                  title = {A title},
-                }
-                """);
+            @Article(key,
+              title = {A title},
+            }
+            """);
 
         repair(inParentheses, entry);
 
         assertEquals("""
-                @Article(key,
-                  title = {A title},
-                )
-                """, entry.getParsedSerialization());
+            @Article(key,
+              title = {A title},
+            )
+            """, entry.getParsedSerialization());
     }
 
     @Test
@@ -201,14 +209,17 @@ class EntryBracketsRuleTest {
 
     @Test
     void theValueNamesTheBracket() throws IOException {
-        Rule configured = rule.configuredWith(Map.of(EntryBracketsRule.BRACKET, "parentheses")).orElseThrow();
+        Rule configured = rule.configuredWith(Map.of(EntryBracketsRule.BRACKET, "parentheses"))
+                .orElseThrow();
 
         assertEquals(List.of(), configured.scan(parse(IN_PARENTHESES)));
     }
 
     @Test
     void theValueCanNameBracesOutLoud() throws IOException {
-        Rule configured = inParentheses.configuredWith(Map.of(EntryBracketsRule.BRACKET, "braces")).orElseThrow();
+        Rule configured = inParentheses
+                .configuredWith(Map.of(EntryBracketsRule.BRACKET, "braces"))
+                .orElseThrow();
 
         assertEquals(List.of(), configured.scan(parse(IN_BRACES)));
     }
@@ -239,7 +250,9 @@ class EntryBracketsRuleTest {
     /// The bracket reaches a save whichever way the rule goes: an entry written anew has to be
     /// written in something, and only the one asked for is not reported next time.
     @ParameterizedTest
-    @EnumSource(value = RuleMode.class, names = {"CHECK", "FIX"})
+    @EnumSource(
+            value = RuleMode.class,
+            names = {"CHECK", "FIX"})
     void aSaveEnclosesAnEntryInTheBracketOfARuleThatRuns(RuleMode mode) {
         assertEquals(EntryBracket.PARENTHESES, EntryBracketsRule.bracketOf(configuredForParentheses(mode)));
     }
@@ -279,21 +292,25 @@ class EntryBracketsRuleTest {
     /// There is no bracket it was read with to keep.
     @Test
     void anEntryNotReadFromAFileIsEnclosedInTheConfiguredBracketDespiteSuchAComment() {
-        BibEntry entry = new BibEntry(StandardEntryType.Article).withUserComments("% jabref-format-ignore entry-brackets");
+        BibEntry entry =
+                new BibEntry(StandardEntryType.Article).withUserComments("% jabref-format-ignore entry-brackets");
 
         assertEquals(EntryBracket.PARENTHESES, EntryBracketsRule.bracketFor(entry, EntryBracket.PARENTHESES));
     }
 
     @Test
     void aSaveEnclosesAnEntryInBracesWhereTheRuleCannotReadItsValue() {
-        LintSettings settings = LintSettings.NONE.and(RuleSelector.of(EntryBracketsRule.ID),
-                new RuleSettings(RuleMode.FIX, new LinkedHashMap<>(Map.of(EntryBracketsRule.BRACKET, "angle-brackets"))));
+        LintSettings settings = LintSettings.NONE.and(
+                RuleSelector.of(EntryBracketsRule.ID),
+                new RuleSettings(
+                        RuleMode.FIX, new LinkedHashMap<>(Map.of(EntryBracketsRule.BRACKET, "angle-brackets"))));
 
         assertEquals(EntryBracket.BRACES, EntryBracketsRule.bracketOf(settings));
     }
 
     private static LintSettings configuredForParentheses(RuleMode mode) {
-        return LintSettings.NONE.and(RuleSelector.of(EntryBracketsRule.ID),
+        return LintSettings.NONE.and(
+                RuleSelector.of(EntryBracketsRule.ID),
                 new RuleSettings(mode, new LinkedHashMap<>(Map.of(EntryBracketsRule.BRACKET, "parentheses"))));
     }
 

@@ -1,25 +1,5 @@
 package org.jabref.logic.ai.chatting.util;
 
-import java.io.UncheckedIOException;
-import java.util.List;
-import java.util.concurrent.atomic.AtomicInteger;
-
-import org.jabref.logic.ai.chatting.ChatModel;
-import org.jabref.logic.ai.preferences.AiPreferences;
-import org.jabref.model.ai.llm.AiProvider;
-import org.jabref.model.ai.tokenization.TokenEstimatorKind;
-
-import dev.langchain4j.data.message.AiMessage;
-import dev.langchain4j.data.message.SystemMessage;
-import dev.langchain4j.data.message.UserMessage;
-import dev.langchain4j.model.chat.request.ChatRequest;
-import dev.langchain4j.model.chat.response.ChatResponse;
-import org.jspecify.annotations.NullMarked;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.Timeout;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.EnumSource;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -29,14 +9,34 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import dev.langchain4j.data.message.AiMessage;
+import dev.langchain4j.data.message.SystemMessage;
+import dev.langchain4j.data.message.UserMessage;
+import dev.langchain4j.model.chat.request.ChatRequest;
+import dev.langchain4j.model.chat.response.ChatResponse;
+import java.io.UncheckedIOException;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
+import org.jabref.logic.ai.chatting.ChatModel;
+import org.jabref.logic.ai.preferences.AiPreferences;
+import org.jabref.model.ai.llm.AiProvider;
+import org.jabref.model.ai.tokenization.TokenEstimatorKind;
+import org.jspecify.annotations.NullMarked;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+
 @NullMarked
 class ChatModelFactoryTest {
 
-    /// Building a model must not fail on module-path service loading (e.g., a missing `uses` for Mistral AI's builder factory)
+    /// Building a model must not fail on module-path service loading (e.g., a missing `uses` for Mistral AI's builder
+    /// factory)
     @ParameterizedTest
     @EnumSource(AiProvider.class)
     void createDoesNotThrow(AiProvider provider) {
-        ChatModel model = ChatModelFactory.create(provider, "model", "key", 0.7, provider.getApiUrl(), 4096, TokenEstimatorKind.AVERAGE);
+        ChatModel model = ChatModelFactory.create(
+                provider, "model", "key", 0.7, provider.getApiUrl(), 4096, TokenEstimatorKind.AVERAGE);
         assertEquals("model", model.getName());
     }
 
@@ -49,39 +49,34 @@ class ChatModelFactoryTest {
             }
         };
 
-        assertEquals("OK", model.chat(List.of(UserMessage.from("Reply with OK."))).aiMessage().text());
+        assertEquals(
+                "OK",
+                model.chat(List.of(UserMessage.from("Reply with OK.")))
+                        .aiMessage()
+                        .text());
     }
 
     @Test
     void createDebugChatModel() {
         // [utest->req~ai.llms.providers.debug~1]
-        ChatModel chatModel = ChatModelFactory.create(
-                AiProvider.DEBUG,
-                "debug",
-                "",
-                0.7,
-                "",
-                128000,
-                TokenEstimatorKind.WORDS
-        );
+        ChatModel chatModel =
+                ChatModelFactory.create(AiProvider.DEBUG, "debug", "", 0.7, "", 128000, TokenEstimatorKind.WORDS);
         assertNotNull(chatModel);
         assertEquals(AiProvider.DEBUG, chatModel.getAiProvider());
         assertEquals("debug", chatModel.getName());
         assertEquals(128000, chatModel.getContextWindowSize());
 
-        ChatResponse response = chatModel.chat(List.of(
-                new SystemMessage("test system"),
-                new UserMessage("test user")
-        ));
+        ChatResponse response = chatModel.chat(List.of(new SystemMessage("test system"), new UserMessage("test user")));
 
         String expected = """
-                Hi! I am a dummy AI provider, I am made to test and debug the AI features.
+            Hi! I am a dummy AI provider, I am made to test and debug the AI features.
 
-                I have this system message:
-                test system
+            I have this system message:
+            test system
 
-                And I received this user message:
-                test user""";
+            And I received this user message:
+            test user\
+            """;
 
         assertEquals(expected, response.aiMessage().text());
     }
@@ -116,9 +111,13 @@ class ChatModelFactoryTest {
     @Timeout(30)
     void connectionFailureNamesBaseUrlAndReasonForOpenAi() {
         String baseUrl = "http://user:secret@does-not-exist.invalid/v1/";
-        ChatModel model = ChatModelFactory.create(AiProvider.OPEN_AI, "gpt-4o", "key", 0.7, baseUrl, 4096, TokenEstimatorKind.AVERAGE);
-        UncheckedIOException exception = assertThrows(UncheckedIOException.class, () -> model.chat(List.of(UserMessage.from("hi"))));
-        assertEquals("Could not connect to http://does-not-exist.invalid/v1/.\n\nUnresolvedAddressException", exception.getMessage());
+        ChatModel model = ChatModelFactory.create(
+                AiProvider.OPEN_AI, "gpt-4o", "key", 0.7, baseUrl, 4096, TokenEstimatorKind.AVERAGE);
+        UncheckedIOException exception =
+                assertThrows(UncheckedIOException.class, () -> model.chat(List.of(UserMessage.from("hi"))));
+        assertEquals(
+                "Could not connect to http://does-not-exist.invalid/v1/.\n\nUnresolvedAddressException",
+                exception.getMessage());
     }
 
     // [utest->req~ai.llms.base-url-redacted~1]
@@ -126,9 +125,13 @@ class ChatModelFactoryTest {
     @Timeout(30)
     void connectionFailureNamesBaseUrlAndReasonForAnthropic() {
         String baseUrl = "http://user:secret@does-not-exist.invalid/v1/";
-        ChatModel model = ChatModelFactory.create(AiProvider.ANTHROPIC, "claude-sonnet-4-6", "key", 0.7, baseUrl, 4096, TokenEstimatorKind.AVERAGE);
-        UncheckedIOException exception = assertThrows(UncheckedIOException.class, () -> model.chat(List.of(UserMessage.from("hi"))));
-        assertEquals("Could not connect to http://does-not-exist.invalid/v1/.\n\nUnresolvedAddressException", exception.getMessage());
+        ChatModel model = ChatModelFactory.create(
+                AiProvider.ANTHROPIC, "claude-sonnet-4-6", "key", 0.7, baseUrl, 4096, TokenEstimatorKind.AVERAGE);
+        UncheckedIOException exception =
+                assertThrows(UncheckedIOException.class, () -> model.chat(List.of(UserMessage.from("hi"))));
+        assertEquals(
+                "Could not connect to http://does-not-exist.invalid/v1/.\n\nUnresolvedAddressException",
+                exception.getMessage());
     }
 
     @Test
@@ -146,8 +149,7 @@ class ChatModelFactoryTest {
                 0.0,
                 "http://does-not-exist.invalid/v1/",
                 4096,
-                TokenEstimatorKind.AVERAGE
-        );
+                TokenEstimatorKind.AVERAGE);
         assertEquals(AiProvider.OPEN_AI, chatModel.getAiProvider());
         assertEquals("gpt-4o-mini", chatModel.getName());
         assertEquals(4096, chatModel.getContextWindowSize());

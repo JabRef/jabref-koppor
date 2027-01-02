@@ -1,11 +1,16 @@
 package org.jabref.logic.importer.fileformat.pdf;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+
 import java.io.IOException;
 import java.net.URISyntaxException;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
-
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.pdmodel.PDDocument;
 import org.jabref.logic.bibtex.BibEntryWriter;
 import org.jabref.logic.bibtex.FieldPreferences;
 import org.jabref.logic.bibtex.FieldWriter;
@@ -18,16 +23,9 @@ import org.jabref.model.entry.BibEntryTypesManager;
 import org.jabref.model.entry.field.StandardField;
 import org.jabref.model.entry.identifier.ISBN;
 import org.jabref.model.entry.types.StandardEntryType;
-
-import org.apache.pdfbox.Loader;
-import org.apache.pdfbox.pdmodel.PDDocument;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 class PdfBookMetadataImportTest {
 
@@ -58,8 +56,7 @@ class PdfBookMetadataImportTest {
 
     @Test
     void extractsMultipleIsbnsFromBibliographicPage() throws IOException, URISyntaxException {
-        assertExtraction("imprint-multiple-isbns.pdf", 2,
-                List.of("9780596520687", "9780134685991", "0596520689"));
+        assertExtraction("imprint-multiple-isbns.pdf", 2, List.of("9780596520687", "9780134685991", "0596520689"));
     }
 
     @Test
@@ -90,20 +87,18 @@ class PdfBookMetadataImportTest {
     void importedBookIsWrittenAsBibtex() throws IOException, URISyntaxException {
         BibEntry entry = importSingleEntry("front-imprint.pdf");
 
-        BibEntryWriter writer = new BibEntryWriter(new FieldWriter(FieldPreferences.getDefault()), new BibEntryTypesManager());
+        BibEntryWriter writer =
+                new BibEntryWriter(new FieldWriter(FieldPreferences.getDefault()), new BibEntryTypesManager());
 
         assertEquals("""
-                @Book{,
-                  isbn = {9789660800007},
-                }
-                """, writer.write(List.of(entry), BibDatabaseMode.BIBTEX).replace("\r\n", "\n"));
+            @Book{,
+              isbn = {9789660800007},
+            }
+            """, writer.write(List.of(entry), BibDatabaseMode.BIBTEX).replace("\r\n", "\n"));
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {
-            "imprint-without-isbn.pdf",
-            "imprint-invalid-isbn.pdf"
-    })
+    @ValueSource(strings = {"imprint-without-isbn.pdf", "imprint-invalid-isbn.pdf"})
     void fallsBackToPaperImportWhenBibliographicPageHasNoValidIsbn(String fileName) throws URISyntaxException {
         assertImportedPaper(fileName);
     }
@@ -113,8 +108,10 @@ class PdfBookMetadataImportTest {
         ParserResult result = importFixture("imprint-multiple-isbns.pdf");
 
         assertEquals(List.of(), result.getDatabase().getEntries());
-        assertEquals(List.of(Localization.lang("More than one ISBN found: Found %0. Not adding.",
-                "9780596520687, 9780134685991, 0596520689")), result.warnings());
+        assertEquals(
+                List.of(Localization.lang(
+                        "More than one ISBN found: Found %0. Not adding.", "9780596520687, 9780134685991, 0596520689")),
+                result.warnings());
     }
 
     @Test
@@ -128,12 +125,14 @@ class PdfBookMetadataImportTest {
             List<String> candidatePages = PdfPageScanner.scanPages(document);
             Optional<String> bibliographicPage = BibliographicPageDetector.findBibliographicPage(candidatePages);
 
-            assertEquals(Optional.of(PdfUtils.getPageContents(document, expectedPage)), bibliographicPage,
+            assertEquals(
+                    Optional.of(PdfUtils.getPageContents(document, expectedPage)),
+                    bibliographicPage,
                     "The selected text must belong to the fixture's known physical imprint page");
 
             List<String> actualIsbns = ISBN.findAllInText(bibliographicPage.orElseThrow()).stream()
-                                           .map(ISBN::asString)
-                                           .toList();
+                    .map(ISBN::asString)
+                    .toList();
             assertEquals(expectedIsbns, actualIsbns);
         }
     }
@@ -147,10 +146,8 @@ class PdfBookMetadataImportTest {
     private void assertImportedBook(String fileName, String expectedIsbn) throws URISyntaxException {
         BibEntry entry = importSingleEntry(fileName);
 
-        assertEquals(StandardEntryType.Book, entry.getType(),
-                "Expected a book entry for " + fileName);
-        assertEquals(Optional.of(expectedIsbn), entry.getField(StandardField.ISBN),
-                "Unexpected ISBN for " + fileName);
+        assertEquals(StandardEntryType.Book, entry.getType(), "Expected a book entry for " + fileName);
+        assertEquals(Optional.of(expectedIsbn), entry.getField(StandardField.ISBN), "Unexpected ISBN for " + fileName);
     }
 
     private void assertImportedPaper(String fileName) throws URISyntaxException {
@@ -176,8 +173,7 @@ class PdfBookMetadataImportTest {
         Path file = Path.of(resource.toURI());
         ParserResult result = new PdfContentImporter().importDatabase(file);
 
-        assertFalse(result.isInvalid(),
-                () -> "Import failed for " + fileName + ": " + result.getErrorMessage());
+        assertFalse(result.isInvalid(), () -> "Import failed for " + fileName + ": " + result.getErrorMessage());
 
         return result;
     }

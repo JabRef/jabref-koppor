@@ -6,7 +6,8 @@
 /// Layout parsing and evaluation belong to [org.jabref.logic.layout]; Writer document operations
 /// belong to [org.jabref.logic.openoffice.engine].
 ///
-/// @see <a href="https://devdocs.jabref.org/code-howtos/openoffice/code-reorganization.html#citation-model-and-jstyle-processing">JStyle processing</a>
+/// @see <a
+/// href="https://devdocs.jabref.org/code-howtos/openoffice/code-reorganization.html#citation-model-and-jstyle-processing">JStyle processing</a>
 @NullMarked
 package org.jabref.logic.layout.format;
 

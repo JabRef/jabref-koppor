@@ -1,15 +1,20 @@
 package org.jabref.gui.entryeditor.fileannotationtab;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
-
 import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.collections.FXCollections;
-
 import org.jabref.gui.DialogService;
 import org.jabref.gui.StateManager;
 import org.jabref.gui.desktop.os.NativeDesktop;
@@ -20,19 +25,11 @@ import org.jabref.logic.l10n.Localization;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.pdf.FileAnnotation;
 import org.jabref.model.pdf.FileAnnotationType;
-
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledOnOs;
 import org.junit.jupiter.api.condition.OS;
-
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 /// Covers the paths through a configured reader. The document viewer branch is left to manual testing.
 @DisabledOnOs(value = OS.MAC, disabledReason = "No reader can be told a page on macOS, so no command line is built")
@@ -50,7 +47,8 @@ class OpenAnnotationActionTest {
     private final ProcessBuilder processBuilder = mock(ProcessBuilder.class);
     private final Process process = mock(Process.class);
     private final GuiPreferences preferences = mock(GuiPreferences.class);
-    private final ExternalApplicationsPreferences externalApplicationsPreferences = mock(ExternalApplicationsPreferences.class);
+    private final ExternalApplicationsPreferences externalApplicationsPreferences =
+            mock(ExternalApplicationsPreferences.class);
 
     @BeforeEach
     void setUp() throws IOException {
@@ -73,8 +71,8 @@ class OpenAnnotationActionTest {
 
         action().openAtAnnotation(PDF_FILE, annotation, processBuilder);
 
-        verify(processBuilder).command(List.of(
-                SUMATRA.toString(), "-reuse-instance", "-page", "7", PDF_FILE.toString()));
+        verify(processBuilder)
+                .command(List.of(SUMATRA.toString(), "-reuse-instance", "-page", "7", PDF_FILE.toString()));
     }
 
     /// The reader is started detached, so that no pipe to it stays open
@@ -91,9 +89,10 @@ class OpenAnnotationActionTest {
 
         action().openAtAnnotation(PDF_FILE, annotationOnPage(PAGE), processBuilder);
 
-        verify(dialogService).showErrorDialogAndWait(
-                Localization.lang("Could not call executable '%0'.", SUMATRA.toString()),
-                Localization.lang("Please check the path in the preferences."));
+        verify(dialogService)
+                .showErrorDialogAndWait(
+                        Localization.lang("Could not call executable '%0'.", SUMATRA.toString()),
+                        Localization.lang("Please check the path in the preferences."));
     }
 
     @Test
@@ -106,24 +105,37 @@ class OpenAnnotationActionTest {
         action().openAtAnnotation(PDF_FILE, annotationOnPage(PAGE), processBuilder);
 
         verify(nativeDesktop).openFile(PDF_FILE.toString(), "pdf");
-        verify(dialogService).notify(Localization.lang("The configured PDF reader cannot open a PDF at a specific page."));
+        verify(dialogService)
+                .notify(Localization.lang("The configured PDF reader cannot open a PDF at a specific page."));
     }
 
     @Test
     void actionIsExecutableOnlyWithBothAFileAndAnAnnotation() {
-        assertFalse(actionFor(new SimpleObjectProperty<>(), annotationProperty()).executableProperty().get());
-        assertFalse(actionFor(new SimpleObjectProperty<>(PDF_FILE), new SimpleObjectProperty<>()).executableProperty().get());
-        assertTrue(actionFor(new SimpleObjectProperty<>(PDF_FILE), annotationProperty()).executableProperty().get());
+        assertFalse(actionFor(new SimpleObjectProperty<>(), annotationProperty())
+                .executableProperty()
+                .get());
+        assertFalse(actionFor(new SimpleObjectProperty<>(PDF_FILE), new SimpleObjectProperty<>())
+                .executableProperty()
+                .get());
+        assertTrue(actionFor(new SimpleObjectProperty<>(PDF_FILE), annotationProperty())
+                .executableProperty()
+                .get());
     }
 
     private OpenAnnotationAction action() {
         return actionFor(new SimpleObjectProperty<>(PDF_FILE), annotationProperty());
     }
 
-    private OpenAnnotationAction actionFor(ObjectProperty<Path> currentFile,
-                                           ObjectProperty<FileAnnotationViewModel> currentAnnotation) {
-        return new OpenAnnotationAction(currentFile, currentAnnotation, new BibEntry(),
-                stateManager, preferences, dialogService, nativeDesktop);
+    private OpenAnnotationAction actionFor(
+            ObjectProperty<Path> currentFile, ObjectProperty<FileAnnotationViewModel> currentAnnotation) {
+        return new OpenAnnotationAction(
+                currentFile,
+                currentAnnotation,
+                new BibEntry(),
+                stateManager,
+                preferences,
+                dialogService,
+                nativeDesktop);
     }
 
     private static ObjectProperty<FileAnnotationViewModel> annotationProperty() {
@@ -132,7 +144,11 @@ class OpenAnnotationActionTest {
 
     private static FileAnnotationViewModel annotationOnPage(int page) {
         return new FileAnnotationViewModel(new FileAnnotation(
-                "Linus Dietz", LocalDateTime.of(2017, 3, 12, 20, 17, 24), page, "A simple pop-up note",
-                FileAnnotationType.TEXT, Optional.empty()));
+                "Linus Dietz",
+                LocalDateTime.of(2017, 3, 12, 20, 17, 24),
+                page,
+                "A simple pop-up note",
+                FileAnnotationType.TEXT,
+                Optional.empty()));
     }
 }

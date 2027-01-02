@@ -1,16 +1,15 @@
 package org.jabref.model.entry;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+
 import java.util.Map;
 import java.util.Optional;
-
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
 class AuthorTest {
     @Test
@@ -23,8 +22,8 @@ class AuthorTest {
 
     @Test
     void readsExplicitInitialsWithoutGeneratingOrRepunctuatingThem() {
-        Map<String, String> parts = Map.of("family", "Hasselt", "given-i", "{HP}",
-                "family-i", "H", "prefix-i", "v.", "suffix-i", "{Jr}");
+        Map<String, String> parts =
+                Map.of("family", "Hasselt", "given-i", "{HP}", "family-i", "H", "prefix-i", "v.", "suffix-i", "{Jr}");
         Author author = new Author("Hado P.", "H. P.", "van", "Hasselt", "Junior", parts);
 
         assertEquals(Optional.of("HP"), author.getExplicitGivenNameInitials());
@@ -44,8 +43,8 @@ class AuthorTest {
     @Test
     void absentInitialsRemainDistinctFromExplicitlyEmptyInitials() {
         Author conventional = new Author("Hado P.", "H. P.", "van", "Hasselt", "");
-        Author extended = new Author("Hado P.", "H. P.", "van", "Hasselt", "",
-                Map.of("family", "Hasselt", "given-i", "{}"));
+        Author extended =
+                new Author("Hado P.", "H. P.", "van", "Hasselt", "", Map.of("family", "Hasselt", "given-i", "{}"));
 
         assertEquals(Optional.empty(), conventional.getExplicitGivenNameInitials());
         assertEquals(Optional.of(""), extended.getExplicitGivenNameInitials());
@@ -67,8 +66,10 @@ class AuthorTest {
 
     @Test
     void differentNameOptionsDistinguishAuthors() {
-        Author withoutPrefix = AuthorList.parse("family=Hasselt, prefix=van, useprefix=false").getAuthor(0);
-        Author withPrefix = AuthorList.parse("family=Hasselt, prefix=van, useprefix=true").getAuthor(0);
+        Author withoutPrefix =
+                AuthorList.parse("family=Hasselt, prefix=van, useprefix=false").getAuthor(0);
+        Author withPrefix =
+                AuthorList.parse("family=Hasselt, prefix=van, useprefix=true").getAuthor(0);
         Author reparsed = AuthorList.parse(withoutPrefix.getAsBibtex()).getAuthor(0);
 
         assertNotEquals(withoutPrefix, withPrefix);
@@ -78,7 +79,8 @@ class AuthorTest {
 
     @Test
     void latexFreeDisplayRetainsExtendedPartsForStorage() {
-        Author author = AuthorList.parse("family={García}, given=José, useprefix=false").getAuthor(0);
+        Author author =
+                AuthorList.parse("family={García}, given=José, useprefix=false").getAuthor(0);
 
         assertEquals(author.getExtendedNameParts(), author.latexFree().getExtendedNameParts());
         assertEquals(author.getAsBibtex(), author.latexFree().getAsBibtex());
@@ -93,72 +95,71 @@ class AuthorTest {
     }
 
     @ParameterizedTest
-    @CsvSource(
-            """
-                    AO, A. O.
-                    AO., A. O.
-                    A.O., A. O.
-                    A-O, A.-O.
-                    """
-    )
+    @CsvSource("""
+        AO, A. O.
+        AO., A. O.
+        A.O., A. O.
+        A-O, A.-O.
+        """)
     void addDotIfAbbreviationAddsDot(String input, String expected) {
         assertEquals(expected, Author.addDotIfAbbreviation(input));
     }
 
     @ParameterizedTest
     @CsvSource("""
-            A O, A. O.
-            A-melia, A.-melia
-            AmeliA, AmeliA
-            Ameli A, Ameli A.
-            Ameli , Ameli
-            Ameli AA, Ameli A. A.
-            """
-    )
+        A O, A. O.
+        A-melia, A.-melia
+        AmeliA, AmeliA
+        Ameli A, Ameli A.
+        Ameli , Ameli
+        Ameli AA, Ameli A. A.
+        """)
     void addDotIfAbbreviationEdgeCases(String input, String expected) {
         assertEquals(expected, Author.addDotIfAbbreviation(input));
     }
 
     @ParameterizedTest
     @CsvSource(delimiterString = "->", textBlock = """
-            O.
-            A. O.
-            A.-O.
-            O. Moore
-            A. O. Moore
-            O. von Moore
-            A.-O. Moore
-            Moore, O.
-            Moore, O., Jr.
-            Moore, A. O.
-            Moore, A.-O.
-            MEmre
-            {\\\\'{E}}douard
-            J{\\\\\\"o}rg
-            Moore, O. and O. Moore
-            Moore, O. and O. Moore and Moore, O. O.
-            """)
+        O.
+        A. O.
+        A.-O.
+        O. Moore
+        A. O. Moore
+        O. von Moore
+        A.-O. Moore
+        Moore, O.
+        Moore, O., Jr.
+        Moore, A. O.
+        Moore, A.-O.
+        MEmre
+        {\\\\'{E}}douard
+        J{\\\\\\"o}rg
+        Moore, O. and O. Moore
+        Moore, O. and O. Moore and Moore, O. O.
+        """)
     void addDotIfAbbreviationDoNotAddDot(String input) {
         assertEquals(input, Author.addDotIfAbbreviation(input));
     }
 
     @ParameterizedTest
     @NullAndEmptySource
-    @ValueSource(strings = {
-            // Lower-case letters
-            "asdf",
-            "a",
-            // Numbers
-            "1",
-            "1 23"
-    })
+    @ValueSource(
+            strings = {
+                // Lower-case letters
+                "asdf",
+                "a",
+                // Numbers
+                "1",
+                "1 23"
+            })
     void addDotIfAbbreviation(String input) {
         assertEquals(input, Author.addDotIfAbbreviation(input));
     }
 
     @Test
     void bracesKept() {
-        assertEquals(Optional.of("{Company Name, LLC}"),
+        assertEquals(
+                Optional.of("{Company Name, LLC}"),
                 new Author("", "", null, "{Company Name, LLC}", null).getFamilyName());
     }
 }

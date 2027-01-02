@@ -1,22 +1,19 @@
 package org.jabref.gui.preferences.externalstorages;
 
+import de.saxsys.mvvmfx.utils.validation.FunctionBasedValidator;
+import de.saxsys.mvvmfx.utils.validation.ValidationMessage;
+import de.saxsys.mvvmfx.utils.validation.ValidationStatus;
+import de.saxsys.mvvmfx.utils.validation.Validator;
 import java.util.Optional;
-
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.StringProperty;
-
 import org.jabref.gui.preferences.PreferenceTabViewModel;
 import org.jabref.logic.l10n.Localization;
 import org.jabref.logic.net.CiteDrivePreferences;
 import org.jabref.logic.preferences.CliPreferences;
 import org.jabref.logic.preferences.CliPreferences.CredentialPersistence;
-
-import de.saxsys.mvvmfx.utils.validation.FunctionBasedValidator;
-import de.saxsys.mvvmfx.utils.validation.ValidationMessage;
-import de.saxsys.mvvmfx.utils.validation.ValidationStatus;
-import de.saxsys.mvvmfx.utils.validation.Validator;
 import org.jspecify.annotations.NullMarked;
 
 @NullMarked
@@ -45,10 +42,11 @@ public class ExternalStoragesTabViewModel implements PreferenceTabViewModel {
         return new FunctionBasedValidator<>(
                 url,
                 CiteDrivePreferences::isSecureUrl,
-                ValidationMessage.error("%s > %s %n %n %s".formatted(
-                        Localization.lang("External storages"),
-                        fieldName,
-                        Localization.lang("Please enter a valid HTTPS URL"))));
+                ValidationMessage.error("%s > %s %n %n %s"
+                        .formatted(
+                                Localization.lang("External storages"),
+                                fieldName,
+                                Localization.lang("Please enter a valid HTTPS URL"))));
     }
 
     @Override
@@ -62,7 +60,8 @@ public class ExternalStoragesTabViewModel implements PreferenceTabViewModel {
     @Override
     public void storeSettings() {
         citeDrivePreferences.setEnabled(citeDriveEnabledProperty.getValue());
-        citeDrivePreferences.setAppBaseUrl(citeDriveAppBaseUrlProperty.getValue().trim());
+        citeDrivePreferences.setAppBaseUrl(
+                citeDriveAppBaseUrlProperty.getValue().trim());
     }
 
     @Override
@@ -74,7 +73,8 @@ public class ExternalStoragesTabViewModel implements PreferenceTabViewModel {
 
     @Override
     public boolean validateSettings() {
-        return apiBaseUrlValidator.getValidationStatus().isValid() && appBaseUrlValidator.getValidationStatus().isValid();
+        return apiBaseUrlValidator.getValidationStatus().isValid()
+                && appBaseUrlValidator.getValidationStatus().isValid();
     }
 
     /// Back to JabRef's own CiteDrive addresses

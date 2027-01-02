@@ -1,10 +1,8 @@
 package org.jabref.logic.lint.rule;
 
 import java.util.Optional;
-
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.field.Field;
-
 import org.jspecify.annotations.NullMarked;
 
 /// Something a [Rule] objects to, together with the repair for it -- if the rule knows one.

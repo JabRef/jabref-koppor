@@ -11,7 +11,10 @@ import java.util.List;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-
+import kong.unirest.core.json.JSONArray;
+import kong.unirest.core.json.JSONException;
+import kong.unirest.core.json.JSONObject;
+import org.apache.hc.core5.net.URIBuilder;
 import org.jabref.logic.importer.FetcherException;
 import org.jabref.logic.importer.ImporterPreferences;
 import org.jabref.logic.importer.PagedSearchBasedParserFetcher;
@@ -27,17 +30,13 @@ import org.jabref.model.entry.types.EntryType;
 import org.jabref.model.entry.types.IEEETranEntryType;
 import org.jabref.model.entry.types.StandardEntryType;
 import org.jabref.model.search.query.BaseQueryNode;
-
-import kong.unirest.core.json.JSONArray;
-import kong.unirest.core.json.JSONException;
-import kong.unirest.core.json.JSONObject;
-import org.apache.hc.core5.net.URIBuilder;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/// Searches [WorldCat](https://search.worldcat.org/) using the [WorldCat Search API v2](https://developer.api.oclc.org/wcv2).
+/// Searches [WorldCat](https://search.worldcat.org/) using the [WorldCat Search API
+/// v2](https://developer.api.oclc.org/wcv2).
 ///
 /// OCLC hands out keys ("WSKey") to member libraries only, so JabRef cannot ship a key.
 /// The API key in the preferences has the form `key:secret`.
@@ -59,8 +58,7 @@ public class WorldCatFetcher implements PagedSearchBasedParserFetcher, Customiza
 
     private final ImporterPreferences importerPreferences;
 
-    private record Token(String credentials, String value, Instant expiresAt) {
-    }
+    private record Token(String credentials, String value, Instant expiresAt) {}
 
     public WorldCatFetcher(ImporterPreferences importerPreferences) {
         this.importerPreferences = importerPreferences;
@@ -82,12 +80,15 @@ public class WorldCatFetcher implements PagedSearchBasedParserFetcher, Customiza
     }
 
     @Override
-    public URL getURLForQuery(BaseQueryNode queryNode, int pageNumber) throws URISyntaxException, MalformedURLException {
+    public URL getURLForQuery(BaseQueryNode queryNode, int pageNumber)
+            throws URISyntaxException, MalformedURLException {
         WorldCatQueryTransformer transformer = new WorldCatQueryTransformer();
-        URIBuilder uriBuilder = createUriBuilder(transformer.transformSearchQuery(queryNode).orElse(""), pageNumber);
+        URIBuilder uriBuilder =
+                createUriBuilder(transformer.transformSearchQuery(queryNode).orElse(""), pageNumber);
         transformer.getStartYear().ifPresent(startYear -> {
             int endYear = transformer.getEndYear().orElse(startYear);
-            uriBuilder.addParameter("datePublished", startYear == endYear ? String.valueOf(startYear) : startYear + "-" + endYear);
+            uriBuilder.addParameter(
+                    "datePublished", startYear == endYear ? String.valueOf(startYear) : startYear + "-" + endYear);
         });
         return uriBuilder.build().toURL();
     }
@@ -121,7 +122,9 @@ public class WorldCatFetcher implements PagedSearchBasedParserFetcher, Customiza
 
     // [impl->req~fetchers.worldcat-wskey~1]
     private static synchronized String getAccessToken(String credentials) throws FetcherException {
-        if ((cachedToken == null) || !cachedToken.credentials().equals(credentials) || Instant.now().isAfter(cachedToken.expiresAt())) {
+        if ((cachedToken == null)
+                || !cachedToken.credentials().equals(credentials)
+                || Instant.now().isAfter(cachedToken.expiresAt())) {
             cachedToken = requestToken(credentials);
         }
         return cachedToken.value();
@@ -134,7 +137,9 @@ public class WorldCatFetcher implements PagedSearchBasedParserFetcher, Customiza
         } catch (MalformedURLException e) {
             throw new FetcherException("Malformed token URL", e);
         }
-        download.addHeader("Authorization", "Basic " + Base64.getEncoder().encodeToString(credentials.getBytes(StandardCharsets.UTF_8)));
+        download.addHeader(
+                "Authorization",
+                "Basic " + Base64.getEncoder().encodeToString(credentials.getBytes(StandardCharsets.UTF_8)));
         download.addHeader("Accept", "application/json");
         download.addHeader("Content-Type", "application/x-www-form-urlencoded");
         download.setPostData("grant_type=client_credentials&scope=wcapi%3Aview_bib");
@@ -164,12 +169,16 @@ public class WorldCatFetcher implements PagedSearchBasedParserFetcher, Customiza
     }
 
     private static BibEntry parseRecord(JSONObject bibRecord) {
-        BibEntry entry = new BibEntry(getEntryType(text(bibRecord, "format", "generalFormat"), text(bibRecord, "format", "specificFormat")));
+        BibEntry entry = new BibEntry(
+                getEntryType(text(bibRecord, "format", "generalFormat"), text(bibRecord, "format", "specificFormat")));
 
         JSONObject identifier = object(bibRecord, "identifier");
         first(identifier.optJSONArray("isbns")).ifPresent(isbn -> entry.setField(StandardField.ISBN, isbn));
         first(identifier.optJSONArray("issns")).ifPresent(issn -> entry.setField(StandardField.ISSN, issn));
-        set(entry, StandardField.URL, text(identifier, "oclcNumber").isEmpty() ? "" : RECORD_URL + text(identifier, "oclcNumber"));
+        set(
+                entry,
+                StandardField.URL,
+                text(identifier, "oclcNumber").isEmpty() ? "" : RECORD_URL + text(identifier, "oclcNumber"));
 
         JSONArray mainTitles = object(bibRecord, "title").optJSONArray("mainTitles");
         if ((mainTitles != null) && !mainTitles.isEmpty()) {
@@ -202,7 +211,10 @@ public class WorldCatFetcher implements PagedSearchBasedParserFetcher, Customiza
             JSONObject publisher = publishers.getJSONObject(0);
             set(entry, StandardField.PUBLISHER, text(publisher, "publisherName", "text"));
             // "Philadelphia :, San Francisco :"
-            set(entry, StandardField.ADDRESS, publisher.optString("publicationPlace").replace(" :", "").replaceAll("[,;]$", ""));
+            set(
+                    entry,
+                    StandardField.ADDRESS,
+                    publisher.optString("publicationPlace").replace(" :", "").replaceAll("[,;]$", ""));
         }
 
         // "©2009."
@@ -218,17 +230,11 @@ public class WorldCatFetcher implements PagedSearchBasedParserFetcher, Customiza
 
     private static EntryType getEntryType(String generalFormat, String specificFormat) {
         return switch (generalFormat) {
-            case "Book",
-                 "AudioBook",
-                 "Encyc" ->
-                    StandardEntryType.Book;
+            case "Book", "AudioBook", "Encyc" -> StandardEntryType.Book;
             case "ArtChapter" ->
-                    "Chptr".equals(specificFormat) ? StandardEntryType.InCollection : StandardEntryType.Article;
-            case "Jrnl",
-                 "News" ->
-                    IEEETranEntryType.Periodical;
-            default ->
-                    StandardEntryType.Misc;
+                "Chptr".equals(specificFormat) ? StandardEntryType.InCollection : StandardEntryType.Article;
+            case "Jrnl", "News" -> IEEETranEntryType.Periodical;
+            default -> StandardEntryType.Misc;
         };
     }
 

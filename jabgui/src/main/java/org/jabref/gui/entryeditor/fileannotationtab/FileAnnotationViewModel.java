@@ -1,10 +1,8 @@
 package org.jabref.gui.entryeditor.fileannotationtab;
 
 import java.util.Optional;
-
 import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.StringProperty;
-
 import org.jabref.logic.formatter.bibtexfields.RemoveHyphenatedNewlinesFormatter;
 import org.jabref.logic.l10n.Localization;
 import org.jabref.model.pdf.AnnotationArea;
@@ -30,17 +28,23 @@ public class FileAnnotationViewModel {
     }
 
     private void setupContentProperties(FileAnnotation annotation) {
-        annotation.getLinkedFileAnnotation().ifPresentOrElse(linkedAnnotation -> {
-            this.content.set(linkedAnnotation.getContent());
-            String annotationContent = annotation.getContent();
-            String illegibleTextMessage = Localization.lang("The marked area does not contain any legible text!");
-            String markingContent = annotationContent.isEmpty() ? illegibleTextMessage : annotationContent;
-            this.marking.set(removePunctuationMark(markingContent));
-        }, () -> {
-            String content = annotation.getContent();
-            this.content.set(removePunctuationMark(content));
-            this.marking.set("");
-        });
+        annotation
+                .getLinkedFileAnnotation()
+                .ifPresentOrElse(
+                        linkedAnnotation -> {
+                            this.content.set(linkedAnnotation.getContent());
+                            String annotationContent = annotation.getContent();
+                            String illegibleTextMessage =
+                                    Localization.lang("The marked area does not contain any legible text!");
+                            String markingContent =
+                                    annotationContent.isEmpty() ? illegibleTextMessage : annotationContent;
+                            this.marking.set(removePunctuationMark(markingContent));
+                        },
+                        () -> {
+                            String content = annotation.getContent();
+                            this.content.set(removePunctuationMark(content));
+                            this.marking.set("");
+                        });
     }
 
     public String removePunctuationMark(String content) {
@@ -98,7 +102,8 @@ public class FileAnnotationViewModel {
 
     @Override
     public String toString() {
-        if (annotation.getLinkedFileAnnotation().isPresent() && this.getContent().isEmpty()) {
+        if (annotation.getLinkedFileAnnotation().isPresent()
+                && this.getContent().isEmpty()) {
             if (FileAnnotationType.UNDERLINE == annotation.getAnnotationType()) {
                 return Localization.lang("Empty Underline");
             }

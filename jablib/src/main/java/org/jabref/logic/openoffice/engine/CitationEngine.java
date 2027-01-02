@@ -1,5 +1,9 @@
 package org.jabref.logic.openoffice.engine;
 
+import com.sun.star.lang.WrappedTargetException;
+import com.sun.star.text.XTextCursor;
+import com.sun.star.text.XTextDocument;
+import com.sun.star.uno.XComponentContext;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -8,7 +12,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
-
 import org.jabref.logic.JabRefException;
 import org.jabref.logic.citationstyle.CitationStyle;
 import org.jabref.logic.l10n.Localization;
@@ -38,11 +41,6 @@ import org.jabref.model.openoffice.style.CitationType;
 import org.jabref.model.openoffice.style.CitedReference;
 import org.jabref.model.openoffice.util.OOResult;
 import org.jabref.model.openoffice.util.OOVoidResult;
-
-import com.sun.star.lang.WrappedTargetException;
-import com.sun.star.text.XTextCursor;
-import com.sun.star.text.XTextDocument;
-import com.sun.star.uno.XComponentContext;
 import org.jspecify.annotations.NullMarked;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -64,7 +62,11 @@ public final class CitationEngine implements AutoCloseable {
     private final ZoteroCitationStrategy zotero;
     private boolean closed;
 
-    public CitationEngine(XTextDocument document, XComponentContext context, OpenOfficePreferences preferences, BibEntryTypesManager entryTypes) {
+    public CitationEngine(
+            XTextDocument document,
+            XComponentContext context,
+            OpenOfficePreferences preferences,
+            BibEntryTypesManager entryTypes) {
         this.document = document;
         this.context = context;
         this.preferences = preferences;
@@ -89,8 +91,12 @@ public final class CitationEngine implements AutoCloseable {
         try {
             StyleCapabilities capabilities = renderers().create(style).capabilities();
             return usesZoteroCitations(style)
-                   ? new StyleCapabilities(Set.of(CitationType.AUTHORYEAR_PAR, CitationType.AUTHORYEAR_INTEXT), capabilities.hasBibliography(), false, false)
-                   : capabilities;
+                    ? new StyleCapabilities(
+                            Set.of(CitationType.AUTHORYEAR_PAR, CitationType.AUTHORYEAR_INTEXT),
+                            capabilities.hasBibliography(),
+                            false,
+                            false)
+                    : capabilities;
         } catch (RenderException exception) {
             LOGGER.debug("Cannot determine citation style capabilities", exception);
             return NONE;
@@ -109,17 +115,22 @@ public final class CitationEngine implements AutoCloseable {
             return OOResult.error(unavailable());
         }
         try {
-            return OOResult.ok(CitationFormatConverter.required(WriterReferenceMarks.getListOfNames(document), style,
-                    preferences.getZoteroCompatibilityMode()));
+            return OOResult.ok(CitationFormatConverter.required(
+                    WriterReferenceMarks.getListOfNames(document), style, preferences.getZoteroCompatibilityMode()));
         } catch (WriterDocumentAccessException | com.sun.star.uno.RuntimeException exception) {
             return OOResult.error(failure(Localization.lang("Problem collecting citations"), exception));
         }
     }
 
     // [impl->req~openoffice.legacy-marks-unmanaged~1]
-    public OOResult<List<String>, JabRefException> insert(List<BibEntry> entries, List<BibDatabase> databases,
-                                                          OOStyle style, CitationType requestedType, String pageInfo,
-                                                          XTextCursor cursor, boolean rebuildBibliography) {
+    public OOResult<List<String>, JabRefException> insert(
+            List<BibEntry> entries,
+            List<BibDatabase> databases,
+            OOStyle style,
+            CitationType requestedType,
+            String pageInfo,
+            XTextCursor cursor,
+            boolean rebuildBibliography) {
         if (closed) {
             return OOResult.error(unavailable());
         }
@@ -128,11 +139,14 @@ public final class CitationEngine implements AutoCloseable {
             return OOResult.error(conversion.getError());
         }
         if (conversion.get()) {
-            return insertWithConversion(entries, databases, style, requestedType, pageInfo, cursor, rebuildBibliography);
+            return insertWithConversion(
+                    entries, databases, style, requestedType, pageInfo, cursor, rebuildBibliography);
         }
         if (usesZoteroCitations(style)) {
-            return writeSession(Localization.lang("Insert citation"),
-                    () -> zotero.insert(entries, databases, style, requestedType, pageInfo, cursor, rebuildBibliography));
+            return writeSession(
+                    Localization.lang("Insert citation"),
+                    () -> zotero.insert(
+                            entries, databases, style, requestedType, pageInfo, cursor, rebuildBibliography));
         }
         try {
             DocumentCitations documentCitations = new DocumentCitations(document);
@@ -140,14 +154,19 @@ public final class CitationEngine implements AutoCloseable {
             if (checked.isError()) {
                 return OOResult.error(checked.getError());
             }
-            OOVoidResult<JabRefException> protectedPosition = documentCitations.checkRangeOverlapsWithCursor(document,
-                    List.of(new RangeForOverlapCheck<>(cursor, new CitationGroupId("cursor"), RangeForOverlapCheck.CURSOR_MARK_KIND, "cursor")), false);
+            OOVoidResult<JabRefException> protectedPosition = documentCitations.checkRangeOverlapsWithCursor(
+                    document,
+                    List.of(new RangeForOverlapCheck<>(
+                            cursor, new CitationGroupId("cursor"), RangeForOverlapCheck.CURSOR_MARK_KIND, "cursor")),
+                    false);
             if (protectedPosition.isError()) {
                 return OOResult.error(protectedPosition.getError());
             }
             List<String> keys = new ArrayList<>();
             for (BibEntry entry : entries) {
-                keys.add(entry.getCitationKey().orElseThrow(() -> new RenderException(Localization.lang("This operation requires all selected entries to have citation keys defined."))));
+                keys.add(entry.getCitationKey()
+                        .orElseThrow(() -> new RenderException(Localization.lang(
+                                "This operation requires all selected entries to have citation keys defined."))));
             }
             CitationType type = capabilities(style).coerceForInsert(requestedType);
             JabRefMarkData data = new JabRefMarkData(keys, CitationIds.newId(), type);
@@ -158,55 +177,104 @@ public final class CitationEngine implements AutoCloseable {
             if (!pageInfo.isEmpty()) {
                 citations.getLast().setPageInfo(Optional.of(OOText.fromString(pageInfo)));
             }
-            CitationGroup pending = new CitationGroup(new CitationGroupId(data.uniqueId()), type,
-                    citations, Optional.of(JabRefMarkCodec.encode(data)));
+            CitationGroup pending = new CitationGroup(
+                    new CitationGroupId(data.uniqueId()), type, citations, Optional.of(JabRefMarkCodec.encode(data)));
             OOResult<RestorableTextViewCursor, String> view = RestorableTextViewCursor.get(document);
-            List<CitationGroup> ordered = new DocumentOrder().withInsertion(document, documentCitations.citationGroups, documentCitations.markStore,
-                    pending, cursor.getEnd(), view.isError() ? Optional.empty() : Optional.of(view.get()));
+            List<CitationGroup> ordered = new DocumentOrder()
+                    .withInsertion(
+                            document,
+                            documentCitations.citationGroups,
+                            documentCitations.markStore,
+                            pending,
+                            cursor.getEnd(),
+                            view.isError() ? Optional.empty() : Optional.of(view.get()));
             UpdatePipeline pipeline = pipeline();
             RenderResult rendered = pipeline.render(style, ordered, databases, rebuildBibliography);
             return writeSession(Localization.lang("Insert citation"), () -> {
                 try {
-                    CitationGroup inserted = new CitationGroupEditor(document, context, writer).insert(documentCitations, keys,
-                            citations.stream().map(Citation::getPageInfo).toList(), type, cursor, data.uniqueId(),
-                            preferences.getAddSpaceBefore(), preferences.getAddSpaceAfter());
-                    List<CitationGroup> stored = ordered.stream().map(group -> group == pending ? inserted : group).toList();
+                    CitationGroup inserted = new CitationGroupEditor(document, context, writer)
+                            .insert(
+                                    documentCitations,
+                                    keys,
+                                    citations.stream()
+                                            .map(Citation::getPageInfo)
+                                            .toList(),
+                                    type,
+                                    cursor,
+                                    data.uniqueId(),
+                                    preferences.getAddSpaceBefore(),
+                                    preferences.getAddSpaceAfter());
+                    List<CitationGroup> stored = ordered.stream()
+                            .map(group -> group == pending ? inserted : group)
+                            .toList();
                     Map<CitationGroupId, OOText> markers = new LinkedHashMap<>(rendered.markers());
                     markers.put(inserted.groupId, markers.remove(pending.groupId));
-                    pipeline.apply(style, documentCitations.markStore, stored,
-                            new RenderResult(markers, rendered.bibliography(), rendered.unresolvedKeys(), rendered.refreshCitedOnPages()), rebuildBibliography);
+                    pipeline.apply(
+                            style,
+                            documentCitations.markStore,
+                            stored,
+                            new RenderResult(
+                                    markers,
+                                    rendered.bibliography(),
+                                    rendered.unresolvedKeys(),
+                                    rendered.refreshCitedOnPages()),
+                            rebuildBibliography);
                     return OOResult.ok(rendered.unresolvedKeys());
-                } catch (com.sun.star.uno.Exception | WriterOperationException | WriterDocumentAccessException | RenderException exception) {
+                } catch (com.sun.star.uno.Exception
+                        | WriterOperationException
+                        | WriterDocumentAccessException
+                        | RenderException exception) {
                     writer.clear();
                     return OOResult.error(failure(Localization.lang("Could not insert citation"), exception));
                 }
             });
-        } catch (WriterDocumentAccessException | WrappedTargetException | RenderException | JabRefMarkCodecException exception) {
+        } catch (WriterDocumentAccessException
+                | WrappedTargetException
+                | RenderException
+                | JabRefMarkCodecException exception) {
             return OOResult.error(failure(Localization.lang("Could not insert citation"), exception));
         }
     }
 
-    private OOResult<List<String>, JabRefException> insertWithConversion(List<BibEntry> entries, List<BibDatabase> databases,
-                                                                         OOStyle style, CitationType type, String pageInfo,
-                                                                         XTextCursor cursor, boolean rebuildBibliography) {
+    private OOResult<List<String>, JabRefException> insertWithConversion(
+            List<BibEntry> entries,
+            List<BibDatabase> databases,
+            OOStyle style,
+            CitationType type,
+            String pageInfo,
+            XTextCursor cursor,
+            boolean rebuildBibliography) {
         try {
             session.requireRollbackSupport();
-            CitationFormatConverter.PreparedInsertion prepared = new CitationFormatConverter(document, context, preferences, entryTypes, zotero)
+            CitationFormatConverter.PreparedInsertion prepared = new CitationFormatConverter(
+                            document, context, preferences, entryTypes, zotero)
                     .prepare(entries, databases, style, type, pageInfo, cursor, rebuildBibliography);
-            return writeSession(Localization.lang("Insert citation"), () -> {
-                try {
-                    prepared.applyCitations(writer, cursor);
-                    synchronizeInsertionBibliography(style, prepared.rendered(), rebuildBibliography);
-                    return OOResult.ok(prepared.rendered().unresolvedKeys());
-                } catch (com.sun.star.uno.Exception | WriterOperationException | WriterDocumentAccessException | JabRefMarkCodecException exception) {
-                    writer.clear();
-                    return OOResult.error(failure(Localization.lang("Could not insert citation"), exception));
-                }
-            }, true);
+            return writeSession(
+                    Localization.lang("Insert citation"),
+                    () -> {
+                        try {
+                            prepared.applyCitations(writer, cursor);
+                            synchronizeInsertionBibliography(style, prepared.rendered(), rebuildBibliography);
+                            return OOResult.ok(prepared.rendered().unresolvedKeys());
+                        } catch (com.sun.star.uno.Exception
+                                | WriterOperationException
+                                | WriterDocumentAccessException
+                                | JabRefMarkCodecException exception) {
+                            writer.clear();
+                            return OOResult.error(failure(Localization.lang("Could not insert citation"), exception));
+                        }
+                    },
+                    true);
         } catch (JabRefException exception) {
             return OOResult.error(exception);
-        } catch (com.sun.star.uno.Exception | WriterDocumentAccessException | RenderException | JabRefMarkCodecException | IOException
-                 | IllegalArgumentException | IllegalStateException | com.sun.star.uno.RuntimeException exception) {
+        } catch (com.sun.star.uno.Exception
+                | WriterDocumentAccessException
+                | RenderException
+                | JabRefMarkCodecException
+                | IOException
+                | IllegalArgumentException
+                | IllegalStateException
+                | com.sun.star.uno.RuntimeException exception) {
             return OOResult.error(failure(Localization.lang("Could not insert citation"), exception));
         }
     }
@@ -248,7 +316,10 @@ public final class CitationEngine implements AutoCloseable {
                     pipeline.apply(style, documentCitations.markStore, groups, result, true);
                     documentCitations.markStore.removeOrphanPageInfos(document);
                     return OOResult.ok(result.unresolvedKeys());
-                } catch (com.sun.star.uno.Exception | WriterOperationException | WriterDocumentAccessException | RenderException exception) {
+                } catch (com.sun.star.uno.Exception
+                        | WriterOperationException
+                        | WriterDocumentAccessException
+                        | RenderException exception) {
                     writer.clear();
                     return OOResult.error(failure(Localization.lang("Could not update bibliography"), exception));
                 }
@@ -267,9 +338,11 @@ public final class CitationEngine implements AutoCloseable {
     }
 
     // [impl->req~openoffice.single-step-group-undo~1]
-    private OOResult<List<String>, JabRefException> editGroups(List<BibDatabase> databases, OOStyle style, GroupEdit edit) {
+    private OOResult<List<String>, JabRefException> editGroups(
+            List<BibDatabase> databases, OOStyle style, GroupEdit edit) {
         if (!capabilities(style).supportsGroupEditing()) {
-            return OOResult.error(new UnsupportedCitationOperationException("The selected style does not support citation group editing"));
+            return OOResult.error(new UnsupportedCitationOperationException(
+                    "The selected style does not support citation group editing"));
         }
         try {
             DocumentCitations documentCitations = new DocumentCitations(document);
@@ -281,8 +354,8 @@ public final class CitationEngine implements AutoCloseable {
             List<CitationGroup> originalOrder = documentCitations.citationGroups.getCitationGroupsInGlobalOrder();
             CitationGroupEditor editor = new CitationGroupEditor(document, context, writer);
             CitationGroupEditor.PreparedEdit prepared = edit == GroupEdit.MERGE
-                                                        ? editor.prepareMerge(documentCitations, originalOrder)
-                                                        : editor.prepareSeparate(documentCitations, originalOrder);
+                    ? editor.prepareMerge(documentCitations, originalOrder)
+                    : editor.prepareSeparate(documentCitations, originalOrder);
             if (!prepared.hasChanges()) {
                 return OOResult.ok(List.of());
             }
@@ -291,24 +364,42 @@ public final class CitationEngine implements AutoCloseable {
             List<OOText> preparedMarkers = new ArrayList<>();
             for (CitationGroup group : prepared.groupsInDocumentOrder()) {
                 preparedMarkers.add(Optional.ofNullable(rendered.markers().get(group.groupId))
-                                            .orElseThrow(() -> new RenderException("Renderer omitted a prepared citation group")));
+                        .orElseThrow(() -> new RenderException("Renderer omitted a prepared citation group")));
             }
-            return writeSession(edit == GroupEdit.MERGE ? Localization.lang("Merge citations") : Localization.lang("Separate citations"), () -> {
-                try {
-                    List<CitationGroup> stored = editor.apply(documentCitations, prepared);
-                    Map<CitationGroupId, OOText> markers = new LinkedHashMap<>();
-                    for (int index = 0; index < stored.size(); index++) {
-                        markers.put(stored.get(index).groupId, preparedMarkers.get(index));
-                    }
-                    pipeline.apply(style, documentCitations.markStore, stored,
-                            new RenderResult(markers, rendered.bibliography(), rendered.unresolvedKeys(), rendered.refreshCitedOnPages()), true);
-                    return OOResult.ok(rendered.unresolvedKeys());
-                } catch (com.sun.star.uno.Exception | WriterOperationException | WriterDocumentAccessException | RenderException exception) {
-                    writer.clear();
-                    return OOResult.error(failure(Localization.lang("Problem modifying citation"), exception));
-                }
-            });
-        } catch (WriterDocumentAccessException | WrappedTargetException | WriterOperationException | RenderException exception) {
+            return writeSession(
+                    edit == GroupEdit.MERGE
+                            ? Localization.lang("Merge citations")
+                            : Localization.lang("Separate citations"),
+                    () -> {
+                        try {
+                            List<CitationGroup> stored = editor.apply(documentCitations, prepared);
+                            Map<CitationGroupId, OOText> markers = new LinkedHashMap<>();
+                            for (int index = 0; index < stored.size(); index++) {
+                                markers.put(stored.get(index).groupId, preparedMarkers.get(index));
+                            }
+                            pipeline.apply(
+                                    style,
+                                    documentCitations.markStore,
+                                    stored,
+                                    new RenderResult(
+                                            markers,
+                                            rendered.bibliography(),
+                                            rendered.unresolvedKeys(),
+                                            rendered.refreshCitedOnPages()),
+                                    true);
+                            return OOResult.ok(rendered.unresolvedKeys());
+                        } catch (com.sun.star.uno.Exception
+                                | WriterOperationException
+                                | WriterDocumentAccessException
+                                | RenderException exception) {
+                            writer.clear();
+                            return OOResult.error(failure(Localization.lang("Problem modifying citation"), exception));
+                        }
+                    });
+        } catch (WriterDocumentAccessException
+                | WrappedTargetException
+                | WriterOperationException
+                | RenderException exception) {
             return OOResult.error(failure(Localization.lang("Problem modifying citation"), exception));
         }
     }
@@ -324,11 +415,10 @@ public final class CitationEngine implements AutoCloseable {
         try {
             DocumentCitations documentCitations = new DocumentCitations(document);
             documentCitations.imposeGlobalOrder(document);
-            List<String> citationKeys = documentCitations.citationGroups.getCitedReferencesSortedInOrderOfAppearance()
-                                                                        .values()
-                                                                        .stream()
-                                                                        .map(CitedReference::getCitationKey)
-                                                                        .toList();
+            List<String> citationKeys =
+                    documentCitations.citationGroups.getCitedReferencesSortedInOrderOfAppearance().values().stream()
+                            .map(CitedReference::getCitationKey)
+                            .toList();
             return OOResult.ok(CitedEntryExporter.export(citationKeys, databases));
         } catch (WriterDocumentAccessException | WrappedTargetException e) {
             LOGGER.debug("Could not collect cited entries for export", e);
@@ -349,7 +439,8 @@ public final class CitationEngine implements AutoCloseable {
 
     public OOResult<List<CitationEntry>, JabRefException> getCitationEntries(OOStyle style) {
         if (!capabilities(style).supportsPageInfo()) {
-            return OOResult.error(new UnsupportedCitationOperationException("The selected style does not support editing page information"));
+            return OOResult.error(new UnsupportedCitationOperationException(
+                    "The selected style does not support editing page information"));
         }
         try {
             return OOResult.ok(new DocumentCitations(document).getCitationEntries(document));
@@ -360,7 +451,8 @@ public final class CitationEngine implements AutoCloseable {
 
     public OOVoidResult<JabRefException> applyCitationEntries(List<CitationEntry> entries, OOStyle style) {
         if (!capabilities(style).supportsPageInfo()) {
-            return OOVoidResult.error(new UnsupportedCitationOperationException("The selected style does not support editing page information"));
+            return OOVoidResult.error(new UnsupportedCitationOperationException(
+                    "The selected style does not support editing page information"));
         }
         try {
             new DocumentCitations(document).applyCitationEntries(document, entries);
@@ -375,7 +467,8 @@ public final class CitationEngine implements AutoCloseable {
         return writeSession(title, action, false);
     }
 
-    private <T> OOResult<T, JabRefException> writeSession(String title, Supplier<OOResult<T, JabRefException>> action, boolean rollbackOnFailure) {
+    private <T> OOResult<T, JabRefException> writeSession(
+            String title, Supplier<OOResult<T, JabRefException>> action, boolean rollbackOnFailure) {
         writer.beginUpdate();
         try {
             return rollbackOnFailure ? session.writeWithRollback(title, action) : session.write(title, action);
@@ -392,13 +485,18 @@ public final class CitationEngine implements AutoCloseable {
     }
 
     private static JabRefException unavailable() {
-        return new JabRefException("Citation document connection is closed", Localization.lang("Not connected to any Writer document. Please make sure a document is open, and use the 'Select Writer document' button to connect to it."));
+        return new JabRefException(
+                "Citation document connection is closed",
+                Localization.lang(
+                        "Not connected to any Writer document. Please make sure a document is open, and use the"
+                                + " 'Select Writer document' button to connect to it."));
     }
 
     private static JabRefException failure(String localizedMessage, Exception exception) {
         LOGGER.warn("Writer citation operation failed", exception);
         String details = exception instanceof RenderException renderException
-                         ? renderException.localizedMessage().orElse(localizedMessage) : localizedMessage;
+                ? renderException.localizedMessage().orElse(localizedMessage)
+                : localizedMessage;
         return new JabRefException("Writer citation operation failed", details, exception);
     }
 

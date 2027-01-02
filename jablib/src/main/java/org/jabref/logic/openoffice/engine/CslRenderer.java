@@ -1,5 +1,9 @@
 package org.jabref.logic.openoffice.engine;
 
+import de.undercouch.citeproc.CSL;
+import de.undercouch.citeproc.DefaultAbbreviationProvider;
+import de.undercouch.citeproc.ListItemDataProvider;
+import de.undercouch.citeproc.csl.CSLItemData;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -9,7 +13,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.StringJoiner;
-
+import org.apache.commons.text.StringEscapeUtils;
 import org.jabref.logic.citationstyle.CitationStyle;
 import org.jabref.logic.citationstyle.JabRefItemDataProvider;
 import org.jabref.logic.citationstyle.JabRefLocaleProvider;
@@ -27,12 +31,6 @@ import org.jabref.model.openoffice.style.CitationGroup;
 import org.jabref.model.openoffice.style.CitationGroupId;
 import org.jabref.model.openoffice.style.CitationLookupResult;
 import org.jabref.model.openoffice.style.CitationType;
-
-import de.undercouch.citeproc.CSL;
-import de.undercouch.citeproc.DefaultAbbreviationProvider;
-import de.undercouch.citeproc.ListItemDataProvider;
-import de.undercouch.citeproc.csl.CSLItemData;
-import org.apache.commons.text.StringEscapeUtils;
 import org.jspecify.annotations.NullMarked;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -55,8 +53,16 @@ public final class CslRenderer implements CitationRenderer {
 
     @Override
     public StyleCapabilities capabilities() {
-        return new StyleCapabilities(Set.of(CitationType.AUTHORYEAR_PAR, CitationType.AUTHORYEAR_INTEXT, CitationType.INVISIBLE_CIT,
-                CitationType.AUTHOR_ONLY, CitationType.YEAR_ONLY), style.hasBibliography(), false, false);
+        return new StyleCapabilities(
+                Set.of(
+                        CitationType.AUTHORYEAR_PAR,
+                        CitationType.AUTHORYEAR_INTEXT,
+                        CitationType.INVISIBLE_CIT,
+                        CitationType.AUTHOR_ONLY,
+                        CitationType.YEAR_ONLY),
+                style.hasBibliography(),
+                false,
+                false);
     }
 
     @Override
@@ -66,15 +72,22 @@ public final class CslRenderer implements CitationRenderer {
 
     /// Native Zotero rendering uses normal or in-text citations; unsupported canonical types use the normal fallback.
     RenderResult renderNative(RenderRequest request) throws RenderException {
-        return render(request, new StyleCapabilities(Set.of(CitationType.AUTHORYEAR_PAR, CitationType.AUTHORYEAR_INTEXT),
-                style.hasBibliography(), false, false));
+        return render(
+                request,
+                new StyleCapabilities(
+                        Set.of(CitationType.AUTHORYEAR_PAR, CitationType.AUTHORYEAR_INTEXT),
+                        style.hasBibliography(),
+                        false,
+                        false));
     }
 
     private RenderResult render(RenderRequest request, StyleCapabilities capabilities) throws RenderException {
         CitationKeyResolution data = new CitationKeyResolution(request);
         try {
-            Optional<CSL> processor = data.resolvedKeys().isEmpty() ? Optional.empty() : Optional.of(createProcessor(data));
-            BibDatabaseContext alphaContext = new BibDatabaseContext(new BibDatabase(style.isAlphanumericStyle() ? data.flattenedEntries() : List.of()));
+            Optional<CSL> processor =
+                    data.resolvedKeys().isEmpty() ? Optional.empty() : Optional.of(createProcessor(data));
+            BibDatabaseContext alphaContext = new BibDatabaseContext(
+                    new BibDatabase(style.isAlphanumericStyle() ? data.flattenedEntries() : List.of()));
             Map<Integer, String> renderedClusters = new HashMap<>();
             Map<CitationGroupId, List<Fragment>> fragments = new LinkedHashMap<>();
             for (CitationGroup group : request.groupsInDocumentOrder()) {
@@ -82,7 +95,8 @@ public final class CslRenderer implements CitationRenderer {
                 List<Fragment> groupFragments = new ArrayList<>();
                 if (type == CitationType.AUTHORYEAR_INTEXT) {
                     for (Citation citation : group.citationsInStorageOrder) {
-                        groupFragments.add(inText(citation.citationKey, data, processor, alphaContext, renderedClusters));
+                        groupFragments.add(
+                                inText(citation.citationKey, data, processor, alphaContext, renderedClusters));
                     }
                 } else if (type == CitationType.AUTHOR_ONLY || type == CitationType.YEAR_ONLY) {
                     for (Citation citation : group.citationsInStorageOrder) {
@@ -95,7 +109,8 @@ public final class CslRenderer implements CitationRenderer {
                             run.add(citation.citationKey);
                         } else {
                             appendRun(run, groupFragments, processor, alphaContext, renderedClusters);
-                            groupFragments.add(Fragment.literal(CitationKeyResolution.unresolved(citation.citationKey)));
+                            groupFragments.add(
+                                    Fragment.literal(CitationKeyResolution.unresolved(citation.citationKey)));
                         }
                     }
                     appendRun(run, groupFragments, processor, alphaContext, renderedClusters);
@@ -104,21 +119,29 @@ public final class CslRenderer implements CitationRenderer {
             }
             Map<CitationGroupId, OOText> markers = new LinkedHashMap<>();
             for (CitationGroup group : request.groupsInDocumentOrder()) {
-                String delimiter = capabilities.coerceForInsert(group.citationType) == CitationType.AUTHORYEAR_INTEXT ? ", " : "; ";
+                String delimiter = capabilities.coerceForInsert(group.citationType) == CitationType.AUTHORYEAR_INTEXT
+                        ? ", "
+                        : "; ";
                 StringJoiner text = new StringJoiner(delimiter);
                 List<Fragment> groupFragments = Optional.ofNullable(fragments.get(group.groupId))
-                                                        .orElseThrow(() -> new RenderException("CSL did not prepare a citation group"));
+                        .orElseThrow(() -> new RenderException("CSL did not prepare a citation group"));
                 for (Fragment fragment : groupFragments) {
                     text.add(fragment.text(renderedClusters));
                 }
-                markers.put(group.groupId, text.length() == 0 ? OOText.fromString("") : OOFormat.setLocaleNone(OOText.fromString(text.toString())));
+                markers.put(
+                        group.groupId,
+                        text.length() == 0
+                                ? OOText.fromString("")
+                                : OOFormat.setLocaleNone(OOText.fromString(text.toString())));
             }
             List<OOText> bibliography = new ArrayList<>();
             if (request.options().includeBibliography() && style.hasBibliography()) {
                 bibliography.addAll(BibliographyText.start(request.options()));
                 if (processor.isPresent()) {
-                    for (String entry : processor.orElseThrow().makeBibliography().getEntries()) {
-                        bibliography.add(BibliographyText.entry(CSLFormatUtils.transformHTML(entry), request.options()));
+                    for (String entry :
+                            processor.orElseThrow().makeBibliography().getEntries()) {
+                        bibliography.add(
+                                BibliographyText.entry(CSLFormatUtils.transformHTML(entry), request.options()));
                     }
                 }
             }
@@ -136,25 +159,41 @@ public final class CslRenderer implements CitationRenderer {
             CitationLookupResult source = data.resolved(key);
             BibEntry copy = new BibEntry(source.entry).withCitationKey(key);
             provider.setData(List.of(copy), new BibDatabaseContext(source.database), entryTypesManager);
-            items.add(Optional.ofNullable(provider.retrieveItem(key)).orElseThrow(() -> new RenderException("Cannot convert a resolved citation to CSL data: " + key)));
+            items.add(Optional.ofNullable(provider.retrieveItem(key))
+                    .orElseThrow(() -> new RenderException("Cannot convert a resolved citation to CSL data: " + key)));
         }
-        CSL processor = new CSL(new ListItemDataProvider(items), new JabRefLocaleProvider(), new DefaultAbbreviationProvider(), style.getSource(), "en-US");
+        CSL processor = new CSL(
+                new ListItemDataProvider(items),
+                new JabRefLocaleProvider(),
+                new DefaultAbbreviationProvider(),
+                style.getSource(),
+                "en-US");
         processor.setOutputFormat("html");
-        processor.registerCitationItems(data.resolvedKeys(), style.isNumericStyle() && !style.hasBibliographySortOrder());
+        processor.registerCitationItems(
+                data.resolvedKeys(), style.isNumericStyle() && !style.hasBibliographySortOrder());
         return processor;
     }
 
-    private void appendRun(List<String> keys, List<Fragment> fragments, Optional<CSL> processor,
-                           BibDatabaseContext alphaContext, Map<Integer, String> renderedClusters) throws RenderException {
+    private void appendRun(
+            List<String> keys,
+            List<Fragment> fragments,
+            Optional<CSL> processor,
+            BibDatabaseContext alphaContext,
+            Map<Integer, String> renderedClusters)
+            throws RenderException {
         if (keys.isEmpty()) {
             return;
         }
         if (style.isAlphanumericStyle()) {
             List<BibEntry> entries = new ArrayList<>();
             for (String key : keys) {
-                entries.add(alphaContext.getDatabase().getEntryByCitationKey(key).orElseThrow(() -> new RenderException("Alphanumeric citation is unresolved: " + key)));
+                entries.add(alphaContext
+                        .getDatabase()
+                        .getEntryByCitationKey(key)
+                        .orElseThrow(() -> new RenderException("Alphanumeric citation is unresolved: " + key)));
             }
-            fragments.add(Fragment.literal(CSLFormatUtils.transformHTML(CSLFormatUtils.generateAlphanumericCitation(entries, alphaContext))));
+            fragments.add(Fragment.literal(
+                    CSLFormatUtils.transformHTML(CSLFormatUtils.generateAlphanumericCitation(entries, alphaContext))));
         } else {
             fragments.add(cluster(processor, keys, "", false, renderedClusters));
         }
@@ -162,19 +201,28 @@ public final class CslRenderer implements CitationRenderer {
     }
 
     // [impl->req~openoffice.csl-in-text-citations~1]
-    private Fragment inText(String key, CitationKeyResolution data, Optional<CSL> processor,
-                            BibDatabaseContext alphaContext, Map<Integer, String> renderedClusters) throws RenderException {
+    private Fragment inText(
+            String key,
+            CitationKeyResolution data,
+            Optional<CSL> processor,
+            BibDatabaseContext alphaContext,
+            Map<Integer, String> renderedClusters)
+            throws RenderException {
         if (data.lookup(key).isEmpty()) {
             return Fragment.literal(CitationKeyResolution.unresolved(key));
         }
         if (style.isAlphanumericStyle()) {
-            BibEntry entry = alphaContext.getDatabase().getEntryByCitationKey(key).orElseThrow(() -> new RenderException("Alphanumeric citation is unresolved: " + key));
-            return Fragment.literal(CSLFormatUtils.transformHTML(CSLFormatUtils.generateAlphanumericInTextCitation(entry, alphaContext)));
+            BibEntry entry = alphaContext
+                    .getDatabase()
+                    .getEntryByCitationKey(key)
+                    .orElseThrow(() -> new RenderException("Alphanumeric citation is unresolved: " + key));
+            return Fragment.literal(CSLFormatUtils.transformHTML(
+                    CSLFormatUtils.generateAlphanumericInTextCitation(entry, alphaContext)));
         }
         CitationLookupResult source = data.resolved(key);
         String prefix = style.isNumericStyle()
-                        ? StringEscapeUtils.escapeHtml4(shortAuthor(source).orElse(key)) + " "
-                        : "";
+                ? StringEscapeUtils.escapeHtml4(shortAuthor(source).orElse(key)) + " "
+                : "";
         return cluster(processor, List.of(key), prefix, !style.isNumericStyle(), renderedClusters);
     }
 
@@ -192,24 +240,35 @@ public final class CslRenderer implements CitationRenderer {
 
     private static Optional<String> shortAuthor(CitationLookupResult source) {
         BibDatabaseContext context = new BibDatabaseContext(source.database);
-        return Optional.of(CSLFormatUtils.generateAuthorPrefix(source.entry, context).strip())
-                       .filter(author -> !author.isBlank())
-                       .or(() -> source.entry.getResolvedFieldOrAlias(StandardField.EDITOR, source.database)
-                                             .map(editor -> CSLFormatUtils.generateAuthorPrefix(new BibEntry().withField(StandardField.AUTHOR, editor), context).strip())
-                                             .filter(editor -> !editor.isBlank()));
+        return Optional.of(CSLFormatUtils.generateAuthorPrefix(source.entry, context)
+                        .strip())
+                .filter(author -> !author.isBlank())
+                .or(() -> source.entry
+                        .getResolvedFieldOrAlias(StandardField.EDITOR, source.database)
+                        .map(editor -> CSLFormatUtils.generateAuthorPrefix(
+                                        new BibEntry().withField(StandardField.AUTHOR, editor), context)
+                                .strip())
+                        .filter(editor -> !editor.isBlank()));
     }
 
     private static Optional<String> year(CitationLookupResult source) {
-        return source.entry.getResolvedFieldOrAlias(StandardField.YEAR, source.database)
-                           .filter(year -> !year.isBlank())
-                           .or(() -> source.entry.getResolvedFieldOrAlias(StandardField.DATE, source.database)
-                                                 .flatMap(Date::parse)
-                                                 .flatMap(Date::getYear)
-                                                 .map(String::valueOf));
+        return source.entry
+                .getResolvedFieldOrAlias(StandardField.YEAR, source.database)
+                .filter(year -> !year.isBlank())
+                .or(() -> source.entry
+                        .getResolvedFieldOrAlias(StandardField.DATE, source.database)
+                        .flatMap(Date::parse)
+                        .flatMap(Date::getYear)
+                        .map(String::valueOf));
     }
 
-    private static Fragment cluster(Optional<CSL> processor, List<String> keys, String prefix,
-                                    boolean narrative, Map<Integer, String> renderedClusters) throws RenderException {
+    private static Fragment cluster(
+            Optional<CSL> processor,
+            List<String> keys,
+            String prefix,
+            boolean narrative,
+            Map<Integer, String> renderedClusters)
+            throws RenderException {
         CSL csl = processor.orElseThrow(() -> new RenderException("No CSL processor for a resolved citation"));
         List<de.undercouch.citeproc.output.Citation> updates = csl.makeCitation(keys);
         if (updates.isEmpty()) {
@@ -232,7 +291,7 @@ public final class CslRenderer implements CitationRenderer {
                 return literal;
             }
             String html = Optional.ofNullable(renderedClusters.get(citationIndex.orElseThrow()))
-                                  .orElseThrow(() -> new RenderException("Citeproc omitted a rendered citation cluster"));
+                    .orElseThrow(() -> new RenderException("Citeproc omitted a rendered citation cluster"));
             String text = CSLFormatUtils.transformHTML(html);
             return prefix + (narrative ? CSLFormatUtils.changeToInText(text) : text);
         }

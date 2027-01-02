@@ -5,13 +5,11 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
-
 import org.jabref.logic.l10n.Localization;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.field.Field;
 import org.jabref.model.entry.field.FieldFactory;
 import org.jabref.model.entry.field.UnknownField;
-
 import org.jspecify.annotations.NullMarked;
 
 /// Reports a magic comment that switches nothing off.
@@ -63,36 +61,49 @@ public class MagicCommentRule implements Rule {
     @Override
     public List<Finding> scan(BibEntry entry) {
         return Suppressions.in(entry).tokens().stream()
-                           .flatMap(token -> Stream.concat(forRules(entry, token), forFields(entry, token)))
-                           .toList();
+                .flatMap(token -> Stream.concat(forRules(entry, token), forFields(entry, token)))
+                .toList();
     }
 
     private Stream<Finding> forRules(BibEntry entry, Suppressions.Token token) {
         Stream<String> unknownIds = token.rules().stream()
-                                         .filter(ruleId -> !knownRuleIds.contains(ruleId))
-                                         .map(ruleId -> Localization.lang("the magic comment switches off \"%0\", which is no rule of this run", ruleId));
+                .filter(ruleId -> !knownRuleIds.contains(ruleId))
+                .map(ruleId -> Localization.lang(
+                        "the magic comment switches off \"%0\", which is no rule of this run", ruleId));
         Stream<String> unmatchedRegexes = token.ruleRegexes().stream()
-                                               .filter(regex -> knownRuleIds.stream().noneMatch(ruleId -> Suppressions.Token.ruleMatches(regex, ruleId)))
-                                               .map(regex -> Localization.lang("the magic comment switches off /%0/, which matches no rule of this run", regex));
+                .filter(regex ->
+                        knownRuleIds.stream().noneMatch(ruleId -> Suppressions.Token.ruleMatches(regex, ruleId)))
+                .map(regex -> Localization.lang(
+                        "the magic comment switches off /%0/, which matches no rule of this run", regex));
 
         List<Optional<Field>> reportedOn = token.fields().isEmpty()
-                                           ? List.of(Optional.empty())
-                                           : token.fields().stream().map(Optional::of).toList();
+                ? List.of(Optional.empty())
+                : token.fields().stream().map(Optional::of).toList();
         return Stream.concat(unknownIds, unmatchedRegexes)
-                     .flatMap(message -> reportedOn.stream().map(field -> finding(entry, field, message)));
+                .flatMap(message -> reportedOn.stream().map(field -> finding(entry, field, message)));
     }
 
     private Stream<Finding> forFields(BibEntry entry, Suppressions.Token token) {
         Stream<Finding> missingFields = token.fields().stream()
-                                             .filter(field -> field instanceof UnknownField)
-                                             .filter(field -> !entry.hasField(field))
-                                             .map(field -> finding(entry, Optional.of(field),
-                                                     Localization.lang("the magic comment names the field \"%0\", which is neither a BibTeX field nor one this entry has", field.getName())));
+                .filter(field -> field instanceof UnknownField)
+                .filter(field -> !entry.hasField(field))
+                .map(field -> finding(
+                        entry,
+                        Optional.of(field),
+                        Localization.lang(
+                                "the magic comment names the field \"%0\", which is neither a BibTeX field nor one"
+                                        + " this entry has",
+                                field.getName())));
         Stream<Finding> unmatchedRegexes = token.fieldRegexes().stream()
-                                                .filter(regex -> Stream.concat(KNOWN_FIELDS.stream(), entry.getFields().stream())
-                                                                       .noneMatch(field -> Suppressions.Token.fieldMatches(regex, field)))
-                                                .map(regex -> finding(entry, Optional.empty(),
-                                                        Localization.lang("the magic comment names the fields /%0/, which match neither a BibTeX field nor one this entry has", regex)));
+                .filter(regex -> Stream.concat(KNOWN_FIELDS.stream(), entry.getFields().stream())
+                        .noneMatch(field -> Suppressions.Token.fieldMatches(regex, field)))
+                .map(regex -> finding(
+                        entry,
+                        Optional.empty(),
+                        Localization.lang(
+                                "the magic comment names the fields /%0/, which match neither a BibTeX field nor one"
+                                        + " this entry has",
+                                regex)));
         return Stream.concat(missingFields, unmatchedRegexes);
     }
 

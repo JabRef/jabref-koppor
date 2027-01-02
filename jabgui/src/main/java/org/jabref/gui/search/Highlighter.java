@@ -1,5 +1,6 @@
 package org.jabref.gui.search;
 
+import com.airhacks.afterburner.injection.Injector;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -13,7 +14,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-
 import org.jabref.gui.preferences.GuiPreferences;
 import org.jabref.logic.search.AccentFolding;
 import org.jabref.logic.search.query.SearchQueryConversion;
@@ -23,8 +23,6 @@ import org.jabref.model.entry.field.Field;
 import org.jabref.model.search.query.SearchQuery;
 import org.jabref.model.search.query.SearchQueryNode;
 import org.jabref.model.util.Range;
-
-import com.airhacks.afterburner.injection.Injector;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
@@ -52,7 +50,8 @@ public class Highlighter {
     public static String highlightHtml(String htmlText, SearchQuery searchQuery) {
         if (searchQuery.isValid() && !shouldUsePostgresSearch()) {
             var terms = SearchQueryConversion.extractHighlightTerms(searchQuery);
-            return buildInMemoryPattern(terms.terms().stream().map(SearchQueryNode::term).toList(), terms.containsTerms())
+            return buildInMemoryPattern(
+                            terms.terms().stream().map(SearchQueryNode::term).toList(), terms.containsTerms())
                     .map(pattern -> highlightInMemoryHtml(htmlText, pattern))
                     .orElse(htmlText);
         }
@@ -86,7 +85,9 @@ public class Highlighter {
                 for (Range match : matches) {
                     int start = match.start() - 1;
                     textNode.before(new TextNode(text.substring(previousEnd, start)));
-                    textNode.before(new Element("mark").attr("style", "background: orange").text(text.substring(start, match.end())));
+                    textNode.before(new Element("mark")
+                            .attr("style", "background: orange")
+                            .text(text.substring(start, match.end())));
                     previousEnd = match.end();
                 }
                 textNode.text(text.substring(previousEnd));
@@ -97,8 +98,7 @@ public class Highlighter {
     }
 
     @NullMarked
-    public record InMemoryPattern(Pattern original, List<ContainsTerm> accentTerms) {
-    }
+    public record InMemoryPattern(Pattern original, List<ContainsTerm> accentTerms) {}
 
     public static Map<Optional<Field>, InMemoryPattern> groupInMemoryPatternsByField(SearchQuery query) {
         if (!query.isValid()) {
@@ -108,20 +108,25 @@ public class Highlighter {
         Map<Optional<Field>, List<String>> originalByField = groupTermsByField(terms.terms());
         Map<Optional<Field>, List<ContainsTerm>> containsByField = new HashMap<>();
         for (ContainsTerm term : terms.containsTerms()) {
-            containsByField.computeIfAbsent(term.field(), _ -> new ArrayList<>()).add(term);
+            containsByField
+                    .computeIfAbsent(term.field(), _ -> new ArrayList<>())
+                    .add(term);
         }
         Map<Optional<Field>, InMemoryPattern> patterns = new HashMap<>();
-        originalByField.forEach((field, original) -> buildInMemoryPattern(original, containsByField.getOrDefault(field, List.of()))
-                .ifPresent(pattern -> patterns.put(field, pattern)));
+        originalByField.forEach(
+                (field, original) -> buildInMemoryPattern(original, containsByField.getOrDefault(field, List.of()))
+                        .ifPresent(pattern -> patterns.put(field, pattern)));
         return patterns;
     }
 
-    private static Optional<InMemoryPattern> buildInMemoryPattern(List<String> terms, List<ContainsTerm> containsTerms) {
-        return buildSearchPattern(terms).map(regex -> new InMemoryPattern(
-                Pattern.compile(regex, Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE),
-                containsTerms.stream()
-                             .filter(term -> !term.text().isEmpty() && !AccentFolding.hasAccents(term.text()))
-                             .toList()));
+    private static Optional<InMemoryPattern> buildInMemoryPattern(
+            List<String> terms, List<ContainsTerm> containsTerms) {
+        return buildSearchPattern(terms)
+                .map(regex -> new InMemoryPattern(
+                        Pattern.compile(regex, Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE),
+                        containsTerms.stream()
+                                .filter(term -> !term.text().isEmpty() && !AccentFolding.hasAccents(term.text()))
+                                .toList()));
     }
 
     // [impl->req~search.unaccented-highlighting~1]
@@ -163,7 +168,8 @@ public class Highlighter {
             int start = haystack.indexOf(needle);
             while (start >= 0) {
                 int end = start + needle.length();
-                matches.add(new Range(offsets.get(start).start(), offsets.get(end - 1).end()));
+                matches.add(new Range(
+                        offsets.get(start).start(), offsets.get(end - 1).end()));
                 start = haystack.indexOf(needle, end);
             }
         }
@@ -208,8 +214,8 @@ public class Highlighter {
             }
         }
         return Pattern.compile("(" + searchPattern + ")", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE)
-                      .matcher(text)
-                      .replaceAll("<mark style=\"background: orange\">$1</mark>");
+                .matcher(text)
+                .replaceAll("<mark style=\"background: orange\">$1</mark>");
     }
 
     public static List<Range> findMatchPositions(String text, String pattern) {
@@ -221,7 +227,8 @@ public class Highlighter {
             }
         }
         List<Range> positions = new ArrayList<>();
-        Matcher matcher = Pattern.compile(pattern, Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE).matcher(text);
+        Matcher matcher = Pattern.compile(pattern, Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE)
+                .matcher(text);
         while (matcher.find()) {
             positions.add(new Range(matcher.start() + 1, matcher.end())); // +1 for 1-based like Postgres
         }
@@ -229,7 +236,8 @@ public class Highlighter {
     }
 
     // [impl->req~entry-editor.source-tab.postgres-match-positions~1]
-    static List<Range> findPostgresMatchPositions(Connection connection, String text, String pattern) throws SQLException {
+    static List<Range> findPostgresMatchPositions(Connection connection, String text, String pattern)
+            throws SQLException {
         try (PreparedStatement preparedStatement = connection.prepareStatement(REGEXP_POSITIONS)) {
             preparedStatement.setString(1, text);
             preparedStatement.setString(2, pattern);
@@ -264,7 +272,9 @@ public class Highlighter {
     private static Map<Optional<Field>, List<String>> groupTermsByField(List<SearchQueryNode> queryNodes) {
         Map<Optional<Field>, List<String>> searchTermsMap = new HashMap<>();
         for (SearchQueryNode searchTerm : queryNodes) {
-            searchTermsMap.computeIfAbsent(searchTerm.field(), _ -> new ArrayList<>()).add(searchTerm.term());
+            searchTermsMap
+                    .computeIfAbsent(searchTerm.field(), _ -> new ArrayList<>())
+                    .add(searchTerm.term());
         }
         return searchTermsMap;
     }
@@ -275,8 +285,8 @@ public class Highlighter {
         }
 
         List<String> terms = getSearchQueryNodes(searchQuery).stream()
-                                                             .map(SearchQueryNode::term)
-                                                             .toList();
+                .map(SearchQueryNode::term)
+                .toList();
         return buildSearchPattern(terms);
     }
 
@@ -290,7 +300,8 @@ public class Highlighter {
 
     private static Connection getConnection() throws SQLException {
         if (connection == null) {
-            connection = Injector.instantiateModelOrService(PostgresServer.class).getConnection();
+            connection =
+                    Injector.instantiateModelOrService(PostgresServer.class).getConnection();
         }
         return connection;
     }

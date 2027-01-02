@@ -1,9 +1,7 @@
 package org.jabref.gui.preferences;
 
 import java.util.Optional;
-
 import org.jabref.gui.icon.JabRefIcon;
-
 import org.jspecify.annotations.NullMarked;
 
 /// A row of the preferences dialog's side pane: a group heading or a tab under it. Only a tab shows

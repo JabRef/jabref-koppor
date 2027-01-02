@@ -6,7 +6,6 @@ import java.text.RuleBasedCollator;
 import java.util.Comparator;
 import java.util.Locale;
 import java.util.Optional;
-
 import org.jabref.logic.util.strings.StringUtil;
 import org.jabref.model.entry.AuthorList;
 import org.jabref.model.entry.BibEntry;
@@ -24,7 +23,11 @@ public class FieldComparator implements Comparator<BibEntry> {
     private static final Collator COLLATOR = getCollator();
 
     enum FieldType {
-        NAME, TYPE, YEAR, MONTH, OTHER
+        NAME,
+        TYPE,
+        YEAR,
+        MONTH,
+        OTHER
     }
 
     private final OrFields fields;
@@ -75,9 +78,10 @@ public class FieldComparator implements Comparator<BibEntry> {
             return Optional.of(entry.getType().getDisplayName());
         }
         return fields.getFields().stream()
-                     .map(field -> fieldType == FieldType.NAME ? entry.getField(field) : entry.getFieldOrAliasLatexFree(field))
-                     .flatMap(Optional::stream)
-                     .findFirst();
+                .map(field ->
+                        fieldType == FieldType.NAME ? entry.getField(field) : entry.getFieldOrAliasLatexFree(field))
+                .flatMap(Optional::stream)
+                .findFirst();
     }
 
     @Override
@@ -85,7 +89,7 @@ public class FieldComparator implements Comparator<BibEntry> {
         Optional<String> value1 = getFieldValue(e1);
         Optional<String> value2 = getFieldValue(e2);
         return value1.map(one -> value2.map(two -> compareValues(one, two)).orElse(multiplier))
-                     .orElseGet(() -> value2.isPresent() ? -multiplier : 0);
+                .orElseGet(() -> value2.isPresent() ? -multiplier : 0);
     }
 
     private int compareValues(String f1, String f2) {

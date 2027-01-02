@@ -1,5 +1,13 @@
 package org.jabref.logic.openoffice.engine.storage;
 
+import com.sun.star.beans.IllegalTypeException;
+import com.sun.star.beans.NotRemoveableException;
+import com.sun.star.beans.PropertyVetoException;
+import com.sun.star.lang.WrappedTargetException;
+import com.sun.star.text.XTextCursor;
+import com.sun.star.text.XTextDocument;
+import com.sun.star.text.XTextRange;
+import com.sun.star.uno.XComponentContext;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -7,7 +15,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-
 import org.jabref.logic.openoffice.CitationIds;
 import org.jabref.logic.openoffice.backend.WriterReferenceMark;
 import org.jabref.logic.openoffice.backend.WriterReferenceMark.BoundaryPolicy;
@@ -27,15 +34,6 @@ import org.jabref.model.openoffice.style.CitationGroupId;
 import org.jabref.model.openoffice.style.CitationGroups;
 import org.jabref.model.openoffice.style.CitationType;
 import org.jabref.model.openoffice.style.PageInfo;
-
-import com.sun.star.beans.IllegalTypeException;
-import com.sun.star.beans.NotRemoveableException;
-import com.sun.star.beans.PropertyVetoException;
-import com.sun.star.lang.WrappedTargetException;
-import com.sun.star.text.XTextCursor;
-import com.sun.star.text.XTextDocument;
-import com.sun.star.text.XTextRange;
-import com.sun.star.uno.XComponentContext;
 import org.jspecify.annotations.NullMarked;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -68,7 +66,9 @@ public final class MarkStore {
     }
 
     public List<String> getJabRefReferenceMarkNames(XTextDocument document) throws WriterDocumentAccessException {
-        return ranges.names(document).stream().filter(JabRefMarkCodec::isCanonicalMarkName).toList();
+        return ranges.names(document).stream()
+                .filter(JabRefMarkCodec::isCanonicalMarkName)
+                .toList();
     }
 
     public CitationGroup readCitationGroupFromDocumentOrThrow(XTextDocument document, String name)
@@ -81,11 +81,13 @@ public final class MarkStore {
             throw new WriterDocumentAccessException("Not a canonical JabRef reference mark: " + name);
         }
         WriterReferenceMark range = ranges.find(document, name, BoundaryPolicy.PERSISTENT)
-                                          .orElseThrow(() -> new WriterDocumentAccessException("Missing citation range: " + name));
+                .orElseThrow(() -> new WriterDocumentAccessException("Missing citation range: " + name));
         List<Citation> citations = new ArrayList<>(data.citationKeys().size());
         for (int index = 0; index < data.citationKeys().size(); index++) {
             Citation citation = new Citation(data.citationKeys().get(index));
-            citation.setPageInfo(PageInfo.normalizePageInfo(UnoUserDefinedProperty.getStringValue(document, pageInfoProperty(data.uniqueId(), index)).map(OOText::fromString)));
+            citation.setPageInfo(PageInfo.normalizePageInfo(
+                    UnoUserDefinedProperty.getStringValue(document, pageInfoProperty(data.uniqueId(), index))
+                            .map(OOText::fromString)));
             citations.add(citation);
         }
         CitationGroupId id = new CitationGroupId(data.uniqueId());
@@ -94,22 +96,41 @@ public final class MarkStore {
         return group;
     }
 
-    public CitationGroup createCitationGroup(XTextDocument document, XComponentContext context,
-                                             List<String> keys, List<Optional<OOText>> pageInfos,
-                                             CitationType type, XTextCursor position,
-                                             boolean insertSpaceBefore, boolean insertSpaceAfter)
-            throws WriterOperationException, WriterDocumentAccessException, WrappedTargetException, NotRemoveableException,
-            PropertyVetoException, IllegalTypeException {
-        return createCitationGroup(document, context, keys, pageInfos, type, position,
-                insertSpaceBefore, insertSpaceAfter, CitationIds.newId());
+    public CitationGroup createCitationGroup(
+            XTextDocument document,
+            XComponentContext context,
+            List<String> keys,
+            List<Optional<OOText>> pageInfos,
+            CitationType type,
+            XTextCursor position,
+            boolean insertSpaceBefore,
+            boolean insertSpaceAfter)
+            throws WriterOperationException, WriterDocumentAccessException, WrappedTargetException,
+                    NotRemoveableException, PropertyVetoException, IllegalTypeException {
+        return createCitationGroup(
+                document,
+                context,
+                keys,
+                pageInfos,
+                type,
+                position,
+                insertSpaceBefore,
+                insertSpaceAfter,
+                CitationIds.newId());
     }
 
-    public CitationGroup createCitationGroup(XTextDocument document, XComponentContext context,
-                                             List<String> keys, List<Optional<OOText>> pageInfos,
-                                             CitationType type, XTextCursor position,
-                                             boolean insertSpaceBefore, boolean insertSpaceAfter, String uniqueId)
-            throws WriterOperationException, WriterDocumentAccessException, WrappedTargetException, NotRemoveableException,
-            PropertyVetoException, IllegalTypeException {
+    public CitationGroup createCitationGroup(
+            XTextDocument document,
+            XComponentContext context,
+            List<String> keys,
+            List<Optional<OOText>> pageInfos,
+            CitationType type,
+            XTextCursor position,
+            boolean insertSpaceBefore,
+            boolean insertSpaceAfter,
+            String uniqueId)
+            throws WriterOperationException, WriterDocumentAccessException, WrappedTargetException,
+                    NotRemoveableException, PropertyVetoException, IllegalTypeException {
         if (keys.size() != pageInfos.size()) {
             throw new WriterOperationException("A page-info slot is required for every citation key");
         }
@@ -121,9 +142,14 @@ public final class MarkStore {
             throw new WriterOperationException("Invalid canonical citation identity: " + exception.reason());
         }
         String name = JabRefMarkCodec.encode(data);
-        WriterReferenceMark range = ranges.create(document, context, name, position,
+        WriterReferenceMark range = ranges.create(
+                document,
+                context,
+                name,
+                position,
                 insertSpaceBefore && !hasAdjacentSpace(position, false),
-                insertSpaceAfter && !hasAdjacentSpace(position, true), BoundaryPolicy.PERSISTENT);
+                insertSpaceAfter && !hasAdjacentSpace(position, true),
+                BoundaryPolicy.PERSISTENT);
         List<Citation> citations = new ArrayList<>(keys.size());
         for (int index = 0; index < keys.size(); index++) {
             Citation citation = new Citation(keys.get(index));
@@ -153,7 +179,8 @@ public final class MarkStore {
 
     private StoredMark stored(CitationGroup group) throws WriterDocumentAccessException {
         return Optional.ofNullable(marks.get(group.groupId))
-                       .orElseThrow(() -> new WriterDocumentAccessException("Unknown citation group: " + group.groupId.citationGroupIdAsString()));
+                .orElseThrow(() -> new WriterDocumentAccessException(
+                        "Unknown citation group: " + group.groupId.citationGroupIdAsString()));
     }
 
     public void removeCitationGroup(CitationGroup group, XTextDocument document)
@@ -161,7 +188,8 @@ public final class MarkStore {
         StoredMark mark = stored(group);
         mark.range().removeFromDocument(document);
         for (int index = 0; index < mark.data().citationKeys().size(); index++) {
-            UndoableDocumentProperties.remove(document, pageInfoProperty(mark.data().uniqueId(), index));
+            UndoableDocumentProperties.remove(
+                    document, pageInfoProperty(mark.data().uniqueId(), index));
         }
         marks.remove(group.groupId);
     }
@@ -187,10 +215,15 @@ public final class MarkStore {
     }
 
     public void savePageInfos(XTextDocument document, CitationGroup group)
-            throws WriterDocumentAccessException, WrappedTargetException, NotRemoveableException, PropertyVetoException, IllegalTypeException {
+            throws WriterDocumentAccessException, WrappedTargetException, NotRemoveableException, PropertyVetoException,
+                    IllegalTypeException {
         String uid = stored(group).data().uniqueId();
         for (int index = 0; index < group.citationsInStorageOrder.size(); index++) {
-            writePageInfo(document, uid, index, group.citationsInStorageOrder.get(index).getPageInfo());
+            writePageInfo(
+                    document,
+                    uid,
+                    index,
+                    group.citationsInStorageOrder.get(index).getPageInfo());
         }
     }
 
@@ -204,7 +237,8 @@ public final class MarkStore {
     }
 
     /// Call after a successful update, not while reading or before rendering can fail.
-    public void removeOrphanPageInfos(XTextDocument document) throws WriterDocumentAccessException, NotRemoveableException, WrappedTargetException {
+    public void removeOrphanPageInfos(XTextDocument document)
+            throws WriterDocumentAccessException, NotRemoveableException, WrappedTargetException {
         Set<String> liveProperties = new HashSet<>();
         for (String name : getJabRefReferenceMarkNames(document)) {
             try {
@@ -230,7 +264,8 @@ public final class MarkStore {
         for (CitationGroup group : groups.getCitationGroupsUnordered()) {
             XTextCursor cursor = getRawCursorForCitationGroup(group, document)
                     .orElseThrow(() -> new WriterDocumentAccessException("Missing citation range"));
-            result.add(new CitationEntry(stored(group).range().getRangeName(),
+            result.add(new CitationEntry(
+                    stored(group).range().getRangeName(),
                     WriterTextContext.getCursorStringWithContext(cursor, 30, 30, true),
                     group.citationsInStorageOrder.getLast().getPageInfo().map(pageInfo -> pageInfo.toString())));
         }
@@ -240,16 +275,20 @@ public final class MarkStore {
     public void applyCitationEntries(XTextDocument document, List<CitationEntry> entries)
             throws NotRemoveableException, WrappedTargetException, PropertyVetoException, IllegalTypeException {
         for (CitationEntry entry : entries) {
-            Optional<StoredMark> stored = marks.values().stream().filter(mark -> mark.range().getRangeName().equals(entry.getRefMarkName())).findFirst();
+            Optional<StoredMark> stored = marks.values().stream()
+                    .filter(mark -> mark.range().getRangeName().equals(entry.getRefMarkName()))
+                    .findFirst();
             if (stored.isPresent()) {
                 JabRefMarkData data = stored.orElseThrow().data();
-                writePageInfo(document, data.uniqueId(), data.citationKeys().size() - 1,
+                writePageInfo(
+                        document,
+                        data.uniqueId(),
+                        data.citationKeys().size() - 1,
                         PageInfo.normalizePageInfo(entry.getPageInfo().map(OOText::fromString)));
             }
         }
     }
 
     @NullMarked
-    private record StoredMark(JabRefMarkData data, WriterReferenceMark range) {
-    }
+    private record StoredMark(JabRefMarkData data, WriterReferenceMark range) {}
 }

@@ -1,21 +1,20 @@
 package org.jabref.gui.preferences.keybindings.presets;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
 import java.util.Map;
-
 import org.jabref.gui.keyboard.KeyBinding;
-
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
 
 @NullMarked
 class MacOsKeyBindingPresetTest {
 
     @Test
-        // [utest->req~macos.text-editing-shortcuts~1]
+    // [utest->req~macos.text-editing-shortcuts~1]
     void presetContainsMacOsTextEditingShortcuts() {
-        assertEquals(Map.ofEntries(
+        assertEquals(
+                Map.ofEntries(
                         Map.entry(KeyBinding.EDITOR_DELETE, "ctrl+D"),
                         Map.entry(KeyBinding.EDITOR_BACKWARD, "ctrl+B"),
                         Map.entry(KeyBinding.EDITOR_FORWARD, "ctrl+F"),

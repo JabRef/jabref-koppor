@@ -3,14 +3,12 @@ package org.jabref.logic.lint;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
-
 import org.jabref.logic.lint.rule.Finding;
 import org.jabref.logic.lint.rule.Rule;
 import org.jabref.logic.lint.rule.RuleSet;
 import org.jabref.logic.lint.rule.Suppressions;
 import org.jabref.model.FieldChange;
 import org.jabref.model.entry.BibEntry;
-
 import org.jspecify.annotations.NullMarked;
 
 /// Engine behind the `jabkit fix` command: applies a [RuleSet] to the entries of a library.
@@ -60,12 +58,14 @@ public class JabFix {
             Suppressions suppressions = Suppressions.in(entry);
             for (Rule rule : ruleSet.rules()) {
                 List<Finding> reported = rule.scan(entry).stream()
-                                             .filter(finding -> !suppressions.suppresses(rule.id(), finding.field()))
-                                             .toList();
+                        .filter(finding -> !suppressions.suppresses(rule.id(), finding.field()))
+                        .toList();
                 for (Finding finding : reported) {
                     // Only the mutation is scheduled; scanning stays on the calling thread, as the
                     // cleanup jobs of JabRef do it.
-                    finding.fix().ifPresent(fix -> mutationScheduler.accept(() -> fix.applyTo(entry).ifPresent(changes::add)));
+                    finding.fix()
+                            .ifPresent(fix -> mutationScheduler.accept(
+                                    () -> fix.applyTo(entry).ifPresent(changes::add)));
                 }
                 findings.addAll(reported);
             }

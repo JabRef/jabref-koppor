@@ -1,7 +1,6 @@
 package org.jabref.gui.preferences;
 
 import javafx.scene.Node;
-
 import org.jspecify.annotations.NullMarked;
 
 /// A visible text of a preference tab together with the node it captions, so the preferences

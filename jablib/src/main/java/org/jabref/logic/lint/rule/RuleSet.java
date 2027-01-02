@@ -7,7 +7,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
-
 import org.jabref.logic.bibtex.FieldPreferences;
 import org.jabref.logic.cleanup.FieldFormatterCleanup;
 import org.jabref.logic.cleanup.FieldFormatterCleanupActions;
@@ -20,7 +19,6 @@ import org.jabref.model.metadata.LintSettings;
 import org.jabref.model.metadata.MetaData;
 import org.jabref.model.metadata.RuleMode;
 import org.jabref.model.metadata.RuleSelector;
-
 import org.jspecify.annotations.NullMarked;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -49,12 +47,11 @@ public class RuleSet {
     /// @param fieldPreferences tells the whitespace rules which fields hold text that may be wrapped
     public static RuleSet builtIn(FieldPreferences fieldPreferences) {
         List<Rule> shipped = List.of(
-                new SurroundingWhitespaceRule(),
-                new RepeatedWhitespaceRule(fieldPreferences),
-                new EntryBracketsRule());
+                new SurroundingWhitespaceRule(), new RepeatedWhitespaceRule(fieldPreferences), new EntryBracketsRule());
         Set<String> knownIds = Stream.concat(shipped.stream().map(Rule::id), SaveActionIds.ids().stream())
-                                     .collect(Collectors.toUnmodifiableSet());
-        return new RuleSet(Stream.concat(shipped.stream(), Stream.of(new MagicCommentRule(knownIds))).toList());
+                .collect(Collectors.toUnmodifiableSet());
+        return new RuleSet(Stream.concat(shipped.stream(), Stream.of(new MagicCommentRule(knownIds)))
+                .toList());
     }
 
     /// Every rule a configuration can name: the built-in ones, and one per formatter a Save Action
@@ -63,9 +60,11 @@ public class RuleSet {
     /// @param fieldPreferences tells the whitespace rules which fields hold text that may be wrapped
     public static RuleSet known(FieldPreferences fieldPreferences) {
         return new RuleSet(Stream.concat(
-                builtIn(fieldPreferences).rules().stream(),
-                SaveActionIds.formatters().stream()
-                             .map(formatter -> new SaveActionRule(new FieldFormatterCleanup(InternalField.INTERNAL_ALL_FIELD, formatter)))).toList());
+                        builtIn(fieldPreferences).rules().stream(),
+                        SaveActionIds.formatters().stream()
+                                .map(formatter -> new SaveActionRule(
+                                        new FieldFormatterCleanup(InternalField.INTERNAL_ALL_FIELD, formatter))))
+                .toList());
     }
 
     /// The rules `settings` ask for, each going as far as they let it on each field: the Save
@@ -77,8 +76,9 @@ public class RuleSet {
     /// @param fieldPreferences tells the whitespace rules which fields hold text that may be wrapped
     public static RuleSet configuredBy(LintSettings settings, MetaData metaData, FieldPreferences fieldPreferences) {
         return new RuleSet(Stream.concat(
-                statedSaveActions(settings, metaData).stream().map(SaveActionRule::new),
-                builtIn(fieldPreferences).rules().stream()).toList())
+                                statedSaveActions(settings, metaData).stream().map(SaveActionRule::new),
+                                builtIn(fieldPreferences).rules().stream())
+                        .toList())
                 .asConfiguredBy(settings);
     }
 
@@ -92,37 +92,40 @@ public class RuleSet {
     ///
     /// An entry switched off states no Save Action.
     private static List<FieldFormatterCleanup> statedSaveActions(LintSettings settings, MetaData metaData) {
-        List<FieldFormatterCleanup> named =
-                settings.rules().entrySet().stream()
-                        .filter(entry -> entry.getValue().mode() != RuleMode.OFF)
-                        .flatMap(entry -> asSaveAction(entry.getKey()).stream())
-                        .toList();
+        List<FieldFormatterCleanup> named = settings.rules().entrySet().stream()
+                .filter(entry -> entry.getValue().mode() != RuleMode.OFF)
+                .flatMap(entry -> asSaveAction(entry.getKey()).stream())
+                .toList();
         List<FieldFormatterCleanup> stated = named.stream()
-                                                  .map(saveAction -> broadestCovering(saveAction, named))
-                                                  .distinct()
-                                                  .toList();
+                .map(saveAction -> broadestCovering(saveAction, named))
+                .distinct()
+                .toList();
 
         // Through JabRef's own configuration step, so that a formatter needing the library's
         // keyword separator is given it, exactly as one from the `saveActions` item would be.
         FieldFormatterCleanupActions actions = new FieldFormatterCleanupActions(true, stated);
         return metaData.getKeywordSeparator()
-                       .map(actions::getConfiguredActions)
-                       .orElseGet(actions::getConfiguredActions);
+                .map(actions::getConfiguredActions)
+                .orElseGet(actions::getConfiguredActions);
     }
 
     private static Optional<FieldFormatterCleanup> asSaveAction(RuleSelector selector) {
         return SaveActionIds.formatterFor(selector.ruleId())
-                            .map(formatter -> new FieldFormatterCleanup(
-                                    selector.field().orElse(InternalField.INTERNAL_ALL_FIELD), formatter));
+                .map(formatter -> new FieldFormatterCleanup(
+                        selector.field().orElse(InternalField.INTERNAL_ALL_FIELD), formatter));
     }
 
     /// The broadest of the named Save Actions with the same formatter that formats everything
     /// `saveAction` does -- which is `saveAction` itself where no other one does.
-    private static FieldFormatterCleanup broadestCovering(FieldFormatterCleanup saveAction, List<FieldFormatterCleanup> named) {
+    private static FieldFormatterCleanup broadestCovering(
+            FieldFormatterCleanup saveAction, List<FieldFormatterCleanup> named) {
         return named.stream()
-                    .filter(other -> other.getFormatter().equals(saveAction.getFormatter()))
-                    .filter(other -> covers(other, saveAction.getField()))
-                    .reduce(saveAction, (broadest, other) -> breadthOf(other.getField()) < breadthOf(broadest.getField()) ? other : broadest);
+                .filter(other -> other.getFormatter().equals(saveAction.getFormatter()))
+                .filter(other -> covers(other, saveAction.getField()))
+                .reduce(
+                        saveAction,
+                        (broadest, other) ->
+                                breadthOf(other.getField()) < breadthOf(broadest.getField()) ? other : broadest);
     }
 
     /// Whether `saveAction` formats every field that one on `field` would. The two markers for a
@@ -162,9 +165,8 @@ public class RuleSet {
     ///                              it and leaving the user to wonder why nothing changed
     public RuleSet without(Collection<String> ruleIds) throws UnknownRuleException {
         rejectUnknown(ruleIds);
-        return new RuleSet(rules.stream()
-                                .filter(rule -> !ruleIds.contains(rule.id()))
-                                .toList());
+        return new RuleSet(
+                rules.stream().filter(rule -> !ruleIds.contains(rule.id())).toList());
     }
 
     /// Holds the ids against the rules of this set, for ids a user has just typed: passing over one
@@ -176,9 +178,9 @@ public class RuleSet {
     public void rejectUnknown(Collection<String> ruleIds) throws UnknownRuleException {
         List<String> knownIds = ids().stream().distinct().toList();
         List<String> unknown = ruleIds.stream()
-                                      .distinct()
-                                      .filter(ruleId -> !knownIds.contains(ruleId))
-                                      .toList();
+                .distinct()
+                .filter(ruleId -> !knownIds.contains(ruleId))
+                .toList();
         if (!unknown.isEmpty()) {
             throw new UnknownRuleException(unknown, knownIds);
         }
@@ -196,16 +198,19 @@ public class RuleSet {
     /// rule that cannot read the values they state for it, for the same reason.
     public RuleSet asConfiguredBy(LintSettings settings) {
         return new RuleSet(rules.stream()
-                                .filter(rule -> settings.runs(rule.id()))
-                                .flatMap(rule -> withValues(rule, settings).stream())
-                                .<Rule>map(rule -> new ConfiguredRule(rule, settings))
-                                .toList());
+                .filter(rule -> settings.runs(rule.id()))
+                .flatMap(rule -> withValues(rule, settings).stream())
+                .<Rule>map(rule -> new ConfiguredRule(rule, settings))
+                .toList());
     }
 
     private static Optional<Rule> withValues(Rule rule, LintSettings settings) {
         Optional<Rule> configured = rule.configuredWith(settings.valuesOf(rule.id()));
         if (configured.isEmpty()) {
-            LOGGER.warn("Passing over the rule '{}', which cannot read the values {}", rule.id(), settings.valuesOf(rule.id()));
+            LOGGER.warn(
+                    "Passing over the rule '{}', which cannot read the values {}",
+                    rule.id(),
+                    settings.valuesOf(rule.id()));
         }
         return configured;
     }
